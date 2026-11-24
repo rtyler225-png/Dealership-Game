@@ -5,6 +5,7 @@ using DealershipTycoon.Sim.Content;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Events;
 using DealershipTycoon.Sim.Grid;
+using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.Save;
 using DealershipTycoon.Sim.State;
 using DealershipTycoon.Sim.Systems;
@@ -15,7 +16,7 @@ namespace DealershipTycoon.Sim;
 /// One running game: content, saved state, the systems that update it, commands in and events out.
 /// Pure C# with no engine references, so it runs the same in the game, in tests and in headless tools.
 /// </summary>
-public sealed class Simulation : ITickable
+public sealed partial class Simulation : ITickable
 {
     private readonly List<ISimSystem> _systems;
     private readonly List<SimEvent> _events = [];
@@ -27,8 +28,10 @@ public sealed class Simulation : ITickable
 
         // Order matters: later systems see what earlier ones did this tick. The clock runs last so every
         // system in a tick sees the same time.
+        Guide = new MarketGuide(content, content.Scenarios.Get(state.ScenarioId).Year);
         _systems =
         [
+            new DailySystem(),
             new ClockSystem(),
         ];
     }
@@ -74,7 +77,9 @@ public sealed class Simulation : ITickable
 
         var ledger = new Ledger(scenario.StartingCash, scenario.FloorplanCreditLimit);
         var state = new SimState(scenario.Id, clock, new SimRandom(seed), hours, world, ledger);
-        return new Simulation(content, state);
+        var sim = new Simulation(content, state);
+        AuctionSystem.PostList(sim);
+        return sim;
     }
 
     public Ledger Ledger => State.Ledger;

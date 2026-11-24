@@ -44,6 +44,32 @@ public sealed class World
 
     public bool CanAddFloor => _floors.Count < MaxFloors;
 
+    public ParkingStall? FindStall(int id)
+    {
+        foreach (var floor in _floors)
+        {
+            if (floor.FindStall(id) is { } stall)
+            {
+                return stall;
+            }
+        }
+
+        return null;
+    }
+
+    public PlacedObject? FindObject(int id)
+    {
+        foreach (var floor in _floors)
+        {
+            if (floor.FindObject(id) is { } placed)
+            {
+                return placed;
+            }
+        }
+
+        return null;
+    }
+
     public FloorGrid AddFloor()
     {
         if (!CanAddFloor)

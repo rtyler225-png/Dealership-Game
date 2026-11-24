@@ -1,0 +1,171 @@
+using DealershipTycoon.Sim.Economy;
+using DealershipTycoon.Sim.Events;
+using DealershipTycoon.Sim.Inventory;
+
+namespace DealershipTycoon.Sim.Commands;
+
+/// <summary>
+/// Bids on an auction lot, once. If <see cref="MaxBid"/> beats the other bidders the car is bought for one
+/// increment over their top bid (never more than the max), financed on the floorplan; the buyer fee is
+/// paid in cash. Otherwise the lot goes to someone else.
+/// </summary>
+public sealed record PlaceBidCommand(int LotId, long MaxBid) : ISimCommand
+{
+    public const int Increment = 50;
+
+    public CommandResult Execute(Simulation sim)
+    {
+        var lot = sim.State.Auction.Lots.FirstOrDefault(l => l.Id == LotId);
+        if (lot is null || lot.Status != LotStatus.Open)
+        {
+            return CommandResult.Fail("That lot isn't up for bidding anymore.");
+        }
+
+        if (MaxBid < 100)
+        {
+            return CommandResult.Fail("Bids start at $100.");
+        }
+
+        if (sim.State.Rules.Bankrupt)
+        {
+            return CommandResult.Fail("The bank has closed your floorplan line.");
+        }
+
+        long fee = sim.Content.Balance.Auction.BuyerFee;
+        // Ties go to the rival, who bid first.
+        bool wins = MaxBid > lot.RivalTopBid;
+        long price = Math.Min(MaxBid, lot.RivalTopBid + Increment);
+
+        if (wins)
+        {
+            long available = sim.Ledger.FloorplanAvailable;
+            if (!sim.State.Rules.Sandbox && price > available)
+            {
+                return CommandResult.Fail($"Your floorplan line only has ${available:N0} left; this car would need ${price:N0}.");
+            }
+
+            if (!sim.CanAfford(fee))
+            {
+                return CommandResult.Fail($"You need ${fee:N0} cash for the buyer's fee.");
+            }
+        }
+
+        if (!wins)
+        {
+            lot.Status = LotStatus.Lost;
+            lot.SoldFor = MaxBid + Increment;
+            sim.Publish(new AuctionLost(sim.Clock.Tick, lot.Id, lot.SoldFor));
+            return CommandResult.Ok;
+        }
+
+        lot.Status = LotStatus.Won;
+        lot.SoldFor = price;
+        sim.Pay(LedgerCategory.AuctionFees, fee, $"Buyer fee: {sim.Describe(lot.Car)}");
+        sim.AcquireCar(lot.Car, price, "auction");
+        sim.Publish(new AuctionWon(sim.Clock.Tick, lot.Id, lot.Car.Id, price));
+        return CommandResult.Ok;
+    }
+}
+
+public sealed record SetStickerPriceCommand(int CarId, long Price) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        if (sim.FindCar(CarId) is not { } car)
+        {
+            return CommandResult.Fail("That car isn't in stock.");
+        }
+
+        if (Price < 100 || Price > 1_000_000)
+        {
+            return CommandResult.Fail("Prices must be between $100 and $1,000,000.");
+        }
+
+        car.StickerPrice = Price;
+        return CommandResult.Ok;
+    }
+}
+
+/// <summary>Prices every car in stock at guide value plus <see cref="Markup"/> (0.1 = 10% over guide).</summary>
+public sealed record PriceAllAtGuideCommand(double Markup) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        if (Markup < -0.5 || Markup > 2)
+        {
+            return CommandResult.Fail("Pick a markup between -50% and +200%.");
+        }
+
+        foreach (var car in sim.State.Cars.Values)
+        {
+            car.StickerPrice = MarketGuide.StickerFor(sim.Guide.Retail(car), Markup);
+        }
+
+        return CommandResult.Ok;
+    }
+}
+
+/// <summary>Moves a car to another stall. A porter drives it if the store has one; otherwise it happens at once.</summary>
+public sealed record MoveCarCommand(int CarId, int StallId) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        if (sim.FindCar(CarId) is not { } car)
+        {
+            return CommandResult.Fail("That car isn't in stock.");
+        }
+
+        if (car.Status is not (CarStatus.OnStall or CarStatus.AwaitingStall))
+        {
+            return CommandResult.Fail(car.Status switch
+            {
+                CarStatus.OnTestDrive => "That car is out on a test drive.",
+                CarStatus.InRecon => "That car is in recon.",
+                _ => "That car is already on the move.",
+            });
+        }
+
+        if (sim.World.FindStall(StallId) is not { } stall)
+        {
+            return CommandResult.Fail("There's no stall there.");
+        }
+
+        if (stall.Id == car.StallId)
+        {
+            return CommandResult.Ok;
+        }
+
+        if (!stall.IsFree)
+        {
+            return CommandResult.Fail("That stall is taken.");
+        }
+
+        sim.RequestCarMove(car, stall);
+        return CommandResult.Ok;
+    }
+}
+
+/// <summary>Sells a car to a wholesaler on the spot: fast cash, usually at a loss.</summary>
+public sealed record WholesaleCarCommand(int CarId) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        if (sim.FindCar(CarId) is not { } car)
+        {
+            return CommandResult.Fail("That car isn't in stock.");
+        }
+
+        if (car.Status is CarStatus.OnTestDrive or CarStatus.Moving)
+        {
+            return CommandResult.Fail("Wait until the car is parked.");
+        }
+
+        sim.ReleaseCarFromWork(car);
+        long price = sim.Guide.Wholesale(car);
+        long profit = price - car.TotalInvested;
+        string description = sim.Describe(car);
+        sim.RemoveCar(car, price, LedgerCategory.Wholesale, $"Wholesaled {description}");
+        sim.Publish(new CarWholesaled(sim.Clock.Tick, car.Id, description, price, profit));
+        return CommandResult.Ok;
+    }
+}

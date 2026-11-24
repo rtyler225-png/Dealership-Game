@@ -15,13 +15,37 @@
     "stallCost": 90
   },
   "floorplan": {
-    // Roughly prime (about 10.5% in 1985) plus a dealer margin.
-    "annualInterestRate": 0.12,
+    // Game-time compressed: a playtest covers weeks, not years, so carrying cost is charged per day at
+    // a rate that makes an aging car hurt (0.3% a day is about $12/day on a $4,000 car).
+    "dailyInterestRate": 0.003,
     "curtailmentRate": 0.10,
-    "curtailmentDays": 90
+    "curtailmentDays": 45
   },
   "inventory": {
-    "agedCarDays": 60
+    // Cars older than this are flagged in the inventory list.
+    "agedCarDays": 30,
+    // New stock is priced at guide value plus this markup.
+    "defaultMarkup": 0.12
+  },
+  "market": {
+    // Retail guide = msrp x firstYearFactor x (1 - annualDepreciation)^age, then mileage and condition.
+    "firstYearFactor": 0.82,
+    "annualDepreciation": 0.14,
+    "milesPerYear": 12000,
+    // What wholesalers and the auction pay, as a share of retail guide.
+    "wholesaleRate": 0.78
+  },
+  "auction": {
+    "lotsPerWeek": 12,
+    "buyerFee": 100,
+    // Other bidders' top bid is wholesale value times a random factor in 1 +- this.
+    "rivalBidSpread": 0.08
+  },
+  "upkeep": {
+    // Charged every midnight.
+    "dailyBase": 25,
+    "perIndoorTile": 0.25,
+    "perLightPole": 3
   },
   "career": {
     "bankruptcyDaysNegativeCash": 30

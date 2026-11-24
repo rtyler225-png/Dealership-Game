@@ -28,7 +28,13 @@ internal static class TestContent
         }
     }
 
-    public static Simulation NewGame(ulong seed = 12345) => Simulation.NewGame(Database, Scenario, seed);
+    /// <summary>A new game with its start-up events (like the first auction list) already drained.</summary>
+    public static Simulation NewGame(ulong seed = 12345)
+    {
+        var sim = Simulation.NewGame(Database, Scenario, seed);
+        sim.DrainEvents([]);
+        return sim;
+    }
 
     /// <summary>A copy of the shipped content files in memory, so tests can break one on purpose.</summary>
     public static MemoryContentSource CopyOfShipped()

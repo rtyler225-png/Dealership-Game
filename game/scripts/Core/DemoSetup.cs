@@ -59,6 +59,12 @@ public static class DemoSetup
             Do(new PlaceStallCommand(0, new TileCoord(30 + i * 3, 18), GridRotation.R0));
         }
 
+        // Stock: win the first eight auction lots.
+        foreach (var lot in sim.State.Auction.Lots.Take(8))
+        {
+            Do(new PlaceBidCommand(lot.Id, lot.RivalTopBid + 200));
+        }
+
         Do(new PlaceObjectCommand(0, "lot_sign", new TileCoord(48, 33), GridRotation.R0));
         Do(new PlaceObjectCommand(0, "light_pole", new TileCoord(8, 27), GridRotation.R0));
         Do(new PlaceObjectCommand(0, "light_pole", new TileCoord(39, 27), GridRotation.R0));

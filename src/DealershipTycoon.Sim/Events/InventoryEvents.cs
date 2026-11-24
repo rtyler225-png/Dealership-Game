@@ -1,0 +1,31 @@
+namespace DealershipTycoon.Sim.Events;
+
+public sealed record CarAcquired(long Tick, int CarId, string How) : SimEvent(Tick);
+
+/// <summary>A car the store owns has nowhere to park. It waits off-site, still costing interest.</summary>
+public sealed record CarNeedsStall(long Tick, int CarId) : SimEvent(Tick);
+
+public sealed record CarParked(long Tick, int CarId, int StallId) : SimEvent(Tick);
+
+/// <summary>A car was sold to a wholesaler. <paramref name="Profit"/> is price minus everything invested.</summary>
+public sealed record CarWholesaled(long Tick, int CarId, string Description, long Price, long Profit) : SimEvent(Tick);
+
+/// <summary>A car reached the aged threshold in balance.json.</summary>
+public sealed record CarAged(long Tick, int CarId, int Days) : SimEvent(Tick);
+
+public sealed record AuctionListPosted(long Tick, int LotCount) : SimEvent(Tick);
+
+public sealed record AuctionWon(long Tick, int LotId, int CarId, long Price) : SimEvent(Tick);
+
+public sealed record AuctionLost(long Tick, int LotId, long Price) : SimEvent(Tick);
+
+/// <summary>The midnight bill: floorplan interest and upkeep.</summary>
+public sealed record DailyCharges(long Tick, long Interest, long Upkeep, long Curtailments) : SimEvent(Tick);
+
+/// <summary>Cash is below zero at midnight. <paramref name="Days"/> in a row so far.</summary>
+public sealed record CashNegative(long Tick, int Days, int DaysAllowed) : SimEvent(Tick);
+
+public sealed record WentBankrupt(long Tick) : SimEvent(Tick);
+
+/// <summary>The first day of a new month started. <paramref name="Previous"/> is the month that just ended.</summary>
+public sealed record MonthStarted(long Tick, DateOnly Previous) : SimEvent(Tick);

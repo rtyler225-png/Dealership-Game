@@ -17,6 +17,7 @@ internal sealed partial class ContentValidator
     private readonly TraitsFile _traits;
     private readonly RolesFile _roles;
     private readonly BalanceDef _balance;
+    private readonly DefectsFile _defects;
     private readonly IReadOnlyList<(string File, ScenarioDef Def)> _scenarios;
     private List<ContentError> _errors = [];
 
@@ -28,8 +29,10 @@ internal sealed partial class ContentValidator
         TraitsFile traits,
         RolesFile roles,
         BalanceDef balance,
+        DefectsFile defects,
         IReadOnlyList<(string File, ScenarioDef Def)> scenarios)
     {
+        _defects = defects;
         _floors = floors;
         _objects = objects;
         _rooms = rooms;
@@ -56,7 +59,26 @@ internal sealed partial class ContentValidator
         ValidateTraits();
         ValidateRoles();
         ValidateBalance();
+        ValidateDefects();
         ValidateScenarios();
+    }
+
+    private void ValidateDefects()
+    {
+        const string file = ContentDatabase.DefectsFileName;
+        CheckIds(file, "defect", _defects.Defects);
+        if (_defects.Defects.Count == 0)
+        {
+            Error(file, "At least one defect is needed.");
+        }
+
+        foreach (var defect in _defects.Defects)
+        {
+            CheckName(file, defect.Id, defect.Name);
+            CheckNotNegative(file, defect.Id, "repairCost", defect.RepairCost);
+            CheckRange(file, defect.Id, "repairHours", defect.RepairHours, 0.1, 100);
+            CheckRange(file, defect.Id, "foundOnTestDrive", defect.FoundOnTestDrive, 0, 1);
+        }
     }
 
     private void ValidateFloors()
@@ -225,7 +247,18 @@ internal sealed partial class ContentValidator
         CheckNotNegative(file, "building", "doorCost", _balance.Building.DoorCost);
         CheckNotNegative(file, "building", "windowCost", _balance.Building.WindowCost);
         CheckNotNegative(file, "building", "stallCost", _balance.Building.StallCost);
-        CheckRange(file, "floorplan", "annualInterestRate", _balance.Floorplan.AnnualInterestRate, 0, 1);
+        CheckRange(file, "floorplan", "dailyInterestRate", _balance.Floorplan.DailyInterestRate, 0, 0.1);
+        CheckRange(file, "inventory", "defaultMarkup", _balance.Inventory.DefaultMarkup, -0.5, 2);
+        CheckRange(file, "market", "firstYearFactor", _balance.Market.FirstYearFactor, 0.1, 1.5);
+        CheckRange(file, "market", "annualDepreciation", _balance.Market.AnnualDepreciation, 0, 0.9);
+        CheckRange(file, "market", "milesPerYear", _balance.Market.MilesPerYear, 1000, 100_000);
+        CheckRange(file, "market", "wholesaleRate", _balance.Market.WholesaleRate, 0.1, 1);
+        CheckRange(file, "auction", "lotsPerWeek", _balance.Auction.LotsPerWeek, 1, 100);
+        CheckNotNegative(file, "auction", "buyerFee", _balance.Auction.BuyerFee);
+        CheckRange(file, "auction", "rivalBidSpread", _balance.Auction.RivalBidSpread, 0, 0.5);
+        CheckRange(file, "upkeep", "dailyBase", _balance.Upkeep.DailyBase, 0, 100_000);
+        CheckRange(file, "upkeep", "perIndoorTile", _balance.Upkeep.PerIndoorTile, 0, 1000);
+        CheckRange(file, "upkeep", "perLightPole", _balance.Upkeep.PerLightPole, 0, 1000);
         CheckRange(file, "floorplan", "curtailmentRate", _balance.Floorplan.CurtailmentRate, 0, 1);
         CheckRange(file, "floorplan", "curtailmentDays", _balance.Floorplan.CurtailmentDays, 1, 3650);
         CheckRange(file, "inventory", "agedCarDays", _balance.Inventory.AgedCarDays, 1, 3650);

@@ -30,6 +30,11 @@ public static class InputActions
     public const string Rotate = "build_rotate";
     public const string Cancel = "cancel";
 
+    public const string OpenInventory = "open_inventory";
+    public const string OpenAuction = "open_auction";
+    public const string OpenStaff = "open_staff";
+    public const string OpenFinances = "open_finances";
+
     public const string QuickSave = "quick_save";
     public const string QuickLoad = "quick_load";
     public const string ToggleDebug = "toggle_debug_overlay";
@@ -57,6 +62,10 @@ public static class InputActions
         AddKeys(ToggleGrid, Key.G);
         AddKeys(Rotate, Key.R);
         AddKeys(Cancel, Key.Escape);
+        AddKeys(OpenInventory, Key.I);
+        AddKeys(OpenAuction, Key.U);
+        AddKeys(OpenStaff, Key.H);
+        AddKeys(OpenFinances, Key.F);
 
         AddKeys(QuickSave, Key.F5);
         AddKeys(QuickLoad, Key.F9);

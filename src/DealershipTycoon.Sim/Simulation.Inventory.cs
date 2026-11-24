@@ -1,0 +1,136 @@
+using DealershipTycoon.Sim.Economy;
+using DealershipTycoon.Sim.Events;
+using DealershipTycoon.Sim.Grid;
+using DealershipTycoon.Sim.Inventory;
+
+namespace DealershipTycoon.Sim;
+
+// Inventory operations shared by commands and systems: getting cars, parking them, letting them go.
+public sealed partial class Simulation
+{
+    public MarketGuide Guide { get; }
+
+    public IReadOnlyDictionary<int, Car> Cars => State.Cars;
+
+    public int Today => Clock.DayIndex;
+
+    public Car? FindCar(int carId) => State.Cars.GetValueOrDefault(carId);
+
+    public string Describe(Car car)
+    {
+        var model = Content.CarModels.Get(car.ModelId);
+        string brand = Content.Brands.TryGet(model.BrandId, out var b) ? b.Name : model.BrandId;
+        return $"{car.Year} {brand} {model.Name}";
+    }
+
+    /// <summary>Takes ownership of a car bought for <paramref name="cost"/>, financed on the floorplan, and parks it.</summary>
+    internal void AcquireCar(Car car, long cost, string how)
+    {
+        car.PurchaseCost = cost;
+        car.FloorplanOwed = cost;
+        car.AcquiredDay = Today;
+        car.StickerPrice = MarketGuide.StickerFor(Guide.Retail(car), Content.Balance.Inventory.DefaultMarkup);
+        car.Status = CarStatus.AwaitingStall;
+        State.Cars.Add(car.Id, car);
+        Ledger.FloorplanBalance += cost;
+        Publish(new CarAcquired(Clock.Tick, car.Id, how));
+
+        if (BestFreeStall() is { } stall)
+        {
+            ParkCar(car, stall);
+        }
+        else
+        {
+            Publish(new CarNeedsStall(Clock.Tick, car.Id));
+        }
+    }
+
+    /// <summary>Puts a car on a stall immediately (delivery drivers, and moves when there's no porter).</summary>
+    internal void ParkCar(Car car, ParkingStall stall)
+    {
+        if (car.StallId != 0 && car.StallId != stall.Id && World.FindStall(car.StallId) is { } old)
+        {
+            if (old.CarId == car.Id)
+            {
+                old.CarId = 0;
+            }
+
+            if (old.ReservedForCarId == car.Id)
+            {
+                old.ReservedForCarId = 0;
+            }
+        }
+
+        stall.CarId = car.Id;
+        stall.ReservedForCarId = 0;
+        car.StallId = stall.Id;
+        car.Status = CarStatus.OnStall;
+        car.Position = stall.Center;
+        car.Heading = stall.Rotation.Degrees() * Math.PI / 180.0;
+        Publish(new CarParked(Clock.Tick, car.Id, stall.Id));
+    }
+
+    /// <summary>Moves a car to a free stall: a porter drives it when the store has one, otherwise it's done at once.</summary>
+    internal void RequestCarMove(Car car, ParkingStall stall)
+    {
+        if (!TryAssignPorter(car, stall))
+        {
+            ParkCar(car, stall);
+        }
+    }
+
+    /// <summary>Takes a car off the books: frees its stall and pays off its floorplan from the proceeds.</summary>
+    internal void RemoveCar(Car car, long proceeds, LedgerCategory category, string memo)
+    {
+        if (car.StallId != 0 && World.FindStall(car.StallId) is { } stall)
+        {
+            if (stall.CarId == car.Id)
+            {
+                stall.CarId = 0;
+            }
+
+            if (stall.ReservedForCarId == car.Id)
+            {
+                stall.ReservedForCarId = 0;
+            }
+        }
+
+        State.Cars.Remove(car.Id);
+        Receive(category, proceeds, memo);
+        if (car.FloorplanOwed > 0)
+        {
+            Ledger.FloorplanBalance -= car.FloorplanOwed;
+            Ledger.Post(Clock.Tick, Today, LedgerCategory.FloorplanPayoff, -car.FloorplanOwed, $"Payoff: {memo}");
+            car.FloorplanOwed = 0;
+        }
+    }
+
+    /// <summary>The free stall with the best visibility, or null.</summary>
+    public ParkingStall? BestFreeStall() =>
+        World.Floors.SelectMany(f => f.Stalls)
+            .Where(s => s.IsFree)
+            .OrderByDescending(StallVisibility)
+            .ThenBy(s => s.Id)
+            .FirstOrDefault();
+
+    /// <summary>
+    /// How easily customers notice a car on this stall, 0 to 1: close to the road, under a light pole,
+    /// or inside the showroom is better.
+    /// </summary>
+    public double StallVisibility(ParkingStall stall)
+    {
+        var lot = World.LotBounds;
+        double distanceToRoad = Math.Max(0, lot.Bottom - stall.Center.Y);
+        double road = 1 - Math.Clamp(distanceToRoad / Math.Max(1, lot.Height), 0, 1);
+
+        var grid = World.Floors[stall.Level];
+        bool lit = grid.Objects.Any(o => o.DefId == "light_pole"
+            && new WorldPos(o.Footprint.X + 0.5, o.Footprint.Y + 0.5).DistanceTo(stall.Center) <= 9);
+
+        var room = RoomsOn(stall.Level).RoomAt(new TileCoord(stall.Rect.X, stall.Rect.Y));
+        bool showroom = room?.TypeId == "showroom";
+
+        double score = 0.25 + 0.45 * road + (lit ? 0.12 : 0) + (showroom ? 0.35 : 0);
+        return Math.Clamp(score, 0, 1);
+    }
+}

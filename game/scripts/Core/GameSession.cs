@@ -82,6 +82,8 @@ public sealed class GameSession
         Sim = sim;
         CurrentFloor = Math.Min(CurrentFloor, sim.World.Floors.Count - 1);
         HoveredTile = null;
+        SelectedCarId = 0;
+        SelectionChanged?.Invoke();
         SimulationReplaced?.Invoke();
         FloorChanged?.Invoke();
     }
@@ -147,6 +149,29 @@ public sealed class GameSession
         BuildRotation = BuildRotation.Clockwise();
         ToolChanged?.Invoke();
     }
+
+    // ------------------------------------------------------------------ selection
+
+    /// <summary>The car whose card is open, or 0.</summary>
+    public int SelectedCarId { get; private set; }
+
+    public event Action? SelectionChanged;
+
+    public void SelectCar(int carId)
+    {
+        if (carId == SelectedCarId)
+        {
+            return;
+        }
+
+        SelectedCarId = carId;
+        SelectionChanged?.Invoke();
+    }
+
+    /// <summary>Asks the HUD to open a window by name ("inventory", "auction", "staff", "finances").</summary>
+    public event Action<string>? WindowRequested;
+
+    public void RequestWindow(string name) => WindowRequested?.Invoke(name);
 
     /// <summary>Queues a command for the sim; results come back as events.</summary>
     public void Issue(ISimCommand command) => Sim.Commands.Enqueue(command);

@@ -233,7 +233,8 @@ public sealed record BuildingBalanceDef
 
 public sealed record FloorplanBalanceDef
 {
-    public required double AnnualInterestRate { get; init; }
+    /// <summary>Interest per day on what is owed for each car.</summary>
+    public required double DailyInterestRate { get; init; }
 
     /// <summary>Share of a car's cost due when it reaches <see cref="CurtailmentDays"/> in stock.</summary>
     public required double CurtailmentRate { get; init; }
@@ -245,6 +246,49 @@ public sealed record InventoryBalanceDef
 {
     /// <summary>Days in stock after which a car is flagged as aged.</summary>
     public required int AgedCarDays { get; init; }
+
+    /// <summary>New stock is priced at guide value times (1 + this).</summary>
+    public required double DefaultMarkup { get; init; }
+}
+
+public sealed record MarketBalanceDef
+{
+    public required double FirstYearFactor { get; init; }
+    public required double AnnualDepreciation { get; init; }
+    public required int MilesPerYear { get; init; }
+    public required double WholesaleRate { get; init; }
+}
+
+public sealed record AuctionBalanceDef
+{
+    public required int LotsPerWeek { get; init; }
+    public required int BuyerFee { get; init; }
+    public required double RivalBidSpread { get; init; }
+}
+
+public sealed record UpkeepBalanceDef
+{
+    public required double DailyBase { get; init; }
+    public required double PerIndoorTile { get; init; }
+    public required double PerLightPole { get; init; }
+}
+
+// ---------------------------------------------------------------- defects.json
+
+public sealed record DefectDef : IContentDef
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public required int RepairCost { get; init; }
+    public required double RepairHours { get; init; }
+
+    /// <summary>Chance (0 to 1) a customer notices it on a test drive if nobody found it first.</summary>
+    public required double FoundOnTestDrive { get; init; }
+}
+
+public sealed record DefectsFile
+{
+    public required IReadOnlyList<DefectDef> Defects { get; init; }
 }
 
 public sealed record CareerBalanceDef
@@ -259,6 +303,9 @@ public sealed record BalanceDef
     public required BuildingBalanceDef Building { get; init; }
     public required FloorplanBalanceDef Floorplan { get; init; }
     public required InventoryBalanceDef Inventory { get; init; }
+    public required MarketBalanceDef Market { get; init; }
+    public required AuctionBalanceDef Auction { get; init; }
+    public required UpkeepBalanceDef Upkeep { get; init; }
     public required CareerBalanceDef Career { get; init; }
 }
 

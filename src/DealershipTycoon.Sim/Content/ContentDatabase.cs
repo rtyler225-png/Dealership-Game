@@ -38,6 +38,7 @@ public sealed class ContentDatabase
     public const string TraitsFileName = "traits.json";
     public const string RolesFileName = "roles.json";
     public const string BalanceFileName = "balance.json";
+    public const string DefectsFileName = "defects.json";
     public const string ScenariosDirectory = "scenarios";
 
     /// <summary>JSON settings for content files: camelCase names, comments and trailing commas allowed, unknown fields rejected.</summary>
@@ -51,8 +52,10 @@ public sealed class ContentDatabase
         TraitsFile traits,
         RolesFile roles,
         BalanceDef balance,
+        DefectsFile defects,
         IReadOnlyList<ScenarioDef> scenarios)
     {
+        Defects = new Registry<DefectDef>(defects.Defects);
         FloorTypes = new Registry<FloorTypeDef>(floors.FloorTypes);
         Objects = new Registry<ObjectDef>(objects.Objects);
         Rooms = new Registry<RoomDef>(rooms.Rooms);
@@ -76,6 +79,7 @@ public sealed class ContentDatabase
     public Registry<TraitDef> Traits { get; }
     public Registry<RoleDef> Roles { get; }
     public BalanceDef Balance { get; }
+    public Registry<DefectDef> Defects { get; }
     public Registry<ScenarioDef> Scenarios { get; }
 
     public FloorTypeHandle FloorHandle(string floorTypeId)
@@ -104,6 +108,7 @@ public sealed class ContentDatabase
         var traits = ReadFile<TraitsFile>(source, TraitsFileName, errors);
         var roles = ReadFile<RolesFile>(source, RolesFileName, errors);
         var balance = ReadFile<BalanceDef>(source, BalanceFileName, errors);
+        var defects = ReadFile<DefectsFile>(source, DefectsFileName, errors);
 
         var scenarios = new List<(string File, ScenarioDef Def)>();
         foreach (string file in source.ListFiles(ScenariosDirectory).Where(f => f.EndsWith(".json", StringComparison.OrdinalIgnoreCase)))
@@ -120,7 +125,7 @@ public sealed class ContentDatabase
             throw new ContentLoadException(source.Description, errors);
         }
 
-        var validator = new ContentValidator(floors!, objects!, rooms!, cars!, traits!, roles!, balance!, scenarios);
+        var validator = new ContentValidator(floors!, objects!, rooms!, cars!, traits!, roles!, balance!, defects!, scenarios);
         try
         {
             validator.Validate(errors);
@@ -135,7 +140,7 @@ public sealed class ContentDatabase
             throw new ContentLoadException(source.Description, errors);
         }
 
-        return new ContentDatabase(floors!, objects!, rooms!, cars!, traits!, roles!, balance!, scenarios.Select(s => s.Def).ToList());
+        return new ContentDatabase(floors!, objects!, rooms!, cars!, traits!, roles!, balance!, defects!, scenarios.Select(s => s.Def).ToList());
     }
 
     private static T? ReadFile<T>(IContentSource source, string file, List<ContentError> errors)

@@ -69,6 +69,20 @@ public partial class GameRoot : Node
 
         BindViews(this, _session);
 
+        foreach (string arg in args.Where(a => a.StartsWith("--window=", StringComparison.Ordinal)))
+        {
+            _session.RequestWindow(arg["--window=".Length..]);
+        }
+
+        if (args.Contains("--select-car"))
+        {
+            sim.ProcessCommands();
+            if (sim.Cars.Keys.Order().FirstOrDefault() is int carId and not 0)
+            {
+                _session.SelectCar(carId);
+            }
+        }
+
         var scenario = content.Scenarios.Get(ScenarioId);
         GD.Print(
             $"Dealership Tycoon: started '{scenario.Name}' (seed {seed}). Content: {content.CarModels.Count} car models, "

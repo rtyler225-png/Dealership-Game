@@ -1,6 +1,7 @@
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Grid;
+using DealershipTycoon.Sim.Inventory;
 
 namespace DealershipTycoon.Sim.State;
 
@@ -43,6 +44,11 @@ public sealed class SimState
     public Ledger Ledger { get; }
 
     public GameRules Rules { get; } = new();
+
+    /// <summary>Cars the store owns, by id.</summary>
+    public Dictionary<int, Car> Cars { get; } = [];
+
+    public AuctionHouse Auction { get; } = new();
 
     /// <summary>The next id handed out to a placed object, stall, car or person. Ids are never reused.</summary>
     public int NextId { get; internal set; } = 1;

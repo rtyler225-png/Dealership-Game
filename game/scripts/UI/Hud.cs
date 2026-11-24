@@ -35,6 +35,8 @@ public partial class Hud : Control, ISessionView
     private Label _floorplanLabel = null!;
     private Label _previewLabel = null!;
     private BuildCatalog _catalog = null!;
+    private WindowManager _windows = null!;
+    private HBoxContainer _menuRow = null!;
     private long _shownMinute = -1;
     private long _shownCash = long.MinValue;
     private long _shownFloorplan = long.MinValue;
@@ -43,7 +45,7 @@ public partial class Hud : Control, ISessionView
     {
         // The HUD covers the screen but lets clicks through to the world except over its panels.
         MouseFilter = MouseFilterEnum.Ignore;
-        SetAnchorsPreset(LayoutPreset.FullRect);
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         Theme = UiTheme.Create();
         BuildTopBar();
         BuildBottomRight();
@@ -51,6 +53,8 @@ public partial class Hud : Control, ISessionView
         BuildToasts();
         BuildDebugOverlay();
         BuildCatalogPanel();
+        _windows = new WindowManager();
+        AddChild(_windows);
         BuildPreviewLabel();
     }
 
@@ -63,7 +67,10 @@ public partial class Hud : Control, ISessionView
         session.SimulationReplaced += RefreshAll;
         session.SimEventRaised += OnSimEvent;
         session.Notified += ShowToast;
+        AddMenuButton("Inventory", "inventory", "Cars in stock and pricing (I)");
+        AddMenuButton("Auction", "auction", "Buy cars at this week's auction (U)");
         _catalog.Bind(session);
+        _windows.Bind(session, CreateWindows(session));
         RefreshAll();
     }
 
@@ -123,16 +130,36 @@ public partial class Hud : Control, ISessionView
         row.AddChild(_cashLabel);
         row.AddChild(_floorplanLabel);
         Place(panel, LayoutPreset.TopLeft);
+
+        // Screens, top right next to the toasts' corner.
+        var menu = Panel();
+        _menuRow = new HBoxContainer();
+        _menuRow.AddThemeConstantOverride("separation", 4);
+        menu.AddChild(_menuRow);
+        Place(menu, LayoutPreset.TopRight);
     }
+
+    private static IEnumerable<(string, HudWindow)> CreateWindows(GameSession session)
+    {
+        var inventory = new InventoryWindow();
+        inventory.Bind(session);
+        yield return ("inventory", inventory);
+
+        var auction = new AuctionWindow();
+        auction.Bind(session);
+        yield return ("auction", auction);
+    }
+
+    private void AddMenuButton(string text, string window, string tooltip) =>
+        _menuRow.AddChild(Ui.Button(text, () => _session?.RequestWindow(window), tooltip));
 
     private void BuildCatalogPanel()
     {
         _catalog = new BuildCatalog { MouseFilter = MouseFilterEnum.Stop, Visible = false };
         AddChild(_catalog);
-        _catalog.SetAnchorsPreset(LayoutPreset.CenterBottom);
+        _catalog.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom, LayoutPresetMode.Minsize, 60);
         _catalog.GrowHorizontal = GrowDirection.Both;
         _catalog.GrowVertical = GrowDirection.Begin;
-        _catalog.OffsetBottom = -60;
     }
 
     private void BuildPreviewLabel()
@@ -222,6 +249,7 @@ public partial class Hud : Control, ISessionView
         _toasts.AddThemeConstantOverride("separation", 6);
         AddChild(_toasts);
         Place(_toasts, LayoutPreset.TopRight);
+        _toasts.OffsetTop = 64; // below the menu buttons
     }
 
     private void BuildDebugOverlay()
@@ -374,6 +402,15 @@ public partial class Hud : Control, ISessionView
             StoreClosed => "The store has closed for the day",
             DayStarted day => day.Date.ToString("dddd, MMMM d", Culture),
             CommandRejected rejected => rejected.Reason,
+            AuctionWon won => $"Won at auction: {Describe(won.CarId)} for {Ui.Money(won.Price)}",
+            AuctionLost lost => $"Outbid. It went for {Ui.Money(lost.Price)}",
+            AuctionListPosted => "A new auction list is out (U)",
+            CarNeedsStall needs => $"{Describe(needs.CarId)} needs a free stall",
+            CarWholesaled sold => $"Wholesaled {sold.Description} for {Ui.Money(sold.Price)} ({Ui.SignedMoney(sold.Profit)})",
+            CarAged aged => $"{Describe(aged.CarId)} has been in stock {aged.Days} days",
+            CashNegative negative => $"Cash is negative! Day {negative.Days} of {negative.DaysAllowed} before the bank pulls the plug",
+            WentBankrupt => "BANKRUPT. The bank has closed your floorplan line. (Sandbox mode lets you keep playing.)",
+            MonthStarted month => $"{month.Previous.ToString("MMMM", Culture)} is over. See Finances (F) for the results",
             _ => null,
         };
 
@@ -382,6 +419,9 @@ public partial class Hud : Control, ISessionView
             ShowToast(message);
         }
     }
+
+    private string Describe(int carId) =>
+        _session?.Sim.FindCar(carId) is { } car ? _session.Sim.Describe(car) : "A car";
 
     private void ShowToast(string message)
     {

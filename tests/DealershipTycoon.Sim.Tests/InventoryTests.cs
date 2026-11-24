@@ -1,0 +1,279 @@
+using DealershipTycoon.Sim.Commands;
+using DealershipTycoon.Sim.Core;
+using DealershipTycoon.Sim.Events;
+using DealershipTycoon.Sim.Grid;
+using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.Save;
+
+namespace DealershipTycoon.Sim.Tests;
+
+public class InventoryTests
+{
+    internal static List<SimEvent> Run(Simulation sim, params ISimCommand[] commands)
+    {
+        foreach (var command in commands)
+        {
+            sim.Commands.Enqueue(command);
+        }
+
+        sim.ProcessCommands();
+        var events = new List<SimEvent>();
+        sim.DrainEvents(events);
+        return events;
+    }
+
+    internal static void AddStalls(Simulation sim, int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            Run(sim, new PlaceStallCommand(0, new TileCoord(10 + i * 3, 29), GridRotation.R180));
+        }
+    }
+
+    /// <summary>Wins a lot by bidding well over the rivals.</summary>
+    internal static Car BuyCar(Simulation sim, int lotIndex = 0)
+    {
+        var lot = sim.State.Auction.Lots.Where(l => l.Status == LotStatus.Open).ElementAt(lotIndex);
+        var events = Run(sim, new PlaceBidCommand(lot.Id, lot.RivalTopBid + 500));
+        Assert.Contains(events, e => e is AuctionWon);
+        return sim.FindCar(lot.Car.Id)!;
+    }
+
+    [Fact]
+    public void New_game_posts_an_auction_list_of_plausible_1985_cars()
+    {
+        var sim = TestContent.NewGame();
+        var lots = sim.State.Auction.Lots;
+
+        Assert.Equal(12, lots.Count);
+        foreach (var lot in lots)
+        {
+            Assert.InRange(lot.Car.Year, 1975, 1985);
+            Assert.InRange(lot.Grade, 1.0, 5.0);
+            Assert.InRange(sim.Guide.Retail(lot.Car), 300, 15_000);
+            Assert.InRange(lot.RivalTopBid, 100, 12_000);
+        }
+    }
+
+    [Fact]
+    public void Winning_a_bid_pays_one_increment_over_the_rivals_on_the_floorplan()
+    {
+        var sim = TestContent.NewGame();
+        AddStalls(sim, 2);
+        long cash = sim.Ledger.Cash;
+        var lot = sim.State.Auction.Lots[0];
+
+        var events = Run(sim, new PlaceBidCommand(lot.Id, lot.RivalTopBid + 1000));
+
+        var won = Assert.Single(events.OfType<AuctionWon>());
+        Assert.Equal(lot.RivalTopBid + PlaceBidCommand.Increment, won.Price);
+        Assert.Equal(won.Price, sim.Ledger.FloorplanBalance);
+        Assert.Equal(cash - sim.Content.Balance.Auction.BuyerFee, sim.Ledger.Cash);
+
+        var car = sim.FindCar(lot.Car.Id)!;
+        Assert.Equal(CarStatus.OnStall, car.Status);
+        Assert.NotEqual(0, car.StallId);
+        Assert.True(car.StickerPrice > sim.Guide.Retail(car));
+    }
+
+    [Fact]
+    public void Losing_a_bid_closes_the_lot()
+    {
+        var sim = TestContent.NewGame();
+        var lot = sim.State.Auction.Lots[0];
+
+        var events = Run(sim, new PlaceBidCommand(lot.Id, lot.RivalTopBid));
+        Assert.Single(events.OfType<AuctionLost>());
+        Assert.Equal(LotStatus.Lost, lot.Status);
+
+        events = Run(sim, new PlaceBidCommand(lot.Id, lot.RivalTopBid * 2));
+        Assert.Single(events.OfType<CommandRejected>());
+    }
+
+    [Fact]
+    public void Car_without_a_free_stall_waits_off_site()
+    {
+        var sim = TestContent.NewGame();
+        var events = Run(sim, new PlaceBidCommand(sim.State.Auction.Lots[0].Id, 20_000));
+
+        Assert.Contains(events, e => e is CarNeedsStall);
+        Assert.Equal(CarStatus.AwaitingStall, sim.Cars.Values.Single().Status);
+    }
+
+    [Fact]
+    public void Floorplan_limit_stops_bids()
+    {
+        var sim = TestContent.NewGame();
+        sim.Ledger.FloorplanLimit = 500;
+        var lot = sim.State.Auction.Lots.First(l => l.RivalTopBid > 600);
+
+        var events = Run(sim, new PlaceBidCommand(lot.Id, lot.RivalTopBid + 100));
+
+        Assert.Contains("floorplan", Assert.IsType<CommandRejected>(Assert.Single(events)).Reason);
+        Assert.Equal(LotStatus.Open, lot.Status);
+    }
+
+    [Fact]
+    public void Midnight_charges_interest_and_curtailment_is_due_later()
+    {
+        var sim = TestContent.NewGame();
+        AddStalls(sim, 1);
+        var car = BuyCar(sim);
+        long owed = car.FloorplanOwed;
+
+        // Run to the first midnight.
+        while (sim.Clock.DayIndex == 0)
+        {
+            sim.Tick();
+        }
+
+        sim.Tick();
+        var events = new List<SimEvent>();
+        sim.DrainEvents(events);
+
+        var charges = Assert.Single(events.OfType<DailyCharges>());
+        Assert.Equal((long)Math.Round(owed * sim.Content.Balance.Floorplan.DailyInterestRate), charges.Interest);
+        Assert.True(charges.Upkeep > 0);
+        Assert.Equal(charges.Interest, car.InterestPaid);
+
+        // Jump the car's age past the curtailment date.
+        car.AcquiredDay = sim.Today - sim.Content.Balance.Floorplan.CurtailmentDays;
+        RunToNextMidnight(sim);
+        Assert.True(car.CurtailmentPaid);
+        Assert.True(car.FloorplanOwed < owed);
+        Assert.Equal(car.FloorplanOwed, sim.Ledger.FloorplanBalance);
+    }
+
+    [Fact]
+    public void Wholesale_pays_off_the_floorplan_and_frees_the_stall()
+    {
+        var sim = TestContent.NewGame();
+        AddStalls(sim, 1);
+        var car = BuyCar(sim);
+        var stall = sim.World.FindStall(car.StallId)!;
+        long cash = sim.Ledger.Cash;
+        long wholesale = sim.Guide.Wholesale(car);
+
+        var events = Run(sim, new WholesaleCarCommand(car.Id));
+
+        Assert.Single(events.OfType<CarWholesaled>());
+        Assert.Empty(sim.Cars);
+        Assert.Equal(0, sim.Ledger.FloorplanBalance);
+        Assert.True(stall.IsFree);
+        Assert.Equal(cash + wholesale - car.PurchaseCost, sim.Ledger.Cash);
+    }
+
+    [Fact]
+    public void Moving_without_a_porter_is_instant_and_needs_a_free_stall()
+    {
+        var sim = TestContent.NewGame();
+        AddStalls(sim, 3);
+        var a = BuyCar(sim, 0);
+        var b = BuyCar(sim, 0);
+        var empty = sim.World.Ground.Stalls.Single(s => s.IsFree);
+
+        Assert.Contains(Run(sim, new MoveCarCommand(a.Id, b.StallId)), e => e is CommandRejected);
+        Run(sim, new MoveCarCommand(a.Id, empty.Id));
+
+        Assert.Equal(empty.Id, a.StallId);
+        Assert.Equal(a.Id, empty.CarId);
+        Assert.Equal(1, sim.World.Ground.Stalls.Count(s => s.IsFree));
+    }
+
+    [Fact]
+    public void Pricing_tools_set_stickers()
+    {
+        var sim = TestContent.NewGame();
+        var car = BuyCar(sim);
+
+        Run(sim, new SetStickerPriceCommand(car.Id, 4995));
+        Assert.Equal(4995, car.StickerPrice);
+
+        Run(sim, new PriceAllAtGuideCommand(0));
+        Assert.Equal(MarketGuide.StickerFor(sim.Guide.Retail(car), 0), car.StickerPrice);
+        Assert.EndsWith("95", car.StickerPrice.ToString());
+    }
+
+    [Fact]
+    public void Guide_values_newer_cleaner_cars_higher()
+    {
+        var sim = TestContent.NewGame();
+        var older = new Car(1, "kaito_matsu", 1980, 60_000, 60, "white", []);
+        var newer = new Car(2, "kaito_matsu", 1984, 15_000, 85, "white", []);
+        var withKnownDefect = new Car(3, "kaito_matsu", 1984, 15_000, 85, "white", [new CarDefect("slipping_transmission", true)]);
+
+        Assert.True(sim.Guide.Retail(newer) > sim.Guide.Retail(older));
+        Assert.True(sim.Guide.Retail(withKnownDefect) < sim.Guide.Retail(newer));
+        Assert.True(sim.Guide.Wholesale(newer) < sim.Guide.Retail(newer));
+    }
+
+    [Fact]
+    public void A_new_auction_list_comes_out_on_monday()
+    {
+        var sim = TestContent.NewGame();
+        var firstIds = sim.State.Auction.Lots.Select(l => l.Id).ToList();
+
+        for (int i = 0; i < SimTime.TicksPerDay * 7; i++)
+        {
+            sim.Tick();
+        }
+
+        Assert.Equal(7, sim.State.Auction.ListDay);
+        Assert.DoesNotContain(sim.State.Auction.Lots, l => firstIds.Contains(l.Id));
+    }
+
+    [Fact]
+    public void Ten_days_of_negative_cash_warn_and_thirty_bankrupt()
+    {
+        var sim = TestContent.NewGame();
+        sim.Ledger.Post(0, 0, Economy.LedgerCategory.Other, -sim.Ledger.Cash - 1000, "test: overdraw");
+        var events = new List<SimEvent>();
+        for (int day = 0; day < 31; day++)
+        {
+            RunToNextMidnight(sim, events);
+        }
+
+        Assert.Contains(events, e => e is CashNegative { Days: 1 });
+        Assert.Single(events.OfType<WentBankrupt>());
+        Assert.True(sim.State.Rules.Bankrupt);
+    }
+
+    [Fact]
+    public void Cars_and_auction_survive_save_and_load()
+    {
+        var sim = TestContent.NewGame();
+        AddStalls(sim, 1);
+        var car = BuyCar(sim);
+        BuyCar(sim); // no stall left: waits off-site
+
+        var loaded = Simulation.FromSave(TestContent.Database, SaveSerializer.Deserialize(SaveSerializer.Serialize(sim.CreateSave())));
+
+        Assert.Equal(2, loaded.Cars.Count);
+        var again = loaded.FindCar(car.Id)!;
+        Assert.Equal(car.StickerPrice, again.StickerPrice);
+        Assert.Equal(car.Defects.Count, again.Defects.Count);
+        Assert.Equal(CarStatus.OnStall, again.Status);
+        Assert.Equal(again.Id, loaded.World.FindStall(again.StallId)!.CarId);
+        Assert.Equal(sim.State.Auction.Lots.Select(l => (l.Id, l.Status)), loaded.State.Auction.Lots.Select(l => (l.Id, l.Status)));
+        Assert.Equal(sim.Ledger.FloorplanBalance, loaded.Ledger.FloorplanBalance);
+    }
+
+    internal static void RunToNextMidnight(Simulation sim, List<SimEvent>? events = null)
+    {
+        int day = sim.Clock.DayIndex;
+        while (sim.Clock.DayIndex == day)
+        {
+            sim.Tick();
+        }
+
+        sim.Tick(); // the midnight tick runs the daily system
+        if (events is not null)
+        {
+            sim.DrainEvents(events);
+        }
+        else
+        {
+            sim.DrainEvents([]);
+        }
+    }
+}

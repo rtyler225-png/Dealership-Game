@@ -1,0 +1,16 @@
+// Hidden problems a used car can have. Unknown defects are only found by inspection (the appraiser,
+// the auction's announcements, a recon tech) or by a customer on a test drive. repairCost is parts
+// and labor in 1985 dollars; repairHours is recon bay time.
+{
+  "defects": [
+    { "id": "worn_brakes", "name": "Worn brakes", "repairCost": 120, "repairHours": 2, "foundOnTestDrive": 0.6 },
+    { "id": "worn_tires", "name": "Bald tires", "repairCost": 160, "repairHours": 1, "foundOnTestDrive": 0.3 },
+    { "id": "oil_leak", "name": "Oil leak", "repairCost": 180, "repairHours": 3, "foundOnTestDrive": 0.2 },
+    { "id": "cracked_windshield", "name": "Cracked windshield", "repairCost": 140, "repairHours": 1, "foundOnTestDrive": 0.9 },
+    { "id": "dead_ac", "name": "A/C doesn't work", "repairCost": 260, "repairHours": 3, "foundOnTestDrive": 0.5 },
+    { "id": "electrical", "name": "Electrical gremlins", "repairCost": 220, "repairHours": 4, "foundOnTestDrive": 0.35 },
+    { "id": "rust", "name": "Rust in the rockers", "repairCost": 340, "repairHours": 6, "foundOnTestDrive": 0.15 },
+    { "id": "rough_engine", "name": "Engine runs rough", "repairCost": 420, "repairHours": 5, "foundOnTestDrive": 0.7 },
+    { "id": "slipping_transmission", "name": "Slipping transmission", "repairCost": 750, "repairHours": 8, "foundOnTestDrive": 0.8 }
+  ]
+}

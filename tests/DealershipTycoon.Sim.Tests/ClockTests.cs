@@ -55,7 +55,7 @@ public class ClockTests
         sim.DrainEvents(events);
 
         Assert.Collection(
-            events,
+            events.Where(e => e is StoreOpened or StoreClosed or DayStarted),
             e => Assert.Equal(SimTime.TicksFromMinutes(9 * 60), Assert.IsType<StoreOpened>(e).Tick),
             e => Assert.Equal(SimTime.TicksFromMinutes(19 * 60), Assert.IsType<StoreClosed>(e).Tick),
             e => Assert.Equal(new DateOnly(1985, 3, 5), Assert.IsType<DayStarted>(e).Date));

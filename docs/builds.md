@@ -15,7 +15,7 @@ Each Build is one committed step. Newest last.
   HUD with date, time, open/closed, pause/1x/2x/4x, floor buttons, Play/Build toggle, toasts, F3 debug overlay.
 - Tooling: `tools/dev.ps1` (editor, run, test, check, shot).
 
-## Build 2 � Build mode
+## Build 2 — Build mode
 
 - Walls, doors and windows on tile edges (drag a line or a whole room outline; doors and windows fit into walls).
 - Floor painting (paving outside, interior floors inside), 15 objects with rotation, 3x6 parking stalls.
@@ -26,3 +26,20 @@ Each Build is one committed step. Newest last.
 - Saves now include walls, objects, stalls, cash and the ledger (save format 2; format 1 saves are refused).
 - Starting cash raised to $40,000 so a small showroom and lot fit the budget.
 - Developer flags: run with `-- --demo` for a ready-made lot, `-- --fast` to start at 4x.
+
+## Build 3 — Cars, auction and floorplan
+
+- Cars: model, year, mileage, condition, paint, hidden defects (`defects.json`), cost, days in stock, sticker.
+  Generated plausibly for 1985 (popular models more common, most 2 to 6 years old, wear and defects by age,
+  miles and reliability).
+- Market guide: retail and wholesale "book" values from model, age, mileage, condition and known defects.
+- Weekly auction (new list every Monday, 12 cars): grade and announced issues only; one sealed top bid per
+  car; win at one step over the other bidders. Cars are bought on the floorplan; the buyer fee is cash.
+- Floorplan: interest every midnight on what's owed per car, 10% curtailment after 45 days, payoff on sale.
+  Daily upkeep (rent, power, lights). 30 straight days of negative cash ends a career game.
+- Cars park themselves on the most visible free stall (near the road, lit, or in a showroom); click a car for its
+  card (all numbers, known issues, sticker +/- and "at guide", wholesale), drag it to another stall to move it.
+- Inventory list (I) with sorting and "price everything at guide + x%", auction screen (U), toasts for wins,
+  losses, aged cars and cash trouble.
+- Tuning: game-time is compressed, so carrying cost is 0.3%/day, aged flag at 30 days, curtailment at 45 days
+  (the design doc's 60/90 days would never come up in a 30-minute playtest).
