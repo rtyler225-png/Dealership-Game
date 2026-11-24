@@ -1,0 +1,23 @@
+# Godot
+.godot/
+*.translation
+export_presets.cfg.bak
+/build/
+/exports/
+
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+.idea/
+TestResults/
+mono_crash.*
+
+# Local tools (the downloaded Godot editor lives here)
+.tools/
+
+# OS
+Thumbs.db
+.DS_Store

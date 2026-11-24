@@ -1,0 +1,26 @@
+// Staff traits. Each hire has 1 to 2. Modifiers are added to a base stat (for example +0.15 close
+// chance). Allowed modifier names: closeChance, reviewScore, workSpeed, customerPatience.
+{
+  "traits": [
+    {
+      "id": "closer", "name": "Closer",
+      "description": "Pushes deals over the line.",
+      "modifiers": { "closeChance": 0.15 }
+    },
+    {
+      "id": "honest", "name": "Honest",
+      "description": "Customers trust them and leave better reviews, even if a few deals slip away.",
+      "modifiers": { "reviewScore": 0.2, "closeChance": -0.05 }
+    },
+    {
+      "id": "lazy", "name": "Lazy",
+      "description": "Takes the long way to everything.",
+      "modifiers": { "workSpeed": -0.25 }
+    },
+    {
+      "id": "people_person", "name": "People Person",
+      "description": "Customers are happy to wait a little longer for them.",
+      "modifiers": { "customerPatience": 0.3 }
+    }
+  ]
+}

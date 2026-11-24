@@ -1,0 +1,21 @@
+// Staff roles. Hiring candidates get a daily wage between dailyWageMin and dailyWageMax (1985 dollars,
+// paid every day the store is open).
+{
+  "roles": [
+    {
+      "id": "salesperson", "name": "Salesperson",
+      "description": "Greets customers, shows cars, takes test drives and negotiates deals.",
+      "dailyWageMin": 40, "dailyWageMax": 85
+    },
+    {
+      "id": "porter", "name": "Lot Porter",
+      "description": "Moves cars between stalls, the recon bay and the road.",
+      "dailyWageMin": 28, "dailyWageMax": 42
+    },
+    {
+      "id": "recon_tech", "name": "Recon Tech",
+      "description": "Details cars and repairs the defects that were found.",
+      "dailyWageMin": 55, "dailyWageMax": 100
+    }
+  ]
+}

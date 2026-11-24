@@ -1,0 +1,49 @@
+// Fictional brands and models for the 1985 prototype. Every name here is invented. msrp is the price
+// new in its model year; the market guide (a later build) depreciates it by age, mileage and condition.
+// lengthM/widthM are body size in meters. reliability (0-1) lowers hidden defects; popularity (0-1)
+// is how much buyers want the model.
+{
+  "bodyTypes": [
+    { "id": "sedan", "name": "Sedan" },
+    { "id": "pickup", "name": "Pickup" },
+    { "id": "hatchback", "name": "Hatchback" }
+  ],
+
+  "brands": [
+    { "id": "union", "name": "Union Motors", "origin": "domestic" },
+    { "id": "halden", "name": "Halden", "origin": "domestic" },
+    { "id": "kaito", "name": "Kaito", "origin": "import" },
+    { "id": "varga", "name": "Varga", "origin": "import" }
+  ],
+
+  "paintColors": [
+    { "id": "white", "name": "Polar White", "hex": "#EDEDE8", "popularity": 0.9 },
+    { "id": "black", "name": "Onyx Black", "hex": "#1C1C1E", "popularity": 0.6 },
+    { "id": "silver", "name": "Silver Mist", "hex": "#A9ADB1", "popularity": 0.7 },
+    { "id": "red", "name": "Candy Red", "hex": "#B3262B", "popularity": 0.6 },
+    { "id": "maroon", "name": "Burgundy", "hex": "#5E1E24", "popularity": 0.5 },
+    { "id": "navy", "name": "Midnight Blue", "hex": "#1F2D4D", "popularity": 0.6 },
+    { "id": "light_blue", "name": "Sky Blue", "hex": "#7FA6C9", "popularity": 0.4 },
+    { "id": "tan", "name": "Desert Tan", "hex": "#C2A878", "popularity": 0.5 },
+    { "id": "brown", "name": "Saddle Brown", "hex": "#6B4A2F", "popularity": 0.4 },
+    { "id": "green", "name": "Forest Green", "hex": "#2F4F38", "popularity": 0.3 }
+  ],
+
+  "models": [
+    { "id": "union_meridian", "brandId": "union", "name": "Meridian", "bodyType": "sedan", "firstYear": 1977, "lastYear": 1985, "msrp": 11200, "lengthM": 5.4, "widthM": 1.95, "reliability": 0.62, "popularity": 0.70 },
+    { "id": "union_calloway", "brandId": "union", "name": "Calloway", "bodyType": "sedan", "firstYear": 1980, "lastYear": 1985, "msrp": 8900, "lengthM": 4.9, "widthM": 1.80, "reliability": 0.58, "popularity": 0.65 },
+    { "id": "union_trailhand", "brandId": "union", "name": "Trailhand", "bodyType": "pickup", "firstYear": 1975, "lastYear": 1985, "msrp": 8200, "lengthM": 5.3, "widthM": 2.00, "reliability": 0.70, "popularity": 0.75 },
+    { "id": "union_sprite", "brandId": "union", "name": "Sprite", "bodyType": "hatchback", "firstYear": 1983, "lastYear": 1985, "msrp": 6200, "lengthM": 4.1, "widthM": 1.65, "reliability": 0.50, "popularity": 0.45 },
+
+    { "id": "halden_workmaster", "brandId": "halden", "name": "Workmaster", "bodyType": "pickup", "firstYear": 1976, "lastYear": 1985, "msrp": 9800, "lengthM": 5.5, "widthM": 2.02, "reliability": 0.74, "popularity": 0.80 },
+    { "id": "halden_countess", "brandId": "halden", "name": "Countess", "bodyType": "sedan", "firstYear": 1979, "lastYear": 1985, "msrp": 9300, "lengthM": 5.1, "widthM": 1.85, "reliability": 0.60, "popularity": 0.55 },
+    { "id": "halden_breeze", "brandId": "halden", "name": "Breeze", "bodyType": "hatchback", "firstYear": 1981, "lastYear": 1985, "msrp": 6400, "lengthM": 4.2, "widthM": 1.66, "reliability": 0.55, "popularity": 0.50 },
+
+    { "id": "kaito_sora", "brandId": "kaito", "name": "Sora", "bodyType": "hatchback", "firstYear": 1979, "lastYear": 1985, "msrp": 5900, "lengthM": 4.0, "widthM": 1.62, "reliability": 0.85, "popularity": 0.70 },
+    { "id": "kaito_matsu", "brandId": "kaito", "name": "Matsu", "bodyType": "sedan", "firstYear": 1980, "lastYear": 1985, "msrp": 7600, "lengthM": 4.4, "widthM": 1.68, "reliability": 0.88, "popularity": 0.75 },
+    { "id": "kaito_hauler", "brandId": "kaito", "name": "Hauler", "bodyType": "pickup", "firstYear": 1978, "lastYear": 1985, "msrp": 6800, "lengthM": 4.5, "widthM": 1.65, "reliability": 0.86, "popularity": 0.60 },
+
+    { "id": "varga_corso", "brandId": "varga", "name": "Corso", "bodyType": "sedan", "firstYear": 1977, "lastYear": 1985, "msrp": 13900, "lengthM": 4.8, "widthM": 1.75, "reliability": 0.66, "popularity": 0.40 },
+    { "id": "varga_piccolo", "brandId": "varga", "name": "Piccolo", "bodyType": "hatchback", "firstYear": 1982, "lastYear": 1985, "msrp": 6900, "lengthM": 3.9, "widthM": 1.60, "reliability": 0.60, "popularity": 0.35 }
+  ]
+}

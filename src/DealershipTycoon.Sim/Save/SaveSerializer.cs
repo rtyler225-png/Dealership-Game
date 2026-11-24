@@ -1,0 +1,72 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace DealershipTycoon.Sim.Save;
+
+public sealed class SaveLoadException : Exception
+{
+    public SaveLoadException(string message, Exception? inner = null)
+        : base(message, inner)
+    {
+    }
+}
+
+/// <summary>Turns <see cref="SaveData"/> into JSON text and back. File access is the caller's job.</summary>
+public static class SaveSerializer
+{
+    private static readonly JsonSerializerOptions Options = CreateOptions();
+
+    public static string Serialize(SaveData save) => JsonSerializer.Serialize(save, Options);
+
+    public static SaveData Deserialize(string json)
+    {
+        SaveData? save;
+        try
+        {
+            // Read the header first so a save from a newer game gives a clear message rather than a parse error.
+            using (var doc = JsonDocument.Parse(json))
+            {
+                var root = doc.RootElement;
+                if (root.ValueKind != JsonValueKind.Object
+                    || !root.TryGetProperty("format", out var format)
+                    || format.GetString() != SaveData.FormatId)
+                {
+                    throw new SaveLoadException("This file is not a Dealership Tycoon save.");
+                }
+
+                if (!root.TryGetProperty("version", out var versionElement) || !versionElement.TryGetInt32(out int version))
+                {
+                    throw new SaveLoadException("The save has no version number.");
+                }
+
+                if (version > SaveData.CurrentVersion)
+                {
+                    throw new SaveLoadException(
+                        $"The save is from a newer version of the game (save format {version}, this game reads up to {SaveData.CurrentVersion}).");
+                }
+
+                // Older versions are migrated here, one step at a time, once there are any.
+            }
+
+            save = JsonSerializer.Deserialize<SaveData>(json, Options);
+        }
+        catch (JsonException ex)
+        {
+            throw new SaveLoadException($"The save file is damaged: {ex.Message}", ex);
+        }
+
+        return save ?? throw new SaveLoadException("The save file is empty.");
+    }
+
+    private static JsonSerializerOptions CreateOptions()
+    {
+        var options = new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            WriteIndented = false,
+        };
+        options.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
+        options.MakeReadOnly(populateMissingResolver: true);
+        return options;
+    }
+}

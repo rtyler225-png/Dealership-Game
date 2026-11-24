@@ -1,0 +1,25 @@
+// Tuning numbers. Change these to retune the game without touching code.
+{
+  "time": {
+    // 0.5 real seconds per in-game minute at 1x: a 24-hour day lasts 12 real minutes,
+    // or about 6 with closed hours fast-forwarded.
+    "realSecondsPerGameMinute": 0.5,
+    "closedHoursSpeedMultiplier": 6,
+    "maxTicksPerFrame": 200
+  },
+  "building": {
+    "demolishRefundRate": 0.5
+  },
+  "floorplan": {
+    // Roughly prime (about 10.5% in 1985) plus a dealer margin.
+    "annualInterestRate": 0.12,
+    "curtailmentRate": 0.10,
+    "curtailmentDays": 90
+  },
+  "inventory": {
+    "agedCarDays": 60
+  },
+  "career": {
+    "bankruptcyDaysNegativeCash": 30
+  }
+}

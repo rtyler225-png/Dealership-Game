@@ -1,0 +1,345 @@
+using System.Globalization;
+using System.Text.Json.Serialization;
+using DealershipTycoon.Sim.Grid;
+
+namespace DealershipTycoon.Sim.Content;
+
+// Content definitions: the shapes of the JSON files in game/data. They are read-only after loading.
+// Properties marked `required` must be present in the file; unknown properties are an error, so typos
+// in data files are caught on load. See docs/content.md for each file's format.
+
+/// <summary>Anything with a unique id in a content file.</summary>
+public interface IContentDef
+{
+    string Id { get; }
+}
+
+// ---------------------------------------------------------------- floors.json
+
+public enum FloorLayer
+{
+    /// <summary>Natural ground the map starts with (grass, dirt). Ground floor only.</summary>
+    Terrain,
+
+    /// <summary>Outdoor surfaces you can pave (gravel, asphalt, concrete) and the public road.</summary>
+    Paving,
+
+    /// <summary>Floors that go inside a building (tile, carpet, linoleum).</summary>
+    Interior,
+}
+
+public sealed record FloorTypeDef : IContentDef
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public required FloorLayer Layer { get; init; }
+
+    /// <summary>Price to paint one tile.</summary>
+    public required int Cost { get; init; }
+
+    /// <summary>False for tiles the player can never build on, such as the public road.</summary>
+    public bool Buildable { get; init; } = true;
+
+    /// <summary>Flat color for placeholder art, as #RRGGBB. The sim ignores it.</summary>
+    public required string PlaceholderColor { get; init; }
+}
+
+// ---------------------------------------------------------------- objects.json
+
+public enum PlacementArea
+{
+    Indoor,
+    Outdoor,
+    Any,
+}
+
+public sealed record ObjectDef : IContentDef
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+
+    /// <summary>Build catalog tab, for example "office" or "lot".</summary>
+    public required string Category { get; init; }
+
+    /// <summary>Footprint in tiles before rotation.</summary>
+    public required int Width { get; init; }
+
+    public required int Height { get; init; }
+    public required int Cost { get; init; }
+    public required PlacementArea Placement { get; init; }
+
+    /// <summary>What the object counts as for room recognition and for people's needs (for example "desk", "toilet").</summary>
+    public IReadOnlyList<string> Tags { get; init; } = [];
+
+    public required string PlaceholderColor { get; init; }
+}
+
+// ---------------------------------------------------------------- rooms.json
+
+public sealed record RoomRequirement
+{
+    /// <summary>An object tag; any object with this tag counts.</summary>
+    public required string Tag { get; init; }
+
+    public int Count { get; init; } = 1;
+}
+
+public sealed record RoomDef : IContentDef
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+
+    /// <summary>When a room's contents match several room types, the highest priority wins.</summary>
+    public int Priority { get; init; }
+
+    public required IReadOnlyList<RoomRequirement> Requires { get; init; }
+}
+
+// ---------------------------------------------------------------- cars.json
+
+public sealed record BodyTypeDef : IContentDef
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+}
+
+public sealed record BrandDef : IContentDef
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+
+    /// <summary>Market segment, for example "domestic" or "import". Flavor for now.</summary>
+    public required string Origin { get; init; }
+}
+
+public sealed record PaintColorDef : IContentDef
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+
+    /// <summary>Tint applied to the car sprite's color mask, as #RRGGBB.</summary>
+    public required string Hex { get; init; }
+
+    /// <summary>Relative chance a car comes in this color (0 to 1).</summary>
+    public required double Popularity { get; init; }
+}
+
+public sealed record CarModelDef : IContentDef
+{
+    public required string Id { get; init; }
+    public required string BrandId { get; init; }
+    public required string Name { get; init; }
+    public required string BodyType { get; init; }
+
+    /// <summary>First and last model years this car was built.</summary>
+    public required int FirstYear { get; init; }
+
+    public required int LastYear { get; init; }
+
+    /// <summary>Price new, in dollars of the model year.</summary>
+    public required int Msrp { get; init; }
+
+    /// <summary>Body size in meters, for drawing and for fitting stalls.</summary>
+    public required double LengthM { get; init; }
+
+    public required double WidthM { get; init; }
+
+    /// <summary>0 to 1. Lower means more hidden defects.</summary>
+    public required double Reliability { get; init; }
+
+    /// <summary>0 to 1. How much buyers want this model.</summary>
+    public required double Popularity { get; init; }
+}
+
+public sealed record CarsFile
+{
+    public required IReadOnlyList<BodyTypeDef> BodyTypes { get; init; }
+    public required IReadOnlyList<BrandDef> Brands { get; init; }
+    public required IReadOnlyList<PaintColorDef> PaintColors { get; init; }
+    public required IReadOnlyList<CarModelDef> Models { get; init; }
+}
+
+// ---------------------------------------------------------------- traits.json, roles.json
+
+public sealed record TraitDef : IContentDef
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public required string Description { get; init; }
+
+    /// <summary>Stat modifiers keyed by <see cref="TraitModifiers"/> names, for example { "closeChance": 0.15 }.</summary>
+    public IReadOnlyDictionary<string, double> Modifiers { get; init; } = new Dictionary<string, double>();
+}
+
+/// <summary>The stat names a trait may modify. Data files are checked against this list.</summary>
+public static class TraitModifiers
+{
+    public const string CloseChance = "closeChance";
+    public const string ReviewScore = "reviewScore";
+    public const string WorkSpeed = "workSpeed";
+    public const string CustomerPatience = "customerPatience";
+
+    public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
+    {
+        CloseChance,
+        ReviewScore,
+        WorkSpeed,
+        CustomerPatience,
+    };
+}
+
+public sealed record RoleDef : IContentDef
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public required string Description { get; init; }
+
+    /// <summary>Range that hiring candidates' daily wages are drawn from.</summary>
+    public required int DailyWageMin { get; init; }
+
+    public required int DailyWageMax { get; init; }
+}
+
+// ---------------------------------------------------------------- balance.json
+
+public sealed record TimePacingDef
+{
+    /// <summary>Real seconds one in-game minute lasts at 1x speed.</summary>
+    public required double RealSecondsPerGameMinute { get; init; }
+
+    /// <summary>Extra speed-up while the store is closed.</summary>
+    public required double ClosedHoursSpeedMultiplier { get; init; }
+
+    /// <summary>Most ticks run in one frame before dropping time to protect the frame rate.</summary>
+    public required int MaxTicksPerFrame { get; init; }
+}
+
+public sealed record BuildingBalanceDef
+{
+    /// <summary>Share of the build cost refunded on demolish.</summary>
+    public required double DemolishRefundRate { get; init; }
+}
+
+public sealed record FloorplanBalanceDef
+{
+    public required double AnnualInterestRate { get; init; }
+
+    /// <summary>Share of a car's cost due when it reaches <see cref="CurtailmentDays"/> in stock.</summary>
+    public required double CurtailmentRate { get; init; }
+
+    public required int CurtailmentDays { get; init; }
+}
+
+public sealed record InventoryBalanceDef
+{
+    /// <summary>Days in stock after which a car is flagged as aged.</summary>
+    public required int AgedCarDays { get; init; }
+}
+
+public sealed record CareerBalanceDef
+{
+    /// <summary>Consecutive days of negative cash that end a career game.</summary>
+    public required int BankruptcyDaysNegativeCash { get; init; }
+}
+
+public sealed record BalanceDef
+{
+    public required TimePacingDef Time { get; init; }
+    public required BuildingBalanceDef Building { get; init; }
+    public required FloorplanBalanceDef Floorplan { get; init; }
+    public required InventoryBalanceDef Inventory { get; init; }
+    public required CareerBalanceDef Career { get; init; }
+}
+
+// ---------------------------------------------------------------- scenarios/*.json
+
+public sealed record TerrainFillDef
+{
+    public required string Floor { get; init; }
+    public required TileRect Rect { get; init; }
+}
+
+public sealed record ScenarioMapDef
+{
+    public required int Width { get; init; }
+    public required int Height { get; init; }
+    public required int MaxFloors { get; init; }
+    public required TileRect LotBounds { get; init; }
+
+    /// <summary>Applied in order, so later fills paint over earlier ones.</summary>
+    public required IReadOnlyList<TerrainFillDef> Terrain { get; init; }
+}
+
+public sealed record StoreHoursDef
+{
+    /// <summary>"HH:mm", 24-hour.</summary>
+    public required string OpenTime { get; init; }
+
+    public required string CloseTime { get; init; }
+    public required IReadOnlyList<DayOfWeek> OpenDays { get; init; }
+}
+
+public sealed record ScenarioDef : IContentDef
+{
+    public const string DateFormat = "yyyy-MM-dd";
+    public const string TimeFormat = "HH:mm";
+
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public required string Description { get; init; }
+
+    /// <summary>The year the scenario is set in; decides which car models exist.</summary>
+    public required int Year { get; init; }
+
+    /// <summary>"yyyy-MM-dd".</summary>
+    public required string StartDate { get; init; }
+
+    /// <summary>"HH:mm", 24-hour.</summary>
+    public required string StartTime { get; init; }
+
+    public required ScenarioMapDef Map { get; init; }
+    public required StoreHoursDef Store { get; init; }
+    public required int StartingCash { get; init; }
+    public required int FloorplanCreditLimit { get; init; }
+
+    [JsonIgnore]
+    public DateOnly StartDateValue => DateOnly.ParseExact(StartDate, DateFormat, CultureInfo.InvariantCulture);
+
+    [JsonIgnore]
+    public TimeOnly StartTimeValue => ParseTime(StartTime);
+
+    public static TimeOnly ParseTime(string text) => TimeOnly.ParseExact(text, TimeFormat, CultureInfo.InvariantCulture);
+
+    public static bool TryParseTime(string? text, out TimeOnly time) =>
+        TimeOnly.TryParseExact(text, TimeFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out time);
+
+    public static bool TryParseDate(string? text, out DateOnly date) =>
+        DateOnly.TryParseExact(text, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out date);
+}
+
+// ---------------------------------------------------------------- file wrappers
+
+public sealed record FloorsFile
+{
+    public required IReadOnlyList<FloorTypeDef> FloorTypes { get; init; }
+}
+
+public sealed record ObjectsFile
+{
+    public required IReadOnlyList<ObjectDef> Objects { get; init; }
+}
+
+public sealed record RoomsFile
+{
+    public required IReadOnlyList<RoomDef> Rooms { get; init; }
+}
+
+public sealed record TraitsFile
+{
+    public required IReadOnlyList<TraitDef> Traits { get; init; }
+}
+
+public sealed record RolesFile
+{
+    public required IReadOnlyList<RoleDef> Roles { get; init; }
+}

@@ -1,0 +1,27 @@
+// Rooms are recognized by what's inside them. An enclosed indoor area becomes a room type when it holds
+// every required tag (from objects.json) at least `count` times. If several types match, the highest
+// priority wins.
+{
+  "rooms": [
+    {
+      "id": "restroom", "name": "Restroom", "priority": 30,
+      "requires": [ { "tag": "toilet" }, { "tag": "sink" } ]
+    },
+    {
+      "id": "recon_bay", "name": "Recon Bay", "priority": 20,
+      "requires": [ { "tag": "lift" }, { "tag": "toolbox" } ]
+    },
+    {
+      "id": "sales_office", "name": "Sales Office", "priority": 10,
+      "requires": [ { "tag": "desk" }, { "tag": "chair", "count": 2 } ]
+    },
+    {
+      "id": "break_room", "name": "Break Room", "priority": 10,
+      "requires": [ { "tag": "table" }, { "tag": "coffee_machine" } ]
+    },
+    {
+      "id": "showroom", "name": "Showroom", "priority": 5,
+      "requires": [ { "tag": "reception_desk" } ]
+    }
+  ]
+}

@@ -1,0 +1,209 @@
+using DealershipTycoon.Game.Core;
+using Godot;
+
+namespace DealershipTycoon.Game.Camera;
+
+/// <summary>
+/// Top-down camera: pan with WASD/arrows, the screen edge or a middle-mouse drag; three fixed zoom
+/// levels that zoom toward the cursor. Stays over the map.
+/// </summary>
+public partial class CameraController : Camera2D, ISessionView
+{
+    /// <summary>Zoom factors from farthest to closest. 1 = 32 px per meter.</summary>
+    private static readonly float[] ZoomLevels = [0.5f, 1f, 2f];
+
+    private GameSession? _session;
+    private int _zoomIndex; // start zoomed out, so the whole lot is in view
+    private bool _dragging;
+    private bool _mouseInWindow = true;
+
+    /// <summary>Keyboard and edge pan speed, in screen pixels per second (so it feels the same at every zoom).</summary>
+    [Export]
+    public float PanSpeed { get; set; } = 900f;
+
+    [Export]
+    public bool EdgePanEnabled { get; set; } = true;
+
+    /// <summary>How close to the window edge, in pixels, the mouse must be to pan.</summary>
+    [Export]
+    public float EdgePanMargin { get; set; } = 6f;
+
+    public void Bind(GameSession session)
+    {
+        _session = session;
+        session.SimulationReplaced += Clamp;
+        Zoom = Vector2.One * ZoomLevels[_zoomIndex];
+        CenterOnLot();
+    }
+
+    public void CenterOnLot()
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        var lot = _session.Projection.RectToCanvas(_session.Sim.World.LotBounds);
+        Position = lot.GetCenter();
+        Clamp();
+    }
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationWMMouseExit)
+        {
+            _mouseInWindow = false;
+        }
+        else if (what == NotificationWMMouseEnter)
+        {
+            _mouseInWindow = true;
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        // The button can be released over the UI, which never reaches _UnhandledInput.
+        if (_dragging && !Input.IsMouseButtonPressed(MouseButton.Middle))
+        {
+            _dragging = false;
+        }
+
+        var direction = Vector2.Zero;
+        if (!IsTyping())
+        {
+            direction = Input.GetVector(InputActions.PanLeft, InputActions.PanRight, InputActions.PanUp, InputActions.PanDown);
+        }
+
+        if (direction == Vector2.Zero && EdgePanEnabled && !_dragging)
+        {
+            direction = EdgePanDirection();
+        }
+
+        if (direction != Vector2.Zero)
+        {
+            Position += direction * PanSpeed * (float)delta / Zoom.X;
+            Clamp();
+        }
+    }
+
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        switch (@event)
+        {
+            case InputEventMouseButton button when button.IsActionPressed(InputActions.DragPan):
+                _dragging = true;
+                GetViewport().SetInputAsHandled();
+                break;
+
+            case InputEventMouseButton button when button.IsActionReleased(InputActions.DragPan):
+                _dragging = false;
+                GetViewport().SetInputAsHandled();
+                break;
+
+            case InputEventMouseMotion motion when _dragging:
+                Position -= motion.Relative / Zoom.X;
+                Clamp();
+                GetViewport().SetInputAsHandled();
+                break;
+
+            case InputEventMouseButton button when button.IsActionPressed(InputActions.ZoomIn):
+                StepZoom(+1, button.Position);
+                GetViewport().SetInputAsHandled();
+                break;
+
+            case InputEventMouseButton button when button.IsActionPressed(InputActions.ZoomOut):
+                StepZoom(-1, button.Position);
+                GetViewport().SetInputAsHandled();
+                break;
+
+            case InputEventKey key when key.IsActionPressed(InputActions.ZoomIn) && !key.IsEcho():
+                StepZoom(+1, GetViewportRect().Size / 2);
+                GetViewport().SetInputAsHandled();
+                break;
+
+            case InputEventKey key when key.IsActionPressed(InputActions.ZoomOut) && !key.IsEcho():
+                StepZoom(-1, GetViewportRect().Size / 2);
+                GetViewport().SetInputAsHandled();
+                break;
+        }
+    }
+
+    /// <summary>Zooms one level in or out, keeping the world point under <paramref name="screenPoint"/> still.</summary>
+    private void StepZoom(int step, Vector2 screenPoint)
+    {
+        int next = Math.Clamp(_zoomIndex + step, 0, ZoomLevels.Length - 1);
+        if (next == _zoomIndex)
+        {
+            return;
+        }
+
+        // The camera is centered on Position, so a screen point sits (point - center) / zoom away from it.
+        var fromCenter = screenPoint - GetViewportRect().Size / 2;
+        var worldUnderPoint = Position + fromCenter / Zoom.X;
+
+        _zoomIndex = next;
+        Zoom = Vector2.One * ZoomLevels[_zoomIndex];
+        Position = worldUnderPoint - fromCenter / Zoom.X;
+        Clamp();
+    }
+
+    private Vector2 EdgePanDirection()
+    {
+        if (!_mouseInWindow || !GetWindow().HasFocus())
+        {
+            return Vector2.Zero;
+        }
+
+        var size = GetViewportRect().Size;
+        var mouse = GetViewport().GetMousePosition();
+        if (mouse.X < 0 || mouse.Y < 0 || mouse.X > size.X || mouse.Y > size.Y)
+        {
+            return Vector2.Zero;
+        }
+
+        var direction = Vector2.Zero;
+        if (mouse.X <= EdgePanMargin)
+        {
+            direction.X = -1;
+        }
+        else if (mouse.X >= size.X - EdgePanMargin)
+        {
+            direction.X = 1;
+        }
+
+        if (mouse.Y <= EdgePanMargin)
+        {
+            direction.Y = -1;
+        }
+        else if (mouse.Y >= size.Y - EdgePanMargin)
+        {
+            direction.Y = 1;
+        }
+
+        return direction.Normalized();
+    }
+
+    /// <summary>Keeps the camera center over the map.</summary>
+    private void Clamp()
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        var map = _session.Projection.MapSize(_session.Sim.World);
+        Position = new Vector2(Math.Clamp(Position.X, 0, map.X), Math.Clamp(Position.Y, 0, map.Y));
+    }
+
+    private bool IsTyping() => GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit;
+}

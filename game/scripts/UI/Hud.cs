@@ -1,0 +1,334 @@
+using System.Globalization;
+using DealershipTycoon.Game.Core;
+using DealershipTycoon.Sim.Core;
+using DealershipTycoon.Sim.Events;
+using Godot;
+
+namespace DealershipTycoon.Game.UI;
+
+/// <summary>
+/// The always-on screen overlay: date and time, open/closed, time controls, floor buttons, mode,
+/// the hovered tile, toasts for alerts, and a debug overlay (F3). Built in code for now; screens
+/// with real layout work (car card, deal screen) will be scenes.
+/// </summary>
+public partial class Hud : Control, ISessionView
+{
+    private const double ToastSeconds = 4.0;
+    private const int MaxToasts = 5;
+
+    private static readonly CultureInfo Culture = CultureInfo.GetCultureInfo("en-US");
+
+    private readonly Dictionary<GameSpeed, Button> _speedButtons = [];
+    private GameSession? _session;
+
+    private Label _dateLabel = null!;
+    private Label _timeLabel = null!;
+    private Label _openLabel = null!;
+    private Label _floorLabel = null!;
+    private Button _floorUpButton = null!;
+    private Button _floorDownButton = null!;
+    private Button _modeButton = null!;
+    private Label _hoverLabel = null!;
+    private VBoxContainer _toasts = null!;
+    private Label _debugLabel = null!;
+    private long _shownMinute = -1;
+
+    public override void _Ready()
+    {
+        // The HUD covers the screen but lets clicks through to the world except over its panels.
+        MouseFilter = MouseFilterEnum.Ignore;
+        SetAnchorsPreset(LayoutPreset.FullRect);
+        Theme = UiTheme.Create();
+        BuildTopBar();
+        BuildBottomRight();
+        BuildBottomLeft();
+        BuildToasts();
+        BuildDebugOverlay();
+    }
+
+    public void Bind(GameSession session)
+    {
+        _session = session;
+        session.SpeedChanged += RefreshSpeed;
+        session.FloorChanged += RefreshFloor;
+        session.ModeChanged += RefreshMode;
+        session.SimulationReplaced += RefreshAll;
+        session.SimEventRaised += OnSimEvent;
+        session.Notified += ShowToast;
+        RefreshAll();
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        var clock = _session.Sim.Clock;
+        if (clock.TotalMinutes != _shownMinute)
+        {
+            _shownMinute = clock.TotalMinutes;
+            RefreshClock();
+        }
+
+        RefreshHover();
+
+        if (_debugLabel.Visible)
+        {
+            RefreshDebug();
+        }
+    }
+
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (@event.IsActionPressed(InputActions.ToggleDebug) && !@event.IsEcho())
+        {
+            _debugLabel.Visible = !_debugLabel.Visible;
+            GetViewport().SetInputAsHandled();
+        }
+    }
+
+    // ------------------------------------------------------------------ layout
+
+    private const int ScreenMargin = 12;
+
+    private void BuildTopBar()
+    {
+        var panel = Panel();
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 16);
+        panel.AddChild(row);
+
+        _dateLabel = new Label();
+        _timeLabel = new Label { CustomMinimumSize = new Vector2(80, 0) };
+        _openLabel = new Label();
+        row.AddChild(_dateLabel);
+        row.AddChild(_timeLabel);
+        row.AddChild(_openLabel);
+        Place(panel, LayoutPreset.TopLeft);
+    }
+
+    private void BuildBottomRight()
+    {
+        var panel = Panel();
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 6);
+        panel.AddChild(row);
+
+        _modeButton = SmallButton("Play", "Switch between Play and Build mode (B)");
+        _modeButton.Pressed += () => _session?.SetMode(_session.Mode == InteractionMode.Build ? InteractionMode.Play : InteractionMode.Build);
+        _modeButton.CustomMinimumSize = new Vector2(64, 0);
+        row.AddChild(_modeButton);
+        row.AddChild(new VSeparator());
+
+        _floorDownButton = SmallButton("▼", "Floor down (Page Down)");
+        _floorDownButton.Pressed += () => _session?.ChangeFloor(-1);
+        _floorLabel = new Label { CustomMinimumSize = new Vector2(64, 0), HorizontalAlignment = HorizontalAlignment.Center };
+        _floorUpButton = SmallButton("▲", "Floor up (Page Up)");
+        _floorUpButton.Pressed += () => _session?.ChangeFloor(+1);
+        row.AddChild(_floorDownButton);
+        row.AddChild(_floorLabel);
+        row.AddChild(_floorUpButton);
+        row.AddChild(new VSeparator());
+
+        var group = new ButtonGroup();
+        AddSpeedButton(row, group, GameSpeed.Paused, "II", "Pause (Space)");
+        AddSpeedButton(row, group, GameSpeed.Normal, "1x", "Normal speed (1)");
+        AddSpeedButton(row, group, GameSpeed.Fast, "2x", "Fast (2)");
+        AddSpeedButton(row, group, GameSpeed.Fastest, "4x", "Fastest (3)");
+        Place(panel, LayoutPreset.BottomRight);
+    }
+
+    private void BuildBottomLeft()
+    {
+        var panel = Panel();
+        _hoverLabel = new Label { Text = " ", CustomMinimumSize = new Vector2(280, 0) };
+        panel.AddChild(_hoverLabel);
+        Place(panel, LayoutPreset.BottomLeft);
+    }
+
+    private void BuildToasts()
+    {
+        _toasts = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        _toasts.AddThemeConstantOverride("separation", 6);
+        AddChild(_toasts);
+        Place(_toasts, LayoutPreset.TopRight);
+    }
+
+    private void BuildDebugOverlay()
+    {
+        _debugLabel = new Label
+        {
+            Visible = false,
+            Position = new Vector2(12, 56),
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        _debugLabel.AddThemeColorOverride("font_outline_color", Colors.Black);
+        _debugLabel.AddThemeConstantOverride("outline_size", 4);
+        AddChild(_debugLabel);
+    }
+
+    private PanelContainer Panel()
+    {
+        var panel = new PanelContainer { MouseFilter = MouseFilterEnum.Stop };
+        AddChild(panel);
+        return panel;
+    }
+
+    /// <summary>Pins a control to a screen corner and makes it grow away from that corner as its content changes.</summary>
+    private static void Place(Control control, LayoutPreset corner)
+    {
+        control.SetAnchorsAndOffsetsPreset(corner, LayoutPresetMode.Minsize, ScreenMargin);
+        bool right = corner is LayoutPreset.TopRight or LayoutPreset.BottomRight;
+        bool bottom = corner is LayoutPreset.BottomLeft or LayoutPreset.BottomRight;
+        control.GrowHorizontal = right ? GrowDirection.Begin : GrowDirection.End;
+        control.GrowVertical = bottom ? GrowDirection.Begin : GrowDirection.End;
+    }
+
+    private static Button SmallButton(string text, string tooltip) => new()
+    {
+        Text = text,
+        TooltipText = tooltip,
+        FocusMode = FocusModeEnum.None, // keep Space and number keys for the game, not the focused button
+        CustomMinimumSize = new Vector2(36, 0),
+    };
+
+    private void AddSpeedButton(HBoxContainer row, ButtonGroup group, GameSpeed speed, string text, string tooltip)
+    {
+        var button = SmallButton(text, tooltip);
+        button.ToggleMode = true;
+        button.ButtonGroup = group;
+        button.Pressed += () => _session?.SetSpeed(speed);
+        _speedButtons[speed] = button;
+        row.AddChild(button);
+    }
+
+    // ------------------------------------------------------------------ refresh
+
+    private void RefreshAll()
+    {
+        _shownMinute = -1;
+        RefreshSpeed();
+        RefreshFloor();
+        RefreshMode();
+    }
+
+    private void RefreshClock()
+    {
+        var sim = _session!.Sim;
+        var clock = sim.Clock;
+        _dateLabel.Text = clock.Date.ToString("ddd, MMM d, yyyy", Culture);
+        _timeLabel.Text = clock.TimeOfDay.ToString("h:mm tt", Culture);
+
+        var hours = sim.State.StoreHours;
+        if (sim.IsStoreOpen)
+        {
+            _openLabel.Text = $"OPEN until {hours.CloseTime.ToString("h:mm tt", Culture)}";
+            _openLabel.Modulate = new Color(0.55f, 0.9f, 0.55f);
+        }
+        else
+        {
+            _openLabel.Text = "CLOSED";
+            _openLabel.Modulate = new Color(0.95f, 0.6f, 0.5f);
+        }
+    }
+
+    private void RefreshSpeed()
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        foreach (var (speed, button) in _speedButtons)
+        {
+            button.SetPressedNoSignal(speed == _session.Runner.Speed);
+        }
+    }
+
+    private void RefreshFloor()
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        _floorLabel.Text = _session.CurrentFloor == 0 ? "Ground" : $"Floor {_session.CurrentFloor + 1}";
+        _floorUpButton.Disabled = !_session.CanGoUp;
+        _floorDownButton.Disabled = !_session.CanGoDown;
+    }
+
+    private void RefreshMode()
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        _modeButton.Text = _session.Mode == InteractionMode.Build ? "Build" : "Play";
+    }
+
+    private void RefreshHover()
+    {
+        var session = _session!;
+        if (session.HoveredTile is not { } tile)
+        {
+            _hoverLabel.Text = " ";
+            return;
+        }
+
+        var floor = session.Content.FloorType(session.CurrentFloorGrid.GetFloor(tile));
+        string where = session.Sim.World.LotBounds.Contains(tile) ? "your lot" : "off lot";
+        _hoverLabel.Text = $"Tile {tile.X}, {tile.Y}  ·  {floor?.Name ?? "Empty"}  ·  {where}";
+    }
+
+    private void RefreshDebug()
+    {
+        var session = _session!;
+        var perf = session.Perf;
+        var sim = session.Sim;
+        _debugLabel.Text =
+            $"FPS {perf.FramesPerSecond:0}   ticks/s {perf.TicksPerSecond}   {perf.MsPerTick:0.000} ms/tick   worst frame sim {perf.MaxFrameSimMs:0.00} ms\n"
+            + $"tick {sim.Clock.Tick}   speed {session.Runner.Speed}{(sim.ShouldFastForward ? " (fast-forward)" : string.Empty)}   "
+            + $"dropped {perf.DroppedFrames}/s   map {sim.World.Width}x{sim.World.Height}   floors {sim.World.Floors.Count}/{sim.World.MaxFloors}";
+    }
+
+    // ------------------------------------------------------------------ toasts
+
+    private void OnSimEvent(SimEvent simEvent)
+    {
+        string? message = simEvent switch
+        {
+            StoreOpened => "The store is open",
+            StoreClosed => "The store has closed for the day",
+            DayStarted day => day.Date.ToString("dddd, MMMM d", Culture),
+            CommandRejected rejected => rejected.Reason,
+            _ => null,
+        };
+
+        if (message is not null)
+        {
+            ShowToast(message);
+        }
+    }
+
+    private void ShowToast(string message)
+    {
+        while (_toasts.GetChildCount() >= MaxToasts)
+        {
+            var oldest = _toasts.GetChild(0);
+            _toasts.RemoveChild(oldest);
+            oldest.QueueFree();
+        }
+
+        var panel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+        panel.AddChild(new Label { Text = message });
+        _toasts.AddChild(panel);
+
+        var tween = panel.CreateTween();
+        tween.TweenInterval(ToastSeconds);
+        tween.TweenProperty(panel, "modulate:a", 0.0, 0.5);
+        tween.TweenCallback(Callable.From(panel.QueueFree));
+    }
+}

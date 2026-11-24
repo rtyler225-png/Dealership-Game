@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The simulation library. It must never reference Godot: the renderer reads sim state,
+    the sim never knows how it is drawn. A unit test enforces this.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>DealershipTycoon.Sim</RootNamespace>
+    <AssemblyName>DealershipTycoon.Sim</AssemblyName>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DealershipTycoon.Sim.Tests" />
+  </ItemGroup>
+
+</Project>

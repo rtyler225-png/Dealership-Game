@@ -1,0 +1,9 @@
+<Project>
+  <!-- Shared settings for every C# project in the repo (sim, tests and the Godot game project). -->
+  <PropertyGroup>
+    <LangVersion>12</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,83 @@
+using Godot;
+
+namespace DealershipTycoon.Game.Core;
+
+/// <summary>
+/// Input action names and their default bindings. Registered in code (not project.godot) so bindings
+/// are easy to read and review, and a rebinding screen can replace them later.
+/// Keys use physical positions, so WASD stays in place on AZERTY and other layouts.
+/// </summary>
+public static class InputActions
+{
+    public const string PanUp = "camera_pan_up";
+    public const string PanDown = "camera_pan_down";
+    public const string PanLeft = "camera_pan_left";
+    public const string PanRight = "camera_pan_right";
+    public const string ZoomIn = "camera_zoom_in";
+    public const string ZoomOut = "camera_zoom_out";
+    public const string DragPan = "camera_drag_pan";
+
+    public const string TogglePause = "time_toggle_pause";
+    public const string SpeedNormal = "time_speed_1";
+    public const string SpeedFast = "time_speed_2";
+    public const string SpeedFastest = "time_speed_4";
+
+    public const string FloorUp = "floor_up";
+    public const string FloorDown = "floor_down";
+    public const string ToggleBuildMode = "toggle_build_mode";
+    public const string ToggleGrid = "toggle_grid";
+
+    public const string QuickSave = "quick_save";
+    public const string QuickLoad = "quick_load";
+    public const string ToggleDebug = "toggle_debug_overlay";
+
+    public static void Register()
+    {
+        AddKeys(PanUp, Key.W, Key.Up);
+        AddKeys(PanDown, Key.S, Key.Down);
+        AddKeys(PanLeft, Key.A, Key.Left);
+        AddKeys(PanRight, Key.D, Key.Right);
+        AddMouse(ZoomIn, MouseButton.WheelUp);
+        AddKeys(ZoomIn, Key.Equal, Key.KpAdd);
+        AddMouse(ZoomOut, MouseButton.WheelDown);
+        AddKeys(ZoomOut, Key.Minus, Key.KpSubtract);
+        AddMouse(DragPan, MouseButton.Middle);
+
+        AddKeys(TogglePause, Key.Space);
+        AddKeys(SpeedNormal, Key.Key1);
+        AddKeys(SpeedFast, Key.Key2);
+        AddKeys(SpeedFastest, Key.Key3);
+
+        AddKeys(FloorUp, Key.Pageup);
+        AddKeys(FloorDown, Key.Pagedown);
+        AddKeys(ToggleBuildMode, Key.B);
+        AddKeys(ToggleGrid, Key.G);
+
+        AddKeys(QuickSave, Key.F5);
+        AddKeys(QuickLoad, Key.F9);
+        AddKeys(ToggleDebug, Key.F3);
+    }
+
+    private static void EnsureAction(string action)
+    {
+        if (!InputMap.HasAction(action))
+        {
+            InputMap.AddAction(action);
+        }
+    }
+
+    private static void AddKeys(string action, params Key[] keys)
+    {
+        EnsureAction(action);
+        foreach (var key in keys)
+        {
+            InputMap.ActionAddEvent(action, new InputEventKey { PhysicalKeycode = key });
+        }
+    }
+
+    private static void AddMouse(string action, MouseButton button)
+    {
+        EnsureAction(action);
+        InputMap.ActionAddEvent(action, new InputEventMouseButton { ButtonIndex = button });
+    }
+}

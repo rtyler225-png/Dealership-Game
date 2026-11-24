@@ -1,0 +1,35 @@
+// The prototype scenario: one used lot in 1985. Map coordinates are tiles (1 tile = 1 meter),
+// x grows east and y grows south. The road runs along the south edge. Terrain fills are applied
+// in order; the first must cover the whole map.
+{
+  "id": "used_lot_1985",
+  "name": "Gravel and Dreams",
+  "description": "Spring 1985. You've leased a gravel lot on Route 9 with $25,000 in the bank and a floorplan line from the local savings and loan. Fill it with cars and keep them moving.",
+  "year": 1985,
+  // A Monday. Many states banned Sunday car sales in 1985, so the store opens Monday to Saturday.
+  "startDate": "1985-03-04",
+  "startTime": "08:00",
+
+  "map": {
+    "width": 64,
+    "height": 40,
+    "maxFloors": 1,
+    "lotBounds": { "x": 4, "y": 8, "width": 56, "height": 27 },
+    "terrain": [
+      { "floor": "grass", "rect": { "x": 0, "y": 0, "width": 64, "height": 40 } },
+      { "floor": "dirt", "rect": { "x": 44, "y": 10, "width": 12, "height": 6 } },
+      { "floor": "gravel", "rect": { "x": 10, "y": 20, "width": 30, "height": 15 } },
+      { "floor": "sidewalk", "rect": { "x": 0, "y": 35, "width": 64, "height": 1 } },
+      { "floor": "road", "rect": { "x": 0, "y": 36, "width": 64, "height": 4 } }
+    ]
+  },
+
+  "store": {
+    "openTime": "09:00",
+    "closeTime": "19:00",
+    "openDays": ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
+  },
+
+  "startingCash": 25000,
+  "floorplanCreditLimit": 60000
+}

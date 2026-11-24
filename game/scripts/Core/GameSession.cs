@@ -1,0 +1,138 @@
+using DealershipTycoon.Sim;
+using DealershipTycoon.Sim.Content;
+using DealershipTycoon.Sim.Core;
+using DealershipTycoon.Sim.Events;
+using DealershipTycoon.Sim.Grid;
+
+namespace DealershipTycoon.Game.Core;
+
+/// <summary>Play mode runs the dealership; Build mode places floors, walls and objects.</summary>
+public enum InteractionMode
+{
+    Play,
+    Build,
+}
+
+/// <summary>A node that needs the running game. <see cref="GameRoot"/> calls Bind once the session exists.</summary>
+public interface ISessionView
+{
+    void Bind(GameSession session);
+}
+
+/// <summary>
+/// Presentation-side state shared by the views: the running simulation plus things only the player's
+/// view cares about (which floor is shown, the current mode, the hovered tile). None of this is saved
+/// in the sim; it's how the player is looking at the game, not the game itself.
+/// </summary>
+public sealed class GameSession
+{
+    public GameSession(ContentDatabase content, Simulation sim, FixedStepRunner runner)
+    {
+        Content = content;
+        Sim = sim;
+        Runner = runner;
+    }
+
+    public ContentDatabase Content { get; }
+
+    public Simulation Sim { get; private set; }
+
+    public FixedStepRunner Runner { get; }
+
+    public WorldProjection Projection { get; } = new();
+
+    public SimPerf Perf { get; } = new();
+
+    public int CurrentFloor { get; private set; }
+
+    public InteractionMode Mode { get; private set; } = InteractionMode.Play;
+
+    public TileCoord? HoveredTile { get; set; }
+
+    public bool ShowGrid { get; private set; } = true;
+
+    public event Action? SimulationReplaced;
+
+    public event Action? FloorChanged;
+
+    public event Action? ModeChanged;
+
+    public event Action? SpeedChanged;
+
+    public event Action? GridToggled;
+
+    public event Action<SimEvent>? SimEventRaised;
+
+    /// <summary>A short message for the player that didn't come from the sim (saved, loaded, errors).</summary>
+    public event Action<string>? Notified;
+
+    private GameSpeed _speedBeforePause = GameSpeed.Normal;
+
+    /// <summary>Only floors that exist can be viewed. Building a new floor (a later build) adds one.</summary>
+    public bool CanGoUp => CurrentFloor < Sim.World.Floors.Count - 1;
+
+    public bool CanGoDown => CurrentFloor > 0;
+
+    public FloorGrid CurrentFloorGrid => Sim.World.Floors[CurrentFloor];
+
+    public void ReplaceSimulation(Simulation sim)
+    {
+        Sim = sim;
+        CurrentFloor = Math.Min(CurrentFloor, sim.World.Floors.Count - 1);
+        HoveredTile = null;
+        SimulationReplaced?.Invoke();
+        FloorChanged?.Invoke();
+    }
+
+    public void ChangeFloor(int delta)
+    {
+        int target = Math.Clamp(CurrentFloor + delta, 0, Sim.World.Floors.Count - 1);
+        if (target == CurrentFloor)
+        {
+            return;
+        }
+
+        CurrentFloor = target;
+        FloorChanged?.Invoke();
+    }
+
+    public void SetMode(InteractionMode mode)
+    {
+        if (mode == Mode)
+        {
+            return;
+        }
+
+        Mode = mode;
+        ModeChanged?.Invoke();
+    }
+
+    public void SetSpeed(GameSpeed speed)
+    {
+        if (speed == Runner.Speed)
+        {
+            return;
+        }
+
+        if (speed == GameSpeed.Paused)
+        {
+            _speedBeforePause = Runner.Speed;
+        }
+
+        Runner.Speed = speed;
+        SpeedChanged?.Invoke();
+    }
+
+    /// <summary>Pauses, or resumes at the speed the game had before pausing.</summary>
+    public void TogglePause() => SetSpeed(Runner.Speed == GameSpeed.Paused ? _speedBeforePause : GameSpeed.Paused);
+
+    public void ToggleGrid()
+    {
+        ShowGrid = !ShowGrid;
+        GridToggled?.Invoke();
+    }
+
+    public void RaiseSimEvent(SimEvent simEvent) => SimEventRaised?.Invoke(simEvent);
+
+    public void Notify(string message) => Notified?.Invoke(message);
+}

@@ -1,0 +1,19 @@
+// Floor types: painted per tile. "terrain" is natural ground the map starts with, "paving" is outdoor
+// surfaces (and the public road), "interior" goes inside buildings. Cost is per tile, in 1985 dollars.
+{
+  "floorTypes": [
+    { "id": "grass", "name": "Grass", "layer": "terrain", "cost": 0, "placeholderColor": "#5E8C4A" },
+    { "id": "dirt", "name": "Dirt", "layer": "terrain", "cost": 0, "placeholderColor": "#8A6F4D" },
+
+    { "id": "gravel", "name": "Gravel", "layer": "paving", "cost": 2, "placeholderColor": "#9C9488" },
+    { "id": "asphalt", "name": "Asphalt", "layer": "paving", "cost": 6, "placeholderColor": "#45494E" },
+    { "id": "concrete", "name": "Concrete", "layer": "paving", "cost": 9, "placeholderColor": "#B5B2AA" },
+    { "id": "road", "name": "Road", "layer": "paving", "cost": 0, "buildable": false, "placeholderColor": "#2F3236" },
+    { "id": "sidewalk", "name": "Sidewalk", "layer": "paving", "cost": 0, "buildable": false, "placeholderColor": "#A7A49C" },
+
+    { "id": "linoleum", "name": "Linoleum", "layer": "interior", "cost": 4, "placeholderColor": "#C9C1A7" },
+    { "id": "carpet", "name": "Carpet", "layer": "interior", "cost": 6, "placeholderColor": "#6B7FA0" },
+    { "id": "showroom_tile", "name": "Showroom Tile", "layer": "interior", "cost": 12, "placeholderColor": "#E6E2D8" },
+    { "id": "shop_floor", "name": "Sealed Concrete", "layer": "interior", "cost": 5, "placeholderColor": "#8F8D87" }
+  ]
+}

@@ -1,0 +1,27 @@
+// Placeable objects. Width and height are the footprint in tiles before rotation. Tags are what an
+// object counts as for room recognition (rooms.json) and, later, for staff and customer needs.
+// Cost is in 1985 dollars; demolishing refunds a share set in balance.json.
+{
+  "objects": [
+    { "id": "desk", "name": "Desk", "category": "office", "width": 2, "height": 1, "cost": 350, "placement": "indoor", "tags": ["desk"], "placeholderColor": "#7A5533" },
+    { "id": "chair", "name": "Chair", "category": "office", "width": 1, "height": 1, "cost": 60, "placement": "indoor", "tags": ["chair"], "placeholderColor": "#3D3D45" },
+    { "id": "filing_cabinet", "name": "Filing Cabinet", "category": "office", "width": 1, "height": 1, "cost": 150, "placement": "indoor", "tags": ["storage"], "placeholderColor": "#7D8288" },
+
+    { "id": "reception_desk", "name": "Reception Desk", "category": "showroom", "width": 3, "height": 1, "cost": 900, "placement": "indoor", "tags": ["reception_desk"], "placeholderColor": "#5C3B22" },
+    { "id": "waiting_sofa", "name": "Waiting Sofa", "category": "showroom", "width": 2, "height": 1, "cost": 400, "placement": "indoor", "tags": ["seating"], "placeholderColor": "#8C3B3B" },
+    { "id": "potted_plant", "name": "Potted Plant", "category": "decor", "width": 1, "height": 1, "cost": 40, "placement": "any", "tags": ["decor"], "placeholderColor": "#3F7D3A" },
+
+    { "id": "break_table", "name": "Break Table", "category": "break_room", "width": 2, "height": 2, "cost": 200, "placement": "indoor", "tags": ["table"], "placeholderColor": "#A68A64" },
+    { "id": "coffee_machine", "name": "Coffee Machine", "category": "break_room", "width": 1, "height": 1, "cost": 250, "placement": "indoor", "tags": ["coffee_machine"], "placeholderColor": "#2B2B2B" },
+
+    { "id": "toilet", "name": "Toilet", "category": "restroom", "width": 1, "height": 1, "cost": 300, "placement": "indoor", "tags": ["toilet"], "placeholderColor": "#F2F2F0" },
+    { "id": "sink", "name": "Sink", "category": "restroom", "width": 1, "height": 1, "cost": 180, "placement": "indoor", "tags": ["sink"], "placeholderColor": "#D9E3E8" },
+
+    { "id": "vehicle_lift", "name": "Two-Post Lift", "category": "recon", "width": 3, "height": 6, "cost": 4500, "placement": "indoor", "tags": ["lift"], "placeholderColor": "#C9A227" },
+    { "id": "toolbox", "name": "Rolling Toolbox", "category": "recon", "width": 1, "height": 1, "cost": 600, "placement": "indoor", "tags": ["toolbox"], "placeholderColor": "#B33A2E" },
+    { "id": "parts_shelf", "name": "Parts Shelf", "category": "recon", "width": 2, "height": 1, "cost": 250, "placement": "indoor", "tags": ["storage", "parts"], "placeholderColor": "#6E6A60" },
+
+    { "id": "lot_sign", "name": "Dealership Sign", "category": "lot", "width": 2, "height": 1, "cost": 1200, "placement": "outdoor", "tags": ["sign"], "placeholderColor": "#E0B43A" },
+    { "id": "light_pole", "name": "Light Pole", "category": "lot", "width": 1, "height": 1, "cost": 800, "placement": "outdoor", "tags": ["light"], "placeholderColor": "#D8D3B0" }
+  ]
+}

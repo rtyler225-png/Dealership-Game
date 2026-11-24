@@ -1,0 +1,18 @@
+<Project Sdk="Godot.NET.Sdk/4.7.2">
+
+  <!--
+    The Godot presentation layer: rendering, input, camera and UI. It reads sim state and sends
+    commands; all game rules live in src/DealershipTycoon.Sim.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RootNamespace>DealershipTycoon.Game</RootNamespace>
+    <AssemblyName>DealershipTycoon</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\src\DealershipTycoon.Sim\DealershipTycoon.Sim.csproj" />
+  </ItemGroup>
+
+</Project>

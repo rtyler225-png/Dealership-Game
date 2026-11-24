@@ -1,0 +1,223 @@
+using System.Diagnostics;
+using DealershipTycoon.Sim;
+using DealershipTycoon.Sim.Content;
+using DealershipTycoon.Sim.Core;
+using DealershipTycoon.Sim.Events;
+using DealershipTycoon.Sim.Save;
+using Godot;
+
+namespace DealershipTycoon.Game.Core;
+
+/// <summary>
+/// Owns the running game. Loads content, starts the sim, drives it with fixed ticks every frame,
+/// forwards sim events to the views, and handles game-wide keys (time, floors, mode, saves).
+/// Views find their data through the <see cref="GameSession"/> they are bound to.
+/// </summary>
+public partial class GameRoot : Node
+{
+    private readonly List<SimEvent> _eventBuffer = [];
+    private readonly Stopwatch _tickTimer = new();
+    private GameSession? _session;
+
+    /// <summary>Scenario started when the game launches. Becomes a menu choice later.</summary>
+    [Export]
+    public string ScenarioId { get; set; } = "used_lot_1985";
+
+    /// <summary>0 picks a random seed. Set a value to replay the same game.</summary>
+    [Export]
+    public long Seed { get; set; }
+
+    public override void _EnterTree()
+    {
+        InputActions.Register();
+    }
+
+    public override void _Ready()
+    {
+        ContentDatabase content;
+        try
+        {
+            content = ContentDatabase.Load(new GodotContentSource("res://data"));
+        }
+        catch (ContentLoadException ex)
+        {
+            ShowFatalError("The game data has errors", ex.Message);
+            return;
+        }
+
+        if (!content.Scenarios.Contains(ScenarioId))
+        {
+            ShowFatalError("Unknown scenario", $"No scenario with id '{ScenarioId}' in res://data/scenarios.");
+            return;
+        }
+
+        ulong seed = Seed != 0 ? (ulong)Seed : (ulong)System.Random.Shared.NextInt64(1, long.MaxValue);
+        var sim = Simulation.NewGame(content, ScenarioId, seed);
+        _session = new GameSession(content, sim, new FixedStepRunner(content.Balance.Time));
+
+        BindViews(this, _session);
+
+        var scenario = content.Scenarios.Get(ScenarioId);
+        GD.Print(
+            $"Dealership Tycoon: started '{scenario.Name}' (seed {seed}). Content: {content.CarModels.Count} car models, "
+            + $"{content.Objects.Count} objects, {content.FloorTypes.Count} floor types, {content.Rooms.Count} room types.");
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        var sim = _session.Sim;
+        sim.ProcessCommands();
+
+        _tickTimer.Restart();
+        int ticks = _session.Runner.Advance(delta, sim);
+        _tickTimer.Stop();
+        _session.Perf.Record(ticks, _tickTimer.Elapsed.TotalMilliseconds, delta, _session.Runner.FellBehind);
+
+        if (sim.PendingEventCount > 0)
+        {
+            _eventBuffer.Clear();
+            sim.DrainEvents(_eventBuffer);
+            foreach (var simEvent in _eventBuffer)
+            {
+                _session.RaiseSimEvent(simEvent);
+            }
+        }
+    }
+
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (_session is null || @event.IsEcho())
+        {
+            return;
+        }
+
+        if (@event.IsActionPressed(InputActions.TogglePause))
+        {
+            _session.TogglePause();
+        }
+        else if (@event.IsActionPressed(InputActions.SpeedNormal))
+        {
+            _session.SetSpeed(GameSpeed.Normal);
+        }
+        else if (@event.IsActionPressed(InputActions.SpeedFast))
+        {
+            _session.SetSpeed(GameSpeed.Fast);
+        }
+        else if (@event.IsActionPressed(InputActions.SpeedFastest))
+        {
+            _session.SetSpeed(GameSpeed.Fastest);
+        }
+        else if (@event.IsActionPressed(InputActions.FloorUp))
+        {
+            _session.ChangeFloor(+1);
+        }
+        else if (@event.IsActionPressed(InputActions.FloorDown))
+        {
+            _session.ChangeFloor(-1);
+        }
+        else if (@event.IsActionPressed(InputActions.ToggleBuildMode))
+        {
+            _session.SetMode(_session.Mode == InteractionMode.Build ? InteractionMode.Play : InteractionMode.Build);
+        }
+        else if (@event.IsActionPressed(InputActions.ToggleGrid))
+        {
+            _session.ToggleGrid();
+        }
+        else if (@event.IsActionPressed(InputActions.QuickSave))
+        {
+            QuickSave();
+        }
+        else if (@event.IsActionPressed(InputActions.QuickLoad))
+        {
+            QuickLoad();
+        }
+        else
+        {
+            return;
+        }
+
+        GetViewport().SetInputAsHandled();
+    }
+
+    public void QuickSave()
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        try
+        {
+            SaveFiles.Save(_session.Sim, SaveFiles.QuickSaveName);
+            _session.Notify("Game saved");
+        }
+        catch (IOException ex)
+        {
+            GD.PushError(ex.Message);
+            _session.Notify("Save failed: " + ex.Message);
+        }
+    }
+
+    public void QuickLoad()
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        if (!SaveFiles.Exists(SaveFiles.QuickSaveName))
+        {
+            _session.Notify("No quicksave yet (F5 to save)");
+            return;
+        }
+
+        try
+        {
+            var sim = SaveFiles.Load(_session.Content, SaveFiles.QuickSaveName);
+            _session.ReplaceSimulation(sim);
+            _session.Notify("Game loaded");
+        }
+        catch (SaveLoadException ex)
+        {
+            GD.PushError(ex.Message);
+            _session.Notify("Load failed: " + ex.Message);
+        }
+    }
+
+    private static void BindViews(Node node, GameSession session)
+    {
+        foreach (var child in node.GetChildren())
+        {
+            if (child is ISessionView view)
+            {
+                view.Bind(session);
+            }
+
+            BindViews(child, session);
+        }
+    }
+
+    private void ShowFatalError(string title, string details)
+    {
+        GD.PushError($"{title}: {details}");
+
+        var layer = new CanvasLayer { Layer = 100 };
+        var panel = new PanelContainer();
+        panel.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        var label = new Label
+        {
+            Text = $"{title}\n\n{details}",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center,
+        };
+        panel.AddChild(label);
+        layer.AddChild(panel);
+        AddChild(layer);
+    }
+}
