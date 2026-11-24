@@ -45,7 +45,13 @@ public static class SaveSerializer
                         $"The save is from a newer version of the game (save format {version}, this game reads up to {SaveData.CurrentVersion}).");
                 }
 
-                // Older versions are migrated here, one step at a time, once there are any.
+                if (version < SaveData.OldestSupportedVersion)
+                {
+                    throw new SaveLoadException(
+                        $"The save is from an older prototype build (save format {version}) and can't be loaded by this one.");
+                }
+
+                // Versions between OldestSupportedVersion and CurrentVersion are migrated here, one step at a time.
             }
 
             save = JsonSerializer.Deserialize<SaveData>(json, Options);

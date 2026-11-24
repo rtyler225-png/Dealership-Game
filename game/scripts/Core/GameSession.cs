@@ -1,4 +1,6 @@
+using DealershipTycoon.Game.Building;
 using DealershipTycoon.Sim;
+using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Content;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Events;
@@ -104,8 +106,50 @@ public sealed class GameSession
         }
 
         Mode = mode;
+        if (mode != InteractionMode.Build)
+        {
+            SetTool(null);
+        }
+
         ModeChanged?.Invoke();
     }
+
+    // ------------------------------------------------------------------ build mode
+
+    /// <summary>The selected Build mode tool, or null.</summary>
+    public BuildTool? Tool { get; private set; }
+
+    /// <summary>Rotation for the next object or stall placed.</summary>
+    public GridRotation BuildRotation { get; private set; }
+
+    /// <summary>What the current build preview would cost or why it can't be built; shown next to the cursor.</summary>
+    public string? BuildPreviewText { get; set; }
+
+    public bool BuildPreviewOk { get; set; }
+
+    public event Action? ToolChanged;
+
+    public void SetTool(BuildTool? tool)
+    {
+        if (tool is not null && Mode != InteractionMode.Build)
+        {
+            Mode = InteractionMode.Build;
+            ModeChanged?.Invoke();
+        }
+
+        Tool = tool;
+        BuildPreviewText = null;
+        ToolChanged?.Invoke();
+    }
+
+    public void RotateBuild()
+    {
+        BuildRotation = BuildRotation.Clockwise();
+        ToolChanged?.Invoke();
+    }
+
+    /// <summary>Queues a command for the sim; results come back as events.</summary>
+    public void Issue(ISimCommand command) => Sim.Commands.Enqueue(command);
 
     public void SetSpeed(GameSpeed speed)
     {

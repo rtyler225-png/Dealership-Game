@@ -1,4 +1,6 @@
+using DealershipTycoon.Sim.Building;
 using DealershipTycoon.Sim.Commands;
+using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Content;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Events;
@@ -70,8 +72,44 @@ public sealed class Simulation : ITickable
             ScenarioDef.ParseTime(scenario.Store.CloseTime),
             scenario.Store.OpenDays);
 
-        var state = new SimState(scenario.Id, clock, new SimRandom(seed), hours, world);
+        var ledger = new Ledger(scenario.StartingCash, scenario.FloorplanCreditLimit);
+        var state = new SimState(scenario.Id, clock, new SimRandom(seed), hours, world, ledger);
         return new Simulation(content, state);
+    }
+
+    public Ledger Ledger => State.Ledger;
+
+    /// <summary>True if the store can spend this much now (always true in sandbox).</summary>
+    public bool CanAfford(long amount) => amount <= 0 || State.Rules.Sandbox || Ledger.Cash >= amount;
+
+    /// <summary>Spends money (positive <paramref name="cost"/>) or receives it (negative). Sandbox games don't spend.</summary>
+    internal void Pay(LedgerCategory category, long cost, string memo)
+    {
+        if (State.Rules.Sandbox && cost > 0)
+        {
+            return;
+        }
+
+        Ledger.Post(Clock.Tick, Clock.DayIndex, category, -cost, memo);
+    }
+
+    /// <summary>Records money coming in.</summary>
+    internal void Receive(LedgerCategory category, long amount, string memo) =>
+        Ledger.Post(Clock.Tick, Clock.DayIndex, category, amount, memo);
+
+    private readonly Dictionary<int, RoomMap> _roomMaps = [];
+
+    /// <summary>Rooms on a floor, rebuilt only when the floor has changed.</summary>
+    public RoomMap RoomsOn(int level)
+    {
+        var grid = World.Floors[level];
+        if (!_roomMaps.TryGetValue(level, out var map) || map.Revision != grid.Revision)
+        {
+            map = RoomMap.Build(grid, Content);
+            _roomMaps[level] = map;
+        }
+
+        return map;
     }
 
     /// <summary>Restores a saved game. Throws <see cref="SaveLoadException"/> if the save doesn't fit this content.</summary>

@@ -221,6 +221,10 @@ internal sealed partial class ContentValidator
         CheckRange(file, "time", "closedHoursSpeedMultiplier", time.ClosedHoursSpeedMultiplier, 1, 100);
         CheckRange(file, "time", "maxTicksPerFrame", time.MaxTicksPerFrame, 1, 10_000);
         CheckRange(file, "building", "demolishRefundRate", _balance.Building.DemolishRefundRate, 0, 1);
+        CheckNotNegative(file, "building", "wallCost", _balance.Building.WallCost);
+        CheckNotNegative(file, "building", "doorCost", _balance.Building.DoorCost);
+        CheckNotNegative(file, "building", "windowCost", _balance.Building.WindowCost);
+        CheckNotNegative(file, "building", "stallCost", _balance.Building.StallCost);
         CheckRange(file, "floorplan", "annualInterestRate", _balance.Floorplan.AnnualInterestRate, 0, 1);
         CheckRange(file, "floorplan", "curtailmentRate", _balance.Floorplan.CurtailmentRate, 0, 1);
         CheckRange(file, "floorplan", "curtailmentDays", _balance.Floorplan.CurtailmentDays, 1, 3650);

@@ -31,7 +31,13 @@ public partial class Hud : Control, ISessionView
     private Label _hoverLabel = null!;
     private VBoxContainer _toasts = null!;
     private Label _debugLabel = null!;
+    private Label _cashLabel = null!;
+    private Label _floorplanLabel = null!;
+    private Label _previewLabel = null!;
+    private BuildCatalog _catalog = null!;
     private long _shownMinute = -1;
+    private long _shownCash = long.MinValue;
+    private long _shownFloorplan = long.MinValue;
 
     public override void _Ready()
     {
@@ -44,6 +50,8 @@ public partial class Hud : Control, ISessionView
         BuildBottomLeft();
         BuildToasts();
         BuildDebugOverlay();
+        BuildCatalogPanel();
+        BuildPreviewLabel();
     }
 
     public void Bind(GameSession session)
@@ -55,6 +63,7 @@ public partial class Hud : Control, ISessionView
         session.SimulationReplaced += RefreshAll;
         session.SimEventRaised += OnSimEvent;
         session.Notified += ShowToast;
+        _catalog.Bind(session);
         RefreshAll();
     }
 
@@ -73,6 +82,8 @@ public partial class Hud : Control, ISessionView
         }
 
         RefreshHover();
+        RefreshMoney();
+        RefreshPreview();
 
         if (_debugLabel.Visible)
         {
@@ -106,8 +117,65 @@ public partial class Hud : Control, ISessionView
         row.AddChild(_dateLabel);
         row.AddChild(_timeLabel);
         row.AddChild(_openLabel);
+        row.AddChild(new VSeparator());
+        _cashLabel = new Label { TooltipText = "Cash in the bank", MouseFilter = MouseFilterEnum.Pass };
+        _floorplanLabel = new Label { TooltipText = "Floorplan loan used / credit line", MouseFilter = MouseFilterEnum.Pass, Modulate = UiTheme.Muted };
+        row.AddChild(_cashLabel);
+        row.AddChild(_floorplanLabel);
         Place(panel, LayoutPreset.TopLeft);
     }
+
+    private void BuildCatalogPanel()
+    {
+        _catalog = new BuildCatalog { MouseFilter = MouseFilterEnum.Stop, Visible = false };
+        AddChild(_catalog);
+        _catalog.SetAnchorsPreset(LayoutPreset.CenterBottom);
+        _catalog.GrowHorizontal = GrowDirection.Both;
+        _catalog.GrowVertical = GrowDirection.Begin;
+        _catalog.OffsetBottom = -60;
+    }
+
+    private void BuildPreviewLabel()
+    {
+        _previewLabel = new Label { Visible = false, MouseFilter = MouseFilterEnum.Ignore };
+        _previewLabel.AddThemeColorOverride("font_outline_color", Colors.Black);
+        _previewLabel.AddThemeConstantOverride("outline_size", 5);
+        AddChild(_previewLabel);
+    }
+
+    private void RefreshMoney()
+    {
+        var ledger = _session!.Sim.Ledger;
+        if (ledger.Cash != _shownCash)
+        {
+            _shownCash = ledger.Cash;
+            _cashLabel.Text = _session.Sim.State.Rules.Sandbox ? "Sandbox (unlimited)" : Money(ledger.Cash);
+            _cashLabel.Modulate = ledger.Cash < 0 ? UiTheme.Negative : Colors.White;
+        }
+
+        if (ledger.FloorplanBalance != _shownFloorplan)
+        {
+            _shownFloorplan = ledger.FloorplanBalance;
+            _floorplanLabel.Text = $"Floorplan {Money(ledger.FloorplanBalance)} / {Money(ledger.FloorplanLimit)}";
+        }
+    }
+
+    private void RefreshPreview()
+    {
+        string? text = _session!.BuildPreviewText;
+        _previewLabel.Visible = text is not null;
+        if (text is null)
+        {
+            return;
+        }
+
+        _previewLabel.Text = text;
+        _previewLabel.Modulate = _session.BuildPreviewOk ? Colors.White : UiTheme.Negative;
+        _previewLabel.Position = GetViewport().GetMousePosition() + new Vector2(18, 14);
+    }
+
+    public static string Money(long amount) =>
+        amount < 0 ? "-$" + (-amount).ToString("N0", Culture) : "$" + amount.ToString("N0", Culture);
 
     private void BuildBottomRight()
     {
@@ -209,6 +277,8 @@ public partial class Hud : Control, ISessionView
     private void RefreshAll()
     {
         _shownMinute = -1;
+        _shownCash = long.MinValue;
+        _shownFloorplan = long.MinValue;
         RefreshSpeed();
         RefreshFloor();
         RefreshMode();

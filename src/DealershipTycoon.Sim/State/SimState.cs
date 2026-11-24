@@ -1,7 +1,18 @@
 using DealershipTycoon.Sim.Core;
+using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Grid;
 
 namespace DealershipTycoon.Sim.State;
+
+/// <summary>Game rules chosen for this save.</summary>
+public sealed class GameRules
+{
+    /// <summary>Unlimited cash and no bankruptcy. Once turned on, the game no longer counts as a career.</summary>
+    public bool Sandbox { get; set; }
+
+    /// <summary>Set when a career game ends in bankruptcy.</summary>
+    public bool Bankrupt { get; set; }
+}
 
 /// <summary>
 /// Everything that is saved. If it isn't reachable from here, it isn't in a save file, so derived
@@ -9,13 +20,14 @@ namespace DealershipTycoon.Sim.State;
 /// </summary>
 public sealed class SimState
 {
-    public SimState(string scenarioId, GameClock clock, SimRandom random, StoreHours storeHours, World world)
+    public SimState(string scenarioId, GameClock clock, SimRandom random, StoreHours storeHours, World world, Ledger ledger)
     {
         ScenarioId = scenarioId;
         Clock = clock;
         Random = random;
         StoreHours = storeHours;
         World = world;
+        Ledger = ledger;
     }
 
     public string ScenarioId { get; }
@@ -27,4 +39,13 @@ public sealed class SimState
     public StoreHours StoreHours { get; internal set; }
 
     public World World { get; }
+
+    public Ledger Ledger { get; }
+
+    public GameRules Rules { get; } = new();
+
+    /// <summary>The next id handed out to a placed object, stall, car or person. Ids are never reused.</summary>
+    public int NextId { get; internal set; } = 1;
+
+    internal int NewId() => NextId++;
 }

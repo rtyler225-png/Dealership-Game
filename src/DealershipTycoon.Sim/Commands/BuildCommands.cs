@@ -1,0 +1,155 @@
+using DealershipTycoon.Sim.Building;
+using DealershipTycoon.Sim.Economy;
+using DealershipTycoon.Sim.Grid;
+
+namespace DealershipTycoon.Sim.Commands;
+
+// Build mode commands. Each checks with BuildRules (the same check the preview uses), then applies
+// the change and pays for it. Tiles or edges that don't fit are skipped, so a drag can cross the road.
+
+public sealed record PaintFloorCommand(int Level, TileRect Rect, string FloorTypeId) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        var check = BuildRules.PaintFloor(sim, Level, Rect, FloorTypeId);
+        if (!check.Ok)
+        {
+            return CommandResult.Fail(check.Reason!);
+        }
+
+        var grid = sim.World.Floors[Level];
+        var handle = sim.Content.FloorHandle(FloorTypeId);
+        foreach (var tile in Rect.Tiles())
+        {
+            if (BuildRules.CheckPaintTile(sim, grid, tile, handle) is null)
+            {
+                grid.SetFloor(tile, handle);
+            }
+        }
+
+        sim.Pay(LedgerCategory.Construction, check.Cost, $"{check.Count} tiles of {sim.Content.FloorTypes.Get(FloorTypeId).Name}");
+        return CommandResult.Ok;
+    }
+}
+
+public sealed record BuildEdgesCommand(int Level, IReadOnlyList<EdgeCoord> Edges, EdgeKind Kind) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        var check = BuildRules.BuildEdges(sim, Level, Edges, Kind);
+        if (!check.Ok)
+        {
+            return CommandResult.Fail(check.Reason!);
+        }
+
+        var grid = sim.World.Floors[Level];
+        foreach (var edge in Edges.Distinct())
+        {
+            if (BuildRules.CheckEdge(sim, grid, edge, Kind) is null)
+            {
+                grid.SetEdge(edge, Kind);
+            }
+        }
+
+        string what = Kind switch
+        {
+            EdgeKind.Door => "doors",
+            EdgeKind.Window => "windows",
+            _ => "wall sections",
+        };
+        sim.Pay(LedgerCategory.Construction, check.Cost, $"{check.Count} {what}");
+        return CommandResult.Ok;
+    }
+}
+
+public sealed record PlaceObjectCommand(int Level, string ObjectId, TileCoord Origin, GridRotation Rotation) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        var check = BuildRules.PlaceObject(sim, Level, ObjectId, Origin, Rotation);
+        if (!check.Ok)
+        {
+            return CommandResult.Fail(check.Reason!);
+        }
+
+        var def = sim.Content.Objects.Get(ObjectId);
+        var footprint = BuildRules.ObjectFootprint(def, Origin, Rotation);
+        sim.World.Floors[Level].AddObject(new PlacedObject(sim.State.NewId(), ObjectId, Level, footprint, Rotation));
+        sim.Pay(LedgerCategory.Construction, check.Cost, def.Name);
+        return CommandResult.Ok;
+    }
+}
+
+public sealed record PlaceStallCommand(int Level, TileCoord Origin, GridRotation Rotation) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        var check = BuildRules.PlaceStall(sim, Level, Origin, Rotation);
+        if (!check.Ok)
+        {
+            return CommandResult.Fail(check.Reason!);
+        }
+
+        var footprint = BuildRules.StallFootprint(Origin, Rotation);
+        sim.World.Floors[Level].AddStall(new ParkingStall(sim.State.NewId(), Level, footprint, Rotation));
+        sim.Pay(LedgerCategory.Construction, check.Cost, "Parking stall");
+        return CommandResult.Ok;
+    }
+}
+
+/// <summary>Removes the object or stall on a tile and refunds part of its cost.</summary>
+public sealed record DemolishAtCommand(int Level, TileCoord Tile) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        var check = BuildRules.DemolishAt(sim, Level, Tile);
+        if (!check.Ok)
+        {
+            return CommandResult.Fail(check.Reason!);
+        }
+
+        var grid = sim.World.Floors[Level];
+        string memo;
+        if (grid.ObjectAt(Tile) is { } placed)
+        {
+            grid.RemoveObject(placed.Id);
+            memo = sim.Content.Objects.TryGet(placed.DefId, out var def) ? def.Name : placed.DefId;
+        }
+        else
+        {
+            grid.RemoveStall(grid.StallIdAt(Tile));
+            memo = "Parking stall";
+        }
+
+        sim.Pay(LedgerCategory.DemolitionRefund, check.Cost, memo);
+        return CommandResult.Ok;
+    }
+}
+
+/// <summary>Removes doors and windows (leaving the wall) or walls, refunding part of their cost.</summary>
+public sealed record DemolishEdgesCommand(int Level, IReadOnlyList<EdgeCoord> Edges) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        var check = BuildRules.DemolishEdges(sim, Level, Edges);
+        if (!check.Ok)
+        {
+            return CommandResult.Fail(check.Reason!);
+        }
+
+        var grid = sim.World.Floors[Level];
+        foreach (var edge in Edges.Distinct())
+        {
+            if (!grid.InBounds(edge))
+            {
+                continue;
+            }
+
+            var kind = grid.GetEdge(edge);
+            grid.SetEdge(edge, kind is EdgeKind.Door or EdgeKind.Window ? EdgeKind.Wall : EdgeKind.None);
+        }
+
+        sim.Pay(LedgerCategory.DemolitionRefund, check.Cost, $"{check.Count} wall pieces");
+        return CommandResult.Ok;
+    }
+}

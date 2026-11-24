@@ -1,0 +1,70 @@
+namespace DealershipTycoon.Sim.Economy;
+
+/// <summary>What a cash movement was for. Drives the monthly profit and loss screen.</summary>
+public enum LedgerCategory
+{
+    Construction,
+    DemolitionRefund,
+    CarSales,
+    CarPurchases,
+    AuctionFees,
+    Wholesale,
+    Recon,
+    Wages,
+    Utilities,
+    FloorplanInterest,
+    FloorplanCurtailment,
+    FloorplanPayoff,
+    Theft,
+    Other,
+}
+
+public sealed record LedgerEntry(long Tick, int DayIndex, LedgerCategory Category, long Amount, string Memo);
+
+/// <summary>
+/// The store's cash and the floorplan credit line. Every change of cash goes through <see cref="Post"/>
+/// so the P&amp;L always adds up. Amounts are whole dollars; negative is money out.
+/// </summary>
+public sealed class Ledger
+{
+    private readonly List<LedgerEntry> _entries = [];
+
+    public Ledger(long cash, long floorplanLimit)
+    {
+        Cash = cash;
+        FloorplanLimit = floorplanLimit;
+    }
+
+    public long Cash { get; private set; }
+
+    /// <summary>The most the bank will lend against inventory.</summary>
+    public long FloorplanLimit { get; set; }
+
+    /// <summary>Principal currently owed on floored cars. Kept in sync by the inventory code.</summary>
+    public long FloorplanBalance { get; set; }
+
+    public long FloorplanAvailable => Math.Max(0, FloorplanLimit - FloorplanBalance);
+
+    /// <summary>Consecutive midnights with negative cash. Career games end at the limit in balance.json.</summary>
+    public int DaysNegativeCash { get; set; }
+
+    public IReadOnlyList<LedgerEntry> Entries => _entries;
+
+    public void Post(long tick, int dayIndex, LedgerCategory category, long amount, string memo)
+    {
+        if (amount == 0)
+        {
+            return;
+        }
+
+        Cash += amount;
+        _entries.Add(new LedgerEntry(tick, dayIndex, category, amount, memo));
+    }
+
+    internal void Restore(long cash, IEnumerable<LedgerEntry> entries)
+    {
+        Cash = cash;
+        _entries.Clear();
+        _entries.AddRange(entries);
+    }
+}

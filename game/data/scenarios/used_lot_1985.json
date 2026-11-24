@@ -4,7 +4,7 @@
 {
   "id": "used_lot_1985",
   "name": "Gravel and Dreams",
-  "description": "Spring 1985. You've leased a gravel lot on Route 9 with $25,000 in the bank and a floorplan line from the local savings and loan. Fill it with cars and keep them moving.",
+  "description": "Spring 1985. You've leased a gravel lot on Route 9 with $40,000 in the bank and a floorplan line from the local savings and loan. Fill it with cars and keep them moving.",
   "year": 1985,
   // A Monday. Many states banned Sunday car sales in 1985, so the store opens Monday to Saturday.
   "startDate": "1985-03-04",
@@ -30,6 +30,6 @@
     "openDays": ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
   },
 
-  "startingCash": 25000,
+  "startingCash": 40000,
   "floorplanCreditLimit": 60000
 }

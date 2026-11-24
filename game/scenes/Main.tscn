@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://scripts/Rendering/TileCursor.cs" id="3_cursor"]
 [ext_resource type="Script" path="res://scripts/Camera/CameraController.cs" id="4_camera"]
 [ext_resource type="Script" path="res://scripts/UI/Hud.cs" id="5_hud"]
+[ext_resource type="Script" path="res://scripts/Building/BuildController.cs" id="6_build"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1_root")
@@ -13,6 +14,9 @@ script = ExtResource("1_root")
 
 [node name="WorldView" type="Node2D" parent="World"]
 script = ExtResource("2_world")
+
+[node name="BuildController" type="Node2D" parent="World"]
+script = ExtResource("6_build")
 
 [node name="TileCursor" type="Node2D" parent="World"]
 script = ExtResource("3_cursor")

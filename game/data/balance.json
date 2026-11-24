@@ -8,7 +8,11 @@
     "maxTicksPerFrame": 200
   },
   "building": {
-    "demolishRefundRate": 0.5
+    "demolishRefundRate": 0.5,
+    "wallCost": 45,
+    "doorCost": 220,
+    "windowCost": 160,
+    "stallCost": 90
   },
   "floorplan": {
     // Roughly prime (about 10.5% in 1985) plus a dealer margin.

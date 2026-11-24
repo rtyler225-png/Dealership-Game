@@ -27,6 +27,9 @@ public static class InputActions
     public const string ToggleBuildMode = "toggle_build_mode";
     public const string ToggleGrid = "toggle_grid";
 
+    public const string Rotate = "build_rotate";
+    public const string Cancel = "cancel";
+
     public const string QuickSave = "quick_save";
     public const string QuickLoad = "quick_load";
     public const string ToggleDebug = "toggle_debug_overlay";
@@ -52,6 +55,8 @@ public static class InputActions
         AddKeys(FloorDown, Key.Pagedown);
         AddKeys(ToggleBuildMode, Key.B);
         AddKeys(ToggleGrid, Key.G);
+        AddKeys(Rotate, Key.R);
+        AddKeys(Cancel, Key.Escape);
 
         AddKeys(QuickSave, Key.F5);
         AddKeys(QuickLoad, Key.F9);

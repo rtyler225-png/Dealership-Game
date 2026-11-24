@@ -1,17 +1,19 @@
 using System.Globalization;
 using DealershipTycoon.Sim.Content;
 using DealershipTycoon.Sim.Core;
+using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.State;
 
 namespace DealershipTycoon.Sim.Save;
 
 /// <summary>Converts between live <see cref="SimState"/> and the <see cref="SaveData"/> file format.</summary>
-internal static class SaveMapper
+internal static partial class SaveMapper
 {
     public static SaveData FromState(SimState state, ContentDatabase content)
     {
         var world = state.World;
+        var ledger = state.Ledger;
         return new SaveData
         {
             Format = SaveData.FormatId,
@@ -38,6 +40,19 @@ internal static class SaveMapper
                 LotBounds = new RectSave(world.LotBounds.X, world.LotBounds.Y, world.LotBounds.Width, world.LotBounds.Height),
                 Floors = world.Floors.Select(f => EncodeFloor(f, content)).ToList(),
             },
+            Ledger = new LedgerSave
+            {
+                Cash = ledger.Cash,
+                FloorplanLimit = ledger.FloorplanLimit,
+                FloorplanBalance = ledger.FloorplanBalance,
+                DaysNegativeCash = ledger.DaysNegativeCash,
+                Entries = ledger.Entries
+                    .Select(e => new LedgerEntrySave(e.Tick, e.DayIndex, e.Category.ToString(), e.Amount, e.Memo))
+                    .ToList(),
+            },
+            Rules = new RulesSave(state.Rules.Sandbox, state.Rules.Bankrupt),
+            NextId = state.NextId,
+            Extra = SaveExtra(state, content),
         };
     }
 
@@ -86,11 +101,39 @@ internal static class SaveMapper
                 DecodeFloor(floorSave, grid, content);
             }
 
-            return new SimState(save.ScenarioId, clock, random, hours, world);
+            var ls = save.Ledger;
+            var ledger = new Ledger(0, ls.FloorplanLimit)
+            {
+                FloorplanBalance = ls.FloorplanBalance,
+                DaysNegativeCash = ls.DaysNegativeCash,
+            };
+            ledger.Restore(ls.Cash, ls.Entries.Select(e => new LedgerEntry(
+                e.Tick,
+                e.Day,
+                Enum.TryParse<LedgerCategory>(e.Category, out var category) ? category : LedgerCategory.Other,
+                e.Amount,
+                e.Memo)));
+
+            var state = new SimState(save.ScenarioId, clock, random, hours, world, ledger)
+            {
+                NextId = save.NextId,
+            };
+            state.Rules.Sandbox = save.Rules.Sandbox;
+            state.Rules.Bankrupt = save.Rules.Bankrupt;
+            LoadExtra(state, content, save.Extra);
+            return state;
         }
         catch (ArgumentException ex)
         {
             throw new SaveLoadException($"The save contains an invalid value: {ex.Message}", ex);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new SaveLoadException($"The save is inconsistent: {ex.Message}", ex);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            throw new SaveLoadException($"The save refers to something this game doesn't have: {ex.Message}", ex);
         }
     }
 
@@ -133,7 +176,30 @@ internal static class SaveMapper
             runs.Add(runLength);
         }
 
-        return new FloorSave { Level = grid.Level, Palette = palette, Runs = runs };
+        var edges = new List<int>();
+        foreach (var (edge, kind) in grid.BuiltEdges())
+        {
+            edges.Add(edge.X);
+            edges.Add(edge.Y);
+            edges.Add(edge.Axis == EdgeAxis.Horizontal ? 0 : 1);
+            edges.Add((int)kind);
+        }
+
+        return new FloorSave
+        {
+            Level = grid.Level,
+            Palette = palette,
+            Runs = runs,
+            Edges = edges,
+            Objects = grid.Objects
+                .OrderBy(o => o.Id)
+                .Select(o => new PlacedObjectSave(o.Id, o.DefId, o.Footprint.X, o.Footprint.Y, (int)o.Rotation))
+                .ToList(),
+            Stalls = grid.Stalls
+                .OrderBy(s => s.Id)
+                .Select(s => new StallSave(s.Id, s.Rect.X, s.Rect.Y, (int)s.Rotation, s.CarId))
+                .ToList(),
+        };
     }
 
     internal static void DecodeFloor(FloorSave save, FloorGrid grid, ContentDatabase content)
@@ -187,6 +253,38 @@ internal static class SaveMapper
             {
                 grid.SetFloor(new TileCoord(tile % grid.Width, tile / grid.Width), handles[paletteIndex]);
             }
+        }
+
+        if (save.Edges.Count % 4 != 0)
+        {
+            throw new SaveLoadException($"Floor {save.Level} wall data is damaged.");
+        }
+
+        for (int i = 0; i < save.Edges.Count; i += 4)
+        {
+            var axis = save.Edges[i + 2] == 0 ? EdgeAxis.Horizontal : EdgeAxis.Vertical;
+            var kind = (EdgeKind)save.Edges[i + 3];
+            if (!Enum.IsDefined(kind))
+            {
+                throw new SaveLoadException($"Floor {save.Level} has an unknown wall kind {save.Edges[i + 3]}.");
+            }
+
+            grid.SetEdge(new EdgeCoord(save.Edges[i], save.Edges[i + 1], axis), kind);
+        }
+
+        foreach (var o in save.Objects)
+        {
+            var def = content.Objects.Get(o.DefId);
+            var rotation = (GridRotation)(o.Rotation & 3);
+            var (w, h) = rotation.RotateSize(def.Width, def.Height);
+            grid.AddObject(new PlacedObject(o.Id, o.DefId, grid.Level, new TileRect(o.X, o.Y, w, h), rotation));
+        }
+
+        foreach (var s in save.Stalls)
+        {
+            var rotation = (GridRotation)(s.Rotation & 3);
+            var (w, h) = rotation.RotateSize(Building.BuildRules.StallWidth, Building.BuildRules.StallLength);
+            grid.AddStall(new ParkingStall(s.Id, grid.Level, new TileRect(s.X, s.Y, w, h), rotation) { CarId = s.CarId });
         }
     }
 }

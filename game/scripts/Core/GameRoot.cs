@@ -55,6 +55,18 @@ public partial class GameRoot : Node
         var sim = Simulation.NewGame(content, ScenarioId, seed);
         _session = new GameSession(content, sim, new FixedStepRunner(content.Balance.Time));
 
+        // Developer launch options, passed after "--" on the command line.
+        var args = OS.GetCmdlineUserArgs();
+        if (args.Contains("--demo"))
+        {
+            DemoSetup.Build(sim);
+        }
+
+        if (args.Contains("--fast"))
+        {
+            _session.SetSpeed(GameSpeed.Fastest);
+        }
+
         BindViews(this, _session);
 
         var scenario = content.Scenarios.Get(ScenarioId);

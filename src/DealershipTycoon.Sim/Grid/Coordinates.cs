@@ -87,6 +87,79 @@ public readonly record struct EdgeCoord(int X, int Y, EdgeAxis Axis)
         _ => throw new ArgumentOutOfRangeException(nameof(side)),
     };
 
+    /// <summary>The edge of the tile under <paramref name="pos"/> that is closest to it, and how far away it is in meters.</summary>
+    public static (EdgeCoord Edge, double Distance) Nearest(WorldPos pos)
+    {
+        var tile = TileCoord.FromWorld(pos);
+        double fx = pos.X - tile.X;
+        double fy = pos.Y - tile.Y;
+        (Direction dir, double dist) best = (Direction.North, fy);
+        if (1 - fy < best.dist)
+        {
+            best = (Direction.South, 1 - fy);
+        }
+
+        if (fx < best.dist)
+        {
+            best = (Direction.West, fx);
+        }
+
+        if (1 - fx < best.dist)
+        {
+            best = (Direction.East, 1 - fx);
+        }
+
+        return (Of(tile, best.dir), best.dist);
+    }
+
+    /// <summary>
+    /// The edges along the grid lines between two grid corners. If the corners share a row or column the
+    /// result is a straight line; otherwise it is the outline of the rectangle they span (a room).
+    /// </summary>
+    public static List<EdgeCoord> Between(TileCoord cornerA, TileCoord cornerB)
+    {
+        var edges = new List<EdgeCoord>();
+        int x0 = Math.Min(cornerA.X, cornerB.X), x1 = Math.Max(cornerA.X, cornerB.X);
+        int y0 = Math.Min(cornerA.Y, cornerB.Y), y1 = Math.Max(cornerA.Y, cornerB.Y);
+
+        void Horizontal(int y)
+        {
+            for (int x = x0; x < x1; x++)
+            {
+                edges.Add(new EdgeCoord(x, y, EdgeAxis.Horizontal));
+            }
+        }
+
+        void Vertical(int x)
+        {
+            for (int y = y0; y < y1; y++)
+            {
+                edges.Add(new EdgeCoord(x, y, EdgeAxis.Vertical));
+            }
+        }
+
+        if (y0 == y1)
+        {
+            Horizontal(y0);
+        }
+        else if (x0 == x1)
+        {
+            Vertical(x0);
+        }
+        else
+        {
+            Horizontal(y0);
+            Horizontal(y1);
+            Vertical(x0);
+            Vertical(x1);
+        }
+
+        return edges;
+    }
+
+    /// <summary>The nearest grid corner (where four tiles meet) to a world position.</summary>
+    public static TileCoord NearestCorner(WorldPos pos) => new((int)Math.Round(pos.X), (int)Math.Round(pos.Y));
+
     /// <summary>The two tiles this edge separates (north then south, or west then east). Either may be off the map.</summary>
     public (TileCoord First, TileCoord Second) AdjacentTiles => Axis == EdgeAxis.Horizontal
         ? (new TileCoord(X, Y - 1), new TileCoord(X, Y))

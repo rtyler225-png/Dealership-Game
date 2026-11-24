@@ -1,0 +1,348 @@
+using DealershipTycoon.Game.Core;
+using DealershipTycoon.Sim.Building;
+using DealershipTycoon.Sim.Commands;
+using DealershipTycoon.Sim.Grid;
+using Godot;
+
+namespace DealershipTycoon.Game.Building;
+
+/// <summary>
+/// Build mode input and preview. Turns mouse drags into build commands and draws a ghost of what would
+/// be built, green if it can be and red if not. The cost or reason goes to <see cref="GameSession.BuildPreviewText"/>.
+/// Floors: drag a rectangle. Walls: drag between grid corners (a line, or a room outline).
+/// Doors and windows: click a wall. Objects and stalls: click; R rotates. Demolish: click.
+/// Right-click cancels a drag, then the tool.
+/// </summary>
+public partial class BuildController : Node2D, ISessionView
+{
+    private static readonly Color OkColor = new(0.35f, 0.9f, 0.45f, 0.35f);
+    private static readonly Color OkLine = new(0.35f, 0.95f, 0.45f, 0.95f);
+    private static readonly Color BadColor = new(0.95f, 0.3f, 0.25f, 0.35f);
+    private static readonly Color BadLine = new(1f, 0.35f, 0.3f, 0.95f);
+
+    private GameSession? _session;
+    private WorldPos? _dragStart;
+    private WorldPos _mouse;
+
+    // Preview, rebuilt every frame.
+    private readonly List<Rect2> _previewRects = [];
+    private readonly List<(Vector2 A, Vector2 B)> _previewLines = [];
+    private bool _previewOk;
+
+    public void Bind(GameSession session)
+    {
+        _session = session;
+        session.ToolChanged += () => _dragStart = null;
+        session.ModeChanged += () => _dragStart = null;
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        _mouse = _session.Projection.ToWorld(GetGlobalMousePosition());
+        BuildPreview();
+        QueueRedraw();
+    }
+
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (_session is null || _session.Mode != InteractionMode.Build)
+        {
+            return;
+        }
+
+        if (@event.IsActionPressed(InputActions.Rotate) && !@event.IsEcho())
+        {
+            _session.RotateBuild();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        if (@event.IsActionPressed(InputActions.Cancel) && !@event.IsEcho())
+        {
+            Cancel();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        if (@event is not InputEventMouseButton button)
+        {
+            return;
+        }
+
+        if (button.ButtonIndex == MouseButton.Right && button.Pressed)
+        {
+            Cancel();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        if (button.ButtonIndex != MouseButton.Left || _session.Tool is not { } tool)
+        {
+            return;
+        }
+
+        var pos = _session.Projection.ToWorld(GetCanvasTransform().AffineInverse() * button.Position);
+        if (button.Pressed)
+        {
+            if (IsDragTool(tool.Kind))
+            {
+                _dragStart = pos;
+            }
+            else
+            {
+                Apply(tool, pos, pos);
+            }
+        }
+        else if (_dragStart is { } start)
+        {
+            Apply(tool, start, pos);
+            _dragStart = null;
+        }
+
+        GetViewport().SetInputAsHandled();
+    }
+
+    private void Cancel()
+    {
+        if (_dragStart is not null)
+        {
+            _dragStart = null;
+        }
+        else if (_session!.Tool is not null)
+        {
+            _session.SetTool(null);
+        }
+        else
+        {
+            _session.SetMode(InteractionMode.Play);
+        }
+    }
+
+    private static bool IsDragTool(BuildToolKind kind) => kind is BuildToolKind.Floor or BuildToolKind.Walls;
+
+    private void Apply(BuildTool tool, WorldPos from, WorldPos to)
+    {
+        var session = _session!;
+        int level = session.CurrentFloor;
+        switch (tool.Kind)
+        {
+            case BuildToolKind.Floor:
+                session.Issue(new PaintFloorCommand(level, TileSpan(from, to), tool.Id!));
+                break;
+            case BuildToolKind.Walls:
+                session.Issue(new BuildEdgesCommand(level, EdgeCoord.Between(EdgeCoord.NearestCorner(from), EdgeCoord.NearestCorner(to)), EdgeKind.Wall));
+                break;
+            case BuildToolKind.Door:
+                session.Issue(new BuildEdgesCommand(level, [EdgeCoord.Nearest(to).Edge], EdgeKind.Door));
+                break;
+            case BuildToolKind.Window:
+                session.Issue(new BuildEdgesCommand(level, [EdgeCoord.Nearest(to).Edge], EdgeKind.Window));
+                break;
+            case BuildToolKind.Object:
+                session.Issue(new PlaceObjectCommand(level, tool.Id!, ObjectOrigin(tool.Id!, to), session.BuildRotation));
+                break;
+            case BuildToolKind.Stall:
+                session.Issue(new PlaceStallCommand(level, StallOrigin(to), session.BuildRotation));
+                break;
+            case BuildToolKind.Demolish:
+                if (DemolishEdgeTarget(to) is { } edge)
+                {
+                    session.Issue(new DemolishEdgesCommand(level, [edge]));
+                }
+                else
+                {
+                    session.Issue(new DemolishAtCommand(level, TileCoord.FromWorld(to)));
+                }
+
+                break;
+        }
+    }
+
+    private static TileRect TileSpan(WorldPos a, WorldPos b)
+    {
+        var ta = TileCoord.FromWorld(a);
+        var tb = TileCoord.FromWorld(b);
+        int x0 = Math.Min(ta.X, tb.X), y0 = Math.Min(ta.Y, tb.Y);
+        return new TileRect(x0, y0, Math.Abs(ta.X - tb.X) + 1, Math.Abs(ta.Y - tb.Y) + 1);
+    }
+
+    /// <summary>Objects are placed centered on the cursor.</summary>
+    private TileCoord ObjectOrigin(string objectId, WorldPos pos)
+    {
+        var def = _session!.Content.Objects.Get(objectId);
+        var (w, h) = _session.BuildRotation.RotateSize(def.Width, def.Height);
+        return CenteredOrigin(pos, w, h);
+    }
+
+    private TileCoord StallOrigin(WorldPos pos)
+    {
+        var (w, h) = _session!.BuildRotation.RotateSize(BuildRules.StallWidth, BuildRules.StallLength);
+        return CenteredOrigin(pos, w, h);
+    }
+
+    private static TileCoord CenteredOrigin(WorldPos pos, int w, int h) =>
+        new((int)Math.Floor(pos.X - w / 2.0 + 0.5), (int)Math.Floor(pos.Y - h / 2.0 + 0.5));
+
+    /// <summary>The demolish tool removes a wall piece when the cursor is close to one, otherwise what's on the tile.</summary>
+    private EdgeCoord? DemolishEdgeTarget(WorldPos pos)
+    {
+        var (edge, distance) = EdgeCoord.Nearest(pos);
+        var grid = _session!.CurrentFloorGrid;
+        return distance < 0.22 && grid.InBounds(edge) && grid.GetEdge(edge) != EdgeKind.None ? edge : null;
+    }
+
+    // ------------------------------------------------------------------ preview
+
+    private void BuildPreview()
+    {
+        var session = _session!;
+        _previewRects.Clear();
+        _previewLines.Clear();
+        session.BuildPreviewText = null;
+
+        if (session.Mode != InteractionMode.Build || session.Tool is not { } tool || session.HoveredTile is null)
+        {
+            return;
+        }
+
+        var sim = session.Sim;
+        var projection = session.Projection;
+        int level = session.CurrentFloor;
+        var from = _dragStart ?? _mouse;
+        BuildCheck check;
+
+        switch (tool.Kind)
+        {
+            case BuildToolKind.Floor:
+            {
+                var rect = TileSpan(from, _mouse);
+                check = BuildRules.PaintFloor(sim, level, rect, tool.Id!);
+                _previewRects.Add(projection.RectToCanvas(rect));
+                break;
+            }
+
+            case BuildToolKind.Walls:
+            {
+                var edges = EdgeCoord.Between(EdgeCoord.NearestCorner(from), EdgeCoord.NearestCorner(_mouse));
+                check = edges.Count == 0 ? BuildCheck.Fail("Drag along the grid lines to build walls.") : BuildRules.BuildEdges(sim, level, edges, EdgeKind.Wall);
+                if (edges.Count == 0)
+                {
+                    var corner = projection.ToCanvas(new WorldPos(EdgeCoord.NearestCorner(_mouse).X, EdgeCoord.NearestCorner(_mouse).Y));
+                    _previewRects.Add(new Rect2(corner - new Vector2(4, 4), new Vector2(8, 8)));
+                }
+
+                AddEdgeLines(edges);
+                break;
+            }
+
+            case BuildToolKind.Door or BuildToolKind.Window:
+            {
+                var edge = EdgeCoord.Nearest(_mouse).Edge;
+                check = BuildRules.BuildEdges(sim, level, [edge], tool.Kind == BuildToolKind.Door ? EdgeKind.Door : EdgeKind.Window);
+                AddEdgeLines([edge]);
+                break;
+            }
+
+            case BuildToolKind.Object:
+            {
+                var def = session.Content.Objects.Get(tool.Id!);
+                var origin = ObjectOrigin(tool.Id!, _mouse);
+                check = BuildRules.PlaceObject(sim, level, tool.Id!, origin, session.BuildRotation);
+                var footprint = BuildRules.ObjectFootprint(def, origin, session.BuildRotation);
+                _previewRects.Add(projection.RectToCanvas(footprint));
+                AddFacingLine(footprint, session.BuildRotation);
+                break;
+            }
+
+            case BuildToolKind.Stall:
+            {
+                var origin = StallOrigin(_mouse);
+                check = BuildRules.PlaceStall(sim, level, origin, session.BuildRotation);
+                var footprint = BuildRules.StallFootprint(origin, session.BuildRotation);
+                _previewRects.Add(projection.RectToCanvas(footprint));
+                AddFacingLine(footprint, session.BuildRotation);
+                break;
+            }
+
+            case BuildToolKind.Demolish:
+            {
+                if (DemolishEdgeTarget(_mouse) is { } edge)
+                {
+                    check = BuildRules.DemolishEdges(sim, level, [edge]);
+                    AddEdgeLines([edge]);
+                }
+                else
+                {
+                    var tile = TileCoord.FromWorld(_mouse);
+                    check = BuildRules.DemolishAt(sim, level, tile);
+                    var grid = session.CurrentFloorGrid;
+                    var rect = grid.ObjectAt(tile)?.Footprint ?? grid.StallAt(tile)?.Rect ?? new TileRect(tile.X, tile.Y, 1, 1);
+                    _previewRects.Add(projection.RectToCanvas(rect));
+                }
+
+                break;
+            }
+
+            default:
+                return;
+        }
+
+        _previewOk = check.Ok;
+        session.BuildPreviewOk = check.Ok;
+        session.BuildPreviewText = !check.Ok
+            ? check.Reason
+            : check.Cost < 0
+                ? $"Refund ${-check.Cost:N0}"
+                : check.Cost == 0 ? "Free" : $"${check.Cost:N0}";
+    }
+
+    private void AddEdgeLines(IEnumerable<EdgeCoord> edges)
+    {
+        foreach (var edge in edges)
+        {
+            var a = new WorldPos(edge.X, edge.Y);
+            var b = edge.Axis == EdgeAxis.Horizontal ? new WorldPos(edge.X + 1, edge.Y) : new WorldPos(edge.X, edge.Y + 1);
+            _previewLines.Add((_session!.Projection.ToCanvas(a), _session.Projection.ToCanvas(b)));
+        }
+    }
+
+    /// <summary>A short line on the side the object or car faces, so rotation is visible.</summary>
+    private void AddFacingLine(TileRect footprint, GridRotation rotation)
+    {
+        var r = _session!.Projection.RectToCanvas(footprint);
+        var (a, b) = rotation switch
+        {
+            GridRotation.R0 => (r.Position, new Vector2(r.End.X, r.Position.Y)),
+            GridRotation.R90 => (new Vector2(r.End.X, r.Position.Y), r.End),
+            GridRotation.R180 => (new Vector2(r.Position.X, r.End.Y), r.End),
+            _ => (r.Position, new Vector2(r.Position.X, r.End.Y)),
+        };
+        _previewLines.Add((a, b));
+    }
+
+    public override void _Draw()
+    {
+        if (_previewRects.Count == 0 && _previewLines.Count == 0)
+        {
+            return;
+        }
+
+        var fill = _previewOk ? OkColor : BadColor;
+        var line = _previewOk ? OkLine : BadLine;
+        foreach (var rect in _previewRects)
+        {
+            DrawRect(rect, fill);
+            DrawRect(rect, line, filled: false, width: 1.5f);
+        }
+
+        foreach (var (a, b) in _previewLines)
+        {
+            DrawLine(a, b, line, 4f);
+        }
+    }
+}

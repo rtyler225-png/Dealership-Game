@@ -7,7 +7,10 @@ namespace DealershipTycoon.Sim.Save;
 public sealed record SaveData
 {
     public const string FormatId = "dealership-tycoon-save";
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 2;
+
+    /// <summary>Saves older than this can't be migrated (prototype builds changed the format freely).</summary>
+    public const int OldestSupportedVersion = 2;
 
     public required string Format { get; init; }
     public required int Version { get; init; }
@@ -23,7 +26,30 @@ public sealed record SaveData
 
     public required StoreHoursSave StoreHours { get; init; }
     public required WorldSave World { get; init; }
+    public required LedgerSave Ledger { get; init; }
+    public required RulesSave Rules { get; init; }
+    public required int NextId { get; init; }
+
+    /// <summary>Cars, people, auctions and other gameplay state (see SaveMapper.Gameplay.cs).</summary>
+    public GameplaySave Extra { get; init; } = new();
 }
+
+public sealed record RulesSave(bool Sandbox, bool Bankrupt);
+
+public sealed record LedgerSave
+{
+    public required long Cash { get; init; }
+    public required long FloorplanLimit { get; init; }
+    public required long FloorplanBalance { get; init; }
+    public required int DaysNegativeCash { get; init; }
+    public required IReadOnlyList<LedgerEntrySave> Entries { get; init; }
+}
+
+public sealed record LedgerEntrySave(long Tick, int Day, string Category, long Amount, string Memo);
+
+public sealed record PlacedObjectSave(int Id, string DefId, int X, int Y, int Rotation);
+
+public sealed record StallSave(int Id, int X, int Y, int Rotation, int CarId);
 
 public sealed record ClockSave
 {
@@ -62,4 +88,11 @@ public sealed record FloorSave
 
     /// <summary>Run-length encoded tiles in row-major order: pairs of [palette index, run length].</summary>
     public required IReadOnlyList<int> Runs { get; init; }
+
+    /// <summary>Built edges as groups of 4 ints: x, y, axis (0 horizontal, 1 vertical), kind (1 wall, 2 door, 3 window).</summary>
+    public IReadOnlyList<int> Edges { get; init; } = [];
+
+    public IReadOnlyList<PlacedObjectSave> Objects { get; init; } = [];
+
+    public IReadOnlyList<StallSave> Stalls { get; init; } = [];
 }

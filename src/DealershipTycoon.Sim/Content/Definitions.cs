@@ -218,6 +218,17 @@ public sealed record BuildingBalanceDef
 {
     /// <summary>Share of the build cost refunded on demolish.</summary>
     public required double DemolishRefundRate { get; init; }
+
+    /// <summary>Cost of one 1-meter wall section.</summary>
+    public required int WallCost { get; init; }
+
+    /// <summary>Cost of a door or window fitted into a wall section.</summary>
+    public required int DoorCost { get; init; }
+
+    public required int WindowCost { get; init; }
+
+    /// <summary>Cost of painting one 3x6 parking stall.</summary>
+    public required int StallCost { get; init; }
 }
 
 public sealed record FloorplanBalanceDef
