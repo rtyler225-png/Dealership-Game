@@ -58,7 +58,7 @@ public static class InputActions
 
         AddKeys(FloorUp, Key.Pageup);
         AddKeys(FloorDown, Key.Pagedown);
-        AddKeys(ToggleBuildMode, Key.B);
+        AddKeys(ToggleBuildMode, Key.Tab, Key.B);
         AddKeys(ToggleGrid, Key.G);
         AddKeys(Rotate, Key.R);
         AddKeys(Cancel, Key.Escape);

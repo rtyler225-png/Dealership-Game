@@ -244,7 +244,7 @@ public partial class Hud : Control, ISessionView
         row.AddThemeConstantOverride("separation", 6);
         panel.AddChild(row);
 
-        _modeButton = SmallButton("Play", "Switch between Play and Build mode (B)");
+        _modeButton = SmallButton("Play", "Switch between Play and Build mode (Tab)");
         _modeButton.Pressed += () => _session?.SetMode(_session.Mode == InteractionMode.Build ? InteractionMode.Play : InteractionMode.Build);
         _modeButton.CustomMinimumSize = new Vector2(64, 0);
         row.AddChild(_modeButton);

@@ -27,14 +27,14 @@ developer flags below, e.g. `"Play Dealership Tycoon.bat" --demo --fast`.
 Developer launch flags go after `--`, for example
 `.tools/Godot_v4.7.2-stable_mono_win64/Godot_v4.7.2-stable_mono_win64.exe --path game -- --demo --fast`:
 `--demo` (ready-made store with stock and staff), `--fast` (start at 4x), `--debug` (F3 overlay on),
-`--no-edge-pan`, `--window=inventory|auction|staff|finances`, `--select-car`, `--take-first-deal`.
+`--build` (start in Build mode), `--no-edge-pan`, `--window=inventory|auction|staff|finances`, `--select-car`, `--take-first-deal`.
 
 ## How to play
 
 You start on a Monday morning in March 1985 with $40,000, a $60,000 floorplan line and an empty gravel lot.
 A checklist on the left walks you through the first sale.
 
-1. **Build (B).** Paint parking stalls on the gravel (Lot tab). Stalls near the road, under a light pole or
+1. **Build (Tab).** Paint parking stalls on the gravel (Lot tab). Stalls near the road, under a light pole or
    inside a showroom are seen first. Drag walls to make rooms; rooms are named by what's in them:
    reception desk = showroom, desk + 2 chairs = sales office, table + coffee machine = break room,
    toilet + sink = restroom, lift + toolbox = recon bay.
@@ -57,7 +57,7 @@ A checklist on the left walks you through the first sale.
 | Zoom (3 levels) | Mouse wheel, `+` / `-` |
 | Pause / 1x / 2x / 4x | Space / 1 / 2 / 3 |
 | Select a car / move it | Click it / drag it onto another stall |
-| Build mode / rotate / cancel | B / R / right-click or Esc |
+| Build mode / rotate / cancel | Tab (or B) / R / right-click or Esc |
 | Inventory, Auction, Staff, Finances | I, U, H, F |
 | Menu (save, load, new game) | Esc |
 | Floor up / down | Page Up / Page Down |

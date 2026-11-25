@@ -52,7 +52,7 @@ public partial class GettingStarted : PanelContainer
         bool sold = sim.Ledger.Disposals.Any(d => d.Kind == DisposalKind.Retail);
         var steps = new (bool Done, string Text)[]
         {
-            (sim.World.Ground.Stalls.Count >= 3, "Paint a few parking stalls on the gravel (B, Lot tab, Parking Stall)"),
+            (sim.World.Ground.Stalls.Count >= 3, "Paint a few parking stalls on the gravel (Tab, Lot tab, Parking Stall)"),
             (sim.Cars.Count > 0 || sold, "Buy cars at this week's auction (U)"),
             (_carClicked, "Click a car to see its card and set its price"),
             (sold, "Sell your first car (try 1x/2x/4x speed while the store is open)"),

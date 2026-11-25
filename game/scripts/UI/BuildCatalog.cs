@@ -139,7 +139,7 @@ public partial class BuildCatalog : PanelContainer
             BuildToolKind.Door or BuildToolKind.Window => "Click a wall to fit it.   Right-click: cancel",
             BuildToolKind.Object or BuildToolKind.Stall => $"Click to place.   R: rotate ({_session.BuildRotation.Degrees()}°)   Right-click: cancel",
             BuildToolKind.Demolish => "Click an object, stall or wall piece.   Right-click: cancel",
-            _ => "Pick something to build.   B or Esc: back to Play mode",
+            _ => "Pick something to build.   Tab or Esc: back to Play mode",
         };
     }
 }

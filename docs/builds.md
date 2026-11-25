@@ -115,3 +115,9 @@ Each Build is one committed step. Newest last.
 - `Play Dealership Tycoon.bat` in the project folder builds and starts the game; double-click to play, or pass
   developer flags from a command prompt. Uses `GODOT` if set, otherwise the copy in `.tools/`.
 - Batch files are kept with Windows line endings in git.
+
+## Build 10 — Tab for Build mode
+
+- Tab toggles Build mode (B still works). It's caught before the UI so focus navigation can't swallow it;
+  typing in a number box still gets the key. On-screen hints, tooltip and README say Tab.
+- Developer flag: `--build` starts in Build mode.

@@ -89,6 +89,11 @@ public partial class GameRoot : Node
             _session.RequestWindow(arg["--window=".Length..]);
         }
 
+        if (args.Contains("--build"))
+        {
+            _session.SetMode(InteractionMode.Build);
+        }
+
         if (args.Contains("--select-car"))
         {
             sim.ProcessCommands();
@@ -130,6 +135,28 @@ public partial class GameRoot : Node
         }
     }
 
+    /// <summary>
+    /// Build mode is toggled before the UI sees the key: Godot's GUI would otherwise use Tab to move
+    /// focus between controls. Typing in a text or number box still gets the key.
+    /// </summary>
+    public override void _Input(InputEvent @event)
+    {
+        if (_session is null || @event.IsEcho() || !@event.IsActionPressed(InputActions.ToggleBuildMode))
+        {
+            return;
+        }
+
+        var focus = GetViewport().GuiGetFocusOwner();
+        if (focus is LineEdit or TextEdit)
+        {
+            return;
+        }
+
+        focus?.ReleaseFocus();
+        _session.SetMode(_session.Mode == InteractionMode.Build ? InteractionMode.Play : InteractionMode.Build);
+        GetViewport().SetInputAsHandled();
+    }
+
     public override void _UnhandledInput(InputEvent @event)
     {
         if (_session is null || @event.IsEcho())
@@ -160,10 +187,6 @@ public partial class GameRoot : Node
         else if (@event.IsActionPressed(InputActions.FloorDown))
         {
             _session.ChangeFloor(-1);
-        }
-        else if (@event.IsActionPressed(InputActions.ToggleBuildMode))
-        {
-            _session.SetMode(_session.Mode == InteractionMode.Build ? InteractionMode.Play : InteractionMode.Build);
         }
         else if (@event.IsActionPressed(InputActions.ToggleGrid))
         {
