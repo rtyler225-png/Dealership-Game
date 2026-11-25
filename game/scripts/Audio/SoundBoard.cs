@@ -14,6 +14,7 @@ public partial class SoundBoard : Node, ISessionView
     private readonly Dictionary<string, AudioStreamWav> _sounds = [];
     private readonly List<AudioStreamPlayer> _players = [];
     private int _next;
+    private AudioStreamPlayer? _traffic;
 
     public void Bind(GameSession session)
     {
@@ -28,8 +29,8 @@ public partial class SoundBoard : Node, ISessionView
             _players.Add(player);
         }
 
-        var traffic = new AudioStreamPlayer { Stream = Build(Traffic(), loop: true), VolumeDb = -24, Autoplay = true };
-        AddChild(traffic);
+        _traffic = new AudioStreamPlayer { Stream = Build(Traffic(), loop: true), VolumeDb = -24, Autoplay = true };
+        AddChild(_traffic);
 
         session.SimEventRaised += e =>
         {
@@ -46,6 +47,31 @@ public partial class SoundBoard : Node, ISessionView
                     break;
             }
         };
+    }
+
+    public override void _ExitTree()
+    {
+        // Release the generated streams so Godot doesn't report them as leaked at exit.
+        if (_traffic is not null)
+        {
+            _traffic.Stop();
+            _traffic.Stream = null;
+            _traffic.Free();
+            _traffic = null;
+        }
+
+        foreach (var player in _players)
+        {
+            player.Stop();
+            player.Stream = null;
+        }
+
+        foreach (var sound in _sounds.Values)
+        {
+            sound.Dispose();
+        }
+
+        _sounds.Clear();
     }
 
     public void Play(string name)

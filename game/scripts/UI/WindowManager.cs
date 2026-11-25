@@ -46,6 +46,7 @@ public partial class WindowManager : Control
 
         session.SelectionChanged += OnSelectionChanged;
         session.WindowRequested += Toggle;
+        session.DealRequested += OpenDeal;
         session.SimulationReplaced += CloseAll;
         session.ModeChanged += () =>
         {
@@ -54,6 +55,20 @@ public partial class WindowManager : Control
                 CloseAll();
             }
         };
+    }
+
+    /// <summary>Opens the deal screen and takes over the deal.</summary>
+    public void OpenDeal(int dealId)
+    {
+        if (_windows.TryGetValue("deal", out var window) && window is DealWindow dealWindow)
+        {
+            if (_open != dealWindow)
+            {
+                Toggle("deal");
+            }
+
+            dealWindow.Show(dealId);
+        }
     }
 
     public bool AnyOpen => _open is not null || _carCard.Visible;

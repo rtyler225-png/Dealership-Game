@@ -9,6 +9,9 @@ public sealed record CandidatesPosted(long Tick, int Count) : SimEvent(Tick);
 /// <summary>A test drive turned up a problem nobody knew about.</summary>
 public sealed record DefectFoundOnTestDrive(long Tick, int CarId, string DefectName) : SimEvent(Tick);
 
+/// <summary>A salesperson sat down to negotiate. The player can take over until it closes.</summary>
+public sealed record DealStarted(long Tick, int DealId, int CarId) : SimEvent(Tick);
+
 /// <summary>A salesperson and customer couldn't agree.</summary>
 public sealed record DealFellThrough(long Tick, int CarId, string Reason) : SimEvent(Tick);
 

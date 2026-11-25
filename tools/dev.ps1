@@ -45,8 +45,12 @@ switch ($Task) {
         Invoke-Build
         dotnet test (Join-Path $root 'tests/DealershipTycoon.Sim.Tests') -nologo --no-build
         if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
-        $output = & (Find-Godot -Console) --headless --path $gameDir --quit-after 600 2>&1 | Out-String
+        # Godot writes warnings to stderr; capture them as text instead of letting PowerShell throw.
+        $ErrorActionPreference = 'Continue'
+        $output = & (Find-Godot -Console) --headless --path $gameDir --quit-after 600 -- --demo --fast 2>&1 | ForEach-Object { "$_" } | Out-String
+        $ErrorActionPreference = 'Stop'
         Write-Host $output
+        if ($output -match 'leaked') { Write-Host 'Warning: Godot reported leaked objects at exit.' -ForegroundColor Yellow }
         if ($output -match 'ERROR|SCRIPT ERROR|Unhandled exception') { throw 'The game logged errors during the headless run.' }
         Write-Host 'Check passed.' -ForegroundColor Green
     }

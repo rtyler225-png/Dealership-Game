@@ -99,36 +99,74 @@ internal static class SalesWork
                     customer.Think(found is null ? "What's your best price?" : $"Hmm... {found.ToLowerInvariant()}?", now + ThoughtTicks, found is null ? null : false);
                     mind.Task = StaffTask.Negotiating;
                     mind.TaskUntil = now + (long)(SimTime.TicksPerMinute * 6 / speed);
+                    mind.DealId = sim.OpenDeal(customer, cm, person, staff, car).Id;
                 }
 
                 break;
 
             case StaffTask.Negotiating:
-                if (now >= mind.TaskUntil)
+            {
+                var openDeal = sim.FindDeal(mind.DealId);
+                bool agreed;
+                long price;
+                string reason;
+                if (openDeal is { PlayerControlled: true })
                 {
-                    var (deal, price, reason) = Negotiate(sim, staff, cm, car);
-                    if (!deal)
+                    // The player is negotiating: wait for them.
+                    if (openDeal.Status == Deals.DealStatus.Open)
                     {
-                        sim.Publish(new DealFellThrough(now, car.Id, reason));
-                        Abort(sim, person, mind, customer, cm, reason);
-                        return;
+                        break;
                     }
 
-                    mind.AgreedPrice = price;
-                    customer.Think("Deal!", now + ThoughtTicks, true);
-                    if (OfficeSpots(sim, person.Position) is { } spots && sim.WalkTo(person, spots.Staff))
+                    agreed = openDeal.Status == Deals.DealStatus.Agreed;
+                    price = openDeal.AgreedPrice;
+                    reason = openDeal.LastReply ?? "No deal";
+                }
+                else
+                {
+                    if (now < mind.TaskUntil)
                     {
-                        sim.WalkTo(customer, spots.Customer);
-                        mind.Task = StaffTask.GoingToOffice;
+                        break;
+                    }
+
+                    if (openDeal is { TradeIn: not null, TradeInAccepted: false } && sim.State.Random.Chance(0.25))
+                    {
+                        (agreed, price, reason) = (false, 0, "They wouldn't take my trade");
                     }
                     else
                     {
-                        mind.Task = StaffTask.Signing;
-                        mind.TaskUntil = now + SimTime.TicksPerMinute * 15;
+                        (agreed, price, reason) = Negotiate(sim, staff, cm, car);
+                    }
+
+                    if (openDeal is not null)
+                    {
+                        openDeal.Status = agreed ? Deals.DealStatus.Agreed : Deals.DealStatus.WalkedAway;
+                        openDeal.AgreedPrice = price;
                     }
                 }
 
+                if (!agreed)
+                {
+                    sim.Publish(new DealFellThrough(now, car.Id, reason));
+                    Abort(sim, person, mind, customer, cm, reason);
+                    return;
+                }
+
+                mind.AgreedPrice = price;
+                customer.Think("Deal!", now + ThoughtTicks, true);
+                if (OfficeSpots(sim, person.Position) is { } spots && sim.WalkTo(person, spots.Staff))
+                {
+                    sim.WalkTo(customer, spots.Customer);
+                    mind.Task = StaffTask.GoingToOffice;
+                }
+                else
+                {
+                    mind.Task = StaffTask.Signing;
+                    mind.TaskUntil = now + SimTime.TicksPerMinute * 15;
+                }
+
                 break;
+            }
 
             case StaffTask.GoingToOffice:
                 if (person.Advance(walk))
@@ -155,7 +193,17 @@ internal static class SalesWork
                         sim.ChangeReputation(0.01);
                     }
 
+                    var signedDeal = sim.FindDeal(mind.DealId);
                     sim.CompleteSale(customer, car, mind.AgreedPrice, staff.Id);
+                    if (signedDeal is { TradeInAccepted: true })
+                    {
+                        sim.TakeTradeIn(signedDeal);
+                    }
+
+                    if (signedDeal is not null)
+                    {
+                        sim.CloseDeal(signedDeal);
+                    }
                     person.Think("Another one sold!", now + ThoughtTicks, true);
                     StaffSystem.BackToPost(sim, person, mind);
                 }
@@ -257,6 +305,11 @@ internal static class SalesWork
 
     private static void Abort(Simulation sim, Person person, StaffMind mind, Person customer, CustomerMind cm, string reason)
     {
+        if (sim.FindDeal(mind.DealId) is { } deal)
+        {
+            sim.CloseDeal(deal);
+        }
+
         EndTestDrive(sim, mind, person, customer);
         customer.Think(reason, sim.Clock.Tick + ThoughtTicks, false);
         cm.SalespersonId = 0;

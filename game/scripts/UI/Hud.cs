@@ -79,6 +79,14 @@ public partial class Hud : Control, ISessionView
         MoveChild(checklist, _windows.GetIndex());
         checklist.Bind(session);
         Place(checklist, LayoutPreset.CenterLeft);
+
+        var tray = new DealsTray();
+        AddChild(tray);
+        MoveChild(tray, _windows.GetIndex());
+        tray.Bind(session);
+        Place(tray, LayoutPreset.BottomLeft);
+        tray.OffsetBottom = -64; // above the hover readout
+        tray.TakeOver += session.RequestDeal;
         _windows.Bind(session, CreateWindows(session));
         RefreshAll();
     }
@@ -169,6 +177,10 @@ public partial class Hud : Control, ISessionView
         var menu = new GameMenuWindow();
         menu.Bind(session);
         yield return ("menu", menu);
+
+        var deal = new DealWindow();
+        deal.Bind(session);
+        yield return ("deal", deal);
     }
 
     private void AddMenuButton(string text, string window, string tooltip) =>
@@ -426,6 +438,7 @@ public partial class Hud : Control, ISessionView
             CommandRejected rejected => rejected.Reason,
             CarSold sold => $"SOLD! {sold.Description} for {Ui.Money(sold.Price)} ({Ui.SignedMoney(sold.Profit)})",
             CarStolen stolen => $"STOLEN overnight: {stolen.Description}. You lost {Ui.Money(stolen.Invested)} plus the  deductible. Light poles help.",
+            DealStarted started => $"Negotiating on {Describe(started.CarId)}. Take over from the deals list if you like",
             StaffHired hired => $"{hired.Name} joined the team",
             StaffLeft { Quit: true } quit => $"{quit.Name} quit: {quit.Reason.ToLowerInvariant()}",
             StaffLeft left => $"{left.Name} has left",

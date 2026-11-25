@@ -69,6 +69,19 @@ public partial class GameRoot : Node
         }
 
         _session.ActionRequested += OnAction;
+        if (args.Contains("--take-first-deal"))
+        {
+            bool taken = false;
+            _session.SimEventRaised += e =>
+            {
+                if (!taken && e is DealStarted started)
+                {
+                    taken = true;
+                    _session.SetSpeed(GameSpeed.Paused);
+                    _session.RequestDeal(started.DealId);
+                }
+            };
+        }
         BindViews(this, _session);
 
         foreach (string arg in args.Where(a => a.StartsWith("--window=", StringComparison.Ordinal)))

@@ -69,6 +69,9 @@ public sealed class StaffMind
 
     public long AgreedPrice { get; set; }
 
+    /// <summary>The deal being negotiated (salesperson).</summary>
+    public int DealId { get; set; }
+
     /// <summary>Recon report counters for the current car.</summary>
     public int DefectsFound { get; set; }
 
@@ -85,6 +88,7 @@ public sealed class StaffMind
         TargetStallId = 0;
         LiftObjectId = 0;
         AgreedPrice = 0;
+        DealId = 0;
         DefectsFound = 0;
         DefectsFixed = 0;
         RepairsLeft.Clear();

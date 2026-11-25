@@ -89,3 +89,15 @@ Each Build is one committed step. Newest last.
 - Getting-started checklist that ticks itself off: stalls, auction, car card, first sale, a salesperson, the back office.
 - Placeholder audio synthesized in code: cash register on each sale, chimes and buzzes for good and bad news,
   quiet road traffic.
+
+## Build 7 — Player negotiation and trade-ins
+
+- When a salesperson sits down to negotiate, the deal appears in "Deals on the table" (bottom left). Take over
+  to open the deal screen: the customer's offer, their mood, round x of 3 to 4, the sticker, guide and what you've
+  put into the car, and your profit at their offer. Counter, accept or walk away. Customers come up part of the
+  way each round toward a hidden limit, and walk when the rounds run out or you push too hard. The salesperson
+  waits while you negotiate.
+- About a third of buyers bring a trade-in. The salesperson's skill decides how many of its problems are spotted;
+  the store offers 95% of book wholesale. Take it or turn it down on the deal screen; Finances has a store policy
+  for deals you don't handle (turning trades down loses some buyers). Trade-ins are owned outright, not floored.
+- Developer flag: `--take-first-deal` pauses and opens the first deal.

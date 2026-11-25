@@ -182,6 +182,11 @@ public sealed class GameSession
 
     public void RequestWindow(string name) => WindowRequested?.Invoke(name);
 
+    /// <summary>Asks the HUD to open the deal screen for a deal and take it over.</summary>
+    public event Action<int>? DealRequested;
+
+    public void RequestDeal(int dealId) => DealRequested?.Invoke(dealId);
+
     /// <summary>Game-level actions the root handles (save, load, new game, quit).</summary>
     public event Action<GameAction>? ActionRequested;
 
