@@ -8,6 +8,7 @@
 [ext_resource type="Script" path="res://scripts/Building/BuildController.cs" id="6_build"]
 [ext_resource type="Script" path="res://scripts/Rendering/CarLayer.cs" id="7_cars"]
 [ext_resource type="Script" path="res://scripts/Rendering/PeopleLayer.cs" id="8_people"]
+[ext_resource type="Script" path="res://scripts/Audio/SoundBoard.cs" id="9_sound"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1_root")
@@ -28,6 +29,9 @@ script = ExtResource("6_build")
 
 [node name="TileCursor" type="Node2D" parent="World"]
 script = ExtResource("3_cursor")
+
+[node name="SoundBoard" type="Node" parent="."]
+script = ExtResource("9_sound")
 
 [node name="Camera" type="Camera2D" parent="."]
 script = ExtResource("4_camera")

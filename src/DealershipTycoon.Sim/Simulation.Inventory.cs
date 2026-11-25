@@ -96,6 +96,13 @@ public sealed partial class Simulation
         }
 
         State.Cars.Remove(car.Id);
+        var kind = category switch
+        {
+            LedgerCategory.CarSales => DisposalKind.Retail,
+            LedgerCategory.Wholesale => DisposalKind.Wholesale,
+            _ => DisposalKind.Stolen,
+        };
+        Ledger.Disposals.Add(new CarDisposal(Today, kind, Describe(car), proceeds, car.TotalInvested, car.DaysInStock(Today)));
         Receive(category, proceeds, memo);
         if (car.FloorplanOwed > 0)
         {

@@ -14,6 +14,12 @@ public sealed class GameRules
 
     /// <summary>Set when a career game ends in bankruptcy.</summary>
     public bool Bankrupt { get; set; }
+
+    /// <summary>True once sandbox has been used, so the save no longer counts as a career.</summary>
+    public bool EverSandbox { get; set; }
+
+    /// <summary>Store policy: salespeople take customers' trade-ins on deals.</summary>
+    public bool AcceptTradeIns { get; set; } = true;
 }
 
 /// <summary>

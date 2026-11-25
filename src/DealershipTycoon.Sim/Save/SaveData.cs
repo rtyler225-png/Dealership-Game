@@ -34,7 +34,7 @@ public sealed record SaveData
     public GameplaySave Extra { get; init; } = new();
 }
 
-public sealed record RulesSave(bool Sandbox, bool Bankrupt);
+public sealed record RulesSave(bool Sandbox, bool Bankrupt, bool EverSandbox = false, bool AcceptTradeIns = true);
 
 public sealed record LedgerSave
 {
@@ -43,7 +43,10 @@ public sealed record LedgerSave
     public required long FloorplanBalance { get; init; }
     public required int DaysNegativeCash { get; init; }
     public required IReadOnlyList<LedgerEntrySave> Entries { get; init; }
+    public IReadOnlyList<DisposalSave> Disposals { get; init; } = [];
 }
+
+public sealed record DisposalSave(int Day, string Kind, string Description, long Price, long Invested, int DaysInStock);
 
 public sealed record LedgerEntrySave(long Tick, int Day, string Category, long Amount, string Memo);
 

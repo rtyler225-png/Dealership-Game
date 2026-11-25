@@ -49,8 +49,11 @@ internal static partial class SaveMapper
                 Entries = ledger.Entries
                     .Select(e => new LedgerEntrySave(e.Tick, e.DayIndex, e.Category.ToString(), e.Amount, e.Memo))
                     .ToList(),
+                Disposals = ledger.Disposals
+                    .Select(d => new DisposalSave(d.DayIndex, d.Kind.ToString(), d.Description, d.Price, d.Invested, d.DaysInStock))
+                    .ToList(),
             },
-            Rules = new RulesSave(state.Rules.Sandbox, state.Rules.Bankrupt),
+            Rules = new RulesSave(state.Rules.Sandbox, state.Rules.Bankrupt, state.Rules.EverSandbox, state.Rules.AcceptTradeIns),
             NextId = state.NextId,
             Extra = SaveExtra(state, content),
         };
@@ -113,6 +116,13 @@ internal static partial class SaveMapper
                 Enum.TryParse<LedgerCategory>(e.Category, out var category) ? category : LedgerCategory.Other,
                 e.Amount,
                 e.Memo)));
+            ledger.Disposals.AddRange(ls.Disposals.Select(d => new CarDisposal(
+                d.Day,
+                Enum.TryParse<DisposalKind>(d.Kind, out var kind) ? kind : DisposalKind.Retail,
+                d.Description,
+                d.Price,
+                d.Invested,
+                d.DaysInStock)));
 
             var state = new SimState(save.ScenarioId, clock, random, hours, world, ledger)
             {
@@ -120,6 +130,8 @@ internal static partial class SaveMapper
             };
             state.Rules.Sandbox = save.Rules.Sandbox;
             state.Rules.Bankrupt = save.Rules.Bankrupt;
+            state.Rules.EverSandbox = save.Rules.EverSandbox;
+            state.Rules.AcceptTradeIns = save.Rules.AcceptTradeIns;
             LoadExtra(state, content, save.Extra);
             return state;
         }

@@ -138,8 +138,13 @@ public partial class WindowManager : Control
             }
         }
 
-        if (@event.IsActionPressed(InputActions.Cancel) && _session.Mode == InteractionMode.Play && CloseTop())
+        if (@event.IsActionPressed(InputActions.Cancel) && _session.Mode == InteractionMode.Play)
         {
+            if (!CloseTop())
+            {
+                Toggle("menu");
+            }
+
             GetViewport().SetInputAsHandled();
         }
     }

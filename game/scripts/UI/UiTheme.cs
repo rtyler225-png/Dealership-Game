@@ -5,7 +5,7 @@ namespace DealershipTycoon.Game.UI;
 /// <summary>The placeholder UI look: dark translucent panels with padding. Applied to the HUD root and inherited.</summary>
 public static class UiTheme
 {
-    public static readonly Color PanelColor = new(0.11f, 0.12f, 0.14f, 0.92f);
+    public static readonly Color PanelColor = new(0.11f, 0.12f, 0.14f, 0.97f);
     public static readonly Color Positive = new(0.55f, 0.9f, 0.55f);
     public static readonly Color Negative = new(0.95f, 0.55f, 0.5f);
     public static readonly Color Muted = new(0.7f, 0.72f, 0.75f);

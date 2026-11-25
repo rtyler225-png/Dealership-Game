@@ -33,6 +33,7 @@ public sealed partial class Simulation : ITickable
         [
             new CustomerSystem(),
             new StaffSystem(),
+            new TheftSystem(),
             new DailySystem(),
             new ClockSystem(),
         ];

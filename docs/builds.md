@@ -77,3 +77,15 @@ Each Build is one committed step. Newest last.
 - Cars waiting off-site are delivered as soon as a stall frees up.
 - The demo dealership moved into the sim (`DealershipTycoon.Sim.Dev.DemoSetup`) so a test runs it for a week.
 - Developer flags: `--debug` (overlay on), `--no-edge-pan`.
+
+## Build 6 — Finances, theft, menu and onboarding
+
+- Finances screen (F): cash in and out by category for this month and last, cars sold/wholesaled/stolen with
+  gross profit and days in stock, recent transactions, and store policies (trade-ins, sandbox).
+- Sandbox toggle: unlimited cash and no bankruptcy; the save is marked as a sandbox game.
+- The theft event: at 2 a.m. a car may be stolen from a dark outdoor stall (light poles cut the risk to a fifth,
+  showroom cars are safe). Insurance clears the floorplan; the store loses the car and a $500 deductible.
+- Game menu (Esc or Menu): quicksave, quickload, new game, new game with the demo store, quit, key help.
+- Getting-started checklist that ticks itself off: stalls, auction, car card, first sale, a salesperson, the back office.
+- Placeholder audio synthesized in code: cash register on each sale, chimes and buzzes for good and bad news,
+  quiet road traffic.

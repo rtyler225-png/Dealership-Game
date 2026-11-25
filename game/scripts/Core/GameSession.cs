@@ -15,6 +15,15 @@ public enum InteractionMode
     Build,
 }
 
+public enum GameAction
+{
+    QuickSave,
+    QuickLoad,
+    NewGame,
+    NewDemoGame,
+    Quit,
+}
+
 /// <summary>A node that needs the running game. <see cref="GameRoot"/> calls Bind once the session exists.</summary>
 public interface ISessionView
 {
@@ -172,6 +181,11 @@ public sealed class GameSession
     public event Action<string>? WindowRequested;
 
     public void RequestWindow(string name) => WindowRequested?.Invoke(name);
+
+    /// <summary>Game-level actions the root handles (save, load, new game, quit).</summary>
+    public event Action<GameAction>? ActionRequested;
+
+    public void RequestAction(GameAction action) => ActionRequested?.Invoke(action);
 
     /// <summary>Queues a command for the sim; results come back as events.</summary>
     public void Issue(ISimCommand command) => Sim.Commands.Enqueue(command);

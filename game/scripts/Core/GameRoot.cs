@@ -68,6 +68,7 @@ public partial class GameRoot : Node
             _session.SetSpeed(GameSpeed.Fastest);
         }
 
+        _session.ActionRequested += OnAction;
         BindViews(this, _session);
 
         foreach (string arg in args.Where(a => a.StartsWith("--window=", StringComparison.Ordinal)))
@@ -169,6 +170,43 @@ public partial class GameRoot : Node
         }
 
         GetViewport().SetInputAsHandled();
+    }
+
+    private void OnAction(GameAction action)
+    {
+        switch (action)
+        {
+            case GameAction.QuickSave:
+                QuickSave();
+                break;
+            case GameAction.QuickLoad:
+                QuickLoad();
+                break;
+            case GameAction.NewGame:
+            case GameAction.NewDemoGame:
+                StartNewGame(action == GameAction.NewDemoGame);
+                break;
+            case GameAction.Quit:
+                GetTree().Quit();
+                break;
+        }
+    }
+
+    private void StartNewGame(bool demo)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        var sim = Simulation.NewGame(_session.Content, ScenarioId, (ulong)System.Random.Shared.NextInt64(1, long.MaxValue));
+        if (demo)
+        {
+            DemoSetup.Build(sim);
+        }
+
+        _session.ReplaceSimulation(sim);
+        _session.Notify(demo ? "New game with a demo store" : "New game: build a lot, buy some cars, and sell them");
     }
 
     public void QuickSave()

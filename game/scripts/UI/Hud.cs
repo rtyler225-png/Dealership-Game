@@ -71,7 +71,14 @@ public partial class Hud : Control, ISessionView
         AddMenuButton("Inventory", "inventory", "Cars in stock and pricing (I)");
         AddMenuButton("Auction", "auction", "Buy cars at this week's auction (U)");
         AddMenuButton("Staff", "staff", "Hire and manage staff (H)");
+        AddMenuButton("Finances", "finances", "Money in and out, store policies (F)");
+        AddMenuButton("Menu", "menu", "Save, load, new game (Esc)");
         _catalog.Bind(session);
+        var checklist = new GettingStarted();
+        AddChild(checklist);
+        MoveChild(checklist, _windows.GetIndex());
+        checklist.Bind(session);
+        Place(checklist, LayoutPreset.CenterLeft);
         _windows.Bind(session, CreateWindows(session));
         RefreshAll();
     }
@@ -154,6 +161,14 @@ public partial class Hud : Control, ISessionView
         var staff = new StaffWindow();
         staff.Bind(session);
         yield return ("staff", staff);
+
+        var finances = new FinancesWindow();
+        finances.Bind(session);
+        yield return ("finances", finances);
+
+        var menu = new GameMenuWindow();
+        menu.Bind(session);
+        yield return ("menu", menu);
     }
 
     private void AddMenuButton(string text, string window, string tooltip) =>
@@ -410,6 +425,7 @@ public partial class Hud : Control, ISessionView
             DayStarted day => day.Date.ToString("dddd, MMMM d", Culture),
             CommandRejected rejected => rejected.Reason,
             CarSold sold => $"SOLD! {sold.Description} for {Ui.Money(sold.Price)} ({Ui.SignedMoney(sold.Profit)})",
+            CarStolen stolen => $"STOLEN overnight: {stolen.Description}. You lost {Ui.Money(stolen.Invested)} plus the  deductible. Light poles help.",
             StaffHired hired => $"{hired.Name} joined the team",
             StaffLeft { Quit: true } quit => $"{quit.Name} quit: {quit.Reason.ToLowerInvariant()}",
             StaffLeft left => $"{left.Name} has left",

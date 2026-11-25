@@ -21,6 +21,19 @@ public enum LedgerCategory
 
 public sealed record LedgerEntry(long Tick, int DayIndex, LedgerCategory Category, long Amount, string Memo);
 
+public enum DisposalKind
+{
+    Retail,
+    Wholesale,
+    Stolen,
+}
+
+/// <summary>A car leaving the books, with what it made or lost after everything spent on it.</summary>
+public sealed record CarDisposal(int DayIndex, DisposalKind Kind, string Description, long Price, long Invested, int DaysInStock)
+{
+    public long Profit => Price - Invested;
+}
+
 /// <summary>
 /// The store's cash and the floorplan credit line. Every change of cash goes through <see cref="Post"/>
 /// so the P&amp;L always adds up. Amounts are whole dollars; negative is money out.
@@ -49,6 +62,9 @@ public sealed class Ledger
     public int DaysNegativeCash { get; set; }
 
     public IReadOnlyList<LedgerEntry> Entries => _entries;
+
+    /// <summary>Every car sold, wholesaled or stolen, for the finances screen.</summary>
+    public List<CarDisposal> Disposals { get; } = [];
 
     public void Post(long tick, int dayIndex, LedgerCategory category, long amount, string memo)
     {

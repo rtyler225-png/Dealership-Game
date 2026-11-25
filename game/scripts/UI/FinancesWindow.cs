@@ -1,0 +1,173 @@
+using DealershipTycoon.Game.Core;
+using DealershipTycoon.Sim.Commands;
+using DealershipTycoon.Sim.Economy;
+using Godot;
+
+namespace DealershipTycoon.Game.UI;
+
+/// <summary>
+/// Monthly money: cash in and out by category for this month and last, how the cars sold did, recent
+/// transactions, and store policies (trade-ins, sandbox).
+/// </summary>
+public partial class FinancesWindow : HudWindow
+{
+    private GameSession _session = null!;
+    private Label _summary = null!;
+    private GridContainer _flows = null!;
+    private Label _cars = null!;
+    private Label _recent = null!;
+    private CheckBox _tradeIns = null!;
+    private CheckBox _sandbox = null!;
+    private int _shownEntries = -1;
+
+    public void Bind(GameSession session)
+    {
+        _session = session;
+        BuildFrame("Finances", new Vector2(820, 540));
+
+        _summary = Ui.Label();
+        Body.AddChild(_summary);
+        Body.AddChild(new HSeparator());
+
+        var columns = new HBoxContainer();
+        columns.AddThemeConstantOverride("separation", 40);
+        Body.AddChild(columns);
+
+        _flows = new GridContainer { Columns = 3 };
+        _flows.AddThemeConstantOverride("h_separation", 24);
+        columns.AddChild(Ui.Column(4, Ui.Label("Cash in and out", UiTheme.Accent), _flows));
+
+        _cars = Ui.Label();
+        _recent = Ui.Label(string.Empty, UiTheme.Muted);
+        columns.AddChild(Ui.Column(4, Ui.Label("Cars", UiTheme.Accent), _cars, Ui.Spacer(), Ui.Label("Recent", UiTheme.Accent), _recent));
+
+        Body.AddChild(new HSeparator());
+        _tradeIns = new CheckBox { Text = "Salespeople take trade-ins", FocusMode = FocusModeEnum.None };
+        _tradeIns.Toggled += on => _session.Issue(new SetTradeInPolicyCommand(on));
+        _sandbox = new CheckBox { Text = "Sandbox: unlimited cash, no bankruptcy", FocusMode = FocusModeEnum.None };
+        _sandbox.Toggled += on => _session.Issue(new SetSandboxCommand(on));
+        Body.AddChild(Ui.Row(30, _tradeIns, _sandbox));
+    }
+
+    protected override void Refresh()
+    {
+        var sim = _session.Sim;
+        var ledger = sim.Ledger;
+        var rules = sim.State.Rules;
+        _tradeIns.SetPressedNoSignal(rules.AcceptTradeIns);
+        _sandbox.SetPressedNoSignal(rules.Sandbox);
+
+        string health = rules.Bankrupt
+            ? "  ·  BANKRUPT"
+            : ledger.DaysNegativeCash > 0 ? $"  ·  {ledger.DaysNegativeCash} days in the red" : string.Empty;
+        _summary.Text = $"Cash {Ui.Money(ledger.Cash)}  ·  Floorplan owed {Ui.Money(ledger.FloorplanBalance)} of {Ui.Money(ledger.FloorplanLimit)}  ·  "
+                        + $"Reputation {sim.State.Reputation:P0}{health}{(rules.EverSandbox ? "  ·  sandbox game" : string.Empty)}";
+        _summary.Modulate = rules.Bankrupt || ledger.Cash < 0 ? UiTheme.Negative : Colors.White;
+
+        if (ledger.Entries.Count == _shownEntries)
+        {
+            return;
+        }
+
+        _shownEntries = ledger.Entries.Count;
+        var start = sim.Clock.StartDate;
+        var today = sim.Clock.Date;
+        var thisMonth = new DateOnly(today.Year, today.Month, 1);
+        var lastMonth = thisMonth.AddMonths(-1);
+        DateOnly DateOf(int day) => start.AddDays(day);
+        bool InMonth(int day, DateOnly month) => DateOf(day) is var d && d.Year == month.Year && d.Month == month.Month;
+
+        foreach (var child in _flows.GetChildren())
+        {
+            _flows.RemoveChild(child);
+            child.QueueFree();
+        }
+
+        _flows.AddChild(Ui.Label(string.Empty));
+        _flows.AddChild(Ui.Label(thisMonth.ToString("MMMM", Ui.Culture), UiTheme.Muted));
+        _flows.AddChild(Ui.Label(lastMonth.ToString("MMMM", Ui.Culture), UiTheme.Muted));
+        long totalThis = 0, totalLast = 0;
+        foreach (var category in Enum.GetValues<LedgerCategory>())
+        {
+            long now = ledger.Entries.Where(e => e.Category == category && InMonth(e.DayIndex, thisMonth)).Sum(e => e.Amount);
+            long before = ledger.Entries.Where(e => e.Category == category && InMonth(e.DayIndex, lastMonth)).Sum(e => e.Amount);
+            if (now == 0 && before == 0)
+            {
+                continue;
+            }
+
+            totalThis += now;
+            totalLast += before;
+            _flows.AddChild(Ui.Label(CategoryName(category)));
+            _flows.AddChild(MoneyLabel(now));
+            _flows.AddChild(MoneyLabel(before));
+        }
+
+        _flows.AddChild(Ui.Label("Net change in cash", UiTheme.Accent));
+        _flows.AddChild(MoneyLabel(totalThis));
+        _flows.AddChild(MoneyLabel(totalLast));
+
+        var monthDisposals = ledger.Disposals.Where(d => InMonth(d.DayIndex, thisMonth)).ToList();
+        var retail = monthDisposals.Where(d => d.Kind == DisposalKind.Retail).ToList();
+        var wholesale = monthDisposals.Where(d => d.Kind == DisposalKind.Wholesale).ToList();
+        var stolen = monthDisposals.Where(d => d.Kind == DisposalKind.Stolen).ToList();
+        _cars.Text =
+            $"Sold this month: {retail.Count}\n"
+            + (retail.Count > 0
+                ? $"  gross profit {Ui.Money(retail.Sum(d => d.Profit))}, avg {Ui.Money(retail.Sum(d => d.Profit) / retail.Count)} a car\n"
+                  + $"  avg {retail.Average(d => d.DaysInStock):0} days in stock\n"
+                : string.Empty)
+            + $"Wholesaled: {wholesale.Count}{(wholesale.Count > 0 ? $" ({Ui.SignedMoney(wholesale.Sum(d => d.Profit))})" : string.Empty)}\n"
+            + $"Stolen: {stolen.Count}{(stolen.Count > 0 ? $" ({Ui.Money(-stolen.Sum(d => d.Invested))})" : string.Empty)}\n"
+            + $"In stock now: {sim.Cars.Count}";
+
+        _recent.Text = string.Join("\n", ledger.Entries.TakeLast(9).Reverse()
+            .Select(e => $"{DateOf(e.DayIndex).ToString("MMM d", Ui.Culture)}  {Ui.SignedMoney(e.Amount),9}  {Truncate(e.Memo, 34)}"));
+    }
+
+    private static Label MoneyLabel(long amount) =>
+        Ui.Label(Ui.SignedMoney(amount), amount < 0 ? UiTheme.Negative : amount > 0 ? UiTheme.Positive : UiTheme.Muted);
+
+    private static string Truncate(string text, int length) => text.Length <= length ? text : text[..(length - 1)] + "…";
+
+    private static string CategoryName(LedgerCategory category) => category switch
+    {
+        LedgerCategory.CarSales => "Car sales",
+        LedgerCategory.CarPurchases => "Car purchases",
+        LedgerCategory.AuctionFees => "Auction fees",
+        LedgerCategory.Wholesale => "Wholesale",
+        LedgerCategory.Recon => "Recon parts",
+        LedgerCategory.Wages => "Wages",
+        LedgerCategory.Utilities => "Rent and utilities",
+        LedgerCategory.FloorplanInterest => "Floorplan interest",
+        LedgerCategory.FloorplanCurtailment => "Curtailments",
+        LedgerCategory.FloorplanPayoff => "Floorplan payoffs",
+        LedgerCategory.Construction => "Construction",
+        LedgerCategory.DemolitionRefund => "Demolition refunds",
+        LedgerCategory.Theft => "Theft",
+        _ => "Other",
+    };
+}
+
+/// <summary>The game menu: save, load, start over, quit.</summary>
+public partial class GameMenuWindow : HudWindow
+{
+    public void Bind(GameSession session)
+    {
+        BuildFrame("Game", new Vector2(320, 0));
+        Body.AddChild(Ui.Button("Quicksave (F5)", () => session.RequestAction(GameAction.QuickSave)));
+        Body.AddChild(Ui.Button("Quickload (F9)", () => session.RequestAction(GameAction.QuickLoad)));
+        Body.AddChild(Ui.Button("New game", () => session.RequestAction(GameAction.NewGame), "Start the scenario over"));
+        Body.AddChild(Ui.Button("New game with a demo store", () => session.RequestAction(GameAction.NewDemoGame), "A ready-made dealership with stock and staff"));
+        Body.AddChild(Ui.Button("Quit to desktop", () => session.RequestAction(GameAction.Quit)));
+        var keys = Ui.Label(
+            "WASD/edge/middle-drag: pan   Wheel: zoom   Space/1/2/3: speed\nB: build mode   R: rotate   I: inventory   U: auction\nH: staff   F: finances   G: grid   F3: debug   Esc: close",
+            UiTheme.Muted);
+        Body.AddChild(Ui.Spacer());
+        Body.AddChild(keys);
+    }
+
+    protected override void Refresh()
+    {
+    }
+}
