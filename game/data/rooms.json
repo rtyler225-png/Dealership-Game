@@ -4,23 +4,23 @@
 {
   "rooms": [
     {
-      "id": "restroom", "name": "Restroom", "priority": 30,
+      "id": "restroom", "name": "Restroom", "priority": 30, "description": "Staff use it during their shift. Without one they get unhappy and may quit.",
       "requires": [ { "tag": "toilet" }, { "tag": "sink" } ]
     },
     {
-      "id": "recon_bay", "name": "Recon Bay", "priority": 20,
+      "id": "recon_bay", "name": "Recon Bay", "priority": 20, "description": "Recon techs inspect, repair and detail cars here. Send a car from its card.",
       "requires": [ { "tag": "lift" }, { "tag": "toolbox" } ]
     },
     {
-      "id": "sales_office", "name": "Sales Office", "priority": 10,
+      "id": "sales_office", "name": "Sales Office", "priority": 10, "description": "Salespeople sign deals at the desk. Without one they close at the car, and lose more deals.",
       "requires": [ { "tag": "desk" }, { "tag": "chair", "count": 2 } ]
     },
     {
-      "id": "break_room", "name": "Break Room", "priority": 10,
+      "id": "break_room", "name": "Break Room", "priority": 10, "description": "Staff eat and get coffee here. Without one they slow down and may quit.",
       "requires": [ { "tag": "table" }, { "tag": "coffee_machine" } ]
     },
     {
-      "id": "showroom", "name": "Showroom", "priority": 5,
+      "id": "showroom", "name": "Showroom", "priority": 5, "description": "Cars on stalls inside get noticed first and are never stolen.",
       "requires": [ { "tag": "reception_desk" } ]
     }
   ]

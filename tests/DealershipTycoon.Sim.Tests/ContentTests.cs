@@ -19,6 +19,13 @@ public class ContentTests
     }
 
     [Fact]
+    public void Every_object_and_room_explains_itself_in_the_build_menu()
+    {
+        Assert.All(TestContent.Database.Objects, o => Assert.False(string.IsNullOrWhiteSpace(o.Description), $"{o.Id} has no description"));
+        Assert.All(TestContent.Database.Rooms, r => Assert.False(string.IsNullOrWhiteSpace(r.Description), $"{r.Id} has no description"));
+    }
+
+    [Fact]
     public void Prototype_scenario_is_set_in_1985()
     {
         var scenario = TestContent.Database.Scenarios.Get(TestContent.Scenario);

@@ -121,3 +121,18 @@ Each Build is one committed step. Newest last.
 - Tab toggles Build mode (B still works). It's caught before the UI so focus navigation can't swallow it;
   typing in a number box still gets the key. On-screen hints, tooltip and README say Tab.
 - Developer flag: `--build` starts in Build mode.
+
+## Build 11 — Build menu
+
+- New build menu along the bottom: a header (BUILD MODE, game paused, what the current tool does, cash,
+  Done), highlighted category tabs, and cards with a drawn preview, name and price (red if you can't afford it).
+- Tabs are Lot (paving, stalls, sign, lights), Walls & Doors, Floors, one tab per room (named after the room),
+  Decor and Demolish.
+- An info panel explains the hovered or picked item. With nothing picked on a room tab, it says what the room
+  does, what it needs inside, and whether you already have one.
+- Objects and rooms have a `description` in `objects.json` / `rooms.json` (a test checks none are missing).
+- Build mode pauses the game; leaving it resumes at the speed you had. The bottom-right button reads
+  Build / Done.
+- Q and E go up and down a floor (Page Up / Page Down still work).
+- The getting-started checklist moved to the top left, clear of the build menu.
+- Developer flag: `--build=N` opens Build mode on tab N (0 = Lot).

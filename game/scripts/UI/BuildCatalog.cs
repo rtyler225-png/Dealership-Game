@@ -1,4 +1,3 @@
-using System.Globalization;
 using DealershipTycoon.Game.Building;
 using DealershipTycoon.Game.Core;
 using DealershipTycoon.Sim.Content;
@@ -7,44 +6,105 @@ using Godot;
 
 namespace DealershipTycoon.Game.UI;
 
-/// <summary>The Build mode catalog along the bottom of the screen: category tabs, then the items in the chosen one.</summary>
+/// <summary>
+/// The Build mode menu along the bottom of the screen: a header (Build mode, paused, cash, controls, Done),
+/// category tabs, cards with a drawn preview and price, and an info panel that explains the hovered or
+/// selected item, or, with nothing picked, what makes the category's room and whether you have one.
+/// </summary>
 public partial class BuildCatalog : PanelContainer
 {
-    private readonly List<(string Name, List<(string Label, BuildTool Tool)> Items)> _categories = [];
-    private readonly Dictionary<BuildTool, Button> _itemButtons = [];
+    private sealed record Item(string Name, int Cost, string CostSuffix, string Details, string Description, BuildTool Tool, Texture2D Swatch);
+
+    private sealed record Category(string Name, string Blurb, RoomDef? Room, List<Item> Items);
+
+    private static readonly Vector2I SwatchSize = new(72, 44);
+    private static readonly Color WallInk = new(0.16f, 0.15f, 0.14f);
+    private static readonly Color DoorInk = new(0.62f, 0.42f, 0.22f);
+    private static readonly Color WindowInk = new(0.62f, 0.82f, 0.95f);
+    private static readonly Color StallInk = new(0.97f, 0.97f, 0.92f);
+    private static readonly Color RoomFloor = new(0.79f, 0.76f, 0.65f);
+    private static readonly Color Asphalt = new(0.27f, 0.29f, 0.31f);
+    private static readonly Color Grass = new(0.37f, 0.55f, 0.29f);
+    private static readonly Color DarkText = new(0.1f, 0.1f, 0.12f);
+
+    private readonly List<Category> _categories = [];
+    private readonly List<(Item Item, Button Card, Label Cost)> _cards = [];
+    private readonly List<Button> _tabs = [];
     private GameSession? _session;
-    private HBoxContainer _tabs = null!;
-    private HBoxContainer _items = null!;
-    private Label _hint = null!;
+    private HBoxContainer _cardRow = null!;
+    private Label _cashLabel = null!;
+    private Label _hintLabel = null!;
+    private Label _infoTitle = null!;
+    private Label _infoMeta = null!;
+    private Label _infoBody = null!;
+    private Item? _hovered;
     private int _category;
+    private double _refreshTimer;
 
     public void Bind(GameSession session)
     {
         _session = session;
         BuildCategories(session.Content);
 
-        var column = new VBoxContainer();
-        column.AddThemeConstantOverride("separation", 6);
+        var column = Ui.Column(6);
         AddChild(column);
+        column.AddChild(BuildHeader());
+        column.AddChild(BuildTabs());
+        column.AddChild(new HSeparator());
 
-        _tabs = new HBoxContainer();
-        _tabs.AddThemeConstantOverride("separation", 4);
-        column.AddChild(_tabs);
+        var body = Ui.Row(10);
+        column.AddChild(body);
 
         var scroll = new ScrollContainer
         {
-            CustomMinimumSize = new Vector2(760, 44),
+            CustomMinimumSize = new Vector2(770, 112),
             VerticalScrollMode = ScrollContainer.ScrollMode.Disabled,
         };
-        _items = new HBoxContainer();
-        _items.AddThemeConstantOverride("separation", 4);
-        scroll.AddChild(_items);
-        column.AddChild(scroll);
+        _cardRow = Ui.Row(6);
+        scroll.AddChild(_cardRow);
+        body.AddChild(scroll);
+        body.AddChild(new VSeparator());
+        body.AddChild(BuildInfoPanel());
 
-        _hint = new Label { Modulate = UiTheme.Muted };
-        column.AddChild(_hint);
+        session.ToolChanged += Refresh;
+        session.ModeChanged += Refresh;
+        session.FloorChanged += Refresh;
+        ShowCategory(0);
+    }
 
-        var tabGroup = new ButtonGroup();
+    public override void _Process(double delta)
+    {
+        if (!Visible)
+        {
+            return;
+        }
+
+        _refreshTimer -= delta;
+        if (_refreshTimer <= 0)
+        {
+            _refreshTimer = 0.25;
+            RefreshLive();
+        }
+    }
+
+    // ------------------------------------------------------------------ layout
+
+    private Control BuildHeader()
+    {
+        var title = Ui.Label("BUILD MODE", UiTheme.Accent, 17);
+        var paused = Ui.Label("Game paused", UiTheme.Muted, 14);
+        _hintLabel = Ui.Label("", UiTheme.Muted, 14);
+        _hintLabel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _hintLabel.HorizontalAlignment = HorizontalAlignment.Center;
+        _cashLabel = Ui.Label();
+        var done = Ui.Button("Done (Tab)", () => _session?.SetMode(InteractionMode.Play), "Back to Play mode; the game resumes");
+        return Ui.Row(12, title, paused, _hintLabel, _cashLabel, done);
+    }
+
+    private Control BuildTabs()
+    {
+        var row = Ui.Row(4);
+        var group = new ButtonGroup();
         for (int i = 0; i < _categories.Count; i++)
         {
             int index = i;
@@ -52,72 +112,102 @@ public partial class BuildCatalog : PanelContainer
             {
                 Text = _categories[i].Name,
                 ToggleMode = true,
-                ButtonGroup = tabGroup,
+                ButtonGroup = group,
                 FocusMode = FocusModeEnum.None,
-                ButtonPressed = i == 0,
             };
+            StyleTab(tab);
             tab.Pressed += () => ShowCategory(index);
-            _tabs.AddChild(tab);
+            row.AddChild(tab);
+            _tabs.Add(tab);
         }
 
-        session.ToolChanged += Refresh;
-        session.ModeChanged += Refresh;
-        ShowCategory(0);
-        Refresh();
+        return row;
     }
 
-    private void BuildCategories(ContentDatabase content)
+    private Control BuildInfoPanel()
     {
-        _categories.Clear();
-        var floors = content.FloorTypes
-            .Where(f => f.Layer != FloorLayer.Terrain && f.Buildable)
-            .Select(f => ($"{f.Name}  ${f.Cost}/tile", new BuildTool(BuildToolKind.Floor, f.Id)))
-            .ToList();
-        _categories.Add(("Floors", floors));
-
-        var balance = content.Balance.Building;
-        _categories.Add(("Walls", [
-            ($"Walls  ${balance.WallCost}/m", new BuildTool(BuildToolKind.Walls)),
-            ($"Door  ${balance.DoorCost}", new BuildTool(BuildToolKind.Door)),
-            ($"Window  ${balance.WindowCost}", new BuildTool(BuildToolKind.Window)),
-        ]));
-
-        foreach (var group in content.Objects.GroupBy(o => o.Category))
-        {
-            var items = group.Select(o => ($"{o.Name}  ${o.Cost:N0}", new BuildTool(BuildToolKind.Object, o.Id))).ToList();
-            if (group.Key == "lot")
-            {
-                items.Insert(0, ($"Parking Stall  ${balance.StallCost}", new BuildTool(BuildToolKind.Stall)));
-            }
-
-            _categories.Add((Title(group.Key), items));
-        }
-
-        _categories.Add(("Demolish", [("Demolish (50% refund)", new BuildTool(BuildToolKind.Demolish))]));
+        _infoTitle = Ui.Label("", UiTheme.Accent, 17);
+        _infoMeta = Ui.Label("", UiTheme.Muted, 14);
+        _infoBody = Ui.Label("", null, 14);
+        _infoBody.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _infoBody.CustomMinimumSize = new Vector2(290, 0);
+        return Ui.Column(2, _infoTitle, _infoMeta, _infoBody);
     }
-
-    private static string Title(string id) =>
-        CultureInfo.InvariantCulture.TextInfo.ToTitleCase(id.Replace('_', ' '));
 
     private void ShowCategory(int index)
     {
         _category = index;
-        foreach (var child in _items.GetChildren())
+        _hovered = null;
+        for (int i = 0; i < _tabs.Count; i++)
+        {
+            _tabs[i].SetPressedNoSignal(i == index); // the group only unpresses on clicks
+        }
+
+        foreach (var child in _cardRow.GetChildren())
         {
             child.QueueFree();
         }
 
-        _itemButtons.Clear();
-        foreach (var (label, tool) in _categories[index].Items)
+        _cards.Clear();
+        foreach (var item in _categories[index].Items)
         {
-            var button = new Button { Text = label, ToggleMode = true, FocusMode = FocusModeEnum.None };
-            button.Pressed += () => _session?.SetTool(_session.Tool == tool ? null : tool);
-            _items.AddChild(button);
-            _itemButtons[tool] = button;
+            _cards.Add(MakeCard(item));
         }
 
         Refresh();
     }
+
+    private (Item, Button, Label) MakeCard(Item item)
+    {
+        var card = new Button
+        {
+            ToggleMode = true,
+            FocusMode = FocusModeEnum.None,
+            CustomMinimumSize = new Vector2(120, 108),
+            ClipContents = true,
+            TooltipText = item.Description,
+        };
+        StyleCard(card);
+        _cardRow.AddChild(card);
+
+        var swatch = new TextureRect
+        {
+            Texture = item.Swatch,
+            StretchMode = TextureRect.StretchModeEnum.KeepCentered,
+            CustomMinimumSize = new Vector2(0, SwatchSize.Y),
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        var name = Ui.Label(item.Name, null, 13);
+        name.HorizontalAlignment = HorizontalAlignment.Center;
+        name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        name.MouseFilter = MouseFilterEnum.Ignore;
+        var cost = Ui.Label(CostText(item), UiTheme.Accent, 13);
+        cost.HorizontalAlignment = HorizontalAlignment.Center;
+        cost.MouseFilter = MouseFilterEnum.Ignore;
+
+        var column = Ui.Column(2, swatch, name, cost);
+        column.MouseFilter = MouseFilterEnum.Ignore;
+        card.AddChild(column);
+        column.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect, LayoutPresetMode.KeepSize, 6);
+
+        card.Pressed += () => _session?.SetTool(_session.Tool == item.Tool ? null : item.Tool);
+        card.MouseEntered += () =>
+        {
+            _hovered = item;
+            RefreshInfo();
+        };
+        card.MouseExited += () =>
+        {
+            if (_hovered == item)
+            {
+                _hovered = null;
+                RefreshInfo();
+            }
+        };
+        return (item, card, cost);
+    }
+
+    // ------------------------------------------------------------------ refresh
 
     private void Refresh()
     {
@@ -127,19 +217,276 @@ public partial class BuildCatalog : PanelContainer
         }
 
         Visible = _session.Mode == InteractionMode.Build;
-        foreach (var (tool, button) in _itemButtons)
+        foreach (var (item, card, _) in _cards)
         {
-            button.SetPressedNoSignal(tool == _session.Tool);
+            card.SetPressedNoSignal(item.Tool == _session.Tool);
         }
 
-        _hint.Text = _session.Tool?.Kind switch
+        _hintLabel.Text = _session.Tool?.Kind switch
         {
-            BuildToolKind.Floor => "Drag to paint a rectangle.   Right-click: cancel",
-            BuildToolKind.Walls => "Drag along grid lines: a straight wall, or a room outline.   Right-click: cancel",
-            BuildToolKind.Door or BuildToolKind.Window => "Click a wall to fit it.   Right-click: cancel",
-            BuildToolKind.Object or BuildToolKind.Stall => $"Click to place.   R: rotate ({_session.BuildRotation.Degrees()}°)   Right-click: cancel",
-            BuildToolKind.Demolish => "Click an object, stall or wall piece.   Right-click: cancel",
-            _ => "Pick something to build.   Tab or Esc: back to Play mode",
+            BuildToolKind.Floor => "Drag to paint a rectangle  ·  Right-click: cancel",
+            BuildToolKind.Walls => "Drag along the grid: a wall, or a box for a whole room  ·  Right-click: cancel",
+            BuildToolKind.Door or BuildToolKind.Window => "Click a wall to fit it  ·  Right-click: cancel",
+            BuildToolKind.Object or BuildToolKind.Stall => $"Click to place  ·  R: rotate ({_session.BuildRotation.Degrees()}°)  ·  Right-click: cancel",
+            BuildToolKind.Demolish => "Click something to remove it  ·  Right-click: cancel",
+            _ => "Pick something below  ·  Q/E: floor up/down",
         };
+
+        RefreshLive();
+    }
+
+    /// <summary>The parts that change while the menu is open: cash, what you can afford, rooms you have.</summary>
+    private void RefreshLive()
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        var sim = _session.Sim;
+        bool sandbox = sim.State.Rules.Sandbox;
+        long cash = sim.Ledger.Cash;
+        _cashLabel.Text = sandbox ? "Sandbox" : "Cash " + Ui.Money(cash);
+        _cashLabel.Modulate = cash < 0 ? UiTheme.Negative : Colors.White;
+        foreach (var (item, _, cost) in _cards)
+        {
+            cost.Modulate = !sandbox && item.Cost > cash ? UiTheme.Negative : UiTheme.Accent;
+        }
+
+        RefreshInfo();
+    }
+
+    private void RefreshInfo()
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        var selected = _cards.Select(c => c.Item).FirstOrDefault(i => i.Tool == _session.Tool);
+        if ((_hovered ?? selected) is { } item)
+        {
+            _infoTitle.Text = item.Name;
+            _infoMeta.Text = item.Cost > 0 ? CostText(item) + "  ·  " + item.Details : item.Details;
+            _infoMeta.Modulate = UiTheme.Muted;
+            _infoMeta.Visible = true;
+            _infoBody.Text = item.Description;
+            return;
+        }
+
+        var category = _categories[_category];
+        _infoTitle.Text = category.Room?.Name ?? category.Name;
+        if (category.Room is { } room)
+        {
+            int have = _session.Sim.RoomsOn(_session.CurrentFloor).RoomsOfType(room.Id).Count();
+            _infoMeta.Text = have > 0 ? $"You have {have}" : "You don't have one yet";
+            _infoMeta.Modulate = have > 0 ? UiTheme.Positive : UiTheme.Muted;
+            _infoBody.Text = room.Description + "\nTo make one: walls all around, a door, and inside: "
+                + string.Join(" + ", room.Requires.Select(r => (r.Count > 1 ? $"{r.Count} " : "") + TagName(r.Tag, r.Count))) + ".";
+        }
+        else
+        {
+            _infoMeta.Text = "";
+            _infoBody.Text = category.Blurb;
+        }
+
+        _infoMeta.Visible = _infoMeta.Text.Length > 0;
+    }
+
+    /// <summary>Opens a category tab by its position (used by the <c>--build=N</c> developer flag).</summary>
+    public void ShowCategoryAt(int index) => ShowCategory(Math.Clamp(index, 0, _categories.Count - 1));
+
+    private static string CostText(Item item) => item.Cost > 0 ? Ui.Money(item.Cost) + item.CostSuffix : "50% back";
+
+    private string TagName(string tag, int count)
+    {
+        var def = _session!.Content.Objects.FirstOrDefault(o => o.Tags.Contains(tag));
+        string name = def?.Name ?? tag.Replace('_', ' ');
+        return count > 1 ? name + "s" : name;
+    }
+
+    // ------------------------------------------------------------------ catalog
+
+    private void BuildCategories(ContentDatabase content)
+    {
+        _categories.Clear();
+        var building = content.Balance.Building;
+
+        var lot = new List<Item>();
+        foreach (var floor in content.FloorTypes.Where(f => f.Layer == FloorLayer.Paving && f.Buildable))
+        {
+            lot.Add(FloorItem(floor, "Outdoor paving. Cars drive and park only on paving; stalls need it underneath."));
+        }
+
+        lot.Add(new Item("Parking Stall", building.StallCost, "", "3×6 tiles  ·  on paving",
+            "Cars for sale park here. Stalls near the road, under a light pole or inside a showroom get noticed first.",
+            new BuildTool(BuildToolKind.Stall), Swatch(DrawStalls)));
+        lot.AddRange(content.Objects.Where(o => o.Category == "lot").Select(ObjectItem));
+        _categories.Add(new Category("Lot", "Outside, between your building and the road. Customers walk in from the road.", null, lot));
+
+        _categories.Add(new Category("Walls & Doors",
+            "Drag along the grid lines to draw a wall, or drag a box to outline a whole room. Then click a wall to fit a door or window.",
+            null,
+            [
+                new Item("Walls", building.WallCost, "/m", "Drag", "Drag along grid lines for a straight wall, or drag a box to outline a whole room.",
+                    new BuildTool(BuildToolKind.Walls), Swatch(DrawRoomOutline)),
+                new Item("Door", building.DoorCost, "", "Click a wall", "People can only get into a room through a door.",
+                    new BuildTool(BuildToolKind.Door), Swatch(img => DrawWallWithGap(img, DoorInk))),
+                new Item("Window", building.WindowCost, "", "Click a wall", "Fits into a wall. People can't walk through it.",
+                    new BuildTool(BuildToolKind.Window), Swatch(img => DrawWallWithGap(img, WindowInk))),
+            ]));
+
+        _categories.Add(new Category("Floors", "Floors for inside your buildings.", null,
+            content.FloorTypes.Where(f => f.Layer == FloorLayer.Interior && f.Buildable)
+                .Select(f => FloorItem(f, "An indoor floor. Paint it inside your rooms."))
+                .ToList()));
+
+        // Object categories in data order; each one that holds everything a room needs is named after that room.
+        foreach (var group in content.Objects.Where(o => o.Category != "lot").GroupBy(o => o.Category))
+        {
+            var tags = group.SelectMany(o => o.Tags).ToHashSet();
+            var room = content.Rooms.FirstOrDefault(r => r.Requires.All(req => tags.Contains(req.Tag)));
+            string name = room?.Name ?? Title(group.Key);
+            _categories.Add(new Category(name, $"{name} items.", room, group.Select(ObjectItem).ToList()));
+        }
+
+        _categories.Add(new Category("Demolish", "Click an object, stall, wall, door or window to remove it.", null,
+        [
+            new Item("Demolish", 0, "", "Gives back half of what it cost", "Click an object, stall, wall, door or window to remove it. You get half of what it cost back.",
+                new BuildTool(BuildToolKind.Demolish), Swatch(DrawCross)),
+        ]));
+    }
+
+    private static Item FloorItem(FloorTypeDef floor, string description) =>
+        new(floor.Name, floor.Cost, "/tile", "Drag to paint", description,
+            new BuildTool(BuildToolKind.Floor, floor.Id), Swatch(img => DrawFloor(img, Color.FromHtml(floor.PlaceholderColor))));
+
+    private static Item ObjectItem(ObjectDef def)
+    {
+        string where = def.Placement switch
+        {
+            PlacementArea.Indoor => "indoors",
+            PlacementArea.Outdoor => "outdoors",
+            _ => "inside or out",
+        };
+        return new Item(def.Name, def.Cost, "", $"{def.Width}×{def.Height} tiles  ·  {where}", def.Description,
+            new BuildTool(BuildToolKind.Object, def.Id), Swatch(img => DrawFootprint(img, def.Width, def.Height, Color.FromHtml(def.PlaceholderColor))));
+    }
+
+    private static string Title(string id) =>
+        System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(id.Replace('_', ' '));
+
+    // ------------------------------------------------------------------ swatches
+
+    private static Texture2D Swatch(Action<Image> draw)
+    {
+        var image = Image.CreateEmpty(SwatchSize.X, SwatchSize.Y, false, Image.Format.Rgba8);
+        image.Fill(Colors.Transparent);
+        draw(image);
+        return ImageTexture.CreateFromImage(image);
+    }
+
+    private static Rect2I Centered(int width, int height) =>
+        new((SwatchSize.X - width) / 2, (SwatchSize.Y - height) / 2, width, height);
+
+    private static void DrawFootprint(Image image, int width, int height, Color color)
+    {
+        if (height > width)
+        {
+            (width, height) = (height, width); // lie long things down so they fit the card
+        }
+
+        int tile = Math.Min(20,Math.Min((SwatchSize.X - 8) / width, (SwatchSize.Y - 8) / height));
+        var rect = Centered(width * tile, height * tile);
+        image.FillRect(rect, new Color(0, 0, 0, 0.6f));
+        image.FillRect(rect.Grow(-1), color);
+    }
+
+    private static void DrawFloor(Image image, Color color)
+    {
+        var rect = Centered(60, 36);
+        image.FillRect(rect, color);
+        var line = color.Darkened(0.18f);
+        for (int x = rect.Position.X + 12; x < rect.End.X; x += 12)
+        {
+            image.FillRect(new Rect2I(x, rect.Position.Y, 1, rect.Size.Y), line);
+        }
+
+        for (int y = rect.Position.Y + 12; y < rect.End.Y; y += 12)
+        {
+            image.FillRect(new Rect2I(rect.Position.X, y, rect.Size.X, 1), line);
+        }
+    }
+
+    private static void DrawRoomOutline(Image image)
+    {
+        image.FillRect(Centered(64, 40), Grass);
+        var room = Centered(48, 30);
+        image.FillRect(room, WallInk);
+        image.FillRect(room.Grow(-3), RoomFloor);
+    }
+
+    private static void DrawWallWithGap(Image image, Color fill)
+    {
+        var floor = Centered(60, 36);
+        image.FillRect(floor, RoomFloor);
+        int y = floor.Position.Y + 16;
+        image.FillRect(new Rect2I(floor.Position.X, y, floor.Size.X, 4), WallInk);
+        image.FillRect(new Rect2I(floor.Position.X + 20, y, 20, 4), fill);
+    }
+
+    private static void DrawStalls(Image image)
+    {
+        var lot = Centered(60, 40);
+        image.FillRect(lot, Asphalt);
+        for (int i = 0; i < 3; i++)
+        {
+            image.FillRect(new Rect2I(lot.Position.X + 4 + i * 18, lot.Position.Y + 4, 2, lot.Size.Y - 8), StallInk);
+        }
+
+        image.FillRect(new Rect2I(lot.Position.X + 4, lot.Position.Y + 4, 38, 2), StallInk);
+    }
+
+    private static void DrawCross(Image image)
+    {
+        var color = UiTheme.Negative;
+        int size = 30;
+        int left = (SwatchSize.X - size) / 2;
+        int top = (SwatchSize.Y - size) / 2;
+        for (int i = 0; i < size; i++)
+        {
+            image.FillRect(new Rect2I(left + i - 1, top + i - 1, 3, 3), color);
+            image.FillRect(new Rect2I(left + size - 1 - i - 1, top + i - 1, 3, 3), color);
+        }
+    }
+
+    // ------------------------------------------------------------------ styles
+
+    private static void StyleCard(Button card)
+    {
+        card.AddThemeStyleboxOverride("normal", Style(new Color(1, 1, 1, 0.05f), new Color(1, 1, 1, 0.10f), 1));
+        card.AddThemeStyleboxOverride("hover", Style(new Color(1, 1, 1, 0.12f), new Color(1, 1, 1, 0.25f), 1));
+        var picked = Style(new Color(UiTheme.Accent, 0.18f), UiTheme.Accent, 2);
+        card.AddThemeStyleboxOverride("pressed", picked);
+        card.AddThemeStyleboxOverride("hover_pressed", picked);
+    }
+
+    private static void StyleTab(Button tab)
+    {
+        tab.AddThemeStyleboxOverride("normal", Style(new Color(1, 1, 1, 0.04f), new Color(1, 1, 1, 0.0f), 0, 10));
+        tab.AddThemeStyleboxOverride("hover", Style(new Color(1, 1, 1, 0.12f), new Color(1, 1, 1, 0.0f), 0, 10));
+        var picked = Style(UiTheme.Accent, UiTheme.Accent, 0, 10);
+        tab.AddThemeStyleboxOverride("pressed", picked);
+        tab.AddThemeStyleboxOverride("hover_pressed", picked);
+        tab.AddThemeColorOverride("font_pressed_color", DarkText);
+        tab.AddThemeColorOverride("font_hover_pressed_color", DarkText);
+    }
+
+    private static StyleBoxFlat Style(Color background, Color border, int borderWidth, int padX = 4)
+    {
+        var box = UiTheme.Box(background, padX, 4);
+        box.BorderColor = border;
+        box.SetBorderWidthAll(borderWidth);
+        return box;
     }
 }

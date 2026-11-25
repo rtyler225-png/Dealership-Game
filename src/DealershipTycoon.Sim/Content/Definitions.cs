@@ -72,6 +72,9 @@ public sealed record ObjectDef : IContentDef
     public IReadOnlyList<string> Tags { get; init; } = [];
 
     public required string PlaceholderColor { get; init; }
+
+    /// <summary>One or two sentences for the build menu: what it's for. The sim ignores it.</summary>
+    public string Description { get; init; } = "";
 }
 
 // ---------------------------------------------------------------- rooms.json
@@ -93,6 +96,9 @@ public sealed record RoomDef : IContentDef
     public int Priority { get; init; }
 
     public required IReadOnlyList<RoomRequirement> Requires { get; init; }
+
+    /// <summary>What the room does, for the build menu. The sim ignores it.</summary>
+    public string Description { get; init; } = "";
 }
 
 // ---------------------------------------------------------------- cars.json

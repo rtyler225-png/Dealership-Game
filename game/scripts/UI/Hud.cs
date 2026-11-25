@@ -74,11 +74,19 @@ public partial class Hud : Control, ISessionView
         AddMenuButton("Finances", "finances", "Money in and out, store policies (F)");
         AddMenuButton("Menu", "menu", "Save, load, new game (Esc)");
         _catalog.Bind(session);
+        if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--build=", StringComparison.Ordinal)) is { } buildArg
+            && int.TryParse(buildArg["--build=".Length..], out int tab))
+        {
+            session.SetMode(InteractionMode.Build);
+            _catalog.ShowCategoryAt(tab);
+        }
+
         var checklist = new GettingStarted();
         AddChild(checklist);
         MoveChild(checklist, _windows.GetIndex());
         checklist.Bind(session);
-        Place(checklist, LayoutPreset.CenterLeft);
+        Place(checklist, LayoutPreset.TopLeft);
+        checklist.OffsetTop = 64; // below the date and cash bar, clear of the build menu at the bottom
 
         var tray = new DealsTray();
         AddChild(tray);
@@ -250,10 +258,10 @@ public partial class Hud : Control, ISessionView
         row.AddChild(_modeButton);
         row.AddChild(new VSeparator());
 
-        _floorDownButton = SmallButton("▼", "Floor down (Page Down)");
+        _floorDownButton = SmallButton("▼", "Floor down (E or Page Down)");
         _floorDownButton.Pressed += () => _session?.ChangeFloor(-1);
         _floorLabel = new Label { CustomMinimumSize = new Vector2(64, 0), HorizontalAlignment = HorizontalAlignment.Center };
-        _floorUpButton = SmallButton("▲", "Floor up (Page Up)");
+        _floorUpButton = SmallButton("▲", "Floor up (Q or Page Up)");
         _floorUpButton.Pressed += () => _session?.ChangeFloor(+1);
         row.AddChild(_floorDownButton);
         row.AddChild(_floorLabel);
@@ -397,7 +405,8 @@ public partial class Hud : Control, ISessionView
             return;
         }
 
-        _modeButton.Text = _session.Mode == InteractionMode.Build ? "Build" : "Play";
+        // The button says what it does: open Build mode, or finish building.
+        _modeButton.Text = _session.Mode == InteractionMode.Build ? "Done" : "Build";
     }
 
     private void RefreshHover()

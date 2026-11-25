@@ -117,13 +117,25 @@ public sealed class GameSession
         }
 
         Mode = mode;
-        if (mode != InteractionMode.Build)
+        if (mode == InteractionMode.Build)
+        {
+            // Building pauses the clock; leaving Build mode picks up at the speed the game had before.
+            _speedBeforeBuild = Runner.Speed;
+            SetSpeed(GameSpeed.Paused);
+        }
+        else
         {
             SetTool(null);
+            if (Runner.Speed == GameSpeed.Paused)
+            {
+                SetSpeed(_speedBeforeBuild);
+            }
         }
 
         ModeChanged?.Invoke();
     }
+
+    private GameSpeed _speedBeforeBuild = GameSpeed.Normal;
 
     // ------------------------------------------------------------------ build mode
 
@@ -144,8 +156,7 @@ public sealed class GameSession
     {
         if (tool is not null && Mode != InteractionMode.Build)
         {
-            Mode = InteractionMode.Build;
-            ModeChanged?.Invoke();
+            SetMode(InteractionMode.Build);
         }
 
         Tool = tool;

@@ -56,8 +56,8 @@ public static class InputActions
         AddKeys(SpeedFast, Key.Key2);
         AddKeys(SpeedFastest, Key.Key3);
 
-        AddKeys(FloorUp, Key.Pageup);
-        AddKeys(FloorDown, Key.Pagedown);
+        AddKeys(FloorUp, Key.Q, Key.Pageup);
+        AddKeys(FloorDown, Key.E, Key.Pagedown);
         AddKeys(ToggleBuildMode, Key.Tab, Key.B);
         AddKeys(ToggleGrid, Key.G);
         AddKeys(Rotate, Key.R);

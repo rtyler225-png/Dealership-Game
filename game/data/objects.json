@@ -3,25 +3,25 @@
 // Cost is in 1985 dollars; demolishing refunds a share set in balance.json.
 {
   "objects": [
-    { "id": "desk", "name": "Desk", "category": "office", "width": 2, "height": 1, "cost": 350, "placement": "indoor", "tags": ["desk"], "placeholderColor": "#7A5533" },
-    { "id": "chair", "name": "Chair", "category": "office", "width": 1, "height": 1, "cost": 60, "placement": "indoor", "tags": ["chair"], "placeholderColor": "#3D3D45" },
-    { "id": "filing_cabinet", "name": "Filing Cabinet", "category": "office", "width": 1, "height": 1, "cost": 150, "placement": "indoor", "tags": ["storage"], "placeholderColor": "#7D8288" },
+    { "id": "desk", "name": "Desk", "category": "office", "width": 2, "height": 1, "cost": 350, "placement": "indoor", "tags": ["desk"], "placeholderColor": "#7A5533", "description": "Salespeople sign deals here. A sales office needs a desk and 2 chairs." },
+    { "id": "chair", "name": "Chair", "category": "office", "width": 1, "height": 1, "cost": 60, "placement": "indoor", "tags": ["chair"], "placeholderColor": "#3D3D45", "description": "A desk and 2 chairs in a walled room make a sales office." },
+    { "id": "filing_cabinet", "name": "Filing Cabinet", "category": "office", "width": 1, "height": 1, "cost": 150, "placement": "indoor", "tags": ["storage"], "placeholderColor": "#7D8288", "description": "Office furniture. Just for looks for now." },
 
-    { "id": "reception_desk", "name": "Reception Desk", "category": "showroom", "width": 3, "height": 1, "cost": 900, "placement": "indoor", "tags": ["reception_desk"], "placeholderColor": "#5C3B22" },
-    { "id": "waiting_sofa", "name": "Waiting Sofa", "category": "showroom", "width": 2, "height": 1, "cost": 400, "placement": "indoor", "tags": ["seating"], "placeholderColor": "#8C3B3B" },
-    { "id": "potted_plant", "name": "Potted Plant", "category": "decor", "width": 1, "height": 1, "cost": 40, "placement": "any", "tags": ["decor"], "placeholderColor": "#3F7D3A" },
+    { "id": "reception_desk", "name": "Reception Desk", "category": "showroom", "width": 3, "height": 1, "cost": 900, "placement": "indoor", "tags": ["reception_desk"], "placeholderColor": "#5C3B22", "description": "Turns a walled room into a showroom." },
+    { "id": "waiting_sofa", "name": "Waiting Sofa", "category": "showroom", "width": 2, "height": 1, "cost": 400, "placement": "indoor", "tags": ["seating"], "placeholderColor": "#8C3B3B", "description": "Showroom furniture. Just for looks for now." },
+    { "id": "potted_plant", "name": "Potted Plant", "category": "decor", "width": 1, "height": 1, "cost": 40, "placement": "any", "tags": ["decor"], "placeholderColor": "#3F7D3A", "description": "Decoration, inside or out. Just for looks for now." },
 
-    { "id": "break_table", "name": "Break Table", "category": "break_room", "width": 2, "height": 2, "cost": 200, "placement": "indoor", "tags": ["table"], "placeholderColor": "#A68A64" },
-    { "id": "coffee_machine", "name": "Coffee Machine", "category": "break_room", "width": 1, "height": 1, "cost": 250, "placement": "indoor", "tags": ["coffee_machine"], "placeholderColor": "#2B2B2B" },
+    { "id": "break_table", "name": "Break Table", "category": "break_room", "width": 2, "height": 2, "cost": 200, "placement": "indoor", "tags": ["table"], "placeholderColor": "#A68A64", "description": "Staff eat here. A break room needs a table and a coffee machine." },
+    { "id": "coffee_machine", "name": "Coffee Machine", "category": "break_room", "width": 1, "height": 1, "cost": 250, "placement": "indoor", "tags": ["coffee_machine"], "placeholderColor": "#2B2B2B", "description": "Staff get their energy back here. Goes in the break room." },
 
-    { "id": "toilet", "name": "Toilet", "category": "restroom", "width": 1, "height": 1, "cost": 300, "placement": "indoor", "tags": ["toilet"], "placeholderColor": "#F2F2F0" },
-    { "id": "sink", "name": "Sink", "category": "restroom", "width": 1, "height": 1, "cost": 180, "placement": "indoor", "tags": ["sink"], "placeholderColor": "#D9E3E8" },
+    { "id": "toilet", "name": "Toilet", "category": "restroom", "width": 1, "height": 1, "cost": 300, "placement": "indoor", "tags": ["toilet"], "placeholderColor": "#F2F2F0", "description": "Staff need one during their shift. A restroom needs a toilet and a sink." },
+    { "id": "sink", "name": "Sink", "category": "restroom", "width": 1, "height": 1, "cost": 180, "placement": "indoor", "tags": ["sink"], "placeholderColor": "#D9E3E8", "description": "A toilet and a sink in a walled room make a restroom." },
 
-    { "id": "vehicle_lift", "name": "Two-Post Lift", "category": "recon", "width": 3, "height": 6, "cost": 4500, "placement": "indoor", "tags": ["lift"], "placeholderColor": "#C9A227" },
-    { "id": "toolbox", "name": "Rolling Toolbox", "category": "recon", "width": 1, "height": 1, "cost": 600, "placement": "indoor", "tags": ["toolbox"], "placeholderColor": "#B33A2E" },
-    { "id": "parts_shelf", "name": "Parts Shelf", "category": "recon", "width": 2, "height": 1, "cost": 250, "placement": "indoor", "tags": ["storage", "parts"], "placeholderColor": "#6E6A60" },
+    { "id": "vehicle_lift", "name": "Two-Post Lift", "category": "recon", "width": 3, "height": 6, "cost": 4500, "placement": "indoor", "tags": ["lift"], "placeholderColor": "#C9A227", "description": "Recon techs inspect and fix cars on it. A recon bay needs a lift and a toolbox." },
+    { "id": "toolbox", "name": "Rolling Toolbox", "category": "recon", "width": 1, "height": 1, "cost": 600, "placement": "indoor", "tags": ["toolbox"], "placeholderColor": "#B33A2E", "description": "A lift and a toolbox in a walled room make a recon bay." },
+    { "id": "parts_shelf", "name": "Parts Shelf", "category": "recon", "width": 2, "height": 1, "cost": 250, "placement": "indoor", "tags": ["storage", "parts"], "placeholderColor": "#6E6A60", "description": "Shop storage. Just for looks for now." },
 
-    { "id": "lot_sign", "name": "Dealership Sign", "category": "lot", "width": 2, "height": 1, "cost": 1200, "placement": "outdoor", "tags": ["sign"], "placeholderColor": "#E0B43A" },
-    { "id": "light_pole", "name": "Light Pole", "category": "lot", "width": 1, "height": 1, "cost": 800, "placement": "outdoor", "tags": ["light"], "placeholderColor": "#D8D3B0" }
+    { "id": "lot_sign", "name": "Dealership Sign", "category": "lot", "width": 2, "height": 1, "cost": 1200, "placement": "outdoor", "tags": ["sign"], "placeholderColor": "#E0B43A", "description": "Brings more customers in off the street." },
+    { "id": "light_pole", "name": "Light Pole", "category": "lot", "width": 1, "height": 1, "cost": 800, "placement": "outdoor", "tags": ["light"], "placeholderColor": "#D8D3B0", "description": "Lights the stalls around it: cars get noticed, more evening customers, far less theft." }
   ]
 }
