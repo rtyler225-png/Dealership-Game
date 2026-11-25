@@ -13,6 +13,9 @@ Working title. This is the playable prototype described in [docs/design-doc.md](
 
 ## Everyday commands
 
+Double-click **`Play Dealership Tycoon.bat`** to build and play. From a command prompt it also takes the
+developer flags below, e.g. `"Play Dealership Tycoon.bat" --demo --fast`.
+
 ```powershell
 ./tools/dev.ps1 run      # build and play
 ./tools/dev.ps1 editor   # open in the Godot editor

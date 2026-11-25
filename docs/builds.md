@@ -109,3 +109,9 @@ Each Build is one committed step. Newest last.
   scope calls made while building the prototype.
 - Balance report for the demo store over two weeks; a test saves a busy store mid-day, loads it and keeps trading.
 - `dev.ps1 check` runs the demo store headless and treats Godot's stderr warnings as text.
+
+## Build 9 — Launcher
+
+- `Play Dealership Tycoon.bat` in the project folder builds and starts the game; double-click to play, or pass
+  developer flags from a command prompt. Uses `GODOT` if set, otherwise the copy in `.tools/`.
+- Batch files are kept with Windows line endings in git.
