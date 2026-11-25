@@ -270,6 +270,17 @@ internal sealed partial class ContentValidator
         CheckRange(file, "customers", "driveMetersPerTick", c.DriveMetersPerTick, 0.01, 10);
         CheckRange(file, "customers", "noSalespersonWalkout", c.NoSalespersonWalkout, 0, 1);
         CheckRange(file, "customers", "startingReputation", c.StartingReputation, 0, 1);
+        var s = _balance.Staff;
+        CheckRange(file, "staff", "energyPerHour", s.EnergyPerHour, 0, 100);
+        CheckRange(file, "staff", "hungerPerHour", s.HungerPerHour, 0, 100);
+        CheckRange(file, "staff", "bladderPerHour", s.BladderPerHour, 0, 100);
+        CheckRange(file, "staff", "needThreshold", s.NeedThreshold, 0, 100);
+        CheckRange(file, "staff", "badDaysBeforeQuitting", s.BadDaysBeforeQuitting, 1, 365);
+        CheckRange(file, "staff", "candidatesPerWeek", s.CandidatesPerWeek, 1, 50);
+        CheckRange(file, "staff", "maxDiscount", s.MaxDiscount, 0, 0.5);
+        CheckRange(file, "staff", "testDriveMinutes", s.TestDriveMinutes, 1, 240);
+        CheckRange(file, "staff", "detailCost", s.DetailCost, 0, 10_000);
+        CheckRange(file, "staff", "detailConditionGain", s.DetailConditionGain, 0, 50);
         CheckRange(file, "upkeep", "dailyBase", _balance.Upkeep.DailyBase, 0, 100_000);
         CheckRange(file, "upkeep", "perIndoorTile", _balance.Upkeep.PerIndoorTile, 0, 1000);
         CheckRange(file, "upkeep", "perLightPole", _balance.Upkeep.PerLightPole, 0, 1000);

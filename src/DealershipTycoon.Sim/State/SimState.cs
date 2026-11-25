@@ -2,6 +2,7 @@ using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.People;
 
 namespace DealershipTycoon.Sim.State;
 
@@ -49,6 +50,15 @@ public sealed class SimState
     public Dictionary<int, Car> Cars { get; } = [];
 
     public AuctionHouse Auction { get; } = new();
+
+    /// <summary>People on the payroll.</summary>
+    public List<StaffMember> Staff { get; } = [];
+
+    /// <summary>This week's hiring candidates.</summary>
+    public List<StaffMember> Candidates { get; } = [];
+
+    /// <summary>Cars waiting for (or in) the recon bay, in order.</summary>
+    public List<int> ReconQueue { get; } = [];
 
     /// <summary>How the public sees the store, 0 to 1. Sales and happy customers raise it; walkouts lower it.</summary>
     public double Reputation { get; set; } = 0.5;

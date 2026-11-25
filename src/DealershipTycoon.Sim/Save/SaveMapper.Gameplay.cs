@@ -12,6 +12,26 @@ public sealed record GameplaySave
     public int AuctionListDay { get; init; } = -1;
     public IReadOnlyList<AuctionLotSave> AuctionLots { get; init; } = [];
     public double Reputation { get; init; } = 0.5;
+    public IReadOnlyList<StaffSave> Staff { get; init; } = [];
+    public IReadOnlyList<StaffSave> Candidates { get; init; } = [];
+    public IReadOnlyList<int> ReconQueue { get; init; } = [];
+}
+
+public sealed record StaffSave
+{
+    public required int Id { get; init; }
+    public required string Name { get; init; }
+    public required string Role { get; init; }
+    public required double Skill { get; init; }
+    public required IReadOnlyList<string> Traits { get; init; }
+    public required long DailyWage { get; init; }
+    public int HiredDay { get; init; }
+    public double Energy { get; init; } = 100;
+    public double Hunger { get; init; } = 100;
+    public double Bladder { get; init; } = 100;
+    public int BadDays { get; init; }
+    public int CarsSold { get; init; }
+    public long GrossProfit { get; init; }
 }
 
 public sealed record CarDefectSave(string Id, bool Known);
@@ -45,6 +65,9 @@ internal static partial class SaveMapper
         Cars = state.Cars.Values.OrderBy(c => c.Id).Select(SaveCar).ToList(),
         AuctionListDay = state.Auction.ListDay,
         Reputation = state.Reputation,
+        Staff = state.Staff.Select(SaveStaff).ToList(),
+        Candidates = state.Candidates.Select(SaveStaff).ToList(),
+        ReconQueue = state.ReconQueue.ToList(),
         AuctionLots = state.Auction.Lots
             .Select(l => new AuctionLotSave(l.Id, SaveCar(l.Car), l.Grade, l.RivalTopBid, l.Status.ToString(), l.SoldFor))
             .ToList(),
@@ -87,6 +110,25 @@ internal static partial class SaveMapper
 
         state.Auction.ListDay = save.AuctionListDay;
         state.Reputation = Math.Clamp(save.Reputation, 0, 1);
+        state.Staff.AddRange(save.Staff.Where(s => content.Roles.Contains(s.Role)).Select(LoadStaff));
+        state.Candidates.AddRange(save.Candidates.Where(s => content.Roles.Contains(s.Role)).Select(LoadStaff));
+
+        // Cars in recon stay queued; their work starts over. Cars marked in recon but not queued go back to their stall.
+        state.ReconQueue.AddRange(save.ReconQueue.Where(id => state.Cars.TryGetValue(id, out var c) && c.Status == CarStatus.InRecon));
+        foreach (var car in state.Cars.Values.Where(c => c.Status == CarStatus.InRecon && !state.ReconQueue.Contains(c.Id)))
+        {
+            car.Status = car.StallId != 0 ? CarStatus.OnStall : CarStatus.AwaitingStall;
+        }
+
+        foreach (var car in state.Cars.Values.Where(c => c.Status is CarStatus.InRecon or CarStatus.OnStall))
+        {
+            if (state.World.FindStall(car.StallId) is { } stall)
+            {
+                stall.CarId = car.Id;
+                car.Position = stall.Center;
+                car.Heading = stall.Rotation.Degrees() * Math.PI / 180.0;
+            }
+        }
         foreach (var lot in save.AuctionLots)
         {
             state.Auction.Lots.Add(new AuctionLot(lot.Id, LoadCar(content, lot.Car), lot.Grade, lot.RivalTopBid)
@@ -96,6 +138,34 @@ internal static partial class SaveMapper
             });
         }
     }
+
+    private static StaffSave SaveStaff(People.StaffMember s) => new()
+    {
+        Id = s.Id,
+        Name = s.Name,
+        Role = s.Role,
+        Skill = s.Skill,
+        Traits = s.Traits.ToList(),
+        DailyWage = s.DailyWage,
+        HiredDay = s.HiredDay,
+        Energy = s.Energy,
+        Hunger = s.Hunger,
+        Bladder = s.Bladder,
+        BadDays = s.BadDays,
+        CarsSold = s.CarsSold,
+        GrossProfit = s.GrossProfit,
+    };
+
+    private static People.StaffMember LoadStaff(StaffSave s) => new(s.Id, s.Name, s.Role, s.Skill, s.Traits, s.DailyWage)
+    {
+        HiredDay = s.HiredDay,
+        Energy = s.Energy,
+        Hunger = s.Hunger,
+        Bladder = s.Bladder,
+        BadDays = s.BadDays,
+        CarsSold = s.CarsSold,
+        GrossProfit = s.GrossProfit,
+    };
 
     private static CarSave SaveCar(Car car) => new()
     {

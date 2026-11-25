@@ -1,0 +1,240 @@
+using DealershipTycoon.Sim.Commands;
+using DealershipTycoon.Sim.Core;
+using DealershipTycoon.Sim.Events;
+using DealershipTycoon.Sim.Grid;
+using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.People;
+using DealershipTycoon.Sim.Save;
+
+namespace DealershipTycoon.Sim.Tests;
+
+public class StaffTests
+{
+    private static StaffMember Hire(Simulation sim, string role)
+    {
+        var candidate = sim.State.Candidates.First(c => c.Role == role);
+        InventoryTests.Run(sim, new HireCommand(candidate.Id));
+        return sim.FindStaff(candidate.Id)!;
+    }
+
+    private static List<SimEvent> RunTicks(Simulation sim, long ticks)
+    {
+        var events = new List<SimEvent>();
+        for (long i = 0; i < ticks; i++)
+        {
+            sim.Tick();
+            if (sim.PendingEventCount > 100)
+            {
+                sim.DrainEvents(events);
+            }
+        }
+
+        sim.DrainEvents(events);
+        return events;
+    }
+
+    /// <summary>A showroom, sales office, break room, restroom and recon bay next to the lot.</summary>
+    private static void BuildStore(Simulation sim)
+    {
+        void Room(int x, int y, int w, int h, TileCoord door)
+        {
+            InventoryTests.Run(sim,
+                new PaintFloorCommand(0, new TileRect(x, y, w, h), "linoleum"),
+                new BuildEdgesCommand(0, EdgeCoord.Between(new TileCoord(x, y), new TileCoord(x + w, y + h)), EdgeKind.Wall),
+                new BuildEdgesCommand(0, [EdgeCoord.Of(door, Direction.South)], EdgeKind.Door));
+        }
+
+        Room(10, 9, 6, 5, new TileCoord(12, 13));
+        InventoryTests.Run(sim,
+            new PlaceObjectCommand(0, "desk", new TileCoord(11, 10), GridRotation.R0),
+            new PlaceObjectCommand(0, "chair", new TileCoord(14, 10), GridRotation.R0),
+            new PlaceObjectCommand(0, "chair", new TileCoord(15, 10), GridRotation.R0));
+
+        Room(17, 9, 5, 5, new TileCoord(19, 13));
+        InventoryTests.Run(sim,
+            new PlaceObjectCommand(0, "break_table", new TileCoord(18, 10), GridRotation.R0),
+            new PlaceObjectCommand(0, "coffee_machine", new TileCoord(21, 9), GridRotation.R0));
+
+        Room(23, 9, 4, 4, new TileCoord(24, 12));
+        InventoryTests.Run(sim,
+            new PlaceObjectCommand(0, "toilet", new TileCoord(23, 9), GridRotation.R0),
+            new PlaceObjectCommand(0, "sink", new TileCoord(26, 9), GridRotation.R0));
+
+        Room(40, 9, 6, 9, new TileCoord(42, 17));
+        InventoryTests.Run(sim,
+            new PaintFloorCommand(0, new TileRect(40, 18, 6, 2), "asphalt"),
+            new PlaceObjectCommand(0, "vehicle_lift", new TileCoord(41, 10), GridRotation.R0),
+            new PlaceObjectCommand(0, "toolbox", new TileCoord(45, 9), GridRotation.R0));
+
+        var rooms = sim.RoomsOn(0).Rooms.Select(r => r.TypeId).ToList();
+        Assert.Contains("sales_office", rooms);
+        Assert.Contains("break_room", rooms);
+        Assert.Contains("restroom", rooms);
+        Assert.Contains("recon_bay", rooms);
+    }
+
+    [Fact]
+    public void New_game_has_candidates_for_every_role()
+    {
+        var sim = TestContent.NewGame();
+        Assert.Equal(6, sim.State.Candidates.Count);
+        foreach (string role in new[] { "salesperson", "porter", "recon_tech" })
+        {
+            Assert.Contains(sim.State.Candidates, c => c.Role == role);
+        }
+
+        Assert.All(sim.State.Candidates, c =>
+        {
+            Assert.InRange(c.Skill, 0.1, 0.95);
+            Assert.InRange(c.Traits.Count, 1, 2);
+            var role = sim.Content.Roles.Get(c.Role);
+            Assert.InRange(c.DailyWage, role.DailyWageMin, role.DailyWageMax);
+        });
+    }
+
+    [Fact]
+    public void Salespeople_take_customers_through_test_drives_to_signed_deals()
+    {
+        var sim = CustomerTests.StockedLot(cars: 10, markup: 0.05);
+        BuildStore(sim);
+        var seller = Hire(sim, "salesperson");
+
+        var events = RunTicks(sim, SimTime.TicksPerDay * 3);
+
+        var sales = events.OfType<CarSold>().ToList();
+        Assert.NotEmpty(sales);
+        Assert.Contains(sales, s => s.SalespersonStaffId == seller.Id);
+        Assert.True(seller.CarsSold > 0);
+
+        // 08:00 + 14 hours = 22:00: everyone has gone home.
+        RunTicks(sim, SimTime.TicksPerHour * 14);
+        Assert.DoesNotContain(sim.People.Values, p => p.Kind == PersonKind.Staff);
+    }
+
+    [Fact]
+    public void Haggling_with_a_salesperson_sells_more_than_selling_at_sticker()
+    {
+        var withSeller = CustomerTests.StockedLot(cars: 12, markup: 0.12, seed: 3);
+        BuildStore(withSeller);
+        Hire(withSeller, "salesperson");
+        int sellerSales = RunTicks(withSeller, SimTime.TicksPerDay * 4).OfType<CarSold>().Count();
+
+        var alone = CustomerTests.StockedLot(cars: 12, markup: 0.12, seed: 3);
+        BuildStore(alone);
+        int ownerSales = RunTicks(alone, SimTime.TicksPerDay * 4).OfType<CarSold>().Count();
+
+        Assert.True(sellerSales > ownerSales, $"with salesperson {sellerSales}, owner alone {ownerSales}");
+    }
+
+    [Fact]
+    public void Each_staff_member_is_on_the_map_once()
+    {
+        var sim = CustomerTests.StockedLot(cars: 8);
+        BuildStore(sim);
+        Hire(sim, "salesperson");
+        Hire(sim, "porter");
+        Hire(sim, "recon_tech");
+
+        for (int hour = 0; hour < 30; hour++)
+        {
+            RunTicks(sim, SimTime.TicksPerHour);
+            var staffPeople = sim.People.Values.Where(p => p.Kind == PersonKind.Staff).ToList();
+            Assert.Equal(staffPeople.Count, staffPeople.Select(p => p.Staff!.StaffId).Distinct().Count());
+            Assert.All(sim.Staff.Where(s => s.PersonId != 0), s => Assert.NotNull(sim.FindPerson(s.PersonId)));
+        }
+    }
+
+    [Fact]
+    public void Porters_drive_cars_to_their_new_stall()
+    {
+        var sim = CustomerTests.StockedLot(cars: 2);
+        Hire(sim, "porter");
+        RunTicks(sim, SimTime.TicksPerMinute * 70); // open at 9:00, porter clocks in
+
+        var car = sim.Cars.Values.First(c => c.Status == CarStatus.OnStall);
+        var target = sim.World.Ground.Stalls.First(s => s.IsFree);
+        InventoryTests.Run(sim, new MoveCarCommand(car.Id, target.Id));
+        Assert.Equal(CarStatus.Moving, car.Status);
+
+        RunTicks(sim, SimTime.TicksPerHour);
+        Assert.Equal(CarStatus.OnStall, car.Status);
+        Assert.Equal(target.Id, car.StallId);
+        Assert.Equal(car.Id, target.CarId);
+    }
+
+    [Fact]
+    public void Recon_finds_and_fixes_problems_and_raises_condition()
+    {
+        var sim = CustomerTests.StockedLot(cars: 6);
+        sim.State.Rules.Sandbox = false;
+        BuildStore(sim);
+        Hire(sim, "recon_tech");
+        var car = sim.Cars.Values.OrderByDescending(c => c.Defects.Count).First();
+        int conditionBefore = car.Condition;
+        int defectsBefore = car.Defects.Count;
+        Assert.True(defectsBefore > 0);
+
+        var events = InventoryTests.Run(sim, new SendToReconCommand(car.Id));
+        Assert.Empty(events.OfType<CommandRejected>());
+        Assert.Equal(CarStatus.InRecon, car.Status);
+
+        events = RunTicks(sim, SimTime.TicksPerDay * 2);
+
+        Assert.Contains(events, e => e is ReconFinished f && f.CarId == car.Id);
+        Assert.Equal(CarStatus.OnStall, car.Status);
+        Assert.True(car.Condition > conditionBefore);
+        Assert.True(car.Defects.Count < defectsBefore);
+        Assert.True(car.ReconSpent > 0);
+    }
+
+    [Fact]
+    public void Recon_needs_a_bay_and_a_tech()
+    {
+        var sim = CustomerTests.StockedLot(cars: 1);
+        var car = sim.Cars.Values.First();
+
+        var rejected = Assert.IsType<CommandRejected>(Assert.Single(InventoryTests.Run(sim, new SendToReconCommand(car.Id))));
+        Assert.Contains("recon bay", rejected.Reason);
+    }
+
+    [Fact]
+    public void Wages_are_paid_for_open_days()
+    {
+        var sim = TestContent.NewGame();
+        var hired = Hire(sim, "porter");
+        long cash = sim.Ledger.Cash;
+
+        InventoryTests.RunToNextMidnight(sim);
+
+        Assert.Equal(hired.DailyWage, cash - sim.Ledger.Cash - sim.Ledger.Entries.Where(e => e.Category != Economy.LedgerCategory.Wages && e.DayIndex == 1).Sum(e => -e.Amount));
+    }
+
+    [Fact]
+    public void Without_a_restroom_staff_complain_and_eventually_quit()
+    {
+        var sim = CustomerTests.StockedLot(cars: 2);
+        var staff = Hire(sim, "porter");
+
+        var events = RunTicks(sim, SimTime.TicksPerDay * 4);
+
+        Assert.Contains(events, e => e is StaffNeedUnmet);
+        Assert.Contains(events, e => e is StaffLeft { Quit: true });
+        Assert.Null(sim.FindStaff(staff.Id));
+    }
+
+    [Fact]
+    public void Firing_removes_them_and_staff_survive_save_and_load()
+    {
+        var sim = TestContent.NewGame();
+        var keep = Hire(sim, "salesperson");
+        var go = Hire(sim, "porter");
+        InventoryTests.Run(sim, new FireCommand(go.Id));
+        Assert.Null(sim.FindStaff(go.Id));
+
+        var loaded = Simulation.FromSave(TestContent.Database, SaveSerializer.Deserialize(SaveSerializer.Serialize(sim.CreateSave())));
+        var again = Assert.Single(loaded.Staff);
+        Assert.Equal(keep.Name, again.Name);
+        Assert.Equal(keep.Traits, again.Traits);
+        Assert.Equal(sim.State.Candidates.Count, loaded.State.Candidates.Count);
+    }
+}

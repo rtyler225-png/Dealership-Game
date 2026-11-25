@@ -59,3 +59,21 @@ Each Build is one committed step. Newest last.
 - `BalanceReport` test prints visits, sales and profit by markup for tuning
   (`dotnet test --filter BalanceReport --logger "console;verbosity=detailed"`).
 - Customers and moving cars are not saved: a loaded game starts with an empty lot.
+
+## Build 5 — Staff
+
+- Hiring screen (H): six candidates a week (at least one per role) with skill, 1 to 2 traits and a daily wage;
+  hire and let go. Wages are paid for each open day.
+- Everyone clocks in at opening and goes home after closing. Energy, hunger and bladder drop during the shift;
+  staff use the restroom (toilet), break room (table, coffee machine) when they exist. Unmet needs slow them,
+  hurt sales, show up as complaints, and three bad days in a row means they quit.
+- Salespeople pick up waiting customers, talk, take the car out on a test drive (where hidden defects can surface
+  and cut what the customer will pay), negotiate (skill, Closer, mood and haggling style decide the price, never
+  below the max discount or the car's cost) and sign at the sales office desk (or at the car, with a worse close rate).
+  People Person salespeople make customers wait longer; Honest ones raise reputation on each sale.
+- Porters walk to the car and drive it to its new stall along paved paths. Without a porter, moves are instant.
+- Recon (car card "Send to recon"): needs a recon bay (lift + toolbox) and a recon tech. The tech inspects
+  (finding hidden defects), repairs known ones (parts cost), details (+condition), and the car returns to its stall.
+- Cars waiting off-site are delivered as soon as a stall frees up.
+- The demo dealership moved into the sim (`DealershipTycoon.Sim.Dev.DemoSetup`) so a test runs it for a week.
+- Developer flags: `--debug` (overlay on), `--no-edge-pan`.

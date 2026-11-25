@@ -32,6 +32,10 @@ public partial class CameraController : Camera2D, ISessionView
     {
         _session = session;
         session.SimulationReplaced += Clamp;
+        if (OS.GetCmdlineUserArgs().Contains("--no-edge-pan"))
+        {
+            EdgePanEnabled = false;
+        }
         Zoom = Vector2.One * ZoomLevels[_zoomIndex];
         CenterOnLot();
     }

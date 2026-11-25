@@ -218,7 +218,18 @@ internal sealed class CustomerSystem : ISimSystem
                 break;
 
             case CustomerState.WithSalesperson:
-                // The salesperson drives this part (see StaffSystem).
+                // The salesperson leads this part (see SalesWork); the customer just follows where they're sent.
+                if (sim.FindPerson(mind.SalespersonId) is null)
+                {
+                    mind.SalespersonId = 0;
+                    mind.State = CustomerState.WaitingForHelp;
+                    mind.WaitStarted = now;
+                }
+                else
+                {
+                    person.Advance(walk);
+                }
+
                 break;
         }
     }
@@ -232,13 +243,20 @@ internal sealed class CustomerSystem : ISimSystem
         }
 
         double waited = (now - mind.WaitStarted) / (double)SimTime.TicksPerMinute;
-        mind.Mood = Math.Clamp(0.7 - waited / mind.PatienceMinutes * 0.6, 0, 1);
-        if (waited > mind.PatienceMinutes * 0.5 && now > person.ThoughtUntil)
+
+        // A People Person on the floor keeps waiting customers happy for longer.
+        double patienceBonus = sim.StaffOnShift("salesperson")
+            .Select(s => s.Modifier(sim.Content, TraitModifiers.CustomerPatience))
+            .DefaultIfEmpty(0)
+            .Max();
+        double patience = mind.PatienceMinutes * (1 + patienceBonus);
+        mind.Mood = Math.Clamp(0.7 - waited / patience * 0.6, 0, 1);
+        if (waited > patience * 0.5 && now > person.ThoughtUntil)
         {
             person.Think("Is anyone working here?", now + ThoughtTicks, false);
         }
 
-        if (waited >= mind.PatienceMinutes)
+        if (waited >= patience)
         {
             sim.ChangeReputation(-0.004);
             Leave(sim, person, mind, "No one's helping me", unhappy: true);

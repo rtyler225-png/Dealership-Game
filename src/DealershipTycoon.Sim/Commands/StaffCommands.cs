@@ -1,0 +1,69 @@
+using DealershipTycoon.Sim.Events;
+using DealershipTycoon.Sim.People;
+using DealershipTycoon.Sim.Systems;
+
+namespace DealershipTycoon.Sim.Commands;
+
+/// <summary>Hires one of this week's candidates. If the store is open they start right away.</summary>
+public sealed record HireCommand(int CandidateId) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        var candidate = sim.State.Candidates.FirstOrDefault(c => c.Id == CandidateId);
+        if (candidate is null)
+        {
+            return CommandResult.Fail("That candidate isn't available anymore.");
+        }
+
+        sim.State.Candidates.Remove(candidate);
+        candidate.HiredDay = sim.Today;
+        sim.State.Staff.Add(candidate);
+        sim.Publish(new StaffHired(sim.Clock.Tick, candidate.Id, candidate.Name, candidate.Role));
+        if (sim.IsStoreOpen)
+        {
+            StaffSystem.ClockIn(sim, candidate);
+        }
+
+        return CommandResult.Ok;
+    }
+}
+
+/// <summary>Lets a staff member go. Whatever they were doing is dropped and they walk out.</summary>
+public sealed record FireCommand(int StaffId) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        var staff = sim.FindStaff(StaffId);
+        if (staff is null)
+        {
+            return CommandResult.Fail("They don't work here.");
+        }
+
+        if (sim.FindPerson(staff.PersonId) is { Staff: { } mind } person)
+        {
+            if (mind.Task is StaffTask.TestDrive or StaffTask.Driving)
+            {
+                return CommandResult.Fail($"{staff.Name} is out driving. Try again in a minute.");
+            }
+
+            // Hand the customer back to the queue.
+            if (sim.FindPerson(mind.CustomerId)?.Customer is { } customer)
+            {
+                customer.SalespersonId = 0;
+                customer.State = CustomerState.WaitingForHelp;
+                customer.WaitStarted = sim.Clock.Tick;
+            }
+
+            if (mind.LiftObjectId != 0)
+            {
+                sim.FreeLift(mind.LiftObjectId);
+            }
+
+            sim.RemovePerson(person);
+        }
+
+        sim.State.Staff.Remove(staff);
+        sim.Publish(new StaffLeft(sim.Clock.Tick, staff.Id, staff.Name, false, "Let go"));
+        return CommandResult.Ok;
+    }
+}

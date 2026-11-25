@@ -1,22 +1,164 @@
+using DealershipTycoon.Sim.Building;
 using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.People;
 
 namespace DealershipTycoon.Sim;
 
-// Hooks between inventory and staff. Filled in when staff arrive (Build 5).
+// Staff-related state and the hooks inventory uses: porter jobs, the recon queue, lifts.
 public sealed partial class Simulation
 {
-    /// <summary>Gives a car move to an available porter. False if nobody can take it.</summary>
-    internal bool TryAssignPorter(Car car, ParkingStall stall) => false;
+    private readonly List<(int CarId, int StallId)> _porterJobs = [];
+    private readonly Dictionary<int, int> _carOnLift = []; // lift object id -> car id
+
+    public IReadOnlyList<StaffMember> Staff => State.Staff;
+
+    public StaffMember? FindStaff(int staffId) => State.Staff.FirstOrDefault(s => s.Id == staffId);
+
+    /// <summary>Staff members at work right now (on the map and not heading home).</summary>
+    public IEnumerable<StaffMember> StaffOnShift(string role) =>
+        State.Staff.Where(s => s.Role == role && s.PersonId != 0
+            && FindPerson(s.PersonId)?.Staff is { Task: not StaffTask.Leaving });
 
     /// <summary>True when a salesperson is at work to look after customers.</summary>
-    public bool HasSalesStaffOnShift => false;
+    public bool HasSalesStaffOnShift => StaffOnShift("salesperson").Any();
 
-    internal CommandResult QueueRecon(int carId) => CommandResult.Fail("You need a recon bay and a recon tech first.");
+    internal IReadOnlyList<(int CarId, int StallId)> PorterJobs => _porterJobs;
 
-    /// <summary>Cancels any recon or porter work on a car that is leaving the store.</summary>
+    internal IReadOnlyDictionary<int, int> CarOnLift => _carOnLift;
+
+    /// <summary>Gives a car move to a porter if one is at work. False if nobody can take it.</summary>
+    internal bool TryAssignPorter(Car car, ParkingStall stall)
+    {
+        if (!StaffOnShift("porter").Any())
+        {
+            return false;
+        }
+
+        stall.ReservedForCarId = car.Id;
+        car.Status = CarStatus.Moving;
+        _porterJobs.Add((car.Id, stall.Id));
+        return true;
+    }
+
+    internal bool TakePorterJob(out int carId, out int stallId)
+    {
+        if (_porterJobs.Count == 0)
+        {
+            carId = stallId = 0;
+            return false;
+        }
+
+        (carId, stallId) = _porterJobs[0];
+        _porterJobs.RemoveAt(0);
+        return true;
+    }
+
+    /// <summary>Finishes queued moves at once (no porter left to do them).</summary>
+    internal void FlushPorterJobs()
+    {
+        foreach (var (carId, stallId) in _porterJobs.ToList())
+        {
+            if (FindCar(carId) is { } car && World.FindStall(stallId) is { } stall)
+            {
+                ParkCar(car, stall);
+            }
+        }
+
+        _porterJobs.Clear();
+    }
+
+    /// <summary>Lifts in recon bays: the objects tagged "lift" inside a room recognized as a recon bay.</summary>
+    internal IEnumerable<PlacedObject> ReconLifts()
+    {
+        var rooms = RoomsOn(0);
+        return World.Ground.Objects.Where(o => o.DefId == "vehicle_lift"
+            && rooms.RoomAt(new TileCoord(o.Footprint.X, o.Footprint.Y))?.TypeId == "recon_bay");
+    }
+
+    internal void PutOnLift(int liftId, Car car)
+    {
+        _carOnLift[liftId] = car.Id;
+        if (World.FindObject(liftId) is { } lift)
+        {
+            car.Position = new WorldPos(lift.Footprint.X + lift.Footprint.Width / 2.0, lift.Footprint.Y + lift.Footprint.Height / 2.0);
+            car.Heading = lift.Footprint.Height >= lift.Footprint.Width ? 0 : Math.PI / 2;
+        }
+    }
+
+    internal void FreeLift(int liftId) => _carOnLift.Remove(liftId);
+
+    internal CommandResult QueueRecon(int carId)
+    {
+        if (FindCar(carId) is not { } car)
+        {
+            return CommandResult.Fail("That car isn't in stock.");
+        }
+
+        if (car.Status is not (CarStatus.OnStall or CarStatus.AwaitingStall))
+        {
+            return CommandResult.Fail(car.Status == CarStatus.InRecon ? "It's already in recon." : "Wait until the car is parked.");
+        }
+
+        if (!ReconLifts().Any())
+        {
+            return CommandResult.Fail("You need a recon bay: a room with a two-post lift and a toolbox.");
+        }
+
+        if (!State.Staff.Any(s => s.Role == "recon_tech"))
+        {
+            return CommandResult.Fail("Hire a recon tech first (H).");
+        }
+
+        car.Status = CarStatus.InRecon;
+        State.ReconQueue.Add(car.Id);
+        return CommandResult.Ok;
+    }
+
+    /// <summary>Takes a car out of any porter or recon work (it's being sold or wholesaled).</summary>
     internal void ReleaseCarFromWork(Car car)
     {
+        _porterJobs.RemoveAll(j => j.CarId == car.Id);
+        State.ReconQueue.Remove(car.Id);
+        foreach (var lift in _carOnLift.Where(kv => kv.Value == car.Id).Select(kv => kv.Key).ToList())
+        {
+            _carOnLift.Remove(lift);
+        }
+
+        foreach (var stall in World.Floors.SelectMany(f => f.Stalls).Where(s => s.ReservedForCarId == car.Id))
+        {
+            stall.ReservedForCarId = 0;
+        }
+
+        // Anyone working on it stops.
+        foreach (var person in _people.Values)
+        {
+            if (person.Staff is { } mind && mind.CarId == car.Id && mind.Task is not (StaffTask.Signing or StaffTask.Negotiating))
+            {
+                mind.Reset();
+                person.OnMap = true;
+            }
+        }
+    }
+
+    /// <summary>Brings a car back from recon to its stall, or the best free one, or off-site.</summary>
+    internal void ReturnFromRecon(Car car)
+    {
+        State.ReconQueue.Remove(car.Id);
+        if (World.FindStall(car.StallId) is { } stall && stall.CarId == car.Id)
+        {
+            ParkCar(car, stall);
+        }
+        else if (BestFreeStall() is { } free)
+        {
+            car.StallId = 0;
+            ParkCar(car, free);
+        }
+        else
+        {
+            car.StallId = 0;
+            car.Status = CarStatus.AwaitingStall;
+        }
     }
 }

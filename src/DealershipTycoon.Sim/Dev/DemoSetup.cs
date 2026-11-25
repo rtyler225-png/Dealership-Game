@@ -1,8 +1,7 @@
-using DealershipTycoon.Sim;
 using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Grid;
 
-namespace DealershipTycoon.Game.Core;
+namespace DealershipTycoon.Sim.Dev;
 
 /// <summary>
 /// A ready-made dealership for testing and screenshots, built through the same commands the player uses.
@@ -57,6 +56,23 @@ public static class DemoSetup
         for (int i = 0; i < 6; i++)
         {
             Do(new PlaceStallCommand(0, new TileCoord(30 + i * 3, 18), GridRotation.R0));
+        }
+
+        // Recon bay with a lift and a toolbox.
+        Do(new PaintFloorCommand(0, new TileRect(30, 9, 8, 8), "shop_floor"));
+        Do(new BuildEdgesCommand(0, EdgeCoord.Between(new TileCoord(30, 9), new TileCoord(38, 17)), EdgeKind.Wall));
+        Do(new BuildEdgesCommand(0, [EdgeCoord.Of(new TileCoord(33, 16), Direction.South), EdgeCoord.Of(new TileCoord(34, 16), Direction.South)], EdgeKind.Door));
+        Do(new PlaceObjectCommand(0, "vehicle_lift", new TileCoord(31, 10), GridRotation.R0));
+        Do(new PlaceObjectCommand(0, "toolbox", new TileCoord(36, 10), GridRotation.R0));
+        Do(new PlaceObjectCommand(0, "parts_shelf", new TileCoord(35, 15), GridRotation.R0));
+
+        // One of each role.
+        foreach (string role in new[] { "salesperson", "porter", "recon_tech" })
+        {
+            if (sim.State.Candidates.FirstOrDefault(c => c.Role == role) is { } candidate)
+            {
+                Do(new HireCommand(candidate.Id));
+            }
         }
 
         // Stock: win the first eight auction lots.

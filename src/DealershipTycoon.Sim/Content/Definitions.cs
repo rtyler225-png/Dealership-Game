@@ -302,6 +302,36 @@ public sealed record UpkeepBalanceDef
     public required double PerLightPole { get; init; }
 }
 
+public sealed record StaffBalanceDef
+{
+    /// <summary>Need points lost per in-game hour at work (needs run 0 to 100).</summary>
+    public required double EnergyPerHour { get; init; }
+
+    public required double HungerPerHour { get; init; }
+    public required double BladderPerHour { get; init; }
+
+    /// <summary>Below this a staff member goes to deal with the need, if there's a room for it.</summary>
+    public required double NeedThreshold { get; init; }
+
+    /// <summary>Days in a row ending with a need near zero before someone quits.</summary>
+    public required int BadDaysBeforeQuitting { get; init; }
+
+    public required int CandidatesPerWeek { get; init; }
+
+    /// <summary>Most a salesperson will knock off the sticker, as a share of it.</summary>
+    public required double MaxDiscount { get; init; }
+
+    public required double TestDriveMinutes { get; init; }
+    public required double DetailCost { get; init; }
+    public required int DetailConditionGain { get; init; }
+}
+
+public sealed record NamesFile
+{
+    public required IReadOnlyList<string> FirstNames { get; init; }
+    public required IReadOnlyList<string> LastNames { get; init; }
+}
+
 // ---------------------------------------------------------------- defects.json
 
 public sealed record DefectDef : IContentDef
@@ -336,6 +366,7 @@ public sealed record BalanceDef
     public required AuctionBalanceDef Auction { get; init; }
     public required UpkeepBalanceDef Upkeep { get; init; }
     public required CustomerBalanceDef Customers { get; init; }
+    public required StaffBalanceDef Staff { get; init; }
     public required CareerBalanceDef Career { get; init; }
 }
 

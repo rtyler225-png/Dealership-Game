@@ -39,6 +39,7 @@ public sealed class ContentDatabase
     public const string RolesFileName = "roles.json";
     public const string BalanceFileName = "balance.json";
     public const string DefectsFileName = "defects.json";
+    public const string NamesFileName = "names.json";
     public const string ScenariosDirectory = "scenarios";
 
     /// <summary>JSON settings for content files: camelCase names, comments and trailing commas allowed, unknown fields rejected.</summary>
@@ -53,8 +54,10 @@ public sealed class ContentDatabase
         RolesFile roles,
         BalanceDef balance,
         DefectsFile defects,
+        NamesFile names,
         IReadOnlyList<ScenarioDef> scenarios)
     {
+        Names = names;
         Defects = new Registry<DefectDef>(defects.Defects);
         FloorTypes = new Registry<FloorTypeDef>(floors.FloorTypes);
         Objects = new Registry<ObjectDef>(objects.Objects);
@@ -80,6 +83,7 @@ public sealed class ContentDatabase
     public Registry<RoleDef> Roles { get; }
     public BalanceDef Balance { get; }
     public Registry<DefectDef> Defects { get; }
+    public NamesFile Names { get; }
     public Registry<ScenarioDef> Scenarios { get; }
 
     public FloorTypeHandle FloorHandle(string floorTypeId)
@@ -109,6 +113,7 @@ public sealed class ContentDatabase
         var roles = ReadFile<RolesFile>(source, RolesFileName, errors);
         var balance = ReadFile<BalanceDef>(source, BalanceFileName, errors);
         var defects = ReadFile<DefectsFile>(source, DefectsFileName, errors);
+        var names = ReadFile<NamesFile>(source, NamesFileName, errors);
 
         var scenarios = new List<(string File, ScenarioDef Def)>();
         foreach (string file in source.ListFiles(ScenariosDirectory).Where(f => f.EndsWith(".json", StringComparison.OrdinalIgnoreCase)))
@@ -140,7 +145,7 @@ public sealed class ContentDatabase
             throw new ContentLoadException(source.Description, errors);
         }
 
-        return new ContentDatabase(floors!, objects!, rooms!, cars!, traits!, roles!, balance!, defects!, scenarios.Select(s => s.Def).ToList());
+        return new ContentDatabase(floors!, objects!, rooms!, cars!, traits!, roles!, balance!, defects!, names!, scenarios.Select(s => s.Def).ToList());
     }
 
     private static T? ReadFile<T>(IContentSource source, string file, List<ContentError> errors)

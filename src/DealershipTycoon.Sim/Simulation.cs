@@ -32,6 +32,7 @@ public sealed partial class Simulation : ITickable
         _systems =
         [
             new CustomerSystem(),
+            new StaffSystem(),
             new DailySystem(),
             new ClockSystem(),
         ];
@@ -83,6 +84,7 @@ public sealed partial class Simulation : ITickable
         };
         var sim = new Simulation(content, state);
         AuctionSystem.PostList(sim);
+        StaffPayroll.PostCandidates(sim);
         return sim;
     }
 

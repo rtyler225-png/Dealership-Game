@@ -1,0 +1,15 @@
+// Names for hiring candidates, typical of the US in the mid-1980s.
+{
+  "firstNames": [
+    "Mike", "Dave", "Steve", "Jim", "Bob", "Gary", "Rick", "Tony", "Greg", "Dennis",
+    "Kevin", "Mark", "Larry", "Ray", "Carl", "Doug", "Terry", "Phil", "Ron", "Earl",
+    "Linda", "Debbie", "Karen", "Susan", "Donna", "Cindy", "Patty", "Brenda", "Tammy", "Sharon",
+    "Diane", "Kathy", "Pam", "Lori", "Teresa", "Gloria", "Denise", "Janet", "Rhonda", "Wanda"
+  ],
+  "lastNames": [
+    "Miller", "Johnson", "Davis", "Wilson", "Anderson", "Taylor", "Thomas", "Moore", "Jackson", "Martin",
+    "Thompson", "Garcia", "Martinez", "Robinson", "Clark", "Lewis", "Walker", "Hall", "Allen", "Young",
+    "Hernandez", "King", "Wright", "Lopez", "Hill", "Scott", "Green", "Adams", "Baker", "Nelson",
+    "Carter", "Mitchell", "Perez", "Roberts", "Turner", "Phillips", "Campbell", "Parker", "Evans", "Edwards"
+  ]
+}

@@ -64,6 +64,20 @@
     "noSalespersonWalkout": 0.5,
     "startingReputation": 0.5
   },
+  "staff": {
+    // Needs run 0-100 and drop while at work; break rooms and restrooms restore them.
+    "energyPerHour": 7,
+    "hungerPerHour": 9,
+    "bladderPerHour": 13,
+    "needThreshold": 35,
+    "badDaysBeforeQuitting": 3,
+    "candidatesPerWeek": 6,
+    // A salesperson never knocks more than this share off the sticker.
+    "maxDiscount": 0.08,
+    "testDriveMinutes": 15,
+    "detailCost": 40,
+    "detailConditionGain": 6
+  },
   "career": {
     "bankruptcyDaysNegativeCash": 30
   }

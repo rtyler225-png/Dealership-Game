@@ -52,6 +52,7 @@ public partial class Hud : Control, ISessionView
         BuildBottomLeft();
         BuildToasts();
         BuildDebugOverlay();
+        _debugLabel.Visible = OS.GetCmdlineUserArgs().Contains("--debug");
         BuildCatalogPanel();
         _windows = new WindowManager();
         AddChild(_windows);
@@ -69,6 +70,7 @@ public partial class Hud : Control, ISessionView
         session.Notified += ShowToast;
         AddMenuButton("Inventory", "inventory", "Cars in stock and pricing (I)");
         AddMenuButton("Auction", "auction", "Buy cars at this week's auction (U)");
+        AddMenuButton("Staff", "staff", "Hire and manage staff (H)");
         _catalog.Bind(session);
         _windows.Bind(session, CreateWindows(session));
         RefreshAll();
@@ -148,6 +150,10 @@ public partial class Hud : Control, ISessionView
         var auction = new AuctionWindow();
         auction.Bind(session);
         yield return ("auction", auction);
+
+        var staff = new StaffWindow();
+        staff.Bind(session);
+        yield return ("staff", staff);
     }
 
     private void AddMenuButton(string text, string window, string tooltip) =>
@@ -404,6 +410,13 @@ public partial class Hud : Control, ISessionView
             DayStarted day => day.Date.ToString("dddd, MMMM d", Culture),
             CommandRejected rejected => rejected.Reason,
             CarSold sold => $"SOLD! {sold.Description} for {Ui.Money(sold.Price)} ({Ui.SignedMoney(sold.Profit)})",
+            StaffHired hired => $"{hired.Name} joined the team",
+            StaffLeft { Quit: true } quit => $"{quit.Name} quit: {quit.Reason.ToLowerInvariant()}",
+            StaffLeft left => $"{left.Name} has left",
+            StaffNeedUnmet unmet => unmet.What,
+            DefectFoundOnTestDrive defect => $"Test drive found a problem: {defect.DefectName.ToLowerInvariant()} ({Describe(defect.CarId)})",
+            ReconFinished recon => $"Recon done on {Describe(recon.CarId)}: {recon.DefectsFound} found, {recon.DefectsFixed} fixed",
+            CandidatesPosted => "New job candidates are available (H)",
             AuctionWon won => $"Won at auction: {Describe(won.CarId)} for {Ui.Money(won.Price)}",
             AuctionLost lost => $"Outbid. It went for {Ui.Money(lost.Price)}",
             AuctionListPosted => "A new auction list is out (U)",

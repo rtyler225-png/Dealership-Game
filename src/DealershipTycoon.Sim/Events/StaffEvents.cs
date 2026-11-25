@@ -1,0 +1,18 @@
+namespace DealershipTycoon.Sim.Events;
+
+public sealed record StaffHired(long Tick, int StaffId, string Name, string Role) : SimEvent(Tick);
+
+public sealed record StaffLeft(long Tick, int StaffId, string Name, bool Quit, string Reason) : SimEvent(Tick);
+
+public sealed record CandidatesPosted(long Tick, int Count) : SimEvent(Tick);
+
+/// <summary>A test drive turned up a problem nobody knew about.</summary>
+public sealed record DefectFoundOnTestDrive(long Tick, int CarId, string DefectName) : SimEvent(Tick);
+
+/// <summary>A salesperson and customer couldn't agree.</summary>
+public sealed record DealFellThrough(long Tick, int CarId, string Reason) : SimEvent(Tick);
+
+public sealed record ReconFinished(long Tick, int CarId, int DefectsFound, int DefectsFixed, long Spent) : SimEvent(Tick);
+
+/// <summary>A staff member is struggling with a need the building can't meet (no restroom, no break room).</summary>
+public sealed record StaffNeedUnmet(long Tick, int StaffId, string Name, string What) : SimEvent(Tick);
