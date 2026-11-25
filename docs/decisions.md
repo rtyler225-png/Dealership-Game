@@ -14,4 +14,13 @@ Answers to the design doc's open questions, and other choices made while buildin
 | 2026-11-24 | Renderer: GL Compatibility. | 2D game; widest hardware support. |
 | 2026-11-24 | Input bindings registered in code (`InputActions`). | Readable and reviewable; a rebinding screen can replace them later. |
 
-Still open: working title, player negotiation in the first playtest or later, target platforms beyond PC.
+| 2026-11-24 | **Economy is time-compressed**: floorplan interest 0.3%/day, aged at 30 days, curtailment at 45. | A 30-minute playtest covers ~2 to 3 in-game weeks; the doc's 60/90-day numbers would never bite. All in `balance.json`. |
+| 2026-11-24 | **Starting cash $40,000** (not $25,000). | A small showroom, office and stalls cost $15–25k; $25k left no room to buy stock. |
+| 2026-11-24 | **No salesperson = the owner sells at sticker**, but half of would-be buyers give up. | A new player can make a first sale without hiring; salespeople still clearly sell more (a test checks this). |
+| 2026-11-24 | **Player negotiation is in the first playtest.** | Answers an open question; it's optional (deals run themselves unless you take over). |
+| 2026-11-24 | **Trade-ins are owned outright**, not floored; allowance = 95% of book wholesale. | Simpler cash flow; the doc says every car is floored, revisit if trade-ins feel too cheap to hold. |
+| 2026-11-24 | **Customers, deals and moving cars aren't saved.** | They're short-lived; saving them would need serialized AI state. Staff are saved as a roster. |
+| 2026-11-24 | **Cars teleport onto the recon lift** (the tech walks over). | Porter-driven recon trips can come later; stall is kept for the car's return. |
+| 2026-11-24 | **Placeholder audio is synthesized in code.** | No asset files to manage until real audio. |
+
+Still open: working title, target platforms beyond PC.

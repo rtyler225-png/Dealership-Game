@@ -64,6 +64,25 @@ game/  (Godot, C#)                      src/DealershipTycoon.Sim  (plain C#, no 
 - `SaveData` is a separate set of records from the live state, versioned by `SaveData.CurrentVersion`.
   Content is stored by id, never by index. Anything not in `SimState` must be rebuildable on load.
 
+## Systems (run each tick, in this order)
+
+| System | Does |
+| --- | --- |
+| `CustomerSystem` | Arrivals, browsing, judging cars, waiting, self-serve sales; moves vehicles |
+| `StaffSystem` (+ `SalesWork`, `PorterWork`, `ReconWork`) | Shifts, needs, salesperson deals, porter drives, recon |
+| `TheftSystem` | 2 a.m. theft roll on dark outdoor stalls |
+| `DailySystem` | Midnight: interest, curtailment, upkeep, wages, morale, aged flags, Monday auction and candidates, bankruptcy |
+| `ClockSystem` | Advances time; new day, store open/closed events |
+
+## Live vs saved
+
+Saved (`SimState`): clock, random, store hours, the world (floors, walls, objects, stalls), ledger and car
+history, cars, the auction list, staff roster and candidates, the recon queue, reputation, rules.
+
+Live only (rebuilt or dropped on load): people on the map, moving vehicles, deals in progress, porter jobs,
+lift assignments, room maps and nav grids. A loaded game starts with nobody on the lot; staff clock back in
+during open hours, cars that were mid-move or on a test drive are back on their stalls, and recon starts over.
+
 ## Adding things
 
 - **A system:** implement `ISimSystem`, add it to the list in `Simulation` in the right order, keep

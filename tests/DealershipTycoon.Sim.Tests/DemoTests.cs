@@ -37,4 +37,34 @@ public class DemoTests
 
         Assert.NotEmpty(events.OfType<CarSold>());
     }
+
+    [Fact]
+    public void A_busy_store_saved_mid_day_loads_and_keeps_trading()
+    {
+        var sim = TestContent.NewGame(99);
+        DemoSetup.Build(sim);
+        sim.ProcessCommands();
+
+        // Midday Tuesday: people everywhere, deals and test drives in progress.
+        for (int i = 0; i < SimTime.TicksPerDay + SimTime.TicksPerHour * 5; i++)
+        {
+            sim.Tick();
+            sim.DrainEvents([]);
+        }
+
+        var json = Save.SaveSerializer.Serialize(sim.CreateSave());
+        var loaded = Simulation.FromSave(TestContent.Database, Save.SaveSerializer.Deserialize(json));
+        Assert.Equal(sim.Cars.Count, loaded.Cars.Count);
+        Assert.Equal(sim.Staff.Count, loaded.Staff.Count);
+        Assert.All(loaded.Cars.Values, c => Assert.NotEqual(Inventory.CarStatus.OnTestDrive, c.Status));
+
+        var events = new List<SimEvent>();
+        for (int i = 0; i < SimTime.TicksPerDay * 2; i++)
+        {
+            loaded.Tick();
+            loaded.DrainEvents(events);
+        }
+
+        Assert.Contains(events, e => e is CustomerArrived);
+    }
 }

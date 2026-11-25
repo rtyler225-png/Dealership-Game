@@ -101,3 +101,11 @@ Each Build is one committed step. Newest last.
   the store offers 95% of book wholesale. Take it or turn it down on the deal screen; Finances has a store policy
   for deals you don't handle (turning trades down loses some buyers). Trade-ins are owned outright, not floored.
 - Developer flag: `--take-first-deal` pauses and opens the first deal.
+
+## Build 8 — Playtest docs and checks
+
+- README rewritten as a how-to-play guide with all controls and developer flags.
+- Architecture notes on system order and what is saved versus live; decisions log covers the tuning and
+  scope calls made while building the prototype.
+- Balance report for the demo store over two weeks; a test saves a busy store mid-day, loads it and keeps trading.
+- `dev.ps1 check` runs the demo store headless and treats Godot's stderr warnings as text.
