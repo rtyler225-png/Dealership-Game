@@ -1,0 +1,156 @@
+using DealershipTycoon.Sim.Economy;
+using DealershipTycoon.Sim.Events;
+using DealershipTycoon.Sim.Grid;
+using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.People;
+
+namespace DealershipTycoon.Sim;
+
+// People and moving cars. Live only: customers and vehicles are not saved.
+public sealed partial class Simulation
+{
+    private readonly Dictionary<int, Person> _people = [];
+    private readonly List<Vehicle> _vehicles = [];
+    private readonly Dictionary<int, NavGrid> _navGrids = [];
+
+    public IReadOnlyDictionary<int, Person> People => _people;
+
+    public IReadOnlyList<Vehicle> Vehicles => _vehicles;
+
+    /// <summary>Walk-ins per hour expected right now, from stock, sign, prices, lights and reputation.</summary>
+    public double ExpectedArrivalsPerHour => Systems.CustomerSystem.ArrivalsPerHour(this);
+
+    public int CustomersOnLot => _people.Values.Count(p => p.Kind == PersonKind.Customer);
+
+    public Person? FindPerson(int id) => _people.GetValueOrDefault(id);
+
+    /// <summary>Walking and driving map for a floor, rebuilt only when the floor has changed.</summary>
+    public NavGrid NavOn(int level)
+    {
+        var grid = World.Floors[level];
+        if (!_navGrids.TryGetValue(level, out var nav) || nav.Revision != grid.Revision)
+        {
+            nav = NavGrid.Build(grid, Content);
+            _navGrids[level] = nav;
+        }
+
+        return nav;
+    }
+
+    internal Person AddPerson(PersonKind kind, WorldPos position)
+    {
+        var person = new Person(State.NewId(), kind, position);
+        _people.Add(person.Id, person);
+        return person;
+    }
+
+    internal void RemovePerson(Person person) => _people.Remove(person.Id);
+
+    /// <summary>Sends someone walking to a tile. False if there's no way there.</summary>
+    internal bool WalkTo(Person person, TileCoord goal)
+    {
+        var path = NavOn(0).FindPath(TileCoord.FromWorld(person.Position), goal, NavMode.Walk);
+        if (path is null)
+        {
+            return false;
+        }
+
+        person.SetPath(path);
+        return true;
+    }
+
+    /// <summary>Where someone stands to look at or wait by a car: the open tile next to its stall nearest to them.</summary>
+    internal TileCoord? ViewingSpot(Car car, WorldPos from)
+    {
+        if (World.FindStall(car.StallId) is not { } stall)
+        {
+            return null;
+        }
+
+        var r = stall.Rect;
+        var around = new List<TileCoord>();
+        for (int x = r.X - 1; x <= r.Right; x++)
+        {
+            around.Add(new TileCoord(x, r.Y - 1));
+            around.Add(new TileCoord(x, r.Bottom));
+        }
+
+        for (int y = r.Y; y < r.Bottom; y++)
+        {
+            around.Add(new TileCoord(r.X - 1, y));
+            around.Add(new TileCoord(r.Right, y));
+        }
+
+        return NavOn(stall.Level).NearestOpen(around, from, NavMode.Walk);
+    }
+
+    /// <summary>Completes a sale: money in, floorplan paid off, the buyer drives the car away.</summary>
+    internal void CompleteSale(Person buyer, Car car, long price, int salespersonStaffId)
+    {
+        ReleaseCarFromWork(car);
+        string description = Describe(car);
+        long profit = price - car.TotalInvested;
+        var departFrom = car.Position;
+        RemoveCar(car, price, LedgerCategory.CarSales, $"Sold {description}");
+        Publish(new CarSold(Clock.Tick, car.Id, description, price, profit, salespersonStaffId));
+        State.Reputation = Math.Clamp(State.Reputation + 0.01, 0, 1);
+
+        if (buyer.Customer is { } mind)
+        {
+            mind.Bought = true;
+        }
+
+        // The buyer gets in and drives off.
+        car.Position = departFrom;
+        DriveAway(car);
+        RemovePerson(buyer);
+        Publish(new CustomerLeft(Clock.Tick, buyer.Id, true, "Bought a car"));
+    }
+
+    /// <summary>A car leaves the map by road. If it can't find a way, it simply goes.</summary>
+    internal void DriveAway(Car car)
+    {
+        var start = TileCoord.FromWorld(car.Position);
+        var nav = NavOn(0);
+        var lot = World.LotBounds;
+        int roadY = Math.Min(World.Height - 1, lot.Bottom + 2);
+        var roadTile = new TileCoord(Math.Clamp(start.X, 0, World.Width - 1), roadY);
+        var path = nav.FindPath(start, roadTile, NavMode.Drive);
+        if (path is null)
+        {
+            return;
+        }
+
+        // Then along the road and off the east edge.
+        for (int x = roadTile.X + 1; x < World.Width; x++)
+        {
+            path.Add(new TileCoord(x, roadY));
+        }
+
+        _vehicles.Add(new Vehicle(car, path));
+    }
+
+    internal void AddVehicle(Vehicle vehicle) => _vehicles.Add(vehicle);
+
+    internal void TickVehicles()
+    {
+        double speed = Content.Balance.Customers.DriveMetersPerTick;
+        for (int i = _vehicles.Count - 1; i >= 0; i--)
+        {
+            var vehicle = _vehicles[i];
+            if (vehicle.Advance(speed))
+            {
+                _vehicles.RemoveAt(i);
+                vehicle.Done = true;
+                vehicle.OnArrive?.Invoke();
+            }
+            else
+            {
+                vehicle.Car.Position = vehicle.Position;
+                vehicle.Car.Heading = vehicle.Heading;
+            }
+        }
+    }
+
+    internal void ChangeReputation(double delta) => State.Reputation = Math.Clamp(State.Reputation + delta, 0, 1);
+}

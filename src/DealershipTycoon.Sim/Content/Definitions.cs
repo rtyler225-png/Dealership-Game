@@ -266,6 +266,35 @@ public sealed record AuctionBalanceDef
     public required double RivalBidSpread { get; init; }
 }
 
+public sealed record CustomerBalanceDef
+{
+    /// <summary>Walk-ins per open hour before the sign, stock, prices, lighting and reputation adjust it.</summary>
+    public required double BaseArrivalsPerHour { get; init; }
+
+    public required int MaxOnLot { get; init; }
+
+    /// <summary>Budgets are log-normal around this median, with this spread (sigma of the log).</summary>
+    public required double MedianBudget { get; init; }
+
+    public required double BudgetSpread { get; init; }
+
+    public required int MinCarsToBrowse { get; init; }
+    public required int MaxCarsToBrowse { get; init; }
+    public required double LookMinutes { get; init; }
+    public required double MinPatienceMinutes { get; init; }
+    public required double MaxPatienceMinutes { get; init; }
+
+    /// <summary>Walking speed in meters per tick (a tick is 6 in-game seconds; movement is sped up to read well).</summary>
+    public required double WalkMetersPerTick { get; init; }
+
+    public required double DriveMetersPerTick { get; init; }
+
+    /// <summary>Chance a customer who'd buy gives up when there's no salesperson to talk to.</summary>
+    public required double NoSalespersonWalkout { get; init; }
+
+    public required double StartingReputation { get; init; }
+}
+
 public sealed record UpkeepBalanceDef
 {
     public required double DailyBase { get; init; }
@@ -306,6 +335,7 @@ public sealed record BalanceDef
     public required MarketBalanceDef Market { get; init; }
     public required AuctionBalanceDef Auction { get; init; }
     public required UpkeepBalanceDef Upkeep { get; init; }
+    public required CustomerBalanceDef Customers { get; init; }
     public required CareerBalanceDef Career { get; init; }
 }
 

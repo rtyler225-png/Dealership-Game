@@ -389,7 +389,8 @@ public partial class Hud : Control, ISessionView
         _debugLabel.Text =
             $"FPS {perf.FramesPerSecond:0}   ticks/s {perf.TicksPerSecond}   {perf.MsPerTick:0.000} ms/tick   worst frame sim {perf.MaxFrameSimMs:0.00} ms\n"
             + $"tick {sim.Clock.Tick}   speed {session.Runner.Speed}{(sim.ShouldFastForward ? " (fast-forward)" : string.Empty)}   "
-            + $"dropped {perf.DroppedFrames}/s   map {sim.World.Width}x{sim.World.Height}   floors {sim.World.Floors.Count}/{sim.World.MaxFloors}";
+            + $"dropped {perf.DroppedFrames}/s   map {sim.World.Width}x{sim.World.Height}   floors {sim.World.Floors.Count}/{sim.World.MaxFloors}\n"
+            + $"people {sim.People.Count}   cars {sim.Cars.Count}   walk-ins/hour {sim.ExpectedArrivalsPerHour:0.0}   reputation {sim.State.Reputation:P0}";
     }
 
     // ------------------------------------------------------------------ toasts
@@ -402,6 +403,7 @@ public partial class Hud : Control, ISessionView
             StoreClosed => "The store has closed for the day",
             DayStarted day => day.Date.ToString("dddd, MMMM d", Culture),
             CommandRejected rejected => rejected.Reason,
+            CarSold sold => $"SOLD! {sold.Description} for {Ui.Money(sold.Price)} ({Ui.SignedMoney(sold.Profit)})",
             AuctionWon won => $"Won at auction: {Describe(won.CarId)} for {Ui.Money(won.Price)}",
             AuctionLost lost => $"Outbid. It went for {Ui.Money(lost.Price)}",
             AuctionListPosted => "A new auction list is out (U)",

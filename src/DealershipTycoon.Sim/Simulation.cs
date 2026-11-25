@@ -31,6 +31,7 @@ public sealed partial class Simulation : ITickable
         Guide = new MarketGuide(content, content.Scenarios.Get(state.ScenarioId).Year);
         _systems =
         [
+            new CustomerSystem(),
             new DailySystem(),
             new ClockSystem(),
         ];
@@ -76,7 +77,10 @@ public sealed partial class Simulation : ITickable
             scenario.Store.OpenDays);
 
         var ledger = new Ledger(scenario.StartingCash, scenario.FloorplanCreditLimit);
-        var state = new SimState(scenario.Id, clock, new SimRandom(seed), hours, world, ledger);
+        var state = new SimState(scenario.Id, clock, new SimRandom(seed), hours, world, ledger)
+        {
+            Reputation = content.Balance.Customers.StartingReputation,
+        };
         var sim = new Simulation(content, state);
         AuctionSystem.PostList(sim);
         return sim;

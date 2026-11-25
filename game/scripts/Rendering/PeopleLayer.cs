@@ -1,0 +1,107 @@
+using DealershipTycoon.Game.Core;
+using DealershipTycoon.Sim.People;
+using Godot;
+
+namespace DealershipTycoon.Game.Rendering;
+
+/// <summary>
+/// Draws people as colored circles with a role letter, and their thoughts in bubbles above them.
+/// Text is sized against the camera zoom so bubbles stay readable when zoomed out.
+/// </summary>
+public partial class PeopleLayer : Node2D, ISessionView
+{
+    private static readonly Color CustomerColor = new(0.35f, 0.65f, 0.95f);
+    private static readonly Color Outline = new(0.05f, 0.05f, 0.08f);
+    private static readonly Color BubbleColor = new(1f, 1f, 1f, 0.95f);
+    private static readonly Color BubbleGood = new(0.85f, 1f, 0.85f, 0.95f);
+    private static readonly Color BubbleBad = new(1f, 0.86f, 0.84f, 0.95f);
+    private static readonly Color BubbleText = new(0.1f, 0.1f, 0.12f);
+
+    private GameSession? _session;
+
+    public void Bind(GameSession session) => _session = session;
+
+    public override void _Process(double delta) => QueueRedraw();
+
+    public override void _Draw()
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        var sim = _session.Sim;
+        var projection = _session.Projection;
+        float zoom = GetViewport().GetCamera2D()?.Zoom.X ?? 1f;
+        float radius = WorldProjection.PixelsPerMeter * 0.38f;
+        var font = ThemeDB.FallbackFont;
+        long now = sim.Clock.Tick;
+
+        foreach (var person in sim.People.Values)
+        {
+            if (!person.OnMap)
+            {
+                continue;
+            }
+
+            var at = projection.ToCanvas(person.Position);
+            var (color, letter) = Look(person);
+            DrawCircle(at, radius, Outline);
+            DrawCircle(at, radius - 2, color);
+
+            // A small nose dot shows which way they face.
+            var facing = new Vector2(Mathf.Sin((float)person.Heading), -Mathf.Cos((float)person.Heading));
+            DrawCircle(at + facing * (radius - 3), 2.5f, Outline);
+
+            if (zoom >= 1f)
+            {
+                const int size = 11;
+                var textSize = font.GetStringSize(letter, HorizontalAlignment.Left, -1, size);
+                DrawString(font, at + new Vector2(-textSize.X / 2, textSize.Y / 3), letter, HorizontalAlignment.Left, -1, size, Outline);
+            }
+        }
+
+        // Bubbles last, so they sit on top of everyone.
+        foreach (var person in sim.People.Values)
+        {
+            if (!person.OnMap || person.Thought is not { } thought || now > person.ThoughtUntil)
+            {
+                continue;
+            }
+
+            DrawBubble(font, projection.ToCanvas(person.Position) + new Vector2(0, -radius - 4), thought, person.ThoughtPositive, zoom);
+        }
+    }
+
+    private static (Color Color, string Letter) Look(Person person)
+    {
+        if (person.Customer is { } customer)
+        {
+            // Customers fade toward red as they lose patience.
+            var color = CustomerColor.Lerp(new Color(0.95f, 0.4f, 0.35f), (float)Math.Clamp(0.7 - customer.Mood, 0, 0.7) / 0.7f);
+            return (color, "C");
+        }
+
+        return person.Staff?.Role switch
+        {
+            "salesperson" => (new Color(0.95f, 0.75f, 0.25f), "S"),
+            "porter" => (new Color(0.55f, 0.85f, 0.45f), "P"),
+            "recon_tech" => (new Color(0.9f, 0.5f, 0.25f), "T"),
+            _ => (Colors.White, "?"),
+        };
+    }
+
+    private void DrawBubble(Font font, Vector2 anchor, string text, bool? positive, float zoom)
+    {
+        int size = (int)Math.Round(13 / Math.Max(0.5f, zoom));
+        var textSize = font.GetStringSize(text, HorizontalAlignment.Left, -1, size);
+        float pad = 5 / Math.Max(0.5f, zoom);
+        var rect = new Rect2(anchor.X - textSize.X / 2 - pad, anchor.Y - textSize.Y - pad * 2, textSize.X + pad * 2, textSize.Y + pad * 1.5f);
+        var fill = positive switch { true => BubbleGood, false => BubbleBad, _ => BubbleColor };
+        DrawRect(rect, fill);
+        DrawRect(rect, Outline, filled: false, width: 1f);
+        var tail = new[] { new Vector2(anchor.X - pad, rect.End.Y), new Vector2(anchor.X + pad, rect.End.Y), anchor };
+        DrawColoredPolygon(tail, fill);
+        DrawString(font, new Vector2(rect.Position.X + pad, rect.End.Y - pad * 0.9f), text, HorizontalAlignment.Left, -1, size, BubbleText);
+    }
+}

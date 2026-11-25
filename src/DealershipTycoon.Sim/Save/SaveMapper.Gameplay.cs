@@ -11,6 +11,7 @@ public sealed record GameplaySave
     public IReadOnlyList<CarSave> Cars { get; init; } = [];
     public int AuctionListDay { get; init; } = -1;
     public IReadOnlyList<AuctionLotSave> AuctionLots { get; init; } = [];
+    public double Reputation { get; init; } = 0.5;
 }
 
 public sealed record CarDefectSave(string Id, bool Known);
@@ -43,6 +44,7 @@ internal static partial class SaveMapper
     {
         Cars = state.Cars.Values.OrderBy(c => c.Id).Select(SaveCar).ToList(),
         AuctionListDay = state.Auction.ListDay,
+        Reputation = state.Reputation,
         AuctionLots = state.Auction.Lots
             .Select(l => new AuctionLotSave(l.Id, SaveCar(l.Car), l.Grade, l.RivalTopBid, l.Status.ToString(), l.SoldFor))
             .ToList(),
@@ -84,6 +86,7 @@ internal static partial class SaveMapper
         }
 
         state.Auction.ListDay = save.AuctionListDay;
+        state.Reputation = Math.Clamp(save.Reputation, 0, 1);
         foreach (var lot in save.AuctionLots)
         {
             state.Auction.Lots.Add(new AuctionLot(lot.Id, LoadCar(content, lot.Car), lot.Grade, lot.RivalTopBid)

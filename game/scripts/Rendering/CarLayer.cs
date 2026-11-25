@@ -121,6 +121,15 @@ public partial class CarLayer : Node2D, ISessionView
             DrawCar(car, content, car.Id == _session.SelectedCarId);
         }
 
+        // Sold cars driving off the lot are no longer in stock.
+        foreach (var vehicle in sim.Vehicles)
+        {
+            if (sim.FindCar(vehicle.Car.Id) is null)
+            {
+                DrawCar(vehicle.Car, content, selected: false);
+            }
+        }
+
         // Price tags only when zoomed in enough to read them.
         if (zoom >= 1f)
         {

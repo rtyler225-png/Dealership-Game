@@ -43,3 +43,19 @@ Each Build is one committed step. Newest last.
   losses, aged cars and cash trouble.
 - Tuning: game-time is compressed, so carrying cost is 0.3%/day, aged flag at 30 days, curtailment at 45 days
   (the design doc's 60/90 days would never come up in a 30-minute playtest).
+
+## Build 4 — Customers and sales
+
+- A* pathfinding for walking (walls and windows block, doors don't, objects block) and driving (pavement only).
+- Customers walk in from the street during open hours. Arrival rate rises with stock on the lot, the sign,
+  fair prices, lights after 5 pm and reputation.
+- Each has a budget, maybe a wanted body type, patience and a haggling style. They browse 3 to 6 cars
+  (high-visibility stalls and the body type they want get noticed first), judge each against budget and
+  guide value, and think out loud: "Too pricey for me", "I need a sedan, not a hatchback", "Love that red pickup!".
+- With no salesperson on staff the owner sells at sticker, and half of would-be buyers give up because nobody's
+  around. Sold cars are driven away to the road; the floorplan is paid off from the sale.
+- Reputation (saved) goes up with sales and down with walkouts.
+- People are drawn as colored circles with thought bubbles; F3 shows walk-ins per hour and reputation.
+- `BalanceReport` test prints visits, sales and profit by markup for tuning
+  (`dotnet test --filter BalanceReport --logger "console;verbosity=detailed"`).
+- Customers and moving cars are not saved: a loaded game starts with an empty lot.

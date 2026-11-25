@@ -1,0 +1,416 @@
+using DealershipTycoon.Sim.Content;
+using DealershipTycoon.Sim.Core;
+using DealershipTycoon.Sim.Events;
+using DealershipTycoon.Sim.Grid;
+using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.People;
+
+namespace DealershipTycoon.Sim.Systems;
+
+/// <summary>
+/// Customers: they arrive from the street during open hours, browse cars (well-placed cars get seen
+/// first), judge each one against their budget, what they want and the guide price, then either buy or
+/// leave. Their thoughts explain why. With salespeople on staff they wait for one; with none, the owner
+/// sells at sticker, and some give up because nobody's around.
+/// </summary>
+internal sealed class CustomerSystem : ISimSystem
+{
+    private const int ThoughtTicks = SimTime.TicksPerMinute * 20;
+
+    public void Tick(Simulation sim)
+    {
+        TrySpawn(sim);
+        foreach (var person in sim.People.Values.Where(p => p.Customer is not null).ToList())
+        {
+            Update(sim, person, person.Customer!);
+        }
+
+        sim.TickVehicles();
+    }
+
+    // ------------------------------------------------------------------ arrivals
+
+    /// <summary>Expected walk-ins per open hour right now. Shown in the debug overlay.</summary>
+    public static double ArrivalsPerHour(Simulation sim)
+    {
+        var balance = sim.Content.Balance.Customers;
+        var onLot = sim.Cars.Values.Where(c => c.Status == CarStatus.OnStall).ToList();
+
+        double stock = onLot.Count == 0 ? 0.2 : Math.Clamp(0.4 + onLot.Count / 20.0, 0.4, 1.6);
+        bool hasSign = sim.World.Ground.Objects.Any(o => o.DefId == "lot_sign");
+        double sign = hasSign ? 1.3 : 1.0;
+
+        double price = 1.0;
+        if (onLot.Count > 0)
+        {
+            double ratio = onLot.Average(c => c.StickerPrice / (double)Math.Max(1, sim.Guide.Retail(c)));
+            price = Math.Clamp(1 + (1.1 - ratio) * 2, 0.5, 1.5);
+        }
+
+        // After 5 pm an unlit lot looks closed.
+        double light = 1.0;
+        if (sim.Clock.Hour >= 17)
+        {
+            int lights = sim.World.Ground.Objects.Count(o => o.DefId == "light_pole");
+            light = Math.Clamp(0.55 + lights * 0.15, 0.55, 1.0);
+        }
+
+        double reputation = 0.6 + sim.State.Reputation * 0.8;
+        return balance.BaseArrivalsPerHour * stock * sign * price * light * reputation;
+    }
+
+    private static void TrySpawn(Simulation sim)
+    {
+        var balance = sim.Content.Balance.Customers;
+        if (!sim.IsStoreOpen || sim.State.Rules.Bankrupt || sim.CustomersOnLot >= balance.MaxOnLot)
+        {
+            return;
+        }
+
+        // Nobody new walks in during the last half hour.
+        if (sim.State.StoreHours.CloseMinute - sim.Clock.MinuteOfDay < 30)
+        {
+            return;
+        }
+
+        var rng = sim.State.Random;
+        if (!rng.Chance(ArrivalsPerHour(sim) / SimTime.TicksPerHour))
+        {
+            return;
+        }
+
+        var lot = sim.World.LotBounds;
+        var nav = sim.NavOn(0);
+        int sidewalkY = Math.Min(sim.World.Height - 1, lot.Bottom);
+        TileCoord? entrance = null;
+        for (int attempt = 0; attempt < 10 && entrance is null; attempt++)
+        {
+            var tile = new TileCoord(rng.Range(lot.X, lot.Right), sidewalkY);
+            if (nav.IsWalkable(tile))
+            {
+                entrance = tile;
+            }
+        }
+
+        if (entrance is not { } door)
+        {
+            return;
+        }
+
+        var content = sim.Content;
+        string? wanted = rng.Chance(0.7)
+            ? CarFactory.PickWeighted(rng, content.BodyTypes.ToList(), b => b.Id switch { "sedan" => 0.45, "pickup" => 0.35, _ => 0.2 }).Id
+            : null;
+        var mind = new CustomerMind
+        {
+            Budget = MarketGuide.RoundTo(balance.MedianBudget * Math.Exp(CarFactory.Normal(rng, 0, balance.BudgetSpread)), 100),
+            WantedBody = wanted,
+            PatienceMinutes = rng.Range(balance.MinPatienceMinutes, balance.MaxPatienceMinutes),
+            Haggle = (HaggleStyle)rng.NextInt(3),
+            CarsToBrowse = rng.Range(balance.MinCarsToBrowse, balance.MaxCarsToBrowse + 1),
+            Entrance = door,
+        };
+
+        var person = sim.AddPerson(PersonKind.Customer, door.Center);
+        person.Customer = mind;
+        sim.Publish(new CustomerArrived(sim.Clock.Tick, person.Id));
+        PickNextCar(sim, person, mind);
+    }
+
+    // ------------------------------------------------------------------ the visit
+
+    private static void Update(Simulation sim, Person person, CustomerMind mind)
+    {
+        long now = sim.Clock.Tick;
+        double walk = sim.Content.Balance.Customers.WalkMetersPerTick;
+
+        // At closing time, anyone still just browsing heads out.
+        if (!sim.IsStoreOpen && mind.State is CustomerState.Arriving or CustomerState.Browsing or CustomerState.Looking
+            or CustomerState.GoingToWait or CustomerState.WaitingForHelp)
+        {
+            Leave(sim, person, mind, "They're closing", unhappy: mind.State == CustomerState.WaitingForHelp);
+        }
+
+        switch (mind.State)
+        {
+            case CustomerState.Arriving:
+            case CustomerState.Browsing:
+                if (TargetGone(sim, mind))
+                {
+                    PickNextCar(sim, person, mind);
+                }
+                else if (person.Advance(walk))
+                {
+                    mind.State = CustomerState.Looking;
+                    mind.StateUntil = now + (long)(sim.Content.Balance.Customers.LookMinutes * SimTime.TicksPerMinute * (0.6 + sim.State.Random.NextDouble() * 0.8));
+                    if (sim.FindCar(mind.TargetCarId) is { } car)
+                    {
+                        FaceTowards(person, car.Position);
+                    }
+                }
+
+                break;
+
+            case CustomerState.Looking:
+                if (now >= mind.StateUntil)
+                {
+                    if (sim.FindCar(mind.TargetCarId) is { Status: CarStatus.OnStall } car)
+                    {
+                        Evaluate(sim, person, mind, car);
+                    }
+
+                    if (mind.SeenCars.Count >= mind.CarsToBrowse)
+                    {
+                        Decide(sim, person, mind);
+                    }
+                    else
+                    {
+                        PickNextCar(sim, person, mind);
+                    }
+                }
+
+                break;
+
+            case CustomerState.GoingToWait:
+                if (TargetGone(sim, mind))
+                {
+                    Decide(sim, person, mind);
+                }
+                else if (person.Advance(walk))
+                {
+                    mind.State = CustomerState.WaitingForHelp;
+                    mind.WaitStarted = now;
+                    if (sim.FindCar(mind.TargetCarId) is { } car)
+                    {
+                        FaceTowards(person, car.Position);
+                    }
+                }
+
+                break;
+
+            case CustomerState.WaitingForHelp:
+                UpdateWaiting(sim, person, mind, now);
+                break;
+
+            case CustomerState.Signing:
+                if (now >= mind.StateUntil)
+                {
+                    if (sim.FindCar(mind.TargetCarId) is { Status: CarStatus.OnStall } car)
+                    {
+                        person.Think("I'll take it!", now + ThoughtTicks, true);
+                        sim.CompleteSale(person, car, car.StickerPrice, 0);
+                    }
+                    else
+                    {
+                        Leave(sim, person, mind, "Someone else got it", unhappy: true);
+                    }
+                }
+
+                break;
+
+            case CustomerState.Leaving:
+                if (person.Advance(walk))
+                {
+                    sim.RemovePerson(person);
+                    sim.Publish(new CustomerLeft(now, person.Id, mind.Bought, mind.Unhappy ? "Unhappy" : "Done browsing"));
+                }
+
+                break;
+
+            case CustomerState.WithSalesperson:
+                // The salesperson drives this part (see StaffSystem).
+                break;
+        }
+    }
+
+    private static void UpdateWaiting(Simulation sim, Person person, CustomerMind mind, long now)
+    {
+        if (TargetGone(sim, mind))
+        {
+            Decide(sim, person, mind);
+            return;
+        }
+
+        double waited = (now - mind.WaitStarted) / (double)SimTime.TicksPerMinute;
+        mind.Mood = Math.Clamp(0.7 - waited / mind.PatienceMinutes * 0.6, 0, 1);
+        if (waited > mind.PatienceMinutes * 0.5 && now > person.ThoughtUntil)
+        {
+            person.Think("Is anyone working here?", now + ThoughtTicks, false);
+        }
+
+        if (waited >= mind.PatienceMinutes)
+        {
+            sim.ChangeReputation(-0.004);
+            Leave(sim, person, mind, "No one's helping me", unhappy: true);
+        }
+    }
+
+    private static bool TargetGone(Simulation sim, CustomerMind mind) =>
+        mind.TargetCarId != 0 && sim.FindCar(mind.TargetCarId) is not { Status: CarStatus.OnStall };
+
+    private static void PickNextCar(Simulation sim, Person person, CustomerMind mind)
+    {
+        var rng = sim.State.Random;
+        var candidates = sim.Cars.Values
+            .Where(c => c.Status == CarStatus.OnStall && !mind.SeenCars.Contains(c.Id))
+            .ToList();
+
+        if (candidates.Count == 0)
+        {
+            if (sim.Cars.Values.All(c => c.Status != CarStatus.OnStall))
+            {
+                person.Think("Where are all the cars?", sim.Clock.Tick + ThoughtTicks, false);
+            }
+
+            Decide(sim, person, mind);
+            return;
+        }
+
+        // Better-placed cars catch the eye first; so does the kind of car they came for.
+        var car = CarFactory.PickWeighted(rng, candidates, c =>
+        {
+            double visibility = sim.World.FindStall(c.StallId) is { } stall ? sim.StallVisibility(stall) : 0.2;
+            double match = mind.WantedBody is null || sim.Content.CarModels.Get(c.ModelId).BodyType == mind.WantedBody ? 1.6 : 1.0;
+            return (0.15 + visibility) * (0.15 + visibility) * match;
+        });
+
+        mind.SeenCars.Add(car.Id);
+        mind.TargetCarId = car.Id;
+        if (sim.ViewingSpot(car, person.Position) is { } spot && sim.WalkTo(person, spot))
+        {
+            mind.State = CustomerState.Browsing;
+            return;
+        }
+
+        // Can't reach it: count it as seen and try another next tick.
+        mind.State = CustomerState.Looking;
+        mind.StateUntil = sim.Clock.Tick;
+    }
+
+    /// <summary>Judges a car: the most they'd pay for it, and the thought it gives them.</summary>
+    internal static void Evaluate(Simulation sim, Person person, CustomerMind mind, Car car)
+    {
+        var rng = sim.State.Random;
+        var content = sim.Content;
+        var model = content.CarModels.Get(car.ModelId);
+        long guide = sim.Guide.Retail(car);
+        long now = sim.Clock.Tick;
+        bool bodyMatch = mind.WantedBody is null || model.BodyType == mind.WantedBody;
+
+        double appeal = CarFactory.Normal(rng, 1.0, 0.07) + (model.Popularity - 0.5) * 0.1;
+        appeal += mind.WantedBody is null ? 0 : bodyMatch ? 0.05 : -0.3;
+        long maxPay = (long)(guide * appeal);
+
+        string body = content.BodyTypes.TryGet(model.BodyType, out var b) ? b.Name.ToLowerInvariant() : "car";
+        string paint = content.PaintColors.TryGet(car.PaintId, out var p) ? p.Name.Split(' ')[^1].ToLowerInvariant() : string.Empty;
+
+        if (!bodyMatch)
+        {
+            person.Think($"I need a {mind.WantedBody}, not a {body}", now + ThoughtTicks, false);
+            return;
+        }
+
+        if (car.StickerPrice > mind.Budget * 1.1)
+        {
+            person.Think("Too pricey for me", now + ThoughtTicks, false);
+            return;
+        }
+
+        if (car.Condition < 30 && rng.Chance(0.6))
+        {
+            person.Think("Too beat up", now + ThoughtTicks, false);
+            return;
+        }
+
+        if (car.StickerPrice > maxPay * 1.12)
+        {
+            person.Think($"Not worth {FormatMoney(car.StickerPrice)}", now + ThoughtTicks, false);
+            return;
+        }
+
+        double score = (maxPay - car.StickerPrice) / (double)Math.Max(1, guide) + appeal;
+        mind.Shortlist.Add(new ShortlistEntry(car.Id, Math.Min(maxPay, (long)(mind.Budget * 1.1)), score));
+        person.Think(car.StickerPrice <= maxPay * 0.95 ? $"Love that {paint} {body}!" : $"That {model.Name} looks nice", now + ThoughtTicks, true);
+    }
+
+    private static void Decide(Simulation sim, Person person, CustomerMind mind)
+    {
+        long now = sim.Clock.Tick;
+        var choice = mind.Shortlist
+            .Where(e => sim.FindCar(e.CarId) is { Status: CarStatus.OnStall })
+            .OrderByDescending(e => e.Score)
+            .FirstOrDefault();
+
+        if (choice is null)
+        {
+            if (person.Thought is null || now > person.ThoughtUntil)
+            {
+                person.Think("Nothing for me here", now + ThoughtTicks, false);
+            }
+
+            Leave(sim, person, mind, "Nothing for me");
+            return;
+        }
+
+        var car = sim.FindCar(choice.CarId)!;
+        mind.TargetCarId = car.Id;
+        mind.TargetMaxPay = choice.MaxPay;
+
+        if (sim.HasSalesStaffOnShift)
+        {
+            // Go stand by the car and wait for a salesperson.
+            mind.State = CustomerState.GoingToWait;
+            if (sim.ViewingSpot(car, person.Position) is { } spot)
+            {
+                sim.WalkTo(person, spot);
+            }
+
+            return;
+        }
+
+        // No salespeople: the owner sells at sticker, if anyone's around to ask.
+        var rng = sim.State.Random;
+        if (rng.Chance(sim.Content.Balance.Customers.NoSalespersonWalkout))
+        {
+            person.Think("No one's around to help", now + ThoughtTicks, false);
+            sim.ChangeReputation(-0.002);
+            Leave(sim, person, mind, "No salesperson", unhappy: true);
+            return;
+        }
+
+        if (car.StickerPrice > choice.MaxPay)
+        {
+            person.Think("Wish they'd come down a bit", now + ThoughtTicks, false);
+            Leave(sim, person, mind, "Price too high");
+            return;
+        }
+
+        mind.State = CustomerState.Signing;
+        mind.StateUntil = now + SimTime.TicksPerMinute * 15;
+        person.StopMoving();
+        person.Think("Where do I sign?", now + ThoughtTicks, true);
+    }
+
+    internal static void Leave(Simulation sim, Person person, CustomerMind mind, string reason, bool unhappy = false)
+    {
+        if (mind.State == CustomerState.Leaving)
+        {
+            return;
+        }
+
+        mind.State = CustomerState.Leaving;
+        mind.Unhappy |= unhappy;
+        if (!sim.WalkTo(person, mind.Entrance))
+        {
+            person.StopMoving();
+        }
+    }
+
+    private static void FaceTowards(Person person, WorldPos target)
+    {
+        var delta = target - person.Position;
+        person.Heading = Math.Atan2(delta.X, -delta.Y);
+    }
+
+    private static string FormatMoney(long amount) => "$" + amount.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+}

@@ -50,6 +50,9 @@ public sealed class SimState
 
     public AuctionHouse Auction { get; } = new();
 
+    /// <summary>How the public sees the store, 0 to 1. Sales and happy customers raise it; walkouts lower it.</summary>
+    public double Reputation { get; set; } = 0.5;
+
     /// <summary>The next id handed out to a placed object, stall, car or person. Ids are never reused.</summary>
     public int NextId { get; internal set; } = 1;
 

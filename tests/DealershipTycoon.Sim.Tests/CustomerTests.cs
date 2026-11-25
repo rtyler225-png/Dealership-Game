@@ -1,0 +1,145 @@
+using DealershipTycoon.Sim.Commands;
+using DealershipTycoon.Sim.Core;
+using DealershipTycoon.Sim.Events;
+using DealershipTycoon.Sim.Grid;
+using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.People;
+
+namespace DealershipTycoon.Sim.Tests;
+
+public class CustomerTests
+{
+    /// <summary>A paved lot with stalls along the road, stocked from the auction and priced at <paramref name="markup"/>.</summary>
+    internal static Simulation StockedLot(int cars = 8, double markup = 0.0, ulong seed = 7)
+    {
+        var sim = TestContent.NewGame(seed);
+        sim.State.Rules.Sandbox = true;
+        InventoryTests.Run(sim, new PaintFloorCommand(0, new TileRect(8, 20, 40, 15), "asphalt"));
+        for (int i = 0; i < 12; i++)
+        {
+            InventoryTests.Run(sim, new PlaceStallCommand(0, new TileCoord(9 + i * 3, 28), GridRotation.R180));
+        }
+
+        foreach (var lot in sim.State.Auction.Lots.Take(cars).ToList())
+        {
+            InventoryTests.Run(sim, new PlaceBidCommand(lot.Id, lot.RivalTopBid + 100));
+        }
+
+        InventoryTests.Run(sim, new PriceAllAtGuideCommand(markup));
+        return sim;
+    }
+
+    private static List<SimEvent> RunDays(Simulation sim, int days)
+    {
+        var events = new List<SimEvent>();
+        for (int i = 0; i < SimTime.TicksPerDay * days; i++)
+        {
+            sim.Tick();
+            if (sim.PendingEventCount > 100)
+            {
+                sim.DrainEvents(events);
+            }
+        }
+
+        sim.DrainEvents(events);
+        return events;
+    }
+
+    [Fact]
+    public void Customers_arrive_during_open_hours_browse_and_buy_fairly_priced_cars()
+    {
+        var sim = StockedLot(cars: 8, markup: -0.05);
+        long cashBefore = sim.Ledger.Cash;
+
+        var events = RunDays(sim, 3);
+
+        int arrivals = events.OfType<CustomerArrived>().Count();
+        var sales = events.OfType<CarSold>().ToList();
+        Assert.InRange(arrivals, 10, 200);
+        Assert.NotEmpty(sales);
+        Assert.All(sales, s => Assert.True(s.Price > 0));
+        Assert.True(sim.Ledger.Cash > cashBefore);
+
+        // Sold cars left the books and freed their stalls.
+        foreach (var sale in sales)
+        {
+            Assert.Null(sim.FindCar(sale.CarId));
+            Assert.DoesNotContain(sim.World.Ground.Stalls, s => s.CarId == sale.CarId);
+        }
+    }
+
+    [Fact]
+    public void Overpriced_cars_sell_slower_than_cheap_ones()
+    {
+        int cheapSales = RunDays(StockedLot(cars: 10, markup: -0.08, seed: 11), 3).OfType<CarSold>().Count();
+        int pricySales = RunDays(StockedLot(cars: 10, markup: 0.35, seed: 11), 3).OfType<CarSold>().Count();
+
+        Assert.True(cheapSales > pricySales, $"cheap {cheapSales} vs pricey {pricySales}");
+    }
+
+    [Fact]
+    public void Nobody_comes_while_closed_and_everyone_has_left_by_night()
+    {
+        var sim = StockedLot();
+
+        // Still before opening on day one.
+        for (int i = 0; i < SimTime.TicksPerMinute * 50; i++)
+        {
+            sim.Tick();
+        }
+
+        Assert.Equal(0, sim.CustomersOnLot);
+
+        RunDays(sim, 1); // now 08:50 the next day, so last night's crowd is gone
+        Assert.Equal(0, sim.CustomersOnLot);
+    }
+
+    [Fact]
+    public void Customers_think_out_loud()
+    {
+        var sim = StockedLot(markup: 0.6);
+        var thoughts = new HashSet<string>();
+        for (int i = 0; i < SimTime.TicksPerDay; i++)
+        {
+            sim.Tick();
+            foreach (var person in sim.People.Values)
+            {
+                if (person.Thought is { } thought)
+                {
+                    thoughts.Add(thought);
+                }
+            }
+        }
+
+        Assert.Contains(thoughts, t => t.StartsWith("Not worth") || t == "Too pricey for me");
+    }
+
+    [Fact]
+    public void Paths_go_around_walls_and_through_doors()
+    {
+        var sim = TestContent.NewGame();
+        BuildingTests.BuildRoom(sim, 10, 10);
+        var nav = sim.NavOn(0);
+        var inside = new TileCoord(12, 12);
+        var outside = new TileCoord(12, 20);
+
+        Assert.Null(nav.FindPath(outside, inside, NavMode.Walk));
+
+        InventoryTests.Run(sim, new BuildEdgesCommand(0, [EdgeCoord.Of(new TileCoord(12, 14), Direction.South)], EdgeKind.Door));
+        var path = sim.NavOn(0).FindPath(outside, inside, NavMode.Walk);
+        Assert.NotNull(path);
+        Assert.Contains(new TileCoord(12, 14), path!);
+        Assert.Contains(new TileCoord(12, 15), path!);
+    }
+
+    [Fact]
+    public void Cars_only_drive_on_pavement()
+    {
+        var sim = TestContent.NewGame();
+        var nav = sim.NavOn(0);
+
+        // Gravel (10..39, 20..34) reaches the sidewalk at row 35; grass does not drive.
+        Assert.NotNull(nav.FindPath(new TileCoord(15, 25), new TileCoord(15, 37), NavMode.Drive));
+        Assert.Null(nav.FindPath(new TileCoord(5, 12), new TileCoord(15, 37), NavMode.Drive));
+    }
+}

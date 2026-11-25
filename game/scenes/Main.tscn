@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://scripts/UI/Hud.cs" id="5_hud"]
 [ext_resource type="Script" path="res://scripts/Building/BuildController.cs" id="6_build"]
 [ext_resource type="Script" path="res://scripts/Rendering/CarLayer.cs" id="7_cars"]
+[ext_resource type="Script" path="res://scripts/Rendering/PeopleLayer.cs" id="8_people"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1_root")
@@ -18,6 +19,9 @@ script = ExtResource("2_world")
 
 [node name="CarLayer" type="Node2D" parent="World"]
 script = ExtResource("7_cars")
+
+[node name="PeopleLayer" type="Node2D" parent="World"]
+script = ExtResource("8_people")
 
 [node name="BuildController" type="Node2D" parent="World"]
 script = ExtResource("6_build")

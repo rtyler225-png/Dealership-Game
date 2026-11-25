@@ -47,6 +47,23 @@
     "perIndoorTile": 0.25,
     "perLightPole": 3
   },
+  "customers": {
+    // Walk-ins per open hour, before the sign, stock, prices, lighting and reputation adjust it.
+    "baseArrivalsPerHour": 2.2,
+    "maxOnLot": 25,
+    "medianBudget": 4000,
+    "budgetSpread": 0.45,
+    "minCarsToBrowse": 3,
+    "maxCarsToBrowse": 6,
+    "lookMinutes": 5,
+    "minPatienceMinutes": 30,
+    "maxPatienceMinutes": 75,
+    // Movement is sped up so people read well on screen: about 2.4 m per real second at 1x.
+    "walkMetersPerTick": 0.12,
+    "driveMetersPerTick": 0.3,
+    "noSalespersonWalkout": 0.5,
+    "startingReputation": 0.5
+  },
   "career": {
     "bankruptcyDaysNegativeCash": 30
   }
