@@ -7,12 +7,13 @@ namespace DealershipTycoon.Game.UI;
 
 /// <summary>
 /// The car card: everything about the selected car, its sticker price with quick adjust buttons, and
-/// the wholesale button. Shown on the right while a car is selected.
+/// the wholesale button, with a side-view picture in its paint color. Shown on the right while a car is selected.
 /// </summary>
 public partial class CarCard : HudWindow
 {
     private GameSession _session = null!;
     private Label _subtitle = null!;
+    private CarSideView _picture = null!;
     private Dictionary<string, Label> _facts = null!;
     private Dictionary<string, Label> _money = null!;
     private Label _issues = null!;
@@ -29,6 +30,8 @@ public partial class CarCard : HudWindow
 
         _subtitle = Ui.Label(string.Empty, UiTheme.Muted);
         Body.AddChild(_subtitle);
+        _picture = new CarSideView();
+        Body.AddChild(_picture);
         Body.AddChild(Ui.Facts(out _facts, "Mileage", "Condition", "In stock", "Where"));
         Body.AddChild(new HSeparator());
         Body.AddChild(Ui.Facts(out _money, "Paid", "Interest so far", "Recon", "Total invested", "Floorplan owed", "Guide (retail)", "Wholesale offer"));
@@ -93,6 +96,7 @@ public partial class CarCard : HudWindow
 
         TitleLabel.Text = sim.Describe(car);
         _subtitle.Text = $"{paint} {body.ToLowerInvariant()}";
+        _picture.Show(model.BodyType, p is not null ? Color.FromHtml(p.Hex) : Colors.Gray);
 
         int days = car.DaysInStock(sim.Today);
         bool aged = days >= content.Balance.Inventory.AgedCarDays;

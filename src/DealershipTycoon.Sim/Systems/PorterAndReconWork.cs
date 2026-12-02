@@ -145,6 +145,7 @@ internal static class ReconWork
                 if (person.Advance(walk))
                 {
                     mind.Task = StaffTask.Inspecting;
+                    mind.TaskStarted = now;
                     mind.TaskUntil = now + (long)(SimTime.TicksPerHour * skillTime);
                     person.Think("Let's see what we've got", now + SimTime.TicksPerMinute * 10);
                 }
@@ -222,12 +223,14 @@ internal static class ReconWork
         if (mind.RepairsLeft.TryPeek(out string? next) && sim.Content.Defects.TryGet(next, out var def))
         {
             mind.Task = StaffTask.Repairing;
+            mind.TaskStarted = now;
             mind.TaskUntil = now + (long)(def.RepairHours * SimTime.TicksPerHour * skillTime);
         }
         else
         {
             mind.RepairsLeft.Clear();
             mind.Task = StaffTask.Detailing;
+            mind.TaskStarted = now;
             mind.TaskUntil = now + (long)(SimTime.TicksPerMinute * 45 * skillTime);
         }
     }

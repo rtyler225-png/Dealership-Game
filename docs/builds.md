@@ -179,3 +179,12 @@ Each Build is one committed step. Newest last.
   exactly what customers react to (a test checks they agree).
 - Passing traffic keeps one speed per lane with even spacing, so cars never drive through each other.
 - Developer flag: `--heatmap`.
+
+## Build 16 — Car pictures and the recon screen (from Gemini)
+
+- The car card shows a side view of the car in its paint color: a three-box sedan, a hatchback with a sloped
+  rear, or a pickup with cab and bed, with chrome bumpers and wheels.
+- Recon screen (Recon button or K): every car in the recon queue with its tech, the current step (inspecting,
+  fixing a named problem and how many are left, detailing) and a live progress bar, or why it's waiting
+  (opening time, a free lift, no bay, no tech). Rows update in place, so nothing flickers.
+- Sim: `Simulation.ReconStatuses()` and `StaffMind.TaskStarted` (live only, not saved).

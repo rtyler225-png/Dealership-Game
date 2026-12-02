@@ -188,6 +188,44 @@ public class StaffTests
     }
 
     [Fact]
+    public void Recon_status_shows_waiting_then_the_work_steps_with_rising_progress()
+    {
+        var sim = CustomerTests.StockedLot(cars: 6);
+        BuildStore(sim);
+        Hire(sim, "recon_tech");
+        var car = sim.Cars.Values.First(c => c.Status == CarStatus.OnStall);
+        InventoryTests.Run(sim, new SendToReconCommand(car.Id));
+
+        // Before opening the tech isn't in yet.
+        Assert.Equal(ReconStage.AfterHours, Assert.Single(sim.ReconStatuses()).Stage);
+
+        var seen = new HashSet<ReconStage>();
+        double lastInspect = -1;
+        bool rose = false;
+        for (int i = 0; i < SimTime.TicksPerDay && sim.ReconStatuses().Count > 0; i++)
+        {
+            sim.Tick();
+            sim.DrainEvents([]);
+            if (sim.ReconStatuses() is [var status])
+            {
+                seen.Add(status.Stage);
+                if (status.Stage == ReconStage.Inspecting)
+                {
+                    Assert.NotNull(status.TechName);
+                    Assert.InRange(status.Progress, 0, 1);
+                    rose |= lastInspect >= 0 && status.Progress > lastInspect;
+                    lastInspect = status.Progress;
+                }
+            }
+        }
+
+        Assert.Contains(ReconStage.Inspecting, seen);
+        Assert.Contains(ReconStage.Detailing, seen);
+        Assert.True(rose, "inspection progress should rise");
+        Assert.Empty(sim.ReconStatuses());
+    }
+
+    [Fact]
     public void Recon_needs_a_bay_and_a_tech()
     {
         var sim = CustomerTests.StockedLot(cars: 1);

@@ -168,6 +168,7 @@ public partial class WindowManager : Control
     [
         (InputActions.OpenInventory, "inventory"),
         (InputActions.OpenAuction, "auction"),
+        (InputActions.OpenRecon, "recon"),
         (InputActions.OpenStaff, "staff"),
         (InputActions.OpenFinances, "finances"),
     ];

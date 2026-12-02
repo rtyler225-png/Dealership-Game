@@ -142,6 +142,43 @@ public sealed partial class Simulation
         }
     }
 
+    /// <summary>
+    /// Where each car in the recon queue stands, in queue order: who's on it, what step, how far along
+    /// (0 to 1), or why it's waiting. For the recon screen.
+    /// </summary>
+    public IReadOnlyList<ReconStatus> ReconStatuses()
+    {
+        long now = Clock.Tick;
+        bool hasBay = ReconLifts().Any();
+        bool hasTech = State.Staff.Any(s => s.Role == "recon_tech");
+        bool techAtWork = StaffOnShift("recon_tech").Any();
+        var result = new List<ReconStatus>();
+        foreach (int carId in State.ReconQueue)
+        {
+            var worker = _people.Values.FirstOrDefault(p => p.Staff is { } m && m.CarId == carId
+                && m.Task is StaffTask.GoingToLift or StaffTask.Inspecting or StaffTask.Repairing or StaffTask.Detailing);
+            if (worker?.Staff is { } mind)
+            {
+                double progress = mind.Task == StaffTask.GoingToLift || mind.TaskUntil <= mind.TaskStarted
+                    ? 0
+                    : Math.Clamp((now - mind.TaskStarted) / (double)(mind.TaskUntil - mind.TaskStarted), 0, 1);
+                string? repair = mind.Task == StaffTask.Repairing && mind.RepairsLeft.TryPeek(out var defectId)
+                    && Content.Defects.TryGet(defectId, out var def) ? def.Name : null;
+                result.Add(new ReconStatus(carId, (ReconStage)mind.Task, progress, FindStaff(mind.StaffId)?.Name, repair,
+                    mind.Task == StaffTask.Repairing ? mind.RepairsLeft.Count : 0));
+                continue;
+            }
+
+            var waiting = !hasBay ? ReconStage.NoBay
+                : !hasTech ? ReconStage.NoTech
+                : !IsStoreOpen || !techAtWork ? ReconStage.AfterHours
+                : ReconStage.Waiting;
+            result.Add(new ReconStatus(carId, waiting, 0, null, null, 0));
+        }
+
+        return result;
+    }
+
     /// <summary>Brings a car back from recon to its stall, or the best free one, or off-site.</summary>
     internal void ReturnFromRecon(Car car)
     {

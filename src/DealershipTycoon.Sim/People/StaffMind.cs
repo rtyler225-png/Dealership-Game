@@ -53,6 +53,9 @@ public sealed class StaffMind
 
     public long TaskUntil { get; set; }
 
+    /// <summary>When the current timed step (inspecting, a repair, detailing) began, for progress bars.</summary>
+    public long TaskStarted { get; set; }
+
     /// <summary>The customer being helped (salesperson).</summary>
     public int CustomerId { get; set; }
 

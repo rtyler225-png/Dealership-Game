@@ -72,6 +72,7 @@ public partial class Hud : Control, ISessionView
         session.Notified += ShowToast;
         AddMenuButton("Inventory", "inventory", "Cars in stock and pricing (I)");
         AddMenuButton("Auction", "auction", "Buy cars at this week's auction (U)");
+        AddMenuButton("Recon", "recon", "Cars being inspected, fixed and detailed (K)");
         AddMenuButton("Staff", "staff", "Hire and manage staff (H)");
         AddMenuButton("Finances", "finances", "Money in and out, store policies (F)");
         AddMenuButton("Menu", "menu", "Save, load, new game (Esc)");
@@ -175,6 +176,10 @@ public partial class Hud : Control, ISessionView
         var auction = new AuctionWindow();
         auction.Bind(session);
         yield return ("auction", auction);
+
+        var recon = new ReconWindow();
+        recon.Bind(session);
+        yield return ("recon", recon);
 
         var staff = new StaffWindow();
         staff.Bind(session);
