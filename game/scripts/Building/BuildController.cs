@@ -125,7 +125,10 @@ public partial class BuildController : Node2D, ISessionView
         }
     }
 
-    private static bool IsDragTool(BuildToolKind kind) => kind is BuildToolKind.Floor or BuildToolKind.Walls or BuildToolKind.Room;
+    private static bool IsDragTool(BuildToolKind kind) => kind is BuildToolKind.Floor or BuildToolKind.Walls or BuildToolKind.Room or BuildToolKind.Demolish;
+
+    /// <summary>A demolish drag that covers more than one tile clears the whole box.</summary>
+    private static bool IsAreaDrag(WorldPos from, WorldPos to) => TileCoord.FromWorld(from) != TileCoord.FromWorld(to);
 
     /// <summary>R turns the room tool's door around the room: south (toward the road), west, north, east.</summary>
     public static Direction DoorSide(GridRotation rotation) => rotation switch
@@ -162,6 +165,9 @@ public partial class BuildController : Node2D, ISessionView
                 break;
             case BuildToolKind.Stall:
                 session.Issue(new PlaceStallCommand(level, StallOrigin(to), session.BuildRotation));
+                break;
+            case BuildToolKind.Demolish when IsAreaDrag(from, to):
+                session.Issue(new DemolishAreaCommand(level, TileSpan(from, to)));
                 break;
             case BuildToolKind.Demolish:
                 if (DemolishEdgeTarget(to) is { } edge)
@@ -299,6 +305,23 @@ public partial class BuildController : Node2D, ISessionView
                 var footprint = BuildRules.StallFootprint(origin, session.BuildRotation);
                 _previewRects.Add(projection.RectToCanvas(footprint));
                 AddFacingLine(footprint, session.BuildRotation);
+                break;
+            }
+
+            case BuildToolKind.Demolish when _dragStart is { } start && IsAreaDrag(start, _mouse):
+            {
+                var rect = TileSpan(start, _mouse);
+                (check, var plan) = BuildRules.DemolishArea(sim, level, rect);
+                _previewRects.Add(projection.RectToCanvas(rect));
+                if (plan is not null)
+                {
+                    AddEdgeLines(plan.Edges);
+                    if (check.Ok && plan.StallsKeptForCars > 0)
+                    {
+                        hint = $"Refund ${-check.Cost:N0}  ·  {plan.StallsKeptForCars} stall(s) with cars stay";
+                    }
+                }
+
                 break;
             }
 

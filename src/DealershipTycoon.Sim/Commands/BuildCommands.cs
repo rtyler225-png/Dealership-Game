@@ -163,6 +163,43 @@ public sealed record DemolishAtCommand(int Level, TileCoord Tile) : ISimCommand
     }
 }
 
+/// <summary>Clears an area in one go: objects, empty stalls, walls, doors, windows and floors. Refunds part of their cost.</summary>
+public sealed record DemolishAreaCommand(int Level, TileRect Rect) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        var (check, plan) = BuildRules.DemolishArea(sim, Level, Rect);
+        if (!check.Ok || plan is null)
+        {
+            return CommandResult.Fail(check.Reason!);
+        }
+
+        var grid = sim.World.Floors[Level];
+        foreach (int id in plan.ObjectIds)
+        {
+            grid.RemoveObject(id);
+        }
+
+        foreach (int id in plan.StallIds)
+        {
+            grid.RemoveStall(id);
+        }
+
+        foreach (var edge in plan.Edges)
+        {
+            grid.SetEdge(edge, EdgeKind.None);
+        }
+
+        foreach (var (tile, ground) in plan.Floors)
+        {
+            grid.SetFloor(tile, ground);
+        }
+
+        sim.Pay(LedgerCategory.DemolitionRefund, check.Cost, $"Cleared {Rect.Width}×{Rect.Height} area");
+        return CommandResult.Ok;
+    }
+}
+
 /// <summary>Removes doors and windows (leaving the wall) or walls, refunding part of their cost.</summary>
 public sealed record DemolishEdgesCommand(int Level, IReadOnlyList<EdgeCoord> Edges) : ISimCommand
 {

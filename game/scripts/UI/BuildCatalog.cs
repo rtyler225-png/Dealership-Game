@@ -229,7 +229,7 @@ public partial class BuildCatalog : PanelContainer
             BuildToolKind.Walls => "Drag along the grid: a wall, or a box for a whole room  ·  Right-click: cancel",
             BuildToolKind.Door or BuildToolKind.Window => "Click a wall to fit it  ·  Right-click: cancel",
             BuildToolKind.Object or BuildToolKind.Stall => $"Click to place  ·  R: rotate ({_session.BuildRotation.Degrees()}°)  ·  Right-click: cancel",
-            BuildToolKind.Demolish => "Click something to remove it (on an empty tile: the floor)  ·  Right-click: cancel",
+            BuildToolKind.Demolish => "Click to remove one thing, or drag a box to clear an area  ·  Right-click: cancel",
             _ => "Pick something below  ·  Q/E: floor up/down",
         };
 
@@ -363,7 +363,7 @@ public partial class BuildCatalog : PanelContainer
 
         _categories.Add(new Category("Demolish", "Click an object, stall, wall, door or window to remove it.", null,
         [
-            new Item("Demolish", 0, "", "Gives back half of what it cost", "Click an object, stall, wall, door or window to remove it. Click an empty tile to take up its floor. You get half of what it cost back.",
+            new Item("Demolish", 0, "", "Gives back half of what it cost", "Click an object, stall, wall, door or window to remove it, or an empty tile to take up its floor. Drag a box to clear everything in it at once (stalls with cars stay). You get half of what it cost back.",
                 new BuildTool(BuildToolKind.Demolish), Swatch(DrawCross), "50% back"),
         ]));
     }

@@ -146,3 +146,10 @@ Each Build is one committed step. Newest last.
 - A new career starts with a free office trailer (a working sales office), three stalls and a light pole.
 - Demolish on an empty tile takes up the floor (half its cost back), back to the ground the map started with.
 - Developer flag: `--empty-lot` starts a new game without the starter lot.
+
+## Build 13 — Drag to demolish (from Gemini)
+
+- Demolish is now a drag tool. A click still removes one thing (object, stall, wall piece, or the floor of an
+  empty tile). Dragging a box clears everything in it: objects and empty stalls touching it, walls, doors and
+  windows on or inside its outline, and the built floor on tiles left empty. Stalls with a car on them stay.
+- The preview shows the box, every wall that will come down and the total refund (half of what it all cost).

@@ -90,6 +90,45 @@ public class RoomToolTests
     }
 
     [Fact]
+    public void Dragging_demolish_over_a_room_clears_it_all_and_refunds_half()
+    {
+        var sim = TestContent.NewGame();
+        var rect = new TileRect(10, 10, 5, 4);
+        Run(sim,
+            new BuildRoomCommand(0, rect, "carpet", Direction.South),
+            new PlaceObjectCommand(0, "desk", new TileCoord(11, 11), GridRotation.R0));
+        long afterBuild = sim.Ledger.Cash;
+        var (check, plan) = BuildRules.DemolishArea(sim, 0, rect);
+        Assert.True(check.Ok);
+        Assert.Equal(18, plan!.Edges.Count);
+        Assert.Equal(20, plan.Floors.Count);
+
+        Assert.Empty(Run(sim, new DemolishAreaCommand(0, rect)).OfType<CommandRejected>());
+
+        var grid = sim.World.Ground;
+        Assert.Empty(grid.Objects);
+        Assert.Empty(grid.BuiltEdges());
+        Assert.Empty(sim.RoomsOn(0).Rooms);
+        Assert.Equal("grass", sim.Content.FloorType(grid.GetFloor(new TileCoord(12, 12)))!.Id);
+        Assert.Equal(afterBuild - check.Cost, sim.Ledger.Cash);
+    }
+
+    [Fact]
+    public void Clearing_an_area_keeps_stalls_with_cars_and_the_paving_under_them()
+    {
+        var sim = TestContent.NewGame();
+        StarterLot.Build(sim);
+        var stall = sim.World.Ground.Stalls.First();
+        stall.CarId = 999; // pretend a car is parked there
+
+        var (check, plan) = BuildRules.DemolishArea(sim, 0, stall.Rect);
+
+        Assert.False(check.Ok);
+        Assert.Contains("Move the cars", check.Reason);
+        Assert.Null(plan);
+    }
+
+    [Fact]
     public void A_new_career_starts_with_a_free_working_sales_office_and_three_stalls()
     {
         var sim = TestContent.NewGame();

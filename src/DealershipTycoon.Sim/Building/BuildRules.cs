@@ -23,6 +23,14 @@ public sealed record RoomPlan(
     EdgeCoord Door,
     bool NewDoor);
 
+/// <summary>What <see cref="BuildRules.DemolishArea"/> would remove.</summary>
+public sealed record DemolishPlan(
+    IReadOnlyList<int> ObjectIds,
+    IReadOnlyList<int> StallIds,
+    IReadOnlyList<EdgeCoord> Edges,
+    IReadOnlyList<(TileCoord Tile, FloorTypeHandle Ground)> Floors,
+    int StallsKeptForCars);
+
 public static class BuildRules
 {
     public const int StallWidth = 3;
@@ -396,6 +404,91 @@ public static class BuildRules
         }
 
         return found;
+    }
+
+    /// <summary>
+    /// Clearing an area: every object and empty stall touching it, every wall, door and window on or inside
+    /// its outline, and then the built floor on tiles left empty. Stalls with a car on them stay.
+    /// </summary>
+    public static (BuildCheck Check, DemolishPlan? Plan) DemolishArea(Simulation sim, int level, TileRect rect)
+    {
+        var grid = sim.World.Floors[level];
+        var balance = sim.Content.Balance.Building;
+        double rate = balance.DemolishRefundRate;
+        long refund = 0;
+
+        var objects = new HashSet<int>();
+        var stalls = new HashSet<int>();
+        int stallsKept = 0;
+        foreach (var tile in rect.Tiles().Where(grid.InBounds))
+        {
+            if (grid.ObjectIdAt(tile) is var objectId and not 0 && objects.Add(objectId)
+                && sim.Content.Objects.TryGet(grid.FindObject(objectId)!.DefId, out var def))
+            {
+                refund += (long)Math.Round(def.Cost * rate);
+            }
+
+            if (grid.StallAt(tile) is { } stall && !stalls.Contains(stall.Id))
+            {
+                if (stall.CarId != 0 || stall.ReservedForCarId != 0)
+                {
+                    stallsKept++;
+                }
+                else
+                {
+                    stalls.Add(stall.Id);
+                    refund += (long)Math.Round(balance.StallCost * rate);
+                }
+            }
+        }
+
+        var edges = new List<EdgeCoord>();
+        for (int y = rect.Y; y <= rect.Bottom; y++)
+        {
+            for (int x = rect.X; x <= rect.Right; x++)
+            {
+                if (x < rect.Right)
+                {
+                    edges.Add(new EdgeCoord(x, y, EdgeAxis.Horizontal));
+                }
+
+                if (y < rect.Bottom)
+                {
+                    edges.Add(new EdgeCoord(x, y, EdgeAxis.Vertical));
+                }
+            }
+        }
+
+        edges = edges.Where(e => grid.InBounds(e) && grid.GetEdge(e) != EdgeKind.None).ToList();
+        foreach (var edge in edges)
+        {
+            var kind = grid.GetEdge(edge);
+            long built = EdgeCost(balance, kind) + (kind == EdgeKind.Wall ? 0 : balance.WallCost);
+            refund += (long)Math.Round(built * rate);
+        }
+
+        // Floors come up only where nothing will be left standing.
+        var floors = new List<(TileCoord Tile, FloorTypeHandle Ground)>();
+        foreach (var tile in rect.Tiles().Where(t => grid.InBounds(t) && sim.World.LotBounds.Contains(t)))
+        {
+            bool cleared = (grid.ObjectIdAt(tile) == 0 || objects.Contains(grid.ObjectIdAt(tile)))
+                && (grid.StallIdAt(tile) == 0 || stalls.Contains(grid.StallIdAt(tile)));
+            if (cleared && sim.Content.FloorType(grid.GetFloor(tile)) is { Buildable: true } floor && floor.Layer != FloorLayer.Terrain
+                && OriginalTerrain(sim, tile) is { } ground && ground != grid.GetFloor(tile))
+            {
+                floors.Add((tile, ground));
+                refund += (long)Math.Round(floor.Cost * rate);
+            }
+        }
+
+        int count = objects.Count + stalls.Count + edges.Count + floors.Count;
+        if (count == 0)
+        {
+            return (BuildCheck.Fail(stallsKept > 0 ? "Move the cars off these stalls first." : "Nothing to demolish here."), null);
+        }
+
+        var plan = new DemolishPlan(objects.ToList(), stalls.ToList(), edges, floors, stallsKept);
+        return (new BuildCheck(true, -refund, null, count), plan);
     }
 
     public static BuildCheck DemolishEdges(Simulation sim, int level, IReadOnlyList<EdgeCoord> edges)
