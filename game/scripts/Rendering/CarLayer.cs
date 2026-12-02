@@ -148,6 +148,11 @@ public partial class CarLayer : Node2D, ISessionView
             }
         }
 
+        if (_session.ShowVisibilityMap)
+        {
+            HeatmapLayer.DrawStallScores(this, _session);
+        }
+
         DrawDragPreview();
     }
 

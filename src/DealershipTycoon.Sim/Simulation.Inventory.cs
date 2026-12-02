@@ -120,25 +120,31 @@ public sealed partial class Simulation
             .ThenBy(s => s.Id)
             .FirstOrDefault();
 
+    /// <summary>How far a light pole lights the lot, in meters (for visibility, theft and the night view).</summary>
+    public const double LightPoleRadius = 9;
+
     /// <summary>
     /// How easily customers notice a car on this stall, 0 to 1: close to the road, under a light pole,
     /// or inside the showroom is better.
     /// </summary>
-    /// <summary>How far a light pole lights the lot, in meters (for visibility, theft and the night view).</summary>
-    public const double LightPoleRadius = 9;
+    public double StallVisibility(ParkingStall stall) =>
+        VisibilityAt(stall.Level, stall.Center, new TileCoord(stall.Rect.X, stall.Rect.Y));
 
-    public double StallVisibility(ParkingStall stall)
+    /// <summary>
+    /// How easily customers would notice a car parked at <paramref name="pos"/>, 0 to 1. <paramref name="roomTile"/>
+    /// is the tile checked for being inside a showroom. The same formula drives stalls and the visibility heatmap.
+    /// </summary>
+    public double VisibilityAt(int level, WorldPos pos, TileCoord roomTile)
     {
         var lot = World.LotBounds;
-        double distanceToRoad = Math.Max(0, lot.Bottom - stall.Center.Y);
+        double distanceToRoad = Math.Max(0, lot.Bottom - pos.Y);
         double road = 1 - Math.Clamp(distanceToRoad / Math.Max(1, lot.Height), 0, 1);
 
-        var grid = World.Floors[stall.Level];
+        var grid = World.Floors[level];
         bool lit = grid.Objects.Any(o => o.DefId == "light_pole"
-            && new WorldPos(o.Footprint.X + 0.5, o.Footprint.Y + 0.5).DistanceTo(stall.Center) <= LightPoleRadius);
+            && new WorldPos(o.Footprint.X + 0.5, o.Footprint.Y + 0.5).DistanceTo(pos) <= LightPoleRadius);
 
-        var room = RoomsOn(stall.Level).RoomAt(new TileCoord(stall.Rect.X, stall.Rect.Y));
-        bool showroom = room?.TypeId == "showroom";
+        bool showroom = RoomsOn(level).RoomAt(roomTile)?.TypeId == "showroom";
 
         double score = 0.25 + 0.45 * road + (lit ? 0.12 : 0) + (showroom ? 0.35 : 0);
         return Math.Clamp(score, 0, 1);

@@ -129,6 +129,24 @@ public class RoomToolTests
     }
 
     [Fact]
+    public void The_heatmap_score_is_the_stall_score_and_lights_and_the_road_raise_it()
+    {
+        var sim = TestContent.NewGame();
+        StarterLot.Build(sim);
+        foreach (var stall in sim.World.Ground.Stalls)
+        {
+            Assert.Equal(sim.StallVisibility(stall), sim.VisibilityAt(0, stall.Center, new TileCoord(stall.Rect.X, stall.Rect.Y)));
+        }
+
+        var nearRoad = sim.VisibilityAt(0, new WorldPos(40.5, 33.5), new TileCoord(40, 33));
+        var backCorner = sim.VisibilityAt(0, new WorldPos(50.5, 9.5), new TileCoord(50, 9));
+        var underLight = sim.VisibilityAt(0, new WorldPos(24.5, 27.5), new TileCoord(24, 27));
+        var sameRowNoLight = sim.VisibilityAt(0, new WorldPos(45.5, 27.5), new TileCoord(45, 27));
+        Assert.True(nearRoad > backCorner);
+        Assert.True(underLight > sameRowNoLight);
+    }
+
+    [Fact]
     public void A_new_career_starts_with_a_free_working_sales_office_and_three_stalls()
     {
         var sim = TestContent.NewGame();

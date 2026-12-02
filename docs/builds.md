@@ -170,3 +170,12 @@ Each Build is one committed step. Newest last.
 - UI theme: slate panels with border and shadow, bordered buttons with amber hover and press, styled inputs,
   progress bars and separators.
 - Camera: four zoom levels (0.5, 0.75, 1.25, 2); starts at 0.75.
+
+## Build 15 — Visibility heatmap (from Gemini)
+
+- V (or the Heatmap button) colors every lot tile by how easily customers would notice a car parked there
+  (blue = hidden, amber = fair, green = best), rings each light pole's reach and shows each stall's score.
+- It uses the sim's own formula: `Simulation.VisibilityAt`, which `StallVisibility` now calls, so the map shows
+  exactly what customers react to (a test checks they agree).
+- Passing traffic keeps one speed per lane with even spacing, so cars never drive through each other.
+- Developer flag: `--heatmap`.

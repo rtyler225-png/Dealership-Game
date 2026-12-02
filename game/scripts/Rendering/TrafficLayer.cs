@@ -50,15 +50,19 @@ public partial class TrafficLayer : Node2D, ISessionView
         _mapWidth = ground.Width;
         var paints = session.Content.PaintColors;
         var models = session.Content.CarModels;
+        // One speed per lane and even spacing, so cars in a lane never drive through each other.
+        float eastSpeed = 6.5f + (float)_random.NextDouble() * 3.5f;
+        float westSpeed = 6.5f + (float)_random.NextDouble() * 3.5f;
+        float spacing = (_mapWidth + 12) / (CarCount / 2);
         for (int i = 0; i < CarCount; i++)
         {
             bool east = i % 2 == 0;
             var model = models[_random.Next(models.Count)];
             _cars.Add(new PassingCar
             {
-                X = (float)_random.NextDouble() * _mapWidth,
+                X = -6 + (i / 2) * spacing + (float)_random.NextDouble() * spacing * 0.5f,
                 LaneY = east ? bottom - 1.05f : top + 1.05f,
-                Speed = 6.5f + (float)_random.NextDouble() * 3.5f,
+                Speed = east ? eastSpeed : westSpeed,
                 East = east,
                 Paint = Color.FromHtml(paints[_random.Next(paints.Count)].Hex),
                 Length = (float)model.LengthM,
@@ -86,13 +90,14 @@ public partial class TrafficLayer : Node2D, ISessionView
         foreach (var car in _cars)
         {
             car.X += (car.East ? 1 : -1) * car.Speed * pace * (float)delta;
+            // Wrap by the full loop length so spacing is kept.
             if (car.East && car.X > _mapWidth + 6)
             {
-                car.X = -6;
+                car.X -= _mapWidth + 12;
             }
             else if (!car.East && car.X < -6)
             {
-                car.X = _mapWidth + 6;
+                car.X += _mapWidth + 12;
             }
         }
 

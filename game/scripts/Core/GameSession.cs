@@ -234,6 +234,17 @@ public sealed class GameSession
         GridToggled?.Invoke();
     }
 
+    /// <summary>The visibility heatmap (V): how easily customers notice a car parked on each tile.</summary>
+    public bool ShowVisibilityMap { get; private set; }
+
+    public event Action? VisibilityMapToggled;
+
+    public void ToggleVisibilityMap()
+    {
+        ShowVisibilityMap = !ShowVisibilityMap;
+        VisibilityMapToggled?.Invoke();
+    }
+
     public void RaiseSimEvent(SimEvent simEvent) => SimEventRaised?.Invoke(simEvent);
 
     public void Notify(string message) => Notified?.Invoke(message);

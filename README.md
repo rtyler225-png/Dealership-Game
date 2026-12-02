@@ -27,7 +27,7 @@ developer flags below, e.g. `"Play Dealership Tycoon.bat" --demo --fast`.
 Developer launch flags go after `--`, for example
 `.tools/Godot_v4.7.2-stable_mono_win64/Godot_v4.7.2-stable_mono_win64.exe --path game -- --demo --fast`:
 `--demo` (ready-made store with stock and staff), `--fast` (start at 4x), `--debug` (F3 overlay on),
-`--build` / `--build=N` (start in Build mode, optionally on tab N), `--empty-lot` (no starter trailer), `--no-edge-pan`, `--window=inventory|auction|staff|finances`, `--select-car`, `--take-first-deal`.
+`--build` / `--build=N` (start in Build mode, optionally on tab N), `--empty-lot` (no starter trailer), `--heatmap`, `--no-edge-pan`, `--window=inventory|auction|staff|finances`, `--select-car`, `--take-first-deal`.
 
 ## How to play
 
@@ -63,6 +63,7 @@ A checklist on the left walks you through the first sale.
 | Menu (save, load, new game) | Esc |
 | Floor up / down | Q / E (or Page Up / Page Down) |
 | Grid on / off | G |
+| Visibility heatmap | V (or the Heatmap button) |
 | Quicksave / quickload | F5 / F9 |
 | Debug overlay | F3 |
 

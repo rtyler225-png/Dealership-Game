@@ -28,6 +28,7 @@ public partial class Hud : Control, ISessionView
     private Button _floorUpButton = null!;
     private Button _floorDownButton = null!;
     private Button _modeButton = null!;
+    private Button _heatmapButton = null!;
     private Label _hoverLabel = null!;
     private VBoxContainer _toasts = null!;
     private Label _debugLabel = null!;
@@ -65,6 +66,7 @@ public partial class Hud : Control, ISessionView
         session.SpeedChanged += RefreshSpeed;
         session.FloorChanged += RefreshFloor;
         session.ModeChanged += RefreshMode;
+        session.VisibilityMapToggled += () => _heatmapButton.SetPressedNoSignal(session.ShowVisibilityMap);
         session.SimulationReplaced += RefreshAll;
         session.SimEventRaised += OnSimEvent;
         session.Notified += ShowToast;
@@ -256,6 +258,18 @@ public partial class Hud : Control, ISessionView
         _modeButton.Pressed += () => _session?.SetMode(_session.Mode == InteractionMode.Build ? InteractionMode.Play : InteractionMode.Build);
         _modeButton.CustomMinimumSize = new Vector2(64, 0);
         row.AddChild(_modeButton);
+
+        var heatmap = SmallButton("Heatmap", "Show how visible each spot on the lot is to customers (V)");
+        heatmap.ToggleMode = true;
+        heatmap.Toggled += on =>
+        {
+            if (_session is not null && _session.ShowVisibilityMap != on)
+            {
+                _session.ToggleVisibilityMap();
+            }
+        };
+        row.AddChild(heatmap);
+        _heatmapButton = heatmap;
         row.AddChild(new VSeparator());
 
         _floorDownButton = SmallButton("▼", "Floor down (E or Page Down)");
