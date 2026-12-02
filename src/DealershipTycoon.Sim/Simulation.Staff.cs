@@ -89,6 +89,9 @@ public sealed partial class Simulation
 
     internal void FreeLift(int liftId) => _carOnLift.Remove(liftId);
 
+    /// <summary>True when there's a recon bay and a recon tech on staff.</summary>
+    public bool CanRecon => ReconLifts().Any() && State.Staff.Any(s => s.Role == "recon_tech");
+
     internal CommandResult QueueRecon(int carId)
     {
         if (FindCar(carId) is not { } car)

@@ -19,7 +19,8 @@ public partial class DealWindow : HudWindow
     private Dictionary<string, Label> _car = null!;
     private VBoxContainer _tradeBox = null!;
     private Label _tradeText = null!;
-    private CheckBox _takeTrade = null!;
+    private readonly Dictionary<TradeInPlan, Button> _tradeChoices = [];
+    private Label _tradeOutcome = null!;
     private SpinBox _counter = null!;
     private Button _counterButton = null!;
     private Button _acceptButton = null!;
@@ -50,12 +51,28 @@ public partial class DealWindow : HudWindow
         _tradeText = Ui.Label();
         _tradeText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _tradeText.CustomMinimumSize = new Vector2(480, 0);
-        _takeTrade = new CheckBox { Text = "Take the trade-in (allowance comes off what they pay)", FocusMode = FocusModeEnum.None };
-        _takeTrade.Toggled += on => _session.Issue(new SetTradeInCommand(_dealId, on));
         _tradeBox.AddChild(new HSeparator());
         _tradeBox.AddChild(Ui.Label("Trade-in", UiTheme.Accent));
         _tradeBox.AddChild(_tradeText);
-        _tradeBox.AddChild(_takeTrade);
+        var choices = Ui.Row(4);
+        var group = new ButtonGroup();
+        foreach (var (plan, text, tip) in new[]
+        {
+            (TradeInPlan.Decline, "Decline", "Turn it down. Some buyers walk over it."),
+            (TradeInPlan.Keep, "Keep it", "Take it and put it on the lot for sale"),
+            (TradeInPlan.KeepAndRecon, "Keep + recon", "Take it and queue it for recon right away"),
+            (TradeInPlan.Wholesale, "Wholesale it", "Take it and sell it straight on to a wholesaler"),
+        })
+        {
+            var button = new Button { Text = text, ToggleMode = true, ButtonGroup = group, FocusMode = FocusModeEnum.None, TooltipText = tip };
+            button.Pressed += () => _session.Issue(new SetTradeInCommand(_dealId, plan));
+            choices.AddChild(button);
+            _tradeChoices[plan] = button;
+        }
+
+        _tradeBox.AddChild(choices);
+        _tradeOutcome = Ui.Label(string.Empty, UiTheme.Muted);
+        _tradeBox.AddChild(_tradeOutcome);
         Body.AddChild(_tradeBox);
 
         Body.AddChild(new HSeparator());
@@ -121,7 +138,23 @@ public partial class DealWindow : HudWindow
             _tradeText.Text = $"{sim.Describe(trade)}, {Ui.Miles(trade.Mileage)}, condition {trade.Condition}\n"
                               + $"Issues spotted: {(issues.Count == 0 ? "none" : string.Join(", ", issues))}\n"
                               + $"Allowance {Ui.Money(deal.TradeInAllowance)}  ·  book retail {Ui.Money(sim.Guide.Retail(trade))}";
-            _takeTrade.SetPressedNoSignal(deal.TradeInAccepted);
+            foreach (var (plan, button) in _tradeChoices)
+            {
+                button.SetPressedNoSignal(plan == deal.TradeInPlan);
+            }
+
+            _tradeChoices[TradeInPlan.KeepAndRecon].Disabled = deal.Status != DealStatus.Open || !sim.CanRecon;
+            _tradeChoices[TradeInPlan.KeepAndRecon].TooltipText = sim.CanRecon
+                ? "Take it and queue it for recon right away"
+                : "Needs a recon bay (lift + toolbox) and a recon tech";
+            long wholesale = sim.Guide.Wholesale(trade);
+            _tradeOutcome.Text = deal.TradeInPlan switch
+            {
+                TradeInPlan.Decline => "They keep their car and pay the full price in cash.",
+                TradeInPlan.Wholesale => $"A wholesaler pays {Ui.Money(wholesale)} for it: {Ui.SignedMoney(wholesale - deal.TradeInAllowance)} against the allowance.",
+                TradeInPlan.KeepAndRecon => "It goes on the lot and into the recon queue.",
+                _ => "It goes on the lot, priced at guide.",
+            };
         }
 
         SetButtons(deal.Status == DealStatus.Open);
@@ -132,7 +165,10 @@ public partial class DealWindow : HudWindow
         _counterButton.Disabled = !enabled;
         _acceptButton.Disabled = !enabled;
         _walkButton.Disabled = !enabled;
-        _takeTrade.Disabled = !enabled;
+        foreach (var (plan, button) in _tradeChoices)
+        {
+            button.Disabled = !enabled || (plan == TradeInPlan.KeepAndRecon && !_session.Sim.CanRecon);
+        }
     }
 }
 

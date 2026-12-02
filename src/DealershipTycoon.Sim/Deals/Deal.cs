@@ -53,5 +53,24 @@ public sealed class Deal
     /// <summary>What the store offers for the trade-in, taken off the price.</summary>
     public long TradeInAllowance { get; init; }
 
-    public bool TradeInAccepted { get; set; }
+    /// <summary>What happens to the trade-in if the deal closes.</summary>
+    public TradeInPlan TradeInPlan { get; set; }
+
+    public bool TradeInAccepted => TradeIn is not null && TradeInPlan != TradeInPlan.Decline;
+}
+
+/// <summary>What the store does with a customer's trade-in (choices from the Gemini Edition).</summary>
+public enum TradeInPlan
+{
+    /// <summary>Turn it down. Some buyers walk over it.</summary>
+    Decline,
+
+    /// <summary>Take it and put it on the lot.</summary>
+    Keep,
+
+    /// <summary>Take it, put it on the lot and queue it for recon.</summary>
+    KeepAndRecon,
+
+    /// <summary>Take it and sell it straight on to a wholesaler.</summary>
+    Wholesale,
 }

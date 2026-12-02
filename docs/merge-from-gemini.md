@@ -2,34 +2,34 @@
 
 On 2026-11-24/25, Gemini (in Antigravity) built a second, separate version of the same design doc in
 `D:\Github Projects\Car Dealership Tycoon - Gemini Edition` (Godot 4.7.2 + C#, no git, 23 tests).
-On 2026-12-02 the owner asked to merge the two into one game.
+On 2026-12-02 the owner asked to merge the two into one game, port everything, and take Gemini's look.
 
 ## How
 
 Two independent codebases can't be merged file by file: they share a design but not a single class.
-**This repo is the base** (git history from Build 1, 107 tests, the owner's choices: 12-minute day, $40k
-start, the Build log). Gemini's best ideas are ported in as normal Builds, rewritten to fit this
-architecture (commands + `BuildRules`, saved `SimState`, tests). The Gemini folder is kept untouched as a
-read-only reference until the list below is done; after that it can be archived.
+**This repo is the base** (git history from Build 1, the owner's choices: 12-minute day, $40k start, the Build
+log). Gemini's ideas were ported in as normal Builds, rewritten to fit this architecture (commands +
+`BuildRules`, saved `SimState`, tests). Antigravity confirmed the merge (AgentHub task T017) and froze its
+folder as a read-only reference. **The port is complete** (Builds 12-17); the folder can be archived once the
+owner agrees.
 
 ## Ported
 
 | Build | From Gemini | Here |
 | --- | --- | --- |
-| 12 | "Buildings" tab: drag a box for floor + walls + door (`BuildRoomBoxCommand`) | Rooms tab: Office, Showroom, Garage, Back Room. `BuildRoomCommand`, all or nothing; R picks the door side |
-| 12 | Starter office trailer, stalls and a light pole on a new game | `StarterLot`: free trailer (a working sales office), 3 stalls, a light pole. `--empty-lot` skips it |
-| 12 | `DemolishFloorCommand` (take up a floor, 50% refund) | Demolish on an empty tile takes up the floor, back to the scenario's original ground |
+| 12 | "Buildings" tab: drag a box for floor + walls + door | Rooms tab (Office, Showroom, Garage, Back Room). `BuildRoomCommand`, all or nothing; R picks the door side |
+| 12 | Starter office trailer, stalls and a light pole | `StarterLot`: free trailer (a working sales office), 3 stalls, a light pole. `--empty-lot` skips it |
+| 12 | `DemolishFloorCommand` | Demolish on an empty tile takes up the floor, back to the scenario's original ground |
+| 13 | Drag-box demolish with refund preview | `DemolishAreaCommand`; the preview shows the box, walls coming down and the refund |
+| 14 | `visual_theme.json` palette and the renderer's look | Same palette (renderer only), restyled map, cars, people, road markings, passing traffic, night tint with lamp glow, slate/amber UI theme, closer default zoom |
+| 15 | Visibility heatmap (V) with light rings and stall scores | `HeatmapLayer` on the sim's own `Simulation.VisibilityAt` |
+| 16 | Car side-view on the car card | `CarSideView` (sedan, hatchback, pickup) |
+| 16 | Recon tab with live progress bars | Recon window (K), `Simulation.ReconStatuses()`; rows update in place |
+| 17 | Trade-in: accept & recon / accept & wholesale / decline | `TradeInPlan` with four choices on the deal screen |
+| 17 | 60-car + 55-person soak test at 4x | `PerformanceSoakTests` (about 0.08 ms per tick) |
 
-## Still to port (in rough order of value)
-
-1. **Drag-box demolish**: one drag clears objects, empty stalls, walls and floors in an area, with a live refund preview.
-2. **Visibility heatmap** (V): colors stalls by how visible they are to customers.
-3. **Car side-view drawing** on the car card (`CarSideViewCanvas`): a tinted silhouette per body type.
-4. **Passing road traffic**: ambient cars driving along the road.
-5. **Trade-in choices**: accept and recon, accept and wholesale, or decline.
-6. **Recon screen**: the queue with live progress bars.
-7. **Performance soak test**: 60 cars and 55 people at 4x.
-8. Maybe: visual theme colors in JSON (`visual_theme.json`).
+Gemini's note about deal "Take over" buttons dropping clicks doesn't apply here: our deals tray only rebuilds
+its rows when the set of deals changes.
 
 ## Not taken (Gemini chose differently; this repo keeps the owner's answers)
 
@@ -38,3 +38,4 @@ read-only reference until the list below is done; after that it can be archived.
 - 60/90-day aging and curtailment from the design doc (here: 30/45 days, so it shows up in a 30-minute playtest).
 - Driveway and road-entrance zones with a lane graph for driving (here: cars drive on any paving). Revisit if
   cars driving across stalls looks wrong in playtests.
+- Gemini's `assets/` folder only held empty placeholders, so there were no image or sound files to copy.

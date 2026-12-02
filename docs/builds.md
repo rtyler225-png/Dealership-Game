@@ -188,3 +188,13 @@ Each Build is one committed step. Newest last.
   fixing a named problem and how many are left, detailing) and a live progress bar, or why it's waiting
   (opening time, a free lift, no bay, no tech). Rows update in place, so nothing flickers.
 - Sim: `Simulation.ReconStatuses()` and `StaffMind.TaskStarted` (live only, not saved).
+
+## Build 17 — Trade-in choices and the soak test (from Gemini)
+
+- A trade-in can now be declined, kept, kept and sent straight to recon, or wholesaled on the spot. The deal
+  screen has a button for each and says what it means (for wholesale: what the wholesaler pays against the
+  allowance). "Keep + recon" needs a recon bay and a tech. Deals you don't handle still follow the store policy.
+- `WholesaleCarCommand` and the trade-in flip share `Simulation.WholesaleNow`.
+- Soak test: a lot with 60 cars, 15 staff and 40 customers at 4x runs about 0.08 ms per tick (about 0.1 ms of a
+  16.6 ms frame); the test fails above 2 ms per tick.
+- The merge with the Gemini Edition is complete: everything on the list in `merge-from-gemini.md` is ported.

@@ -73,12 +73,19 @@ internal sealed class CustomerSystem : ISimSystem
             return;
         }
 
-        var rng = sim.State.Random;
-        if (!rng.Chance(ArrivalsPerHour(sim) / SimTime.TicksPerHour))
+        if (!sim.State.Random.Chance(ArrivalsPerHour(sim) / SimTime.TicksPerHour))
         {
             return;
         }
 
+        Spawn(sim);
+    }
+
+    /// <summary>A customer walks in from the sidewalk now, if there's a way in. Tests use it to fill a lot.</summary>
+    internal static Person? Spawn(Simulation sim)
+    {
+        var balance = sim.Content.Balance.Customers;
+        var rng = sim.State.Random;
         var lot = sim.World.LotBounds;
         var nav = sim.NavOn(0);
         int sidewalkY = Math.Min(sim.World.Height - 1, lot.Bottom);
@@ -94,7 +101,7 @@ internal sealed class CustomerSystem : ISimSystem
 
         if (entrance is not { } door)
         {
-            return;
+            return null;
         }
 
         var content = sim.Content;
@@ -115,6 +122,7 @@ internal sealed class CustomerSystem : ISimSystem
         person.Customer = mind;
         sim.Publish(new CustomerArrived(sim.Clock.Tick, person.Id));
         PickNextCar(sim, person, mind);
+        return person;
     }
 
     // ------------------------------------------------------------------ the visit

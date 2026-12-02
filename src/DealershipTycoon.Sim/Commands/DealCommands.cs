@@ -80,8 +80,8 @@ public sealed record WalkAwayCommand(int DealId) : ISimCommand
     }
 }
 
-/// <summary>Takes or turns down the customer's trade-in on this deal.</summary>
-public sealed record SetTradeInCommand(int DealId, bool Accept) : ISimCommand
+/// <summary>Chooses what to do with the customer's trade-in on this deal: decline, keep, keep and recon, or wholesale.</summary>
+public sealed record SetTradeInCommand(int DealId, TradeInPlan Plan) : ISimCommand
 {
     public CommandResult Execute(Simulation sim)
     {
@@ -90,7 +90,12 @@ public sealed record SetTradeInCommand(int DealId, bool Accept) : ISimCommand
             return CommandResult.Fail("There's no trade-in on that deal.");
         }
 
-        deal.TradeInAccepted = Accept;
+        if (Plan == TradeInPlan.KeepAndRecon && !sim.CanRecon)
+        {
+            return CommandResult.Fail("Recon needs a recon bay (lift + toolbox) and a recon tech.");
+        }
+
+        deal.TradeInPlan = Plan;
         return CommandResult.Ok;
     }
 }

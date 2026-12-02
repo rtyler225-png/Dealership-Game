@@ -61,7 +61,7 @@ public sealed partial class Simulation
             Mood = mind.Mood,
             TradeIn = tradeIn,
             TradeInAllowance = allowance,
-            TradeInAccepted = tradeIn is not null && State.Rules.AcceptTradeIns,
+            TradeInPlan = tradeIn is not null && State.Rules.AcceptTradeIns ? TradeInPlan.Keep : TradeInPlan.Decline,
         };
         _deals[deal.Id] = deal;
         Publish(new DealStarted(Clock.Tick, deal.Id, car.Id));
@@ -101,7 +101,10 @@ public sealed partial class Simulation
         deal.LastReply = deal.Round == deal.MaxRounds - 1 ? $"Last offer: ${deal.CustomerOffer:N0}." : $"How about ${deal.CustomerOffer:N0}?";
     }
 
-    /// <summary>Takes the customer's trade-in onto the books at the allowance. Trade-ins are owned outright, not floored.</summary>
+    /// <summary>
+    /// Takes the customer's trade-in onto the books at the allowance (trade-ins are owned outright, not floored),
+    /// then follows the deal's plan: keep it, keep it and queue recon, or wholesale it at once.
+    /// </summary>
     internal void TakeTradeIn(Deal deal)
     {
         if (deal.TradeIn is not { } car)
@@ -121,9 +124,30 @@ public sealed partial class Simulation
         {
             ParkCar(car, stall);
         }
-        else
+        else if (deal.TradeInPlan != TradeInPlan.Wholesale)
         {
             Publish(new CarNeedsStall(Clock.Tick, car.Id));
         }
+
+        switch (deal.TradeInPlan)
+        {
+            case TradeInPlan.KeepAndRecon:
+                QueueRecon(car.Id); // if the bay or tech is gone by now, it just stays on the lot
+                break;
+            case TradeInPlan.Wholesale:
+                WholesaleNow(car);
+                break;
+        }
+    }
+
+    /// <summary>Sells a car to a wholesaler on the spot at the guide's wholesale price.</summary>
+    internal void WholesaleNow(Car car)
+    {
+        ReleaseCarFromWork(car);
+        long price = Guide.Wholesale(car);
+        long profit = price - car.TotalInvested;
+        string description = Describe(car);
+        RemoveCar(car, price, LedgerCategory.Wholesale, $"Wholesaled {description}");
+        Publish(new CarWholesaled(Clock.Tick, car.Id, description, price, profit));
     }
 }

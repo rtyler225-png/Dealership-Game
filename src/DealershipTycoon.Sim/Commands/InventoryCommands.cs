@@ -160,12 +160,7 @@ public sealed record WholesaleCarCommand(int CarId) : ISimCommand
             return CommandResult.Fail("Wait until the car is parked.");
         }
 
-        sim.ReleaseCarFromWork(car);
-        long price = sim.Guide.Wholesale(car);
-        long profit = price - car.TotalInvested;
-        string description = sim.Describe(car);
-        sim.RemoveCar(car, price, LedgerCategory.Wholesale, $"Wholesaled {description}");
-        sim.Publish(new CarWholesaled(sim.Clock.Tick, car.Id, description, price, profit));
+        sim.WholesaleNow(car);
         return CommandResult.Ok;
     }
 }
