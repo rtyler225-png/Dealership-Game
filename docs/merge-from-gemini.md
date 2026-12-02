@@ -1,7 +1,8 @@
 # Merging the Gemini Edition
 
 On 2026-11-24/25, Gemini (in Antigravity) built a second, separate version of the same design doc in
-`D:\Github Projects\Car Dealership Tycoon - Gemini Edition` (Godot 4.7.2 + C#, no git, 23 tests).
+`D:\Github Projects\Car Dealership Tycoon - Gemini Edition` (Godot 4.7.2 + C#, no git, 23 tests). It is now
+archived, untouched, at `D:\Archive\Car Dealership Tycoon - Gemini Edition`.
 On 2026-12-02 the owner asked to merge the two into one game, port everything, and take Gemini's look.
 
 ## How
@@ -10,8 +11,8 @@ Two independent codebases can't be merged file by file: they share a design but 
 **This repo is the base** (git history from Build 1, the owner's choices: 12-minute day, $40k start, the Build
 log). Gemini's ideas were ported in as normal Builds, rewritten to fit this architecture (commands +
 `BuildRules`, saved `SimState`, tests). Antigravity confirmed the merge (AgentHub task T017) and froze its
-folder as a read-only reference. **The port is complete** (Builds 12-17); the folder can be archived once the
-owner agrees.
+folder as a read-only reference. **The port is complete** (Builds 12-17), and on the owner's word the folder
+was moved to `D:\Archive` the same day.
 
 ## Ported
 
