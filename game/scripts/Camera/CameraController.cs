@@ -4,16 +4,16 @@ using Godot;
 namespace DealershipTycoon.Game.Camera;
 
 /// <summary>
-/// Top-down camera: pan with WASD/arrows, the screen edge or a middle-mouse drag; three fixed zoom
+/// Top-down camera: pan with WASD/arrows, the screen edge or a middle-mouse drag; four fixed zoom
 /// levels that zoom toward the cursor. Stays over the map.
 /// </summary>
 public partial class CameraController : Camera2D, ISessionView
 {
     /// <summary>Zoom factors from farthest to closest. 1 = 32 px per meter.</summary>
-    private static readonly float[] ZoomLevels = [0.5f, 1f, 2f];
+    private static readonly float[] ZoomLevels = [0.5f, 0.75f, 1.25f, 2f];
 
     private GameSession? _session;
-    private int _zoomIndex; // start zoomed out, so the whole lot is in view
+    private int _zoomIndex = 1; // close enough to read prices, with most of the lot in view
     private bool _dragging;
     private bool _mouseInWindow = true;
 

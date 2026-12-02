@@ -5,26 +5,21 @@ using Godot;
 namespace DealershipTycoon.Game.Rendering;
 
 /// <summary>
-/// Draws the floor being viewed: floor tiles, room tints and names, parking stalls, objects, walls,
-/// doors and windows, the grid and the lot boundary. Read-only: it looks at sim state and redraws only
-/// when the floor's revision changes. Placeholder art: flat colors from the data files.
+/// Draws the floor being viewed: floor tiles, road markings, room tints and name pills, parking stalls,
+/// objects, walls, doors and windows, the grid and the lot boundary. Read-only: it looks at sim state and
+/// redraws only when the floor's revision changes. Colors come from <see cref="VisualTheme"/>; the drawing
+/// style (pills, shaded objects, lamp and plant shapes, road lines) is ported from the Gemini Edition.
 /// </summary>
 public partial class WorldView : Node2D, ISessionView
 {
-    private static readonly Color GridColor = new(0, 0, 0, 0.10f);
-    private static readonly Color LotBoundaryColor = new(1f, 0.85f, 0.35f, 0.9f);
-    private static readonly Color RoomTint = new(1f, 1f, 1f, 0.06f);
-    private static readonly Color RoomLabel = new(1f, 1f, 1f, 0.9f);
-    private static readonly Color RoomLabelOutline = new(0f, 0f, 0f, 0.6f);
-    private static readonly Color StallLine = new(0.97f, 0.97f, 0.92f, 0.9f);
-    private static readonly Color WallColor = new(0.16f, 0.15f, 0.14f);
-    private static readonly Color DoorColor = new(0.62f, 0.42f, 0.22f);
-    private static readonly Color WindowColor = new(0.62f, 0.82f, 0.95f);
-    private static readonly Color ObjectOutline = new(0, 0, 0, 0.45f);
+    private static readonly Color PillColor = new(0.08f, 0.10f, 0.14f, 0.78f);
+    private static readonly Color CurbLine = new(0.85f, 0.85f, 0.82f, 0.85f);
+    private static readonly Color CenterLine = new(0.95f, 0.80f, 0.28f, 0.9f);
+    private static readonly Color LampColor = new(0.95f, 0.90f, 0.55f, 0.95f);
+    private static readonly Color ShowroomStallFill = new(0.95f, 0.82f, 0.35f, 0.14f);
 
     private GameSession? _session;
     private Color[] _colorByHandle = [];
-    private readonly Dictionary<string, Color> _objectColors = [];
     private int _drawnRevision = -1;
     private FloorGrid? _drawnFloor;
 
@@ -65,16 +60,17 @@ public partial class WorldView : Node2D, ISessionView
         _drawnRevision = floor.Revision;
 
         DrawTiles(floor);
-        DrawRooms(floor, projection);
-        DrawStalls(floor, projection);
-        DrawObjects(floor, projection);
-        DrawEdges(floor, projection);
-
+        DrawRoadMarkings(floor);
         if (_session.ShowGrid)
         {
             DrawGrid(floor, projection);
         }
 
+        DrawRoomTints(floor, projection);
+        DrawStalls(floor, projection);
+        DrawObjects(floor, projection);
+        DrawEdges(floor, projection);
+        DrawRoomLabels(floor, projection);
         DrawLotBoundary(projection.RectToCanvas(_session.Sim.World.LotBounds));
     }
 
@@ -106,37 +102,113 @@ public partial class WorldView : Node2D, ISessionView
         }
     }
 
-    private void DrawRooms(FloorGrid floor, WorldProjection projection)
+    /// <summary>A curb line along the top of the road and a dashed yellow center line between the lanes.</summary>
+    private void DrawRoadMarkings(FloorGrid floor)
     {
-        var rooms = _session!.Sim.RoomsOn(floor.Level);
-        var font = ThemeDB.FallbackFont;
-        foreach (var room in rooms.Rooms)
+        if (RoadBand(floor) is not var (top, bottom))
         {
-            foreach (var tile in room.Tiles)
+            return;
+        }
+
+        float size = WorldProjection.PixelsPerMeter;
+        float width = floor.Width * size;
+        float roadTop = top * size;
+        float center = (top + bottom) / 2f * size;
+        DrawLine(new Vector2(0, roadTop), new Vector2(width, roadTop), CurbLine, 2.5f);
+        for (float x = 8f; x < width; x += 48f)
+        {
+            DrawLine(new Vector2(x, center), new Vector2(MathF.Min(x + 24f, width), center), CenterLine, 2.5f);
+        }
+    }
+
+    /// <summary>The rows (top inclusive, bottom exclusive) that are road all the way across, if any.</summary>
+    public static (int Top, int Bottom)? RoadBand(FloorGrid floor, GameSession session)
+    {
+        if (!session.Content.FloorTypes.Contains("road"))
+        {
+            return null;
+        }
+
+        var road = session.Content.FloorHandle("road");
+        int top = -1, bottom = -1;
+        for (int y = 0; y < floor.Height; y++)
+        {
+            bool all = true;
+            for (int x = 0; x < floor.Width && all; x++)
             {
-                DrawRect(projection.TileToCanvas(tile), RoomTint);
+                all = floor.GetFloor(new TileCoord(x, y)) == road;
             }
 
-            string name = room.TypeId is { } typeId && _session.Content.Rooms.TryGet(typeId, out var def) ? def.Name : "Room";
-            var center = projection.ToCanvas(new WorldPos(room.Bounds.X + room.Bounds.Width / 2.0, room.Bounds.Y + 0.9));
-            const int fontSize = 18;
-            float width = font.GetStringSize(name, HorizontalAlignment.Left, -1, fontSize).X;
-            var at = center - new Vector2(width / 2, 0);
-            DrawStringOutline(font, at, name, HorizontalAlignment.Left, -1, fontSize, 4, RoomLabelOutline);
-            DrawString(font, at, name, HorizontalAlignment.Left, -1, fontSize, RoomLabel);
+            if (all)
+            {
+                top = top < 0 ? y : top;
+                bottom = y + 1;
+            }
+            else if (top >= 0)
+            {
+                break;
+            }
+        }
+
+        return top < 0 ? null : (top, bottom);
+    }
+
+    private (int Top, int Bottom)? RoadBand(FloorGrid floor) => RoadBand(floor, _session!);
+
+    private void DrawRoomTints(FloorGrid floor, WorldProjection projection)
+    {
+        foreach (var room in _session!.Sim.RoomsOn(floor.Level).Rooms)
+        {
+            var tint = _session.Theme.RoomTint(room.TypeId);
+            foreach (var tile in room.Tiles)
+            {
+                DrawRect(projection.TileToCanvas(tile), tint);
+            }
+        }
+    }
+
+    /// <summary>Room names in a dark pill at the room's middle, drawn last so walls and objects don't cover them.</summary>
+    private void DrawRoomLabels(FloorGrid floor, WorldProjection projection)
+    {
+        var font = ThemeDB.FallbackFont;
+        foreach (var room in _session!.Sim.RoomsOn(floor.Level).Rooms)
+        {
+            if (room.TypeId is not { } typeId || !_session.Content.Rooms.TryGet(typeId, out var def))
+            {
+                continue;
+            }
+
+            double sx = 0, sy = 0;
+            foreach (var tile in room.Tiles)
+            {
+                sx += tile.X + 0.5;
+                sy += tile.Y + 0.5;
+            }
+
+            var center = projection.ToCanvas(new WorldPos(sx / room.Tiles.Count, room.Bounds.Y + 0.75));
+            DrawPill(font, center, def.Name, 12, PillColor, Colors.White);
         }
     }
 
     private void DrawStalls(FloorGrid floor, WorldProjection projection)
     {
+        var rooms = _session!.Sim.RoomsOn(floor.Level);
+        var theme = _session.Theme;
         foreach (var stall in floor.Stalls)
         {
+            bool showroom = rooms.RoomAt(new TileCoord(stall.Rect.X, stall.Rect.Y))?.TypeId == "showroom";
             var r = projection.RectToCanvas(stall.Rect).Grow(-2);
+            if (showroom)
+            {
+                DrawRect(r, ShowroomStallFill);
+            }
+
             // Painted lines on the two long sides and the back; the open end faces the aisle.
+            var color = showroom ? theme.ShowroomStallLine : theme.StallLine;
             var (back, sideA, sideB) = StallLines(r, stall.Rotation);
-            DrawLine(back.A, back.B, StallLine, 2f);
-            DrawLine(sideA.A, sideA.B, StallLine, 2f);
-            DrawLine(sideB.A, sideB.B, StallLine, 2f);
+            DrawLine(back.A, back.B, color, 2f);
+            DrawLine(sideA.A, sideA.B, color, 2f);
+            DrawLine(sideB.A, sideB.B, color, 2f);
         }
     }
 
@@ -159,37 +231,70 @@ public partial class WorldView : Node2D, ISessionView
     private void DrawObjects(FloorGrid floor, WorldProjection projection)
     {
         var font = ThemeDB.FallbackFont;
+        float tile = WorldProjection.PixelsPerMeter;
         foreach (var placed in floor.Objects)
         {
-            var rect = projection.RectToCanvas(placed.Footprint).Grow(-3);
-            var color = _objectColors.GetValueOrDefault(placed.DefId, Colors.Magenta);
-            DrawRect(rect, color);
-            DrawRect(rect, ObjectOutline, filled: false, width: 1.5f);
-
-            if (_session!.Content.Objects.TryGet(placed.DefId, out var def))
+            if (!_session!.Content.Objects.TryGet(placed.DefId, out var def))
             {
-                string label = Abbreviate(def.Name, placed.Footprint.Width);
-                const int fontSize = 11;
-                var size = font.GetStringSize(label, HorizontalAlignment.Left, -1, fontSize);
-                var textColor = color.Luminance > 0.5f ? Colors.Black : Colors.White;
-                DrawString(font, rect.GetCenter() + new Vector2(-size.X / 2, size.Y / 3), label, HorizontalAlignment.Left, -1, fontSize, textColor);
+                continue;
+            }
+
+            var rect = projection.RectToCanvas(placed.Footprint).Grow(-2);
+            var fill = _session.Theme.Object(def);
+            switch (def.Id)
+            {
+                case "light_pole":
+                {
+                    var c = rect.GetCenter();
+                    DrawCircle(c + new Vector2(1.5f, 2f), tile * 0.35f, new Color(0, 0, 0, 0.28f));
+                    DrawCircle(c, tile * 0.35f, LampColor);
+                    DrawArc(c, tile * 0.35f, 0, MathF.Tau, 16, Colors.DimGray, 2f);
+                    continue;
+                }
+
+                case "potted_plant":
+                {
+                    var c = rect.GetCenter();
+                    DrawCircle(c, tile * 0.36f, new Color(0.24f, 0.58f, 0.30f));
+                    DrawCircle(c, tile * 0.20f, new Color(0.36f, 0.72f, 0.38f));
+                    continue;
+                }
+
+                case "vehicle_lift":
+                {
+                    // Two posts with the bay between them.
+                    DrawRect(rect, new Color(0.75f, 0.35f, 0.18f, 0.25f));
+                    bool alongY = rect.Size.Y >= rect.Size.X;
+                    var postA = alongY
+                        ? new Rect2(rect.Position.X + 4, rect.Position.Y + 6, 10, rect.Size.Y - 12)
+                        : new Rect2(rect.Position.X + 6, rect.Position.Y + 4, rect.Size.X - 12, 10);
+                    var postB = alongY
+                        ? new Rect2(rect.End.X - 14, rect.Position.Y + 6, 10, rect.Size.Y - 12)
+                        : new Rect2(rect.Position.X + 6, rect.End.Y - 14, rect.Size.X - 12, 10);
+                    DrawRect(postA, fill);
+                    DrawRect(postB, fill);
+                    DrawRect(rect, fill.Darkened(0.3f), filled: false, width: 1.5f);
+                    continue;
+                }
+            }
+
+            DrawRect(rect, fill);
+            DrawRect(rect, fill.Darkened(0.35f), filled: false, width: 1.5f);
+            string tag = _session.Theme.ObjectTag(def);
+            if (tag.Length > 0 && rect.Size.X >= 26f)
+            {
+                const int fontSize = 9;
+                var textColor = fill.Luminance > 0.6f ? new Color(0.1f, 0.12f, 0.16f) : Colors.White;
+                var size = font.GetStringSize(tag, HorizontalAlignment.Left, -1, fontSize);
+                var at = new Vector2(rect.GetCenter().X - MathF.Min(size.X, rect.Size.X - 4) / 2, rect.GetCenter().Y + 3.5f);
+                DrawString(font, at, tag, HorizontalAlignment.Left, (int)rect.Size.X - 4, fontSize, textColor);
             }
         }
     }
 
-    private static string Abbreviate(string name, int widthTiles)
-    {
-        if (widthTiles >= 3 || name.Length <= 5)
-        {
-            return name.Length <= widthTiles * 6 ? name : name[..(widthTiles * 6)];
-        }
-
-        var words = name.Split(' ');
-        return words.Length > 1 ? string.Concat(words.Select(w => w[0])) : name[..Math.Min(name.Length, widthTiles * 4)];
-    }
-
     private void DrawEdges(FloorGrid floor, WorldProjection projection)
     {
+        var theme = _session!.Theme;
         foreach (var (edge, kind) in floor.BuiltEdges())
         {
             var a = projection.ToCanvas(new WorldPos(edge.X, edge.Y));
@@ -198,15 +303,15 @@ public partial class WorldView : Node2D, ISessionView
                 : projection.ToCanvas(new WorldPos(edge.X, edge.Y + 1));
 
             // Extend a little so wall corners join cleanly.
-            var along = (b - a).Normalized() * 3f;
-            DrawLine(a - along, b + along, WallColor, 6f);
+            var along = (b - a).Normalized() * 2.75f;
+            DrawLine(a - along, b + along, theme.Wall, 5.5f);
             switch (kind)
             {
                 case EdgeKind.Door:
-                    DrawLine(a + along * 1.5f, b - along * 1.5f, DoorColor, 6f);
+                    DrawLine(a.Lerp(b, 0.16f), a.Lerp(b, 0.84f), theme.Door, 6.5f);
                     break;
                 case EdgeKind.Window:
-                    DrawLine(a + along, b - along, WindowColor, 3f);
+                    DrawLine(a.Lerp(b, 0.12f), a.Lerp(b, 0.88f), theme.Window, 3.5f);
                     break;
             }
         }
@@ -216,30 +321,46 @@ public partial class WorldView : Node2D, ISessionView
     {
         var mapSize = projection.MapSize(_session!.Sim.World);
         float size = WorldProjection.PixelsPerMeter;
+        var color = _session.Theme.GridLine;
         for (int x = 0; x <= floor.Width; x++)
         {
-            DrawLine(new Vector2(x * size, 0), new Vector2(x * size, mapSize.Y), GridColor, -1);
+            DrawLine(new Vector2(x * size, 0), new Vector2(x * size, mapSize.Y), color, -1);
         }
 
         for (int y = 0; y <= floor.Height; y++)
         {
-            DrawLine(new Vector2(0, y * size), new Vector2(mapSize.X, y * size), GridColor, -1);
+            DrawLine(new Vector2(0, y * size), new Vector2(mapSize.X, y * size), color, -1);
         }
     }
 
     private void DrawLotBoundary(Rect2 lot)
     {
+        var color = _session!.Theme.LotBoundary;
         var a = lot.Position;
         var b = new Vector2(lot.End.X, lot.Position.Y);
         var c = lot.End;
         var d = new Vector2(lot.Position.X, lot.End.Y);
         const float width = 2f;
         const float dash = 8f;
-        DrawDashedLine(a, b, LotBoundaryColor, width, dash);
-        DrawDashedLine(b, c, LotBoundaryColor, width, dash);
-        DrawDashedLine(c, d, LotBoundaryColor, width, dash);
-        DrawDashedLine(d, a, LotBoundaryColor, width, dash);
+        DrawDashedLine(a, b, color, width, dash);
+        DrawDashedLine(b, c, color, width, dash);
+        DrawDashedLine(c, d, color, width, dash);
+        DrawDashedLine(d, a, color, width, dash);
     }
+
+    /// <summary>Text in a rounded dark pill centered on a point. Shared look for labels and price tags.</summary>
+    public static void DrawPill(CanvasItem canvas, Font font, Vector2 center, string text, int fontSize, Color background, Color textColor)
+    {
+        var size = font.GetStringSize(text, HorizontalAlignment.Left, -1, fontSize);
+        var rect = new Rect2(center.X - size.X / 2 - 6, center.Y - fontSize * 0.5f - 4, size.X + 12, fontSize + 8);
+        var box = new StyleBoxFlat { BgColor = background };
+        box.SetCornerRadiusAll((int)(rect.Size.Y / 2));
+        canvas.DrawStyleBox(box, rect);
+        canvas.DrawString(font, new Vector2(center.X - size.X / 2, center.Y + fontSize * 0.36f), text, HorizontalAlignment.Left, -1, fontSize, textColor);
+    }
+
+    private void DrawPill(Font font, Vector2 center, string text, int fontSize, Color background, Color textColor) =>
+        DrawPill(this, font, center, text, fontSize, background, textColor);
 
     private void BuildPalette()
     {
@@ -248,13 +369,7 @@ public partial class WorldView : Node2D, ISessionView
         _colorByHandle[0] = Colors.Transparent;
         for (int i = 0; i < content.FloorTypes.Count; i++)
         {
-            _colorByHandle[i + 1] = Color.FromHtml(content.FloorTypes[i].PlaceholderColor);
-        }
-
-        _objectColors.Clear();
-        foreach (var def in content.Objects)
-        {
-            _objectColors[def.Id] = Color.FromHtml(def.PlaceholderColor);
+            _colorByHandle[i + 1] = _session.Theme.Floor(content.FloorTypes[i]);
         }
     }
 

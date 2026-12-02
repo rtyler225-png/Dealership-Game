@@ -54,6 +54,9 @@ public sealed class GameSession
 
     public SimPerf Perf { get; } = new();
 
+    /// <summary>The map's colors (data/visual_theme.json).</summary>
+    public VisualTheme Theme { get; init; } = new();
+
     public int CurrentFloor { get; private set; }
 
     public InteractionMode Mode { get; private set; } = InteractionMode.Play;

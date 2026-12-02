@@ -10,15 +10,15 @@ namespace DealershipTycoon.Game.Rendering;
 /// <summary>
 /// Draws the cars on the map and handles Play mode clicks on them: click a car to open its card, drag it
 /// onto another stall to move it. Picking goes tile → stall → car, never "which sprite was clicked".
-/// Placeholder art: a tinted body with a dark windshield at the front; pickups show their bed.
+/// Cars are drawn by <see cref="CarArt"/>; price tags are pills that turn amber when a car is aged and red
+/// once its floorplan curtailment is due (style from the Gemini Edition).
 /// </summary>
 public partial class CarLayer : Node2D, ISessionView
 {
-    private static readonly Color Windshield = new(0.12f, 0.15f, 0.2f, 0.9f);
-    private static readonly Color Outline = new(0, 0, 0, 0.55f);
     private static readonly Color SelectedOutline = new(1f, 0.85f, 0.3f);
-    private static readonly Color TagColor = new(1f, 1f, 0.95f);
-    private static readonly Color AgedTagColor = new(1f, 0.55f, 0.45f);
+    private static readonly Color TagColor = new(0.08f, 0.11f, 0.15f, 0.82f);
+    private static readonly Color AgedTagColor = new(0.82f, 0.62f, 0.12f, 0.92f);
+    private static readonly Color CurtailedTagColor = new(0.82f, 0.18f, 0.18f, 0.92f);
     private static readonly Color DropOk = new(0.35f, 0.9f, 0.45f, 0.35f);
     private static readonly Color DropBad = new(0.95f, 0.3f, 0.25f, 0.35f);
 
@@ -109,6 +109,7 @@ public partial class CarLayer : Node2D, ISessionView
         var content = _session.Content;
         float zoom = GetViewport().GetCamera2D()?.Zoom.X ?? 1f;
         int agedDays = content.Balance.Inventory.AgedCarDays;
+        int curtailDays = content.Balance.Floorplan.CurtailmentDays;
 
         foreach (var car in sim.Cars.Values)
         {
@@ -131,7 +132,7 @@ public partial class CarLayer : Node2D, ISessionView
         }
 
         // Price tags only when zoomed in enough to read them.
-        if (zoom >= 1f)
+        if (zoom >= 0.75f)
         {
             var font = ThemeDB.FallbackFont;
             foreach (var car in sim.Cars.Values)
@@ -141,14 +142,9 @@ public partial class CarLayer : Node2D, ISessionView
                     continue;
                 }
 
-                string text = UI.Ui.Money(car.StickerPrice);
-                var pos = _session.Projection.ToCanvas(car.Position);
-                const int size = 13;
-                var textSize = font.GetStringSize(text, HorizontalAlignment.Left, -1, size);
-                var at = pos + new Vector2(-textSize.X / 2, textSize.Y / 3);
-                var color = car.DaysInStock(sim.Today) >= agedDays ? AgedTagColor : TagColor;
-                DrawStringOutline(font, at, text, HorizontalAlignment.Left, -1, size, 4, Colors.Black);
-                DrawString(font, at, text, HorizontalAlignment.Left, -1, size, color);
+                int days = car.DaysInStock(sim.Today);
+                var color = days >= curtailDays ? CurtailedTagColor : days >= agedDays ? AgedTagColor : TagColor;
+                WorldView.DrawPill(this, font, _session.Projection.ToCanvas(car.Position), UI.Ui.Money(car.StickerPrice), 11, color, Colors.White);
             }
         }
 
@@ -162,29 +158,8 @@ public partial class CarLayer : Node2D, ISessionView
         float length = (float)model.LengthM * ppm;
         float width = (float)model.WidthM * ppm;
         var center = _session!.Projection.ToCanvas(car.Position);
-
-        DrawSetTransform(center, (float)car.Heading, Vector2.One);
-
-        // Local space: nose points to -Y.
-        var body = new Rect2(-width / 2, -length / 2, width, length);
         var paint = _paint.GetValueOrDefault(car.PaintId, Colors.Gray);
-        DrawRect(body, paint);
-
-        // Windshield and rear window.
-        DrawRect(new Rect2(-width / 2 + 3, -length / 2 + length * 0.2f, width - 6, length * 0.1f), Windshield);
-        if (model.BodyType == "pickup")
-        {
-            // Open bed at the back.
-            DrawRect(new Rect2(-width / 2 + 3, length * 0.08f, width - 6, length * 0.4f), paint.Darkened(0.35f));
-        }
-        else
-        {
-            float rearStart = model.BodyType == "hatchback" ? 0.28f : 0.2f;
-            DrawRect(new Rect2(-width / 2 + 3, length * rearStart, width - 6, length * 0.08f), Windshield);
-        }
-
-        DrawRect(body, selected ? SelectedOutline : Outline, filled: false, width: selected ? 3f : 1.5f);
-        DrawSetTransform(Vector2.Zero, 0, Vector2.One);
+        CarArt.Draw(this, center, (float)car.Heading, length, width, paint, model.BodyType, selected);
     }
 
     private void DrawDragPreview()

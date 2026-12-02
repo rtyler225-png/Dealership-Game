@@ -55,7 +55,7 @@ public partial class GameRoot : Node
 
         ulong seed = Seed != 0 ? (ulong)Seed : (ulong)System.Random.Shared.NextInt64(1, long.MaxValue);
         var sim = Simulation.NewGame(content, ScenarioId, seed);
-        _session = new GameSession(content, sim, new FixedStepRunner(content.Balance.Time));
+        _session = new GameSession(content, sim, new FixedStepRunner(content.Balance.Time)) { Theme = VisualTheme.Load() };
 
         // Developer launch options, passed after "--" on the command line.
         var args = OS.GetCmdlineUserArgs();

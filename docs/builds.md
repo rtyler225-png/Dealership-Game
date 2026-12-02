@@ -153,3 +153,20 @@ Each Build is one committed step. Newest last.
   empty tile). Dragging a box clears everything in it: objects and empty stalls touching it, walls, doors and
   windows on or inside its outline, and the built floor on tiles left empty. Stalls with a car on them stay.
 - The preview shows the box, every wall that will come down and the total refund (half of what it all cost).
+
+## Build 14 — Gemini's look
+
+- Map palette in `game/data/visual_theme.json` (renderer only; falls back to the content's placeholder colors):
+  Gemini's floor, wall, door and window colors, object colors by category, room tints per room type, role colors.
+- Map drawing restyled after the Gemini Edition: tinted rooms with name pills, yellow stall lines (gold with a
+  glow inside a showroom), shaded objects with short labels, lamp posts, potted plants and two-post lifts drawn
+  as shapes, a curb line and dashed yellow center line on the road.
+- Cars: drop shadow, glass, roof panel, headlights and taillights; price tags are pills that turn amber when a
+  car is aged and red when its curtailment is due.
+- People: Gemini's role colors (blue salespeople, orange porters, red recon techs, purple customers), shadows and rings.
+- Passing traffic on the road (decoration; moves with game speed, stops when paused).
+- Night: the map darkens from 6:30 pm to 8 am with a warm glow under each light pole (the same 9 m reach the sim
+  uses for visibility and theft, now `Simulation.LightPoleRadius`).
+- UI theme: slate panels with border and shadow, bordered buttons with amber hover and press, styled inputs,
+  progress bars and separators.
+- Camera: four zoom levels (0.5, 0.75, 1.25, 2); starts at 0.75.

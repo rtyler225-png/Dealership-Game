@@ -124,6 +124,9 @@ public sealed partial class Simulation
     /// How easily customers notice a car on this stall, 0 to 1: close to the road, under a light pole,
     /// or inside the showroom is better.
     /// </summary>
+    /// <summary>How far a light pole lights the lot, in meters (for visibility, theft and the night view).</summary>
+    public const double LightPoleRadius = 9;
+
     public double StallVisibility(ParkingStall stall)
     {
         var lot = World.LotBounds;
@@ -132,7 +135,7 @@ public sealed partial class Simulation
 
         var grid = World.Floors[stall.Level];
         bool lit = grid.Objects.Any(o => o.DefId == "light_pole"
-            && new WorldPos(o.Footprint.X + 0.5, o.Footprint.Y + 0.5).DistanceTo(stall.Center) <= 9);
+            && new WorldPos(o.Footprint.X + 0.5, o.Footprint.Y + 0.5).DistanceTo(stall.Center) <= LightPoleRadius);
 
         var room = RoomsOn(stall.Level).RoomAt(new TileCoord(stall.Rect.X, stall.Rect.Y));
         bool showroom = room?.TypeId == "showroom";

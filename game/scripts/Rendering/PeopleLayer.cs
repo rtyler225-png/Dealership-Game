@@ -5,12 +5,13 @@ using Godot;
 namespace DealershipTycoon.Game.Rendering;
 
 /// <summary>
-/// Draws people as colored circles with a role letter, and their thoughts in bubbles above them.
+/// Draws people as colored circles with a role letter (colors and shadow style from the Gemini Edition's
+/// palette in visual_theme.json), and their thoughts in bubbles above them.
 /// Text is sized against the camera zoom so bubbles stay readable when zoomed out.
 /// </summary>
 public partial class PeopleLayer : Node2D, ISessionView
 {
-    private static readonly Color CustomerColor = new(0.35f, 0.65f, 0.95f);
+    private static readonly Color Shadow = new(0, 0, 0, 0.28f);
     private static readonly Color Outline = new(0.05f, 0.05f, 0.08f);
     private static readonly Color BubbleColor = new(1f, 1f, 1f, 0.95f);
     private static readonly Color BubbleGood = new(0.85f, 1f, 0.85f, 0.95f);
@@ -45,19 +46,20 @@ public partial class PeopleLayer : Node2D, ISessionView
             }
 
             var at = projection.ToCanvas(person.Position);
-            var (color, letter) = Look(person);
-            DrawCircle(at, radius, Outline);
-            DrawCircle(at, radius - 2, color);
+            var (color, letter) = Look(person, _session.Theme);
+            DrawCircle(at + new Vector2(1.5f, 2f), radius, Shadow);
+            DrawCircle(at, radius, color);
+            DrawArc(at, radius, 0, MathF.Tau, 20, Colors.White, 1.8f);
 
             // A small nose dot shows which way they face.
             var facing = new Vector2(Mathf.Sin((float)person.Heading), -Mathf.Cos((float)person.Heading));
-            DrawCircle(at + facing * (radius - 3), 2.5f, Outline);
+            DrawCircle(at + facing * (radius - 3), 2.5f, Colors.White);
 
             if (zoom >= 1f)
             {
                 const int size = 11;
                 var textSize = font.GetStringSize(letter, HorizontalAlignment.Left, -1, size);
-                DrawString(font, at + new Vector2(-textSize.X / 2, textSize.Y / 3), letter, HorizontalAlignment.Left, -1, size, Outline);
+                DrawString(font, at + new Vector2(-textSize.X / 2, textSize.Y / 3), letter, HorizontalAlignment.Left, -1, size, Colors.White);
             }
         }
 
@@ -73,20 +75,20 @@ public partial class PeopleLayer : Node2D, ISessionView
         }
     }
 
-    private static (Color Color, string Letter) Look(Person person)
+    private static (Color Color, string Letter) Look(Person person, VisualTheme theme)
     {
         if (person.Customer is { } customer)
         {
             // Customers fade toward red as they lose patience.
-            var color = CustomerColor.Lerp(new Color(0.95f, 0.4f, 0.35f), (float)Math.Clamp(0.7 - customer.Mood, 0, 0.7) / 0.7f);
+            var color = theme.Role("customer", new Color(0.61f, 0.42f, 0.91f)).Lerp(new Color(0.95f, 0.4f, 0.35f), (float)Math.Clamp(0.7 - customer.Mood, 0, 0.7) / 0.7f);
             return (color, "C");
         }
 
         return person.Staff?.Role switch
         {
-            "salesperson" => (new Color(0.95f, 0.75f, 0.25f), "S"),
-            "porter" => (new Color(0.55f, 0.85f, 0.45f), "P"),
-            "recon_tech" => (new Color(0.9f, 0.5f, 0.25f), "T"),
+            "salesperson" => (theme.Role("salesperson", new Color(0.23f, 0.51f, 0.96f)), "S"),
+            "porter" => (theme.Role("porter", new Color(0.95f, 0.66f, 0.23f)), "P"),
+            "recon_tech" => (theme.Role("recon_tech", new Color(0.88f, 0.35f, 0.28f)), "T"),
             _ => (Colors.White, "?"),
         };
     }

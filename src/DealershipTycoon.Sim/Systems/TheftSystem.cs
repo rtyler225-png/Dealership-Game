@@ -49,7 +49,7 @@ internal sealed class TheftSystem : ISimSystem
         }
 
         bool lit = sim.World.Floors[stall.Level].Objects.Any(o => o.DefId == "light_pole"
-            && new WorldPos(o.Footprint.X + 0.5, o.Footprint.Y + 0.5).DistanceTo(stall.Center) <= 9);
+            && new WorldPos(o.Footprint.X + 0.5, o.Footprint.Y + 0.5).DistanceTo(stall.Center) <= Simulation.LightPoleRadius);
         return RiskPerUnlitCar * (lit ? LitRiskFactor : 1);
     }
 

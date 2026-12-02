@@ -1,0 +1,63 @@
+// How the map looks: colors only, read by the game's renderer, never by the sim.
+// Ported from the Gemini Edition's palette. Anything missing falls back to the
+// placeholderColor in floors.json / objects.json.
+{
+  "gridLineColor": "#00000024",
+  "stallLineColor": "#F2D16B",
+  "showroomStallLineColor": "#FFD700",
+  "lotBoundaryColor": "#F2D16BB0",
+  "floorColors": {
+    "grass": "#6C8E56",
+    "dirt": "#8A6F4D",
+    "road": "#3A3F45",
+    "sidewalk": "#A7A49C",
+    "gravel": "#9B968A",
+    "asphalt": "#4E545C",
+    "concrete": "#8C9196",
+    "showroom_tile": "#D9D6CE",
+    "carpet": "#6D7A8C",
+    "linoleum": "#BDD0D4",
+    "shop_floor": "#7E8186"
+  },
+  "edgeColors": {
+    "wall": "#2B2F36",
+    "door": "#A86C3E",
+    "window": "#98D7F2"
+  },
+  "objectCategoryColors": {
+    "office": "#8C6543",
+    "showroom": "#5C7D99",
+    "recon": "#C46B3B",
+    "break_room": "#7A9459",
+    "restroom": "#C9DCE0",
+    "lot": "#D9B24C",
+    "decor": "#3F7D3A"
+  },
+  "objectTags": {
+    "lot_sign": "USED CARS",
+    "reception_desk": "RECEPTION",
+    "desk": "DESK",
+    "chair": "",
+    "filing_cabinet": "FILE",
+    "waiting_sofa": "SOFA",
+    "break_table": "TABLE",
+    "coffee_machine": "COF",
+    "toilet": "WC",
+    "sink": "SINK",
+    "toolbox": "TOOLS",
+    "parts_shelf": "PARTS"
+  },
+  "roomTints": {
+    "sales_office": "#4A78B822",
+    "showroom": "#E8C86422",
+    "recon_bay": "#D9753822",
+    "break_room": "#6DB36022",
+    "restroom": "#6EC7D922"
+  },
+  "roleColors": {
+    "salesperson": "#3A82F6",
+    "porter": "#F2A93B",
+    "recon_tech": "#E05A47",
+    "customer": "#9B6BE8"
+  }
+}

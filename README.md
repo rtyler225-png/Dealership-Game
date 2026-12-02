@@ -55,7 +55,7 @@ A checklist on the left walks you through the first sale.
 | Action | Input |
 | --- | --- |
 | Pan | WASD / arrow keys, screen edge, middle-mouse drag |
-| Zoom (3 levels) | Mouse wheel, `+` / `-` |
+| Zoom (4 levels) | Mouse wheel, `+` / `-` |
 | Pause / 1x / 2x / 4x | Space / 1 / 2 / 3 |
 | Select a car / move it | Click it / drag it onto another stall |
 | Build mode (pauses the game) / rotate / cancel | Tab (or B) / R / right-click or Esc |
