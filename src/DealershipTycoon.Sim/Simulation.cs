@@ -92,12 +92,36 @@ public sealed partial class Simulation : ITickable
     public Ledger Ledger => State.Ledger;
 
     /// <summary>True if the store can spend this much now (always true in sandbox).</summary>
-    public bool CanAfford(long amount) => amount <= 0 || State.Rules.Sandbox || Ledger.Cash >= amount;
+    public bool CanAfford(long amount) => amount <= 0 || State.Rules.Sandbox || _freeBuilding || Ledger.Cash >= amount;
+
+    /// <summary>While true, spending is skipped: for things the scenario hands the player, like the starter lot.</summary>
+    private bool _freeBuilding;
+
+    /// <summary>Runs commands right away without charging for them. Throws if one is refused.</summary>
+    internal void RunFree(IEnumerable<ISimCommand> commands)
+    {
+        _freeBuilding = true;
+        try
+        {
+            foreach (var command in commands)
+            {
+                var result = command.Execute(this);
+                if (!result.Succeeded)
+                {
+                    throw new InvalidOperationException($"{command.GetType().Name} was refused: {result.Error}");
+                }
+            }
+        }
+        finally
+        {
+            _freeBuilding = false;
+        }
+    }
 
     /// <summary>Spends money (positive <paramref name="cost"/>) or receives it (negative). Sandbox games don't spend.</summary>
     internal void Pay(LedgerCategory category, long cost, string memo)
     {
-        if (State.Rules.Sandbox && cost > 0)
+        if ((State.Rules.Sandbox || _freeBuilding) && cost > 0)
         {
             return;
         }

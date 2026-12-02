@@ -27,15 +27,16 @@ developer flags below, e.g. `"Play Dealership Tycoon.bat" --demo --fast`.
 Developer launch flags go after `--`, for example
 `.tools/Godot_v4.7.2-stable_mono_win64/Godot_v4.7.2-stable_mono_win64.exe --path game -- --demo --fast`:
 `--demo` (ready-made store with stock and staff), `--fast` (start at 4x), `--debug` (F3 overlay on),
-`--build` / `--build=N` (start in Build mode, optionally on tab N), `--no-edge-pan`, `--window=inventory|auction|staff|finances`, `--select-car`, `--take-first-deal`.
+`--build` / `--build=N` (start in Build mode, optionally on tab N), `--empty-lot` (no starter trailer), `--no-edge-pan`, `--window=inventory|auction|staff|finances`, `--select-car`, `--take-first-deal`.
 
 ## How to play
 
 You start on a Monday morning in March 1985 with $40,000, a $60,000 floorplan line and an empty gravel lot.
 A checklist on the left walks you through the first sale.
 
-1. **Build (Tab).** Paint parking stalls on the gravel (Lot tab). Stalls near the road, under a light pole or
-   inside a showroom are seen first. Drag walls to make rooms; rooms are named by what's in them:
+1. **Build (Tab).** You start with an office trailer and three stalls. Add stalls on the gravel (Lot tab); stalls
+   near the road, under a light pole or inside a showroom are seen first. Drag a box on the Rooms tab for a whole
+   room (floor, walls, door), then furnish it; rooms are named by what's in them:
    reception desk = showroom, desk + 2 chairs = sales office, table + coffee machine = break room,
    toilet + sink = restroom, lift + toolbox = recon bay.
 2. **Buy (U).** One sealed bid per car at the weekly auction. You see the grade and announced problems, not all of them.

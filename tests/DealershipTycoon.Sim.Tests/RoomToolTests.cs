@@ -1,0 +1,109 @@
+using DealershipTycoon.Sim.Building;
+using DealershipTycoon.Sim.Commands;
+using DealershipTycoon.Sim.Events;
+using DealershipTycoon.Sim.Grid;
+
+namespace DealershipTycoon.Sim.Tests;
+
+/// <summary>The one-drag room tool, taking up floors, and the starter lot (ideas merged from the Gemini Edition).</summary>
+public class RoomToolTests
+{
+    private static List<SimEvent> Run(Simulation sim, params ISimCommand[] commands)
+    {
+        foreach (var command in commands)
+        {
+            sim.Commands.Enqueue(command);
+        }
+
+        sim.ProcessCommands();
+        var events = new List<SimEvent>();
+        sim.DrainEvents(events);
+        return events;
+    }
+
+    [Fact]
+    public void One_drag_builds_floor_walls_and_a_door_that_furniture_turns_into_a_room()
+    {
+        var sim = TestContent.NewGame();
+        long cash = sim.Ledger.Cash;
+        var rect = new TileRect(10, 10, 5, 4);
+
+        Assert.Empty(Run(sim, new BuildRoomCommand(0, rect, "linoleum", Direction.South)).OfType<CommandRejected>());
+
+        var grid = sim.World.Ground;
+        var balance = sim.Content.Balance.Building;
+        Assert.Equal(EdgeKind.Door, grid.GetEdge(EdgeCoord.Of(new TileCoord(12, 13), Direction.South)));
+        Assert.Equal(EdgeKind.Wall, grid.GetEdge(EdgeCoord.Of(new TileCoord(10, 10), Direction.North)));
+        Assert.Equal("linoleum", sim.Content.FloorType(grid.GetFloor(new TileCoord(14, 13)))!.Id);
+        long expected = 20 * sim.Content.FloorTypes.Get("linoleum").Cost + 18 * balance.WallCost + balance.DoorCost;
+        Assert.Equal(cash - expected, sim.Ledger.Cash);
+
+        Run(sim,
+            new PlaceObjectCommand(0, "toilet", new TileCoord(10, 10), GridRotation.R0),
+            new PlaceObjectCommand(0, "sink", new TileCoord(11, 10), GridRotation.R0));
+        Assert.Equal("restroom", Assert.Single(sim.RoomsOn(0).Rooms).TypeId);
+    }
+
+    [Theory]
+    [InlineData(Direction.North, 12, 10)]
+    [InlineData(Direction.West, 10, 11)]
+    [InlineData(Direction.East, 14, 11)]
+    public void The_door_goes_in_the_middle_of_the_chosen_side(Direction side, int x, int y)
+    {
+        var sim = TestContent.NewGame();
+        Run(sim, new BuildRoomCommand(0, new TileRect(10, 10, 5, 4), "carpet", side));
+
+        Assert.Equal(EdgeKind.Door, sim.World.Ground.GetEdge(EdgeCoord.Of(new TileCoord(x, y), side)));
+    }
+
+    [Fact]
+    public void A_room_that_cant_be_paid_for_or_cuts_a_stall_builds_nothing()
+    {
+        var sim = TestContent.NewGame();
+        sim.Ledger.Post(0, 0, Economy.LedgerCategory.Construction, -sim.Ledger.Cash + 50, "test: almost broke");
+        var rejected = Run(sim, new BuildRoomCommand(0, new TileRect(10, 10, 5, 4), "carpet", Direction.South)).OfType<CommandRejected>();
+        Assert.Contains("Not enough cash", Assert.Single(rejected).Reason);
+        Assert.Equal(EdgeKind.None, sim.World.Ground.GetEdge(EdgeCoord.Of(new TileCoord(10, 10), Direction.North)));
+
+        var rich = TestContent.NewGame();
+        Run(rich, new PlaceStallCommand(0, new TileCoord(20, 22), GridRotation.R0));
+        var cut = Run(rich, new BuildRoomCommand(0, new TileRect(18, 20, 4, 4), "carpet", Direction.South)).OfType<CommandRejected>();
+        Assert.Contains("cut through", Assert.Single(cut).Reason);
+        Assert.Equal("gravel", rich.Content.FloorType(rich.World.Ground.GetFloor(new TileCoord(18, 20)))!.Id);
+    }
+
+    [Fact]
+    public void Demolishing_an_empty_tile_takes_up_the_floor_back_to_the_original_ground()
+    {
+        var sim = TestContent.NewGame();
+        Run(sim, new PaintFloorCommand(0, new TileRect(50, 12, 1, 1), "concrete"));
+        long cash = sim.Ledger.Cash;
+
+        Assert.Empty(Run(sim, new DemolishAtCommand(0, new TileCoord(50, 12))).OfType<CommandRejected>());
+
+        // (50, 12) was dirt in the scenario, under the grass fill.
+        Assert.Equal("dirt", sim.Content.FloorType(sim.World.Ground.GetFloor(new TileCoord(50, 12)))!.Id);
+        Assert.Equal(cash + (long)Math.Round(sim.Content.FloorTypes.Get("concrete").Cost * sim.Content.Balance.Building.DemolishRefundRate), sim.Ledger.Cash);
+
+        var again = Run(sim, new DemolishAtCommand(0, new TileCoord(50, 12))).OfType<CommandRejected>();
+        Assert.Contains("Nothing to demolish", Assert.Single(again).Reason);
+    }
+
+    [Fact]
+    public void A_new_career_starts_with_a_free_working_sales_office_and_three_stalls()
+    {
+        var sim = TestContent.NewGame();
+        long cash = sim.Ledger.Cash;
+
+        StarterLot.Build(sim);
+
+        Assert.Equal(cash, sim.Ledger.Cash);
+        Assert.Equal("sales_office", Assert.Single(sim.RoomsOn(0).Rooms).TypeId);
+        Assert.Equal(3, sim.World.Ground.Stalls.Count);
+        Assert.Contains(sim.World.Ground.Objects, o => o.DefId == "light_pole");
+
+        // Spending works normally afterwards.
+        Run(sim, new PlaceStallCommand(0, new TileCoord(29, 28), GridRotation.R180));
+        Assert.Equal(cash - sim.Content.Balance.Building.StallCost, sim.Ledger.Cash);
+    }
+}

@@ -13,7 +13,7 @@ namespace DealershipTycoon.Game.UI;
 /// </summary>
 public partial class BuildCatalog : PanelContainer
 {
-    private sealed record Item(string Name, int Cost, string CostSuffix, string Details, string Description, BuildTool Tool, Texture2D Swatch);
+    private sealed record Item(string Name, int Cost, string CostSuffix, string Details, string Description, BuildTool Tool, Texture2D Swatch, string? CostLabel = null);
 
     private sealed record Category(string Name, string Blurb, RoomDef? Room, List<Item> Items);
 
@@ -225,10 +225,11 @@ public partial class BuildCatalog : PanelContainer
         _hintLabel.Text = _session.Tool?.Kind switch
         {
             BuildToolKind.Floor => "Drag to paint a rectangle  ·  Right-click: cancel",
+            BuildToolKind.Room => "Drag a box: floor, walls and a door in one go  ·  R: door side  ·  Right-click: cancel",
             BuildToolKind.Walls => "Drag along the grid: a wall, or a box for a whole room  ·  Right-click: cancel",
             BuildToolKind.Door or BuildToolKind.Window => "Click a wall to fit it  ·  Right-click: cancel",
             BuildToolKind.Object or BuildToolKind.Stall => $"Click to place  ·  R: rotate ({_session.BuildRotation.Degrees()}°)  ·  Right-click: cancel",
-            BuildToolKind.Demolish => "Click something to remove it  ·  Right-click: cancel",
+            BuildToolKind.Demolish => "Click something to remove it (on an empty tile: the floor)  ·  Right-click: cancel",
             _ => "Pick something below  ·  Q/E: floor up/down",
         };
 
@@ -267,7 +268,7 @@ public partial class BuildCatalog : PanelContainer
         if ((_hovered ?? selected) is { } item)
         {
             _infoTitle.Text = item.Name;
-            _infoMeta.Text = item.Cost > 0 ? CostText(item) + "  ·  " + item.Details : item.Details;
+            _infoMeta.Text = CostText(item) + "  ·  " + item.Details;
             _infoMeta.Modulate = UiTheme.Muted;
             _infoMeta.Visible = true;
             _infoBody.Text = item.Description;
@@ -281,7 +282,7 @@ public partial class BuildCatalog : PanelContainer
             int have = _session.Sim.RoomsOn(_session.CurrentFloor).RoomsOfType(room.Id).Count();
             _infoMeta.Text = have > 0 ? $"You have {have}" : "You don't have one yet";
             _infoMeta.Modulate = have > 0 ? UiTheme.Positive : UiTheme.Muted;
-            _infoBody.Text = room.Description + "\nTo make one: walls all around, a door, and inside: "
+            _infoBody.Text = room.Description + "\nTo make one: build a room (Rooms tab), then put inside: "
                 + string.Join(" + ", room.Requires.Select(r => (r.Count > 1 ? $"{r.Count} " : "") + TagName(r.Tag, r.Count))) + ".";
         }
         else
@@ -296,7 +297,7 @@ public partial class BuildCatalog : PanelContainer
     /// <summary>Opens a category tab by its position (used by the <c>--build=N</c> developer flag).</summary>
     public void ShowCategoryAt(int index) => ShowCategory(Math.Clamp(index, 0, _categories.Count - 1));
 
-    private static string CostText(Item item) => item.Cost > 0 ? Ui.Money(item.Cost) + item.CostSuffix : "50% back";
+    private static string CostText(Item item) => item.CostLabel ?? (item.Cost > 0 ? Ui.Money(item.Cost) + item.CostSuffix : "Free");
 
     private string TagName(string tag, int count)
     {
@@ -323,6 +324,16 @@ public partial class BuildCatalog : PanelContainer
             new BuildTool(BuildToolKind.Stall), Swatch(DrawStalls)));
         lot.AddRange(content.Objects.Where(o => o.Category == "lot").Select(ObjectItem));
         _categories.Add(new Category("Lot", "Outside, between your building and the road. Customers walk in from the road.", null, lot));
+
+        _categories.Add(new Category("Rooms",
+            "Drag a box and get the floor, walls all around and a door in one go. Then furnish it from the room tabs to make it a showroom, office, restroom and so on.",
+            null,
+            [
+                RoomItem(content, "Office", "carpet", "Carpet. For a sales office or a break room."),
+                RoomItem(content, "Showroom", "showroom_tile", "Showroom tile. Big enough for stalls inside, so cars are seen first and never stolen."),
+                RoomItem(content, "Garage", "shop_floor", "Sealed concrete. For a recon bay: a lift needs 3×6 tiles."),
+                RoomItem(content, "Back Room", "linoleum", "Linoleum. For a restroom or a break room."),
+            ]));
 
         _categories.Add(new Category("Walls & Doors",
             "Drag along the grid lines to draw a wall, or drag a box to outline a whole room. Then click a wall to fit a door or window.",
@@ -352,9 +363,18 @@ public partial class BuildCatalog : PanelContainer
 
         _categories.Add(new Category("Demolish", "Click an object, stall, wall, door or window to remove it.", null,
         [
-            new Item("Demolish", 0, "", "Gives back half of what it cost", "Click an object, stall, wall, door or window to remove it. You get half of what it cost back.",
-                new BuildTool(BuildToolKind.Demolish), Swatch(DrawCross)),
+            new Item("Demolish", 0, "", "Gives back half of what it cost", "Click an object, stall, wall, door or window to remove it. Click an empty tile to take up its floor. You get half of what it cost back.",
+                new BuildTool(BuildToolKind.Demolish), Swatch(DrawCross), "50% back"),
         ]));
+    }
+
+    private static Item RoomItem(ContentDatabase content, string name, string floorId, string description)
+    {
+        var floor = content.FloorTypes.Get(floorId);
+        var building = content.Balance.Building;
+        return new Item(name, floor.Cost, "/tile", "Drag a box  ·  floor + walls + door  ·  R: door side",
+            description + $" Costs {Ui.Money(floor.Cost)}/tile, {Ui.Money(building.WallCost)}/m of wall and {Ui.Money(building.DoorCost)} for the door.",
+            new BuildTool(BuildToolKind.Room, floorId), Swatch(img => DrawRoomShell(img, Color.FromHtml(floor.PlaceholderColor))), "Drag to size");
     }
 
     private static Item FloorItem(FloorTypeDef floor, string description) =>
@@ -424,6 +444,15 @@ public partial class BuildCatalog : PanelContainer
         var room = Centered(48, 30);
         image.FillRect(room, WallInk);
         image.FillRect(room.Grow(-3), RoomFloor);
+    }
+
+    private static void DrawRoomShell(Image image, Color floor)
+    {
+        image.FillRect(Centered(64, 40), Grass);
+        var room = Centered(48, 30);
+        image.FillRect(room, WallInk);
+        image.FillRect(room.Grow(-3), floor);
+        image.FillRect(new Rect2I(room.Position.X + 18, room.End.Y - 3, 12, 3), DoorInk);
     }
 
     private static void DrawWallWithGap(Image image, Color fill)

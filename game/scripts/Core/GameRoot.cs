@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using DealershipTycoon.Sim;
+using DealershipTycoon.Sim.Building;
 using DealershipTycoon.Sim.Content;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Dev;
@@ -61,6 +62,10 @@ public partial class GameRoot : Node
         if (args.Contains("--demo"))
         {
             DemoSetup.Build(sim);
+        }
+        else if (!args.Contains("--empty-lot"))
+        {
+            StarterLot.Build(sim);
         }
 
         if (args.Contains("--fast"))
@@ -240,9 +245,13 @@ public partial class GameRoot : Node
         {
             DemoSetup.Build(sim);
         }
+        else
+        {
+            StarterLot.Build(sim);
+        }
 
         _session.ReplaceSimulation(sim);
-        _session.Notify(demo ? "New game with a demo store" : "New game: build a lot, buy some cars, and sell them");
+        _session.Notify(demo ? "New game with a demo store" : "New game: you have an office trailer and three stalls. Buy some cars and sell them");
     }
 
     public void QuickSave()

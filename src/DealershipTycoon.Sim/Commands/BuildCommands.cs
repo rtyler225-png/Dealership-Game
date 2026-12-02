@@ -97,7 +97,39 @@ public sealed record PlaceStallCommand(int Level, TileCoord Origin, GridRotation
     }
 }
 
-/// <summary>Removes the object or stall on a tile and refunds part of its cost.</summary>
+/// <summary>A room shell in one go: floor, walls all around and a door on <paramref name="DoorSide"/>. All or nothing.</summary>
+public sealed record BuildRoomCommand(int Level, TileRect Rect, string FloorTypeId, Direction DoorSide) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        var (check, plan) = BuildRules.BuildRoom(sim, Level, Rect, FloorTypeId, DoorSide);
+        if (!check.Ok || plan is null)
+        {
+            return CommandResult.Fail(check.Reason!);
+        }
+
+        var grid = sim.World.Floors[Level];
+        foreach (var tile in plan.FloorTiles)
+        {
+            grid.SetFloor(tile, plan.Floor);
+        }
+
+        foreach (var edge in plan.NewWalls)
+        {
+            grid.SetEdge(edge, EdgeKind.Wall);
+        }
+
+        if (plan.NewDoor)
+        {
+            grid.SetEdge(plan.Door, EdgeKind.Door);
+        }
+
+        sim.Pay(LedgerCategory.Construction, check.Cost, $"{plan.FloorName} room, {Rect.Width}×{Rect.Height}");
+        return CommandResult.Ok;
+    }
+}
+
+/// <summary>Removes the object or stall on a tile (or, if there's none, the built floor) and refunds part of its cost.</summary>
 public sealed record DemolishAtCommand(int Level, TileCoord Tile) : ISimCommand
 {
     public CommandResult Execute(Simulation sim)
@@ -115,10 +147,15 @@ public sealed record DemolishAtCommand(int Level, TileCoord Tile) : ISimCommand
             grid.RemoveObject(placed.Id);
             memo = sim.Content.Objects.TryGet(placed.DefId, out var def) ? def.Name : placed.DefId;
         }
-        else
+        else if (grid.StallIdAt(Tile) != 0)
         {
             grid.RemoveStall(grid.StallIdAt(Tile));
             memo = "Parking stall";
+        }
+        else
+        {
+            memo = (sim.Content.FloorType(grid.GetFloor(Tile))?.Name ?? "Floor") + " taken up";
+            grid.SetFloor(Tile, BuildRules.OriginalTerrain(sim, Tile)!.Value);
         }
 
         sim.Pay(LedgerCategory.DemolitionRefund, check.Cost, memo);

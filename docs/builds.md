@@ -136,3 +136,13 @@ Each Build is one committed step. Newest last.
 - Q and E go up and down a floor (Page Up / Page Down still work).
 - The getting-started checklist moved to the top left, clear of the build menu.
 - Developer flag: `--build=N` opens Build mode on tab N (0 = Lot).
+
+## Build 12 — Merge with the Gemini Edition (part 1)
+
+- The Gemini Edition (a separate build of the same design doc) is being merged into this repo; this repo is the
+  base. Plan, what's ported and what's left: [merge-from-gemini.md](merge-from-gemini.md).
+- Rooms tab: drag a box to get the floor, walls all around and a door in one go (Office, Showroom, Garage,
+  Back Room). All or nothing; R turns the door to another side. The preview shows the walls and the door.
+- A new career starts with a free office trailer (a working sales office), three stalls and a light pole.
+- Demolish on an empty tile takes up the floor (half its cost back), back to the ground the map started with.
+- Developer flag: `--empty-lot` starts a new game without the starter lot.

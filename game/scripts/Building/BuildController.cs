@@ -27,7 +27,9 @@ public partial class BuildController : Node2D, ISessionView
     // Preview, rebuilt every frame.
     private readonly List<Rect2> _previewRects = [];
     private readonly List<(Vector2 A, Vector2 B)> _previewLines = [];
+    private (Vector2 A, Vector2 B)? _previewDoor;
     private bool _previewOk;
+    private static readonly Color DoorPreview = new(0.95f, 0.7f, 0.35f);
 
     public void Bind(GameSession session)
     {
@@ -123,7 +125,16 @@ public partial class BuildController : Node2D, ISessionView
         }
     }
 
-    private static bool IsDragTool(BuildToolKind kind) => kind is BuildToolKind.Floor or BuildToolKind.Walls;
+    private static bool IsDragTool(BuildToolKind kind) => kind is BuildToolKind.Floor or BuildToolKind.Walls or BuildToolKind.Room;
+
+    /// <summary>R turns the room tool's door around the room: south (toward the road), west, north, east.</summary>
+    public static Direction DoorSide(GridRotation rotation) => rotation switch
+    {
+        GridRotation.R90 => Direction.West,
+        GridRotation.R180 => Direction.North,
+        GridRotation.R270 => Direction.East,
+        _ => Direction.South,
+    };
 
     private void Apply(BuildTool tool, WorldPos from, WorldPos to)
     {
@@ -133,6 +144,9 @@ public partial class BuildController : Node2D, ISessionView
         {
             case BuildToolKind.Floor:
                 session.Issue(new PaintFloorCommand(level, TileSpan(from, to), tool.Id!));
+                break;
+            case BuildToolKind.Room:
+                session.Issue(new BuildRoomCommand(level, TileSpan(from, to), tool.Id!, DoorSide(session.BuildRotation)));
                 break;
             case BuildToolKind.Walls:
                 session.Issue(new BuildEdgesCommand(level, EdgeCoord.Between(EdgeCoord.NearestCorner(from), EdgeCoord.NearestCorner(to)), EdgeKind.Wall));
@@ -203,6 +217,7 @@ public partial class BuildController : Node2D, ISessionView
         var session = _session!;
         _previewRects.Clear();
         _previewLines.Clear();
+        _previewDoor = null;
         session.BuildPreviewText = null;
 
         if (session.Mode != InteractionMode.Build || session.Tool is not { } tool || session.HoveredTile is null)
@@ -215,6 +230,7 @@ public partial class BuildController : Node2D, ISessionView
         int level = session.CurrentFloor;
         var from = _dragStart ?? _mouse;
         BuildCheck check;
+        string? hint = null;
 
         switch (tool.Kind)
         {
@@ -223,6 +239,23 @@ public partial class BuildController : Node2D, ISessionView
                 var rect = TileSpan(from, _mouse);
                 check = BuildRules.PaintFloor(sim, level, rect, tool.Id!);
                 _previewRects.Add(projection.RectToCanvas(rect));
+                break;
+            }
+
+            case BuildToolKind.Room:
+            {
+                var rect = TileSpan(from, _mouse);
+                var side = DoorSide(session.BuildRotation);
+                (check, _) = BuildRules.BuildRoom(sim, level, rect, tool.Id!, side);
+                if (_dragStart is null)
+                {
+                    check = new BuildCheck(true, 0, null);
+                    hint = $"Drag a box. Door on the {side.ToString().ToLowerInvariant()} side (R to turn)";
+                }
+
+                _previewRects.Add(projection.RectToCanvas(rect));
+                AddEdgeLines(EdgeCoord.Between(new TileCoord(rect.X, rect.Y), new TileCoord(rect.Right, rect.Bottom)));
+                _previewDoor = EdgeLine(BuildRules.RoomDoorEdge(rect, side));
                 break;
             }
 
@@ -294,11 +327,18 @@ public partial class BuildController : Node2D, ISessionView
 
         _previewOk = check.Ok;
         session.BuildPreviewOk = check.Ok;
-        session.BuildPreviewText = !check.Ok
+        session.BuildPreviewText = hint ?? (!check.Ok
             ? check.Reason
             : check.Cost < 0
                 ? $"Refund ${-check.Cost:N0}"
-                : check.Cost == 0 ? "Free" : $"${check.Cost:N0}";
+                : check.Cost == 0 ? "Free" : $"${check.Cost:N0}");
+    }
+
+    private (Vector2 A, Vector2 B) EdgeLine(EdgeCoord edge)
+    {
+        var a = new WorldPos(edge.X, edge.Y);
+        var b = edge.Axis == EdgeAxis.Horizontal ? new WorldPos(edge.X + 1, edge.Y) : new WorldPos(edge.X, edge.Y + 1);
+        return (_session!.Projection.ToCanvas(a), _session.Projection.ToCanvas(b));
     }
 
     private void AddEdgeLines(IEnumerable<EdgeCoord> edges)
@@ -343,6 +383,11 @@ public partial class BuildController : Node2D, ISessionView
         foreach (var (a, b) in _previewLines)
         {
             DrawLine(a, b, line, 4f);
+        }
+
+        if (_previewDoor is { } door)
+        {
+            DrawLine(door.A, door.B, DoorPreview, 6f);
         }
     }
 }

@@ -9,7 +9,10 @@ public enum BuildToolKind
     Object,
     Stall,
     Demolish,
+
+    /// <summary>Drag a box: floor, walls all around and a door. <see cref="BuildTool.Id"/> is the floor type.</summary>
+    Room,
 }
 
-/// <summary>A Build mode tool. <see cref="Id"/> is the floor type or object id for those tools.</summary>
+/// <summary>A Build mode tool. <see cref="Id"/> is the floor type (Floor, Room) or object id (Object).</summary>
 public sealed record BuildTool(BuildToolKind Kind, string? Id = null);

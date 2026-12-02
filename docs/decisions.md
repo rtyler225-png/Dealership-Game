@@ -23,4 +23,7 @@ Answers to the design doc's open questions, and other choices made while buildin
 | 2026-11-24 | **Cars teleport onto the recon lift** (the tech walks over). | Porter-driven recon trips can come later; stall is kept for the car's return. |
 | 2026-11-24 | **Placeholder audio is synthesized in code.** | No asset files to manage until real audio. |
 
+| 2026-12-02 | **Merge the Gemini Edition into this repo, this repo as the base.** Port its ideas as Builds. | It has the git history, tests and the owner's choices; the other has no history and different tuning. See `merge-from-gemini.md`. |
+| 2026-12-02 | **New careers start with a free office trailer, three stalls and a light pole** (from Gemini). | An empty field gave new players nothing to start from. Demolishing it refunds half its normal price; accepted as a small one-off. |
+
 Still open: working title, target platforms beyond PC.

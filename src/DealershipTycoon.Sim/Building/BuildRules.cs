@@ -13,6 +13,16 @@ public readonly record struct BuildCheck(bool Ok, long Cost, string? Reason, int
     public static BuildCheck Fail(string reason) => new(false, 0, reason);
 }
 
+/// <summary>What <see cref="BuildRules.BuildRoom"/> found needs building: only the parts not already there.</summary>
+public sealed record RoomPlan(
+    TileRect Rect,
+    FloorTypeHandle Floor,
+    string FloorName,
+    IReadOnlyList<TileCoord> FloorTiles,
+    IReadOnlyList<EdgeCoord> NewWalls,
+    EdgeCoord Door,
+    bool NewDoor);
+
 public static class BuildRules
 {
     public const int StallWidth = 3;
@@ -167,6 +177,72 @@ public static class BuildRules
         return null;
     }
 
+    /// <summary>
+    /// A whole room in one go: the floor inside the rectangle, walls all around it and a door on one side.
+    /// All or nothing: if any part can't be built, nothing is. Existing walls and floor are reused for free.
+    /// </summary>
+    public static (BuildCheck Check, RoomPlan? Plan) BuildRoom(Simulation sim, int level, TileRect rect, string floorTypeId, Direction doorSide)
+    {
+        if (rect.Width < 2 || rect.Height < 2)
+        {
+            return (BuildCheck.Fail("Drag at least 2×2 tiles for a room."), null);
+        }
+
+        if (!sim.Content.FloorTypes.TryGet(floorTypeId, out var floorDef) || floorDef.Layer == FloorLayer.Terrain || !floorDef.Buildable)
+        {
+            return (BuildCheck.Fail($"'{floorTypeId}' isn't a floor you can build."), null);
+        }
+
+        var grid = sim.World.Floors[level];
+        var handle = sim.Content.FloorHandle(floorTypeId);
+        var floorTiles = new List<TileCoord>();
+        foreach (var tile in rect.Tiles())
+        {
+            switch (CheckPaintTile(sim, grid, tile, handle))
+            {
+                case null:
+                    floorTiles.Add(tile);
+                    break;
+                case { Length: > 0 } problem:
+                    return (BuildCheck.Fail(problem), null);
+            }
+        }
+
+        var newWalls = new List<EdgeCoord>();
+        foreach (var edge in EdgeCoord.Between(new TileCoord(rect.X, rect.Y), new TileCoord(rect.Right, rect.Bottom)))
+        {
+            switch (CheckEdge(sim, grid, edge, EdgeKind.Wall))
+            {
+                case null:
+                    newWalls.Add(edge);
+                    break;
+                case { Length: > 0 } problem:
+                    return (BuildCheck.Fail(problem), null);
+            }
+        }
+
+        var door = RoomDoorEdge(rect, doorSide);
+        bool newDoor = grid.GetEdge(door) != EdgeKind.Door;
+        if (floorTiles.Count == 0 && newWalls.Count == 0 && !newDoor)
+        {
+            return (BuildCheck.Fail("That room is already built."), null);
+        }
+
+        var balance = sim.Content.Balance.Building;
+        long cost = (long)floorTiles.Count * floorDef.Cost + (long)newWalls.Count * balance.WallCost + (newDoor ? balance.DoorCost : 0);
+        var plan = new RoomPlan(rect, handle, floorDef.Name, floorTiles, newWalls, door, newDoor);
+        return (Affordable(sim, new BuildCheck(true, cost, null, rect.Width * rect.Height)), plan);
+    }
+
+    /// <summary>The door goes in the middle of the chosen side.</summary>
+    public static EdgeCoord RoomDoorEdge(TileRect rect, Direction side) => side switch
+    {
+        Direction.North => EdgeCoord.Of(new TileCoord(rect.X + (rect.Width - 1) / 2, rect.Y), Direction.North),
+        Direction.West => EdgeCoord.Of(new TileCoord(rect.X, rect.Y + (rect.Height - 1) / 2), Direction.West),
+        Direction.East => EdgeCoord.Of(new TileCoord(rect.Right - 1, rect.Y + (rect.Height - 1) / 2), Direction.East),
+        _ => EdgeCoord.Of(new TileCoord(rect.X + (rect.Width - 1) / 2, rect.Bottom - 1), Direction.South),
+    };
+
     public static long EdgeCost(BuildingBalanceDef balance, EdgeKind kind) => kind switch
     {
         EdgeKind.Wall => balance.WallCost,
@@ -295,7 +371,31 @@ public static class BuildRules
             return new BuildCheck(true, -(long)Math.Round(sim.Content.Balance.Building.StallCost * rate), null, 1);
         }
 
+        // Nothing on the tile: take up a built floor, back to the ground the map started with.
+        if (grid.InBounds(tile) && sim.World.LotBounds.Contains(tile)
+            && sim.Content.FloorType(grid.GetFloor(tile)) is { Buildable: true } floor && floor.Layer != FloorLayer.Terrain
+            && OriginalTerrain(sim, tile) is { } terrain && terrain != grid.GetFloor(tile))
+        {
+            return new BuildCheck(true, -(long)Math.Round(floor.Cost * rate), null, 1);
+        }
+
         return BuildCheck.Fail("Nothing to demolish here.");
+    }
+
+    /// <summary>The natural ground (grass, dirt) a tile had before anything was built, from the scenario's terrain fills.</summary>
+    internal static FloorTypeHandle? OriginalTerrain(Simulation sim, TileCoord tile)
+    {
+        FloorTypeHandle? found = null;
+        foreach (var fill in sim.Content.Scenarios.Get(sim.State.ScenarioId).Map.Terrain)
+        {
+            if (sim.Content.FloorTypes.TryGet(fill.Floor, out var def) && def.Layer == FloorLayer.Terrain
+                && fill.Rect.Contains(tile))
+            {
+                found = sim.Content.FloorHandle(fill.Floor);
+            }
+        }
+
+        return found;
     }
 
     public static BuildCheck DemolishEdges(Simulation sim, int level, IReadOnlyList<EdgeCoord> edges)
