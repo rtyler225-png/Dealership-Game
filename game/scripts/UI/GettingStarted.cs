@@ -23,11 +23,12 @@ public partial class GettingStarted : PanelContainer
         MouseFilter = MouseFilterEnum.Stop;
         _progress = Ui.Label(string.Empty, UiTheme.Accent, 14);
         _step = Ui.Label(string.Empty, null, 14);
-        var hide = Ui.Button("x", () =>
+        var hide = UiTheme.Ghost(Ui.Button("×", () =>
         {
             _dismissed = true;
             Visible = false;
-        }, "Hide the tips");
+        }, "Hide the tips"));
+        AddThemeStyleboxOverride("panel", UiTheme.Box(UiTheme.PanelColor with { A = 0.85f }, 12, 4));
         AddChild(Ui.Row(10, _progress, _step, hide));
 
         session.SelectionChanged += () => _carClicked |= session.SelectedCarId != 0;
@@ -76,7 +77,7 @@ public partial class GettingStarted : PanelContainer
 
         _shown = key;
         Visible = true;
-        _progress.Text = $"Next  ({done}/{steps.Length} done)";
+        _progress.Text = $"TIP {done + 1}/{steps.Length}";
         _step.Text = next;
     }
 }

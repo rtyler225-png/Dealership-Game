@@ -7,40 +7,50 @@ using Godot;
 namespace DealershipTycoon.Game.UI;
 
 /// <summary>
-/// The always-on screen overlay, kept to a few fixed places so the lot stays visible:
+/// The screen overlay, laid out like Software Inc, The Sims and RimWorld:
 /// <list type="bullet">
-/// <item>one bar across the top: date, time, open/closed and the speed buttons on the left; cash and floorplan in
-/// the middle; Build and the screens on the right;</item>
-/// <item>the next getting-started step under the bar on the left (until they're all done);</item>
-/// <item>deals being negotiated, bottom left; notifications, bottom right; the build menu, bottom center;</item>
-/// <item>windows in the middle, the car card on the right under the bar.</item>
+/// <item>a dock along the bottom: the LIVE / BUILD switch on the left; in Live mode the management tabs, in Build
+/// mode the build tray above it; the clock and speed buttons on the right;</item>
+/// <item>money, top left; Menu and help, top right; alerts and deals that need you, down the right edge;</item>
+/// <item>one panel at a time (a screen or the selected car) opens above the dock on the left;</item>
+/// <item>the next getting-started tip, top center, until they're all done.</item>
 /// </list>
 /// </summary>
 public partial class Hud : Control, ISessionView
 {
-    private const double ToastSeconds = 5.0;
-    private const int MaxToasts = 4;
+    private const double ToastSeconds = 6.0;
+    private const int MaxToasts = 5;
     private const int Margin = 10;
 
-    /// <summary>Height of the top bar; panels below it start here.</summary>
-    public const int TopBarHeight = 52;
+    /// <summary>Height of the bottom dock; panels open above it.</summary>
+    public const int DockHeight = 64;
 
     private static readonly CultureInfo Culture = CultureInfo.GetCultureInfo("en-US");
-    private static readonly Color Good = new(0.6f, 0.95f, 0.65f);
-    private static readonly Color Bad = new(1f, 0.62f, 0.55f);
+
+    private static readonly (string Window, string Text, string Key, string Tip)[] Screens =
+    [
+        ("inventory", "Inventory", "I", "Cars in stock and their prices"),
+        ("auction", "Auction", "U", "This week's auction"),
+        ("staff", "Staff", "H", "Hire and manage staff"),
+        ("recon", "Recon", "K", "Cars being inspected, fixed and detailed"),
+        ("finances", "Finances", "F", "Money in and out, store policies"),
+    ];
 
     private readonly Dictionary<GameSpeed, Button> _speedButtons = [];
+    private readonly Dictionary<string, Button> _screenTabs = [];
     private GameSession? _session;
 
+    private Button _liveButton = null!;
+    private Button _buildButton = null!;
+    private HBoxContainer _liveTabs = null!;
+    private Label _buildHint = null!;
     private Label _dateLabel = null!;
     private Label _timeLabel = null!;
     private Label _openLabel = null!;
-    private Label _pausedLabel = null!;
     private Label _floorLabel = null!;
     private Label _cashLabel = null!;
     private Label _floorplanLabel = null!;
-    private Button _modeButton = null!;
-    private HBoxContainer _screenButtons = null!;
+    private Label _repLabel = null!;
     private VBoxContainer _toasts = null!;
     private Label _debugLabel = null!;
     private Label _previewLabel = null!;
@@ -56,11 +66,13 @@ public partial class Hud : Control, ISessionView
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         Theme = UiTheme.Create();
-        BuildTopBar();
+        BuildMoney();
+        BuildCorner();
         BuildToasts();
+        BuildCatalogPanel();
+        BuildDock();
         BuildDebugOverlay();
         _debugLabel.Visible = OS.GetCmdlineUserArgs().Contains("--debug");
-        BuildCatalogPanel();
         _windows = new WindowManager();
         AddChild(_windows);
         BuildPreviewLabel();
@@ -76,15 +88,6 @@ public partial class Hud : Control, ISessionView
         session.SimEventRaised += OnSimEvent;
         session.Notified += message => ShowToast(message, null);
 
-        AddScreenButton("Inventory", "inventory", "Cars in stock and pricing (I)");
-        AddScreenButton("Auction", "auction", "This week's auction (U)");
-        AddScreenButton("Recon", "recon", "Cars being inspected, fixed and detailed (K)");
-        AddScreenButton("Staff", "staff", "Hire and manage staff (H)");
-        AddScreenButton("Finances", "finances", "Money in and out, store policies (F)");
-        _screenButtons.AddChild(new VSeparator());
-        AddScreenButton("Menu", "menu", "Save, load, new game, settings (Esc)");
-        AddScreenButton("?", "controls", "Every control (F1)");
-
         _catalog.Bind(session);
         if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--build=", StringComparison.Ordinal)) is { } buildArg
             && int.TryParse(buildArg["--build=".Length..], out int tab))
@@ -93,23 +96,27 @@ public partial class Hud : Control, ISessionView
             _catalog.ShowCategoryAt(tab);
         }
 
-        var checklist = new GettingStarted();
-        AddChild(checklist);
-        MoveChild(checklist, _windows.GetIndex());
-        checklist.Bind(session);
-        checklist.SetAnchorsAndOffsetsPreset(LayoutPreset.TopLeft, LayoutPresetMode.Minsize, Margin);
-        checklist.OffsetTop = TopBarHeight + Margin;
+        var tip = new GettingStarted();
+        AddChild(tip);
+        MoveChild(tip, _windows.GetIndex());
+        tip.Bind(session);
+        tip.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop, LayoutPresetMode.Minsize, Margin);
+        tip.GrowHorizontal = GrowDirection.Both;
 
+        // Deals that need you: bottom of the right-hand column, just above the clock.
         var tray = new DealsTray();
         AddChild(tray);
         MoveChild(tray, _windows.GetIndex());
         tray.Bind(session);
-        tray.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft, LayoutPresetMode.Minsize, Margin);
+        tray.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight, LayoutPresetMode.Minsize, Margin);
+        tray.OffsetBottom = -(DockHeight + Margin);
+        tray.GrowHorizontal = GrowDirection.Begin;
         tray.GrowVertical = GrowDirection.Begin;
         tray.TakeOver += session.RequestDeal;
 
         MoveChild(_toasts, _windows.GetIndex());
         _windows.Bind(session, CreateWindows(session));
+        _windows.OpenChanged += RefreshTabs;
         RefreshAll();
     }
 
@@ -130,11 +137,6 @@ public partial class Hud : Control, ISessionView
         RefreshMoney();
         RefreshPreview();
 
-        // Notifications step left of the car card, and up over the build menu, while those are open.
-        var card = _windows.CarCard;
-        _toasts.OffsetRight = card.Visible ? -(card.Size.X + Margin * 2) : -Margin;
-        _toasts.OffsetBottom = _catalog.Visible ? -(_catalog.Size.Y + Margin * 2) : -Margin;
-
         if (_debugLabel.Visible)
         {
             RefreshDebug();
@@ -152,62 +154,112 @@ public partial class Hud : Control, ISessionView
 
     // ------------------------------------------------------------------ layout
 
-    private void BuildTopBar()
+    /// <summary>The dock: mode switch, screen tabs (Live) or a build hint (Build), and the clock with speed.</summary>
+    private void BuildDock()
     {
-        var bar = new PanelContainer { MouseFilter = MouseFilterEnum.Stop };
-        var style = UiTheme.Box(UiTheme.PanelColor, 14, 6);
+        var dock = new PanelContainer { MouseFilter = MouseFilterEnum.Stop };
+        var style = UiTheme.Box(UiTheme.PanelColor, 10, 8);
         style.SetCornerRadiusAll(0);
         style.BorderColor = UiTheme.PanelBorder;
-        style.BorderWidthBottom = 1;
-        bar.AddThemeStyleboxOverride("panel", style);
-        AddChild(bar);
-        bar.SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide);
-        bar.CustomMinimumSize = new Vector2(0, TopBarHeight);
+        style.BorderWidthTop = 1;
+        dock.AddThemeStyleboxOverride("panel", style);
+        AddChild(dock);
+        dock.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide);
+        dock.OffsetTop = -DockHeight;
+        dock.CustomMinimumSize = new Vector2(0, DockHeight);
 
-        var row = Ui.Row(12);
-        bar.AddChild(row);
+        var row = Ui.Row(6);
+        dock.AddChild(row);
 
-        // Left: when it is, and how fast it goes.
-        _dateLabel = Ui.Label();
-        _timeLabel = Ui.Label(string.Empty, Colors.White, 18);
-        _timeLabel.CustomMinimumSize = new Vector2(82, 0);
-        _openLabel = Ui.Label(string.Empty, null, 14);
-        row.AddChild(_dateLabel);
-        row.AddChild(_timeLabel);
-        row.AddChild(_openLabel);
+        // Live / Build, like The Sims and Software Inc.
+        var group = new ButtonGroup();
+        _liveButton = UiTheme.Mode(new Button { Text = "LIVE", ButtonGroup = group, TooltipText = "Run the store (Tab switches)" });
+        _buildButton = UiTheme.Mode(new Button { Text = "BUILD", ButtonGroup = group, TooltipText = "Build: floors, walls, rooms, stalls, furniture. The game pauses. (Tab switches)" });
+        _liveButton.CustomMinimumSize = new Vector2(96, 0);
+        _buildButton.CustomMinimumSize = new Vector2(96, 0);
+        _liveButton.Pressed += () => _session?.SetMode(InteractionMode.Play);
+        _buildButton.Pressed += () => _session?.SetMode(InteractionMode.Build);
+        row.AddChild(Ui.Row(2, _liveButton, _buildButton));
+        row.AddChild(Spacer(14));
+
+        // Live: the management screens as tabs.
+        _liveTabs = Ui.Row(2);
+        foreach (var (window, text, key, tip) in Screens)
+        {
+            var tab = UiTheme.Tab(new Button { Text = text, TooltipText = $"{tip} ({key})" });
+            tab.Pressed += () =>
+            {
+                tab.SetPressedNoSignal(false); // the open window decides which tab is lit
+                _session?.RequestWindow(window);
+            };
+            _screenTabs[window] = tab;
+            _liveTabs.AddChild(tab);
+        }
+
+        row.AddChild(_liveTabs);
+
+        // Build: a reminder of the keys (the tray above has everything else).
+        _buildHint = Ui.Label("R rotate  ·  right-click cancel  ·  Tab back to Live", UiTheme.Muted, 14);
+        _buildHint.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        row.AddChild(_buildHint);
+
+        row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+
+        // The clock, then speed.
+        _dateLabel = Ui.Label(string.Empty, UiTheme.Muted, 13);
+        _openLabel = Ui.Label(string.Empty, null, 13);
+        _timeLabel = Ui.Label(string.Empty, UiTheme.TextPrimary, 20);
+        _floorLabel = Ui.Label(string.Empty, UiTheme.Muted, 13);
+        var clock = Ui.Column(-2, Ui.Row(8, _dateLabel, _floorLabel), Ui.Row(10, _timeLabel, _openLabel));
+        clock.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        row.AddChild(clock);
+        row.AddChild(Spacer(10));
 
         var speeds = Ui.Row(2);
-        var group = new ButtonGroup();
-        AddSpeedButton(speeds, group, GameSpeed.Paused, "II", "Pause (Space)");
-        AddSpeedButton(speeds, group, GameSpeed.Normal, "1x", "Normal speed (1)");
-        AddSpeedButton(speeds, group, GameSpeed.Fast, "2x", "Fast (2)");
-        AddSpeedButton(speeds, group, GameSpeed.Fastest, "4x", "Fastest (3)");
+        var speedGroup = new ButtonGroup();
+        AddSpeedButton(speeds, speedGroup, GameSpeed.Paused, "II", "Pause (Space)");
+        AddSpeedButton(speeds, speedGroup, GameSpeed.Normal, "▶", "Normal speed (1)");
+        AddSpeedButton(speeds, speedGroup, GameSpeed.Fast, "▶▶", "Fast (2)");
+        AddSpeedButton(speeds, speedGroup, GameSpeed.Fastest, "▶▶▶", "Fastest (3)");
+        speeds.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         row.AddChild(speeds);
-        _pausedLabel = Ui.Label("PAUSED", UiTheme.Accent, 14);
-        row.AddChild(_pausedLabel);
-        _floorLabel = Ui.Label(string.Empty, UiTheme.Muted, 14); // only shown once there's more than one floor
-        row.AddChild(_floorLabel);
+    }
 
-        // Middle: money.
-        row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
-        _cashLabel = Ui.Label(string.Empty, Colors.White, 18);
+    /// <summary>Money, top left: cash big, then the floorplan line and reputation.</summary>
+    private void BuildMoney()
+    {
+        var panel = new PanelContainer { MouseFilter = MouseFilterEnum.Pass };
+        panel.AddThemeStyleboxOverride("panel", UiTheme.Box(UiTheme.PanelColor with { A = 0.85f }, 12, 8));
+        AddChild(panel);
+        panel.SetAnchorsAndOffsetsPreset(LayoutPreset.TopLeft, LayoutPresetMode.Minsize, Margin);
+
+        _cashLabel = Ui.Label(string.Empty, UiTheme.TextPrimary, 22);
         _cashLabel.TooltipText = "Cash in the bank";
         _cashLabel.MouseFilter = MouseFilterEnum.Pass;
-        _floorplanLabel = Ui.Label(string.Empty, UiTheme.Muted, 14);
-        _floorplanLabel.TooltipText = "Floorplan: the loan that pays for your cars, used / credit line";
+        _floorplanLabel = Ui.Label(string.Empty, UiTheme.Muted, 13);
+        _floorplanLabel.TooltipText = "The floorplan loan pays for your cars: used of your credit line. Interest is charged daily.";
         _floorplanLabel.MouseFilter = MouseFilterEnum.Pass;
-        row.AddChild(_cashLabel);
-        row.AddChild(_floorplanLabel);
-        row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
-
-        // Right: Build, then the screens.
-        _modeButton = Ui.Button("Build", () => _session?.SetMode(_session.Mode == InteractionMode.Build ? InteractionMode.Play : InteractionMode.Build),
-            "Build mode: floors, walls, rooms, stalls, furniture (Tab). The game pauses while you build.");
-        _modeButton.CustomMinimumSize = new Vector2(74, 0);
-        row.AddChild(_modeButton);
-        _screenButtons = Ui.Row(4);
-        row.AddChild(_screenButtons);
+        _repLabel = Ui.Label(string.Empty, UiTheme.Muted, 13);
+        _repLabel.TooltipText = "Reputation: more walk-ins, and more browsers turn into buyers";
+        _repLabel.MouseFilter = MouseFilterEnum.Pass;
+        panel.AddChild(Ui.Column(0, _cashLabel, _floorplanLabel, _repLabel));
     }
+
+    /// <summary>Menu and help, top right.</summary>
+    private void BuildCorner()
+    {
+        var row = Ui.Row(4,
+            UiTheme.Ghost(Ui.Button("?", () => _session?.RequestWindow("controls"), "Every control (F1)")),
+            UiTheme.Ghost(Ui.Button("Menu", () => _session?.RequestWindow("menu"), "Save, load, new game, settings (Esc)")));
+        var panel = new PanelContainer { MouseFilter = MouseFilterEnum.Stop };
+        panel.AddThemeStyleboxOverride("panel", UiTheme.Box(UiTheme.PanelColor with { A = 0.85f }, 4, 4));
+        panel.AddChild(row);
+        AddChild(panel);
+        panel.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight, LayoutPresetMode.Minsize, Margin);
+        panel.GrowHorizontal = GrowDirection.Begin;
+    }
+
+    private static Control Spacer(float width) => new() { CustomMinimumSize = new Vector2(width, 0) };
 
     private static IEnumerable<(string, HudWindow)> CreateWindows(GameSession session)
     {
@@ -244,15 +296,13 @@ public partial class Hud : Control, ISessionView
         yield return ("deal", deal);
     }
 
-    private void AddScreenButton(string text, string window, string tooltip) =>
-        _screenButtons.AddChild(Ui.Button(text, () => _session?.RequestWindow(window), tooltip));
-
+    /// <summary>The build tray sits right on top of the dock, full width, like the Sims' build mode.</summary>
     private void BuildCatalogPanel()
     {
         _catalog = new BuildCatalog { MouseFilter = MouseFilterEnum.Stop, Visible = false };
         AddChild(_catalog);
-        _catalog.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom, LayoutPresetMode.Minsize, Margin);
-        _catalog.GrowHorizontal = GrowDirection.Both;
+        _catalog.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide);
+        _catalog.OffsetBottom = -DockHeight;
         _catalog.GrowVertical = GrowDirection.Begin;
     }
 
@@ -266,13 +316,13 @@ public partial class Hud : Control, ISessionView
 
     private void BuildToasts()
     {
-        // Bottom right, newest at the bottom, growing upward.
-        _toasts = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
+        // Down the right edge under Menu, newest at the top, like RimWorld's letters.
+        _toasts = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         _toasts.AddThemeConstantOverride("separation", 4);
         AddChild(_toasts);
-        _toasts.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight, LayoutPresetMode.Minsize, Margin);
+        _toasts.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight, LayoutPresetMode.Minsize, Margin);
+        _toasts.OffsetTop = 56;
         _toasts.GrowHorizontal = GrowDirection.Begin;
-        _toasts.GrowVertical = GrowDirection.Begin;
     }
 
     private void BuildDebugOverlay()
@@ -280,7 +330,7 @@ public partial class Hud : Control, ISessionView
         _debugLabel = new Label
         {
             Visible = false,
-            Position = new Vector2(Margin, TopBarHeight + 60),
+            Position = new Vector2(Margin, 110),
             MouseFilter = MouseFilterEnum.Ignore,
         };
         _debugLabel.AddThemeColorOverride("font_outline_color", Colors.Black);
@@ -290,15 +340,8 @@ public partial class Hud : Control, ISessionView
 
     private void AddSpeedButton(HBoxContainer row, ButtonGroup group, GameSpeed speed, string text, string tooltip)
     {
-        var button = new Button
-        {
-            Text = text,
-            TooltipText = tooltip,
-            ToggleMode = true,
-            ButtonGroup = group,
-            FocusMode = FocusModeEnum.None, // keep Space and number keys for the game, not the focused button
-            CustomMinimumSize = new Vector2(38, 0),
-        };
+        var button = UiTheme.Tab(new Button { Text = text, TooltipText = tooltip, ButtonGroup = group });
+        button.CustomMinimumSize = new Vector2(44, 0);
         button.Pressed += () => _session?.SetSpeed(speed);
         _speedButtons[speed] = button;
         row.AddChild(button);
@@ -314,19 +357,27 @@ public partial class Hud : Control, ISessionView
         RefreshSpeed();
         RefreshFloor();
         RefreshMode();
+        RefreshTabs();
+    }
+
+    private void RefreshTabs()
+    {
+        foreach (var (window, tab) in _screenTabs)
+        {
+            tab.SetPressedNoSignal(_windows.OpenName == window);
+        }
     }
 
     private void RefreshClock()
     {
         var sim = _session!.Sim;
         var clock = sim.Clock;
-        _dateLabel.Text = clock.Date.ToString("ddd MMM d, yyyy", Culture);
+        _dateLabel.Text = clock.Date.ToString("dddd, MMM d, yyyy", Culture);
         _timeLabel.Text = clock.TimeOfDay.ToString("h:mm tt", Culture);
-
         var hours = sim.State.StoreHours;
         (_openLabel.Text, _openLabel.Modulate) = sim.IsStoreOpen
-            ? ($"OPEN till {hours.CloseTime.ToString("h tt", Culture)}", Good)
-            : ("CLOSED", Bad);
+            ? ($"open till {hours.CloseTime.ToString("h tt", Culture)}", UiTheme.Positive)
+            : ("closed", UiTheme.Negative);
     }
 
     private void RefreshMoney()
@@ -337,14 +388,16 @@ public partial class Hud : Control, ISessionView
         {
             _shownCash = ledger.Cash;
             _cashLabel.Text = sim.State.Rules.Sandbox ? "Sandbox" : Ui.Money(ledger.Cash);
-            _cashLabel.Modulate = ledger.Cash < 0 ? Bad : Colors.White;
+            _cashLabel.Modulate = ledger.Cash < 0 ? UiTheme.Negative : Colors.White;
         }
 
         if (ledger.FloorplanBalance != _shownFloorplan)
         {
             _shownFloorplan = ledger.FloorplanBalance;
-            _floorplanLabel.Text = $"floorplan {Ui.Money(ledger.FloorplanBalance)} of {Ui.Money(ledger.FloorplanLimit)}";
+            _floorplanLabel.Text = $"Floorplan {Ui.Money(ledger.FloorplanBalance)} of {Ui.Money(ledger.FloorplanLimit)}";
         }
+
+        _repLabel.Text = $"Reputation {sim.State.Reputation * 100:0}";
     }
 
     private void RefreshSpeed()
@@ -358,9 +411,6 @@ public partial class Hud : Control, ISessionView
         {
             button.SetPressedNoSignal(speed == _session.Runner.Speed);
         }
-
-        _pausedLabel.Visible = _session.Runner.Speed == GameSpeed.Paused;
-        _pausedLabel.Text = _session.Mode == InteractionMode.Build ? "PAUSED while building" : "PAUSED";
     }
 
     private void RefreshFloor()
@@ -371,7 +421,7 @@ public partial class Hud : Control, ISessionView
         }
 
         _floorLabel.Visible = _session.Sim.World.Floors.Count > 1;
-        _floorLabel.Text = _session.CurrentFloor == 0 ? "Ground floor" : $"Floor {_session.CurrentFloor + 1}";
+        _floorLabel.Text = _session.CurrentFloor == 0 ? "· ground floor" : $"· floor {_session.CurrentFloor + 1}";
     }
 
     private void RefreshMode()
@@ -381,10 +431,11 @@ public partial class Hud : Control, ISessionView
             return;
         }
 
-        // The button says what it does: open Build mode, or finish building.
         bool building = _session.Mode == InteractionMode.Build;
-        _modeButton.Text = building ? "Done" : "Build";
-        _modeButton.TooltipText = building ? "Back to playing (Tab)" : "Build mode: floors, walls, rooms, stalls, furniture (Tab). The game pauses while you build.";
+        _liveButton.SetPressedNoSignal(!building);
+        _buildButton.SetPressedNoSignal(building);
+        _liveTabs.Visible = !building;
+        _buildHint.Visible = building;
         RefreshSpeed();
     }
 
@@ -414,11 +465,11 @@ public partial class Hud : Control, ISessionView
             + $"people {sim.People.Count}   cars {sim.Cars.Count}   walk-ins/hour {sim.ExpectedArrivalsPerHour:0.0}   reputation {sim.State.Reputation:P0}";
     }
 
-    // ------------------------------------------------------------------ notifications
+    // ------------------------------------------------------------------ alerts
 
     /// <summary>
-    /// Only what the player can't already see: the top bar shows the day and opening hours, and the deals list
-    /// shows negotiations, so those don't get notifications. Green for good news, red for trouble.
+    /// Only what the player can't already see: the clock shows the day and opening hours, and the deals list shows
+    /// negotiations. Green edge for good news, red for trouble.
     /// </summary>
     private void OnSimEvent(SimEvent simEvent)
     {
@@ -463,28 +514,30 @@ public partial class Hud : Control, ISessionView
     {
         while (_toasts.GetChildCount() >= MaxToasts)
         {
-            var oldest = _toasts.GetChild(0);
+            var oldest = _toasts.GetChild(_toasts.GetChildCount() - 1);
             _toasts.RemoveChild(oldest);
             oldest.QueueFree();
         }
 
         var panel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
         var style = UiTheme.Box(UiTheme.PanelColor, 10, 6);
-        style.BorderColor = good switch { true => Good, false => Bad, _ => UiTheme.PanelBorder };
-        style.BorderWidthLeft = 4;
+        style.BorderColor = good switch { true => UiTheme.Positive, false => UiTheme.Negative, _ => UiTheme.Muted };
+        style.BorderWidthLeft = 3;
         panel.AddThemeStyleboxOverride("panel", style);
-        panel.AddChild(new Label
+        var label = new Label
         {
             Text = message,
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            CustomMinimumSize = new Vector2(360, 0),
-        });
-        panel.GetChild<Label>(0).AddThemeFontSizeOverride("font_size", 14);
+            CustomMinimumSize = new Vector2(300, 0),
+        };
+        label.AddThemeFontSizeOverride("font_size", 14);
+        panel.AddChild(label);
         _toasts.AddChild(panel);
+        _toasts.MoveChild(panel, 0); // newest on top
 
         var tween = panel.CreateTween();
         tween.TweenInterval(ToastSeconds);
-        tween.TweenProperty(panel, "modulate:a", 0.0, 0.5);
+        tween.TweenProperty(panel, "modulate:a", 0.0, 0.6);
         tween.TweenCallback(Callable.From(panel.QueueFree));
     }
 }

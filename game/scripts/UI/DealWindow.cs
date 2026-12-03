@@ -82,7 +82,7 @@ public partial class DealWindow : HudWindow
             _counter.Apply();
             _session.Issue(new CounterOfferCommand(_dealId, (long)_counter.Value));
         };
-        _counterButton = Ui.Button("Counter", () => _session.Issue(new CounterOfferCommand(_dealId, (long)_counter.Value)));
+        _counterButton = UiTheme.Primary(Ui.Button("Counter", () => _session.Issue(new CounterOfferCommand(_dealId, (long)_counter.Value))));
         _acceptButton = Ui.Button("Accept offer", () => _session.Issue(new AcceptOfferCommand(_dealId)));
         _walkButton = Ui.Button("Walk away", () => _session.Issue(new WalkAwayCommand(_dealId)));
         Body.AddChild(Ui.Row(8, _counter, _counterButton, _acceptButton, _walkButton));
@@ -191,7 +191,7 @@ public partial class DealsTray : PanelContainer
         _session = session;
         MouseFilter = MouseFilterEnum.Stop;
         _list = Ui.Column(4);
-        AddChild(Ui.Column(4, Ui.Label("Deals on the table", UiTheme.Accent), _list));
+        AddChild(Ui.Column(4, UiTheme.Caption("Deals in progress"), _list));
         Visible = false;
     }
 
@@ -223,7 +223,9 @@ public partial class DealsTray : PanelContainer
             string seller = sim.Staff.FirstOrDefault(s => s.PersonId == deal.SalespersonPersonId)?.Name.Split(' ')[0] ?? "Staff";
             int id = deal.Id;
             var label = Ui.Label($"{seller}: {sim.Describe(sim.FindCar(deal.CarId)!)}{(deal.TradeIn is null ? string.Empty : " + trade")}");
-            _list.AddChild(Ui.Row(8, label, Ui.Button(deal.PlayerControlled ? "Open" : "Take over", () => TakeOver?.Invoke(id), "Negotiate this deal yourself")));
+            label.AddThemeFontSizeOverride("font_size", 14);
+            label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            _list.AddChild(Ui.Row(8, label, UiTheme.Primary(Ui.Button(deal.PlayerControlled ? "Open" : "Take over", () => TakeOver?.Invoke(id), "Negotiate this deal yourself"))));
         }
     }
 }

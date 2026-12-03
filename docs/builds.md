@@ -254,3 +254,18 @@ Each Build is one committed step. Newest last.
   one (the bar and the deals list already show them).
 - The car card sits on the right under the bar.
 - The visibility heatmap (Build 15) is removed for now; `Simulation.VisibilityAt` stays (customers use it).
+
+## Build 22 — A real HUD (Live/Build dock)
+
+- Redesigned after Software Inc, The Sims and RimWorld (owner: the UI looked vibe-coded and wasn't intuitive).
+- A dock along the bottom: a big LIVE / BUILD switch on the left (Tab still toggles); in Live mode the screens
+  as tabs (Inventory, Auction, Staff, Recon, Finances), underlined while open; the clock (day, time, open or
+  closed) and speed buttons (II ▶ ▶▶ ▶▶▶) on the right.
+- Build mode: the build menu is a full-width tray sitting on the dock: categories in three columns on the left,
+  item cards in the middle, details and how to use the tool on the right.
+- One panel at a time opens above the dock on the left: a screen or the selected car's card (opening one closes
+  the other). Panels have a plain title and a small ×.
+- Money top left (cash, floorplan, reputation); ? and Menu top right; alerts down the right edge, newest on top;
+  deals in progress above the clock with an amber Take over; the next tip as a slim strip top center.
+- Flat theme: quiet panels with hairline borders, flat buttons, tabs with an amber underline, amber for the one
+  main action (Bid, Bid live, Counter, Hire), consistent type sizes.

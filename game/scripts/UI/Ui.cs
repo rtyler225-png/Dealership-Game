@@ -121,9 +121,11 @@ public abstract partial class HudWindow : PanelContainer
         column.AddThemeConstantOverride("separation", 8);
         AddChild(column);
 
-        TitleLabel = Ui.Label(title, UiTheme.Accent, 18);
+        TitleLabel = Ui.Label(title, UiTheme.TextPrimary, 19);
         TitleLabel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        column.AddChild(Ui.Row(8, TitleLabel, Ui.Button("Close", Close, "Close (Esc)")));
+        var close = UiTheme.Ghost(Ui.Button("×", Close, "Close (Esc)"));
+        close.AddThemeFontSizeOverride("font_size", 22);
+        column.AddChild(Ui.Row(8, TitleLabel, close));
         column.AddChild(new HSeparator());
 
         Body = new VBoxContainer();

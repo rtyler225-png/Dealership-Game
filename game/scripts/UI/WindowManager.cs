@@ -4,8 +4,9 @@ using Godot;
 namespace DealershipTycoon.Game.UI;
 
 /// <summary>
-/// Owns the HUD's windows: the car card on the right and one big window at a time in the middle
-/// (inventory, auction, staff, finances). Handles their hotkeys and Esc.
+/// Owns the HUD's panels. One at a time opens above the dock on the left, RimWorld-style: a screen (inventory,
+/// auction, staff, recon, finances, menu, controls, a deal) or the selected car's card. Opening one closes the
+/// other. Handles their hotkeys and Esc.
 /// </summary>
 public partial class WindowManager : Control
 {
@@ -13,6 +14,20 @@ public partial class WindowManager : Control
     private GameSession _session = null!;
     private CarCard _carCard = null!;
     private HudWindow? _open;
+
+    /// <summary>Fires when a screen opens or closes, so the dock can light the right tab.</summary>
+    public event Action? OpenChanged;
+
+    /// <summary>The name of the open screen, or null.</summary>
+    public string? OpenName => _open is null ? null : _windows.FirstOrDefault(kv => kv.Value == _open).Key;
+
+    private static void PlaceAboveDock(Control panel)
+    {
+        panel.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft, LayoutPresetMode.Minsize, 10);
+        panel.OffsetBottom = -(Hud.DockHeight + 10);
+        panel.GrowHorizontal = GrowDirection.End;
+        panel.GrowVertical = GrowDirection.Begin;
+    }
 
     public void Bind(GameSession session, IEnumerable<(string Name, HudWindow Window)> windows)
     {
@@ -23,23 +38,19 @@ public partial class WindowManager : Control
         _carCard = new CarCard { Visible = false };
         AddChild(_carCard);
         _carCard.Bind(session);
-        _carCard.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight, LayoutPresetMode.Minsize, 10);
-        _carCard.OffsetTop = Hud.TopBarHeight + 10;
-        _carCard.GrowHorizontal = GrowDirection.Begin;
-        _carCard.GrowVertical = GrowDirection.End;
+        PlaceAboveDock(_carCard);
 
         foreach (var (name, window) in windows)
         {
             window.Visible = false;
             AddChild(window);
-            window.SetAnchorsAndOffsetsPreset(LayoutPreset.Center, LayoutPresetMode.Minsize);
-            window.GrowHorizontal = GrowDirection.Both;
-            window.GrowVertical = GrowDirection.Both;
+            PlaceAboveDock(window);
             window.Closed += () =>
             {
                 if (_open == window)
                 {
                     _open = null;
+                    OpenChanged?.Invoke();
                 }
             };
             _windows[name] = window;
@@ -96,8 +107,15 @@ public partial class WindowManager : Control
             _session.SetMode(InteractionMode.Play);
         }
 
+        // One panel at a time: the car card makes way for the screen.
+        if (_carCard.Visible)
+        {
+            _session.SelectCar(0);
+        }
+
         _open = window;
         window.Open();
+        OpenChanged?.Invoke();
     }
 
     public void CloseAll()
@@ -132,6 +150,7 @@ public partial class WindowManager : Control
     {
         if (_session.SelectedCarId != 0)
         {
+            _open?.Close(); // the card takes the screen's place
             _carCard.Open();
         }
         else if (_carCard.Visible)

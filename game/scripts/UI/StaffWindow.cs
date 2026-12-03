@@ -101,7 +101,7 @@ public partial class StaffWindow : HudWindow
             _candidateGrid.AddChild(traits);
             _candidateGrid.AddChild(Ui.Label(Ui.Money(candidate.DailyWage)));
             int id = candidate.Id;
-            _candidateGrid.AddChild(Ui.Button("Hire", () => _session.Issue(new HireCommand(id))));
+            _candidateGrid.AddChild(UiTheme.Primary(Ui.Button("Hire", () => _session.Issue(new HireCommand(id)))));
         }
     }
 

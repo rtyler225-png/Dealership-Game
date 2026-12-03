@@ -45,19 +45,23 @@ public partial class BuildCatalog : PanelContainer
         _session = session;
         BuildCategories(session.Content);
 
-        var column = Ui.Column(6);
-        AddChild(column);
-        column.AddChild(BuildHeader());
-        column.AddChild(BuildTabs());
-        column.AddChild(new HSeparator());
+        // A tray across the bottom, sitting on the dock: categories | items | details (like Software Inc).
+        var tray = UiTheme.Box(UiTheme.PanelColor, 14, 10);
+        tray.SetCornerRadiusAll(0);
+        tray.BorderColor = UiTheme.PanelBorder;
+        tray.BorderWidthTop = 1;
+        AddThemeStyleboxOverride("panel", tray);
 
-        var body = Ui.Row(10);
-        column.AddChild(body);
+        var body = Ui.Row(14);
+        AddChild(body);
+        body.AddChild(BuildTabs());
+        body.AddChild(new VSeparator());
 
         var scroll = new ScrollContainer
         {
-            CustomMinimumSize = new Vector2(770, 112),
+            CustomMinimumSize = new Vector2(0, 116),
             VerticalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
         _cardRow = Ui.Row(6);
         scroll.AddChild(_cardRow);
@@ -88,47 +92,38 @@ public partial class BuildCatalog : PanelContainer
 
     // ------------------------------------------------------------------ layout
 
-    private Control BuildHeader()
-    {
-        var title = Ui.Label("BUILD MODE", UiTheme.Accent, 17);
-        _hintLabel = Ui.Label("", UiTheme.Muted, 14);
-        _hintLabel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _hintLabel.HorizontalAlignment = HorizontalAlignment.Center;
-        var done = Ui.Button("Done (Tab)", () => _session?.SetMode(InteractionMode.Play), "Back to Play mode; the game resumes");
-        return Ui.Row(12, title, _hintLabel, done);
-    }
-
+    /// <summary>The categories, two columns of tabs on the left.</summary>
     private Control BuildTabs()
     {
-        var row = Ui.Row(4);
+        var grid = new GridContainer { Columns = 3 };
+        grid.AddThemeConstantOverride("h_separation", 2);
+        grid.AddThemeConstantOverride("v_separation", 0);
         var group = new ButtonGroup();
         for (int i = 0; i < _categories.Count; i++)
         {
             int index = i;
-            var tab = new Button
-            {
-                Text = _categories[i].Name,
-                ToggleMode = true,
-                ButtonGroup = group,
-                FocusMode = FocusModeEnum.None,
-            };
-            StyleTab(tab);
+            var tab = UiTheme.Tab(new Button { Text = _categories[i].Name, ButtonGroup = group, Alignment = HorizontalAlignment.Left });
+            tab.AddThemeFontSizeOverride("font_size", 14);
+            tab.CustomMinimumSize = new Vector2(128, 0);
             tab.Pressed += () => ShowCategory(index);
-            row.AddChild(tab);
+            grid.AddChild(tab);
             _tabs.Add(tab);
         }
 
-        return row;
+        return grid;
     }
 
     private Control BuildInfoPanel()
     {
-        _infoTitle = Ui.Label("", UiTheme.Accent, 17);
-        _infoMeta = Ui.Label("", UiTheme.Muted, 14);
+        _infoTitle = Ui.Label("", UiTheme.TextPrimary, 17);
+        _infoMeta = Ui.Label("", UiTheme.Muted, 13);
         _infoBody = Ui.Label("", null, 14);
         _infoBody.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _infoBody.CustomMinimumSize = new Vector2(290, 0);
-        return Ui.Column(2, _infoTitle, _infoMeta, _infoBody);
+        _infoBody.CustomMinimumSize = new Vector2(320, 0);
+        _hintLabel = Ui.Label("", UiTheme.Accent, 13);
+        _hintLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _hintLabel.CustomMinimumSize = new Vector2(320, 0);
+        return Ui.Column(3, _infoTitle, _infoMeta, _infoBody, _hintLabel);
     }
 
     private void ShowCategory(int index)
@@ -221,13 +216,13 @@ public partial class BuildCatalog : PanelContainer
 
         _hintLabel.Text = _session.Tool?.Kind switch
         {
-            BuildToolKind.Floor => "Drag to paint a rectangle  ·  Right-click: cancel",
-            BuildToolKind.Room => "Drag a box: floor, walls and a door in one go  ·  R: door side  ·  Right-click: cancel",
-            BuildToolKind.Walls => "Drag along the grid: a wall, or a box for a whole room  ·  Right-click: cancel",
-            BuildToolKind.Door or BuildToolKind.Window => "Click a wall to fit it  ·  Right-click: cancel",
-            BuildToolKind.Object or BuildToolKind.Stall => $"Click to place  ·  R: rotate ({_session.BuildRotation.Degrees()}°)  ·  Right-click: cancel",
-            BuildToolKind.Demolish => "Click to remove one thing, or drag a box to clear an area  ·  Right-click: cancel",
-            _ => "Pick something below  ·  Q/E: floor up/down",
+            BuildToolKind.Floor => "Drag on the map to paint a rectangle",
+            BuildToolKind.Room => "Drag a box on the map: floor, walls and a door. R turns the door",
+            BuildToolKind.Walls => "Drag along the grid: a wall, or a box for a whole room",
+            BuildToolKind.Door or BuildToolKind.Window => "Click a wall to fit it",
+            BuildToolKind.Object or BuildToolKind.Stall => $"Click to place. R rotates ({_session.BuildRotation.Degrees()}°)",
+            BuildToolKind.Demolish => "Click one thing, or drag a box to clear an area",
+            _ => "Pick something to build",
         };
 
         RefreshLive();
@@ -488,22 +483,11 @@ public partial class BuildCatalog : PanelContainer
 
     private static void StyleCard(Button card)
     {
-        card.AddThemeStyleboxOverride("normal", Style(new Color(1, 1, 1, 0.05f), new Color(1, 1, 1, 0.10f), 1));
-        card.AddThemeStyleboxOverride("hover", Style(new Color(1, 1, 1, 0.12f), new Color(1, 1, 1, 0.25f), 1));
-        var picked = Style(new Color(UiTheme.Accent, 0.18f), UiTheme.Accent, 2);
+        card.AddThemeStyleboxOverride("normal", Style(UiTheme.Raised, UiTheme.Raised, 0));
+        card.AddThemeStyleboxOverride("hover", Style(UiTheme.Hover, UiTheme.Hover, 0));
+        var picked = Style(new Color(UiTheme.Accent, 0.14f), UiTheme.Accent, 2);
         card.AddThemeStyleboxOverride("pressed", picked);
         card.AddThemeStyleboxOverride("hover_pressed", picked);
-    }
-
-    private static void StyleTab(Button tab)
-    {
-        tab.AddThemeStyleboxOverride("normal", Style(new Color(1, 1, 1, 0.04f), new Color(1, 1, 1, 0.0f), 0, 10));
-        tab.AddThemeStyleboxOverride("hover", Style(new Color(1, 1, 1, 0.12f), new Color(1, 1, 1, 0.0f), 0, 10));
-        var picked = Style(UiTheme.Accent, UiTheme.Accent, 0, 10);
-        tab.AddThemeStyleboxOverride("pressed", picked);
-        tab.AddThemeStyleboxOverride("hover_pressed", picked);
-        tab.AddThemeColorOverride("font_pressed_color", DarkText);
-        tab.AddThemeColorOverride("font_hover_pressed_color", DarkText);
     }
 
     private static StyleBoxFlat Style(Color background, Color border, int borderWidth, int padX = 4)

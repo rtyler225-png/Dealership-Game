@@ -3,41 +3,43 @@ using Godot;
 namespace DealershipTycoon.Game.UI;
 
 /// <summary>
-/// The UI look, ported from the Gemini Edition: dark slate panels with a thin border and a soft shadow,
-/// bordered buttons that light up amber, and matching inputs, progress bars and separators.
-/// Applied to the HUD root and inherited by every window.
+/// The UI look: flat and quiet, so the lot is what you look at (in the spirit of RimWorld and Prison Architect).
+/// Dark panels with a hairline border and square-ish corners, flat buttons that only light up on hover, tabs with
+/// an amber underline when active, and one strong accent for the thing that matters. Applied to the HUD root and
+/// inherited by every panel; the helpers below give tabs, mode switches and primary buttons their own look.
 /// </summary>
 public static class UiTheme
 {
-    public static readonly Color PanelColor = Color.FromHtml("#151B23FA");
-    public static readonly Color PanelBorder = Color.FromHtml("#334155");
-    public static readonly Color ButtonNormal = Color.FromHtml("#222B38");
-    public static readonly Color ButtonHover = Color.FromHtml("#2E3B4E");
-    public static readonly Color ButtonPressed = Color.FromHtml("#19202B");
-    public static readonly Color TextPrimary = Color.FromHtml("#F1F5F9");
-    public static readonly Color Positive = Color.FromHtml("#3DDC84");
-    public static readonly Color Negative = new(0.95f, 0.55f, 0.5f);
-    public static readonly Color Muted = Color.FromHtml("#94A3B8");
-    public static readonly Color Accent = Color.FromHtml("#E09F3E");
+    public static readonly Color PanelColor = Color.FromHtml("#1A1F27F7");
+    public static readonly Color Raised = Color.FromHtml("#242B35");
+    public static readonly Color Hover = Color.FromHtml("#2C3440");
+    public static readonly Color PanelBorder = Color.FromHtml("#323C49");
+    public static readonly Color TextPrimary = Color.FromHtml("#E8ECF1");
+    public static readonly Color Muted = Color.FromHtml("#8D98A6");
+    public static readonly Color Positive = Color.FromHtml("#6FCF8E");
+    public static readonly Color Negative = Color.FromHtml("#EF7D6E");
+    public static readonly Color Accent = Color.FromHtml("#E8A33D");
+    public static readonly Color OnAccent = Color.FromHtml("#1A1F27");
 
     public static Theme Create()
     {
         var theme = new Theme();
+        theme.DefaultFontSize = 15;
 
-        var panel = Box(PanelColor, 10, 6);
+        var panel = Box(PanelColor, 12, 10);
         panel.BorderColor = PanelBorder;
         panel.SetBorderWidthAll(1);
-        panel.SetCornerRadiusAll(6);
-        panel.ShadowColor = new Color(0, 0, 0, 0.35f);
-        panel.ShadowSize = 6;
+        panel.SetCornerRadiusAll(3);
         theme.SetStylebox("panel", "PanelContainer", panel);
-        theme.SetStylebox("panel", "PopupPanel", Bordered(PanelColor, PanelBorder, 12, 10, 6));
+        theme.SetStylebox("panel", "PopupPanel", panel);
+        theme.SetStylebox("panel", "TooltipPanel", Box(Raised, 8, 5));
 
-        theme.SetStylebox("normal", "Button", Bordered(ButtonNormal, PanelBorder, 10, 5, 5));
-        theme.SetStylebox("hover", "Button", Bordered(ButtonHover, Accent with { A = 0.7f }, 10, 5, 5));
-        theme.SetStylebox("pressed", "Button", Bordered(ButtonPressed, Accent, 10, 5, 5));
-        theme.SetStylebox("hover_pressed", "Button", Bordered(ButtonPressed, Accent, 10, 5, 5));
-        theme.SetStylebox("disabled", "Button", Bordered(Color.FromHtml("#1A1F28"), PanelBorder with { A = 0.45f }, 10, 5, 5));
+        // Buttons are flat: a raised tile, lighter on hover, accent text while pressed or toggled on.
+        theme.SetStylebox("normal", "Button", Box(Raised, 12, 6));
+        theme.SetStylebox("hover", "Button", Box(Hover, 12, 6));
+        theme.SetStylebox("pressed", "Button", Box(Hover, 12, 6));
+        theme.SetStylebox("hover_pressed", "Button", Box(Hover, 12, 6));
+        theme.SetStylebox("disabled", "Button", Box(Raised with { A = 0.45f }, 12, 6));
         theme.SetStylebox("focus", "Button", new StyleBoxEmpty());
         theme.SetColor("font_color", "Button", TextPrimary);
         theme.SetColor("font_hover_color", "Button", Colors.White);
@@ -46,43 +48,132 @@ public static class UiTheme
         theme.SetColor("font_disabled_color", "Button", Muted with { A = 0.5f });
 
         theme.SetColor("font_color", "Label", TextPrimary);
+        theme.SetColor("font_color", "CheckBox", TextPrimary);
+        theme.SetStylebox("normal", "CheckBox", new StyleBoxEmpty());
+        theme.SetStylebox("hover", "CheckBox", new StyleBoxEmpty());
+        theme.SetStylebox("pressed", "CheckBox", new StyleBoxEmpty());
+        theme.SetStylebox("hover_pressed", "CheckBox", new StyleBoxEmpty());
+        theme.SetStylebox("focus", "CheckBox", new StyleBoxEmpty());
 
-        var field = Color.FromHtml("#0E131A");
-        theme.SetStylebox("normal", "LineEdit", Bordered(field, PanelBorder, 8, 4, 4));
-        theme.SetStylebox("focus", "LineEdit", Bordered(field, Accent, 8, 4, 4));
+        var field = Color.FromHtml("#12161C");
+        theme.SetStylebox("normal", "LineEdit", Box(field, 8, 4));
+        theme.SetStylebox("focus", "LineEdit", Underlined(field, Accent, 8, 4));
         theme.SetColor("font_color", "LineEdit", TextPrimary);
         theme.SetColor("font_placeholder_color", "LineEdit", Muted);
 
-        theme.SetStylebox("background", "ProgressBar", Bordered(Color.FromHtml("#0F141B"), PanelBorder, 0, 0, 4));
-        theme.SetStylebox("fill", "ProgressBar", Bordered(Accent, Accent.Lightened(0.15f), 0, 0, 4));
+        theme.SetStylebox("background", "ProgressBar", Box(field, 0, 0));
+        theme.SetStylebox("fill", "ProgressBar", Box(Accent, 0, 0));
         theme.SetColor("font_color", "ProgressBar", TextPrimary);
 
-        theme.SetStylebox("separator", "HSeparator", new StyleBoxLine { Color = PanelBorder with { A = 0.7f }, Thickness = 1 });
-        theme.SetStylebox("separator", "VSeparator", new StyleBoxLine { Color = PanelBorder with { A = 0.7f }, Thickness = 1, Vertical = true });
+        theme.SetStylebox("separator", "HSeparator", new StyleBoxLine { Color = PanelBorder, Thickness = 1 });
+        theme.SetStylebox("separator", "VSeparator", new StyleBoxLine { Color = PanelBorder, Thickness = 1, Vertical = true });
 
-        theme.SetStylebox("panel", "TooltipPanel", Bordered(PanelColor, PanelBorder, 8, 5, 4));
+        // Lists and tables.
+        theme.SetStylebox("panel", "Tree", Box(field, 4, 4));
+        theme.SetStylebox("selected", "Tree", Box(Hover, 4, 2));
+        theme.SetStylebox("selected_focus", "Tree", Box(Hover, 4, 2));
+        theme.SetStylebox("focus", "Tree", new StyleBoxEmpty());
+        theme.SetStylebox("title_button_normal", "Tree", Box(PanelColor, 6, 4));
+        theme.SetStylebox("title_button_hover", "Tree", Box(Raised, 6, 4));
+        theme.SetStylebox("title_button_pressed", "Tree", Box(Raised, 6, 4));
+        theme.SetColor("title_button_color", "Tree", Muted);
+        theme.SetColor("font_color", "Tree", TextPrimary);
+        theme.SetColor("font_selected_color", "Tree", Colors.White);
+        theme.SetColor("guide_color", "Tree", PanelBorder with { A = 0.5f });
         return theme;
     }
 
-    public static StyleBoxFlat Box(Color color, int padX, int padY) => new()
+    public static StyleBoxFlat Box(Color color, int padX, int padY)
     {
-        BgColor = color,
-        ContentMarginLeft = padX,
-        ContentMarginRight = padX,
-        ContentMarginTop = padY,
-        ContentMarginBottom = padY,
-        CornerRadiusTopLeft = 4,
-        CornerRadiusTopRight = 4,
-        CornerRadiusBottomLeft = 4,
-        CornerRadiusBottomRight = 4,
-    };
+        var box = new StyleBoxFlat
+        {
+            BgColor = color,
+            ContentMarginLeft = padX,
+            ContentMarginRight = padX,
+            ContentMarginTop = padY,
+            ContentMarginBottom = padY,
+        };
+        box.SetCornerRadiusAll(3);
+        return box;
+    }
 
-    private static StyleBoxFlat Bordered(Color color, Color border, int padX, int padY, int radius)
+    private static StyleBoxFlat Underlined(Color color, Color line, int padX, int padY)
     {
         var box = Box(color, padX, padY);
-        box.BorderColor = border;
-        box.SetBorderWidthAll(1);
-        box.SetCornerRadiusAll(radius);
+        box.BorderColor = line;
+        box.BorderWidthBottom = 2;
         return box;
+    }
+
+    /// <summary>A tab: plain text, a faint tile on hover, an amber underline and white text while it's the open one.</summary>
+    public static T Tab<T>(T button) where T : Button
+    {
+        var clear = new StyleBoxFlat { BgColor = Colors.Transparent, ContentMarginLeft = 14, ContentMarginRight = 14, ContentMarginTop = 8, ContentMarginBottom = 8 };
+        var hover = Box(Hover with { A = 0.6f }, 14, 8);
+        var active = Underlined(Hover with { A = 0.35f }, Accent, 14, 8);
+        active.BorderWidthBottom = 3;
+        button.AddThemeStyleboxOverride("normal", clear);
+        button.AddThemeStyleboxOverride("hover", hover);
+        button.AddThemeStyleboxOverride("pressed", active);
+        button.AddThemeStyleboxOverride("hover_pressed", active);
+        button.AddThemeColorOverride("font_color", Muted);
+        button.AddThemeColorOverride("font_hover_color", TextPrimary);
+        button.AddThemeColorOverride("font_pressed_color", Colors.White);
+        button.AddThemeColorOverride("font_hover_pressed_color", Colors.White);
+        button.ToggleMode = true;
+        button.FocusMode = Control.FocusModeEnum.None;
+        return button;
+    }
+
+    /// <summary>The Live/Build switch: big segments, the active one filled amber.</summary>
+    public static T Mode<T>(T button) where T : Button
+    {
+        var normal = Box(Raised, 18, 10);
+        var active = Box(Accent, 18, 10);
+        button.AddThemeStyleboxOverride("normal", normal);
+        button.AddThemeStyleboxOverride("hover", Box(Hover, 18, 10));
+        button.AddThemeStyleboxOverride("pressed", active);
+        button.AddThemeStyleboxOverride("hover_pressed", active);
+        button.AddThemeColorOverride("font_color", Muted);
+        button.AddThemeColorOverride("font_hover_color", TextPrimary);
+        button.AddThemeColorOverride("font_pressed_color", OnAccent);
+        button.AddThemeColorOverride("font_hover_pressed_color", OnAccent);
+        button.AddThemeFontSizeOverride("font_size", 16);
+        button.ToggleMode = true;
+        button.FocusMode = Control.FocusModeEnum.None;
+        return button;
+    }
+
+    /// <summary>The main action in a panel: filled amber.</summary>
+    public static T Primary<T>(T button) where T : Button
+    {
+        button.AddThemeStyleboxOverride("normal", Box(Accent, 14, 7));
+        button.AddThemeStyleboxOverride("hover", Box(Accent.Lightened(0.12f), 14, 7));
+        button.AddThemeStyleboxOverride("pressed", Box(Accent.Darkened(0.1f), 14, 7));
+        button.AddThemeStyleboxOverride("disabled", Box(Accent with { A = 0.3f }, 14, 7));
+        button.AddThemeColorOverride("font_color", OnAccent);
+        button.AddThemeColorOverride("font_hover_color", OnAccent);
+        button.AddThemeColorOverride("font_pressed_color", OnAccent);
+        button.AddThemeColorOverride("font_disabled_color", OnAccent with { A = 0.6f });
+        return button;
+    }
+
+    /// <summary>A borderless text button, for small things like a close cross.</summary>
+    public static T Ghost<T>(T button) where T : Button
+    {
+        var clear = new StyleBoxFlat { BgColor = Colors.Transparent, ContentMarginLeft = 8, ContentMarginRight = 8, ContentMarginTop = 2, ContentMarginBottom = 2 };
+        button.AddThemeStyleboxOverride("normal", clear);
+        button.AddThemeStyleboxOverride("hover", Box(Hover, 8, 2));
+        button.AddThemeStyleboxOverride("pressed", Box(Hover, 8, 2));
+        button.AddThemeColorOverride("font_color", Muted);
+        button.AddThemeColorOverride("font_hover_color", Colors.White);
+        return button;
+    }
+
+    /// <summary>A small upper-case section label.</summary>
+    public static Label Caption(string text)
+    {
+        var label = Ui.Label(text.ToUpperInvariant(), Muted, 12);
+        return label;
     }
 }

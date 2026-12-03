@@ -104,7 +104,7 @@ public partial class AuctionWindow : HudWindow
 
         _inspectButton = Ui.Button("Inspect", () => _session.Issue(new InspectLotCommand(_selectedLotId)),
             "A mechanic looks it over before the sale. Finds most problems the auction didn't announce. The other dealers don't get the report.");
-        _liveButton = Ui.Button("Bid live  (Enter)", StartLive, "Put the car on the block and bid against the room");
+        _liveButton = UiTheme.Primary(Ui.Button("Bid live  (Enter)", StartLive, "Put the car on the block and bid against the room"));
         _absentee = Ui.MoneyBox(100, 50_000, 25, 1000);
         _absenteeButton = Ui.Button("Leave max bid", () => _session.Issue(new PlaceBidCommand(_selectedLotId, (long)_absentee.Value)),
             "Skip the sale: the auctioneer bids for you up to this amount. You pay one step over the best other dealer, if your max beats them all.");
@@ -132,7 +132,7 @@ public partial class AuctionWindow : HudWindow
         _log.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         var right = Ui.Column(4, Ui.Label("Auctioneer", UiTheme.Muted), _log);
 
-        _bidButton = Ui.Button("Bid", () => Bid(1), "Raise one step (Space or Enter)");
+        _bidButton = UiTheme.Primary(Ui.Button("Bid", () => Bid(1), "Raise one step (Space or Enter)"));
         _jumpButton = Ui.Button("Jump", () => Bid(AuctionBidCommand.JumpSteps), "Raise three steps at once (J). Nervous dealers may fold.");
         _dropButton = Ui.Button("Drop out  (X)", Drop, "Stop bidding on this car; the room settles it");
         _doneButton = Ui.Button("Back to the list", () =>
