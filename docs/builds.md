@@ -1146,3 +1146,15 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
   all kits on the shelves, posts one Shop expense, and clears the draft. No save migration is needed.
 - Tested mixed orders, cheaper live prices, rejected orders with insufficient space or cash, invalid lines,
   price increases and saved stock. The Market checkout also passed a headless UI check.
+
+## Build 64: Move several cars on the lot
+
+- In Cars, pick multiple cars and click Move. The window closes so you can choose the first empty parking
+  space on the map. Hovering shows the proposed spaces. Right-click cancels and keeps your selection.
+- Cars go into the chosen space and then the nearest empty spaces of the same type on that floor. Reserved
+  spaces and spaces vacated during the move are excluded. Cars that cannot move, or that run out of spaces,
+  are listed in the summary. A porter on shift handles the reserved moves; otherwise the cars are parked
+  immediately. Queued moves follow the existing save behavior and return cars to their previous stalls on load
+  when those stalls are still available.
+- Tested destination shortages, an occupied destination, skipped cars, and porter completion. The Cars-to-map
+  workflow passed a headless UI check.

@@ -1,4 +1,5 @@
 using DealershipTycoon.Sim.Events;
+using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Inventory;
 
 namespace DealershipTycoon.Sim.Commands;
@@ -24,6 +25,7 @@ public static class BulkAction
     public const string FactoryOrder = "factory_order";
     public const string Warranty = "warranty";
     public const string AsIs = "as_is";
+    public const string Move = "move";
 
     internal static CommandResult Run(Simulation sim, string action, IReadOnlyList<int> ids, Func<int, CommandResult> each)
     {
@@ -52,6 +54,39 @@ public static class BulkAction
         sim.Publish(new BulkActionFinished(sim.Clock.Tick, action, done, skipped));
         return CommandResult.Ok;
     }
+}
+
+/// <summary>Moves cars into the chosen empty space and nearby vacant spaces of the same type on its floor.</summary>
+public sealed record MoveCarsCommand(IReadOnlyList<int> CarIds, int FirstStallId) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        var first = sim.World.FindStall(FirstStallId);
+        if (first is not { IsFree: true })
+            return BulkAction.Run(sim, BulkAction.Move, CarIds, _ => CommandResult.Fail("The chosen parking space is no longer empty."));
+
+        // Take a snapshot so a space freed by this order cannot become another destination in the same order.
+        var targets = ParkingTargets(sim, first, CarIds.Count).ToArray();
+        int next = 0;
+        return BulkAction.Run(sim, BulkAction.Move, CarIds, id =>
+        {
+            if (MoveCarCommand.ParkingBlock(sim.FindCar(id)) is { } reason) return CommandResult.Fail(reason);
+            if (next >= targets.Length) return CommandResult.Fail("No more empty spaces of this type on this floor.");
+
+            return new MoveCarCommand(id, targets[next++].Id).Execute(sim);
+        });
+    }
+
+    public static int CountMovable(Simulation sim, IEnumerable<int> ids) =>
+        ids.Count(id => MoveCarCommand.ParkingBlock(sim.FindCar(id)) is null);
+
+    public static IEnumerable<ParkingStall> ParkingTargets(Simulation sim, ParkingStall first, int count) =>
+        sim.World.Floors[first.Level].Stalls
+            .Where(s => s.IsFree && s.Role == first.Role)
+            .OrderByDescending(s => s.Id == first.Id)
+            .ThenBy(s => s.Center.DistanceSquaredTo(first.Center))
+            .ThenBy(s => s.Id)
+            .Take(count);
 }
 
 /// <summary>Queues several cars for inspection and repairs (or a full inspection).</summary>

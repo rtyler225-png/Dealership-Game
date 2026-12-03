@@ -115,27 +115,15 @@ public sealed record MoveCarCommand(int CarId, int StallId) : ISimCommand
 {
     public CommandResult Execute(Simulation sim)
     {
-        if (sim.FindCar(CarId) is not { } car)
-        {
-            return CommandResult.Fail("That car isn't in stock.");
-        }
-
-        if (car.Status is not (CarStatus.OnStall or CarStatus.AwaitingStall))
-        {
-            return CommandResult.Fail(car.Status switch
-            {
-                CarStatus.OnTestDrive => "That car is out on a test drive.",
-                CarStatus.InRecon => "That car is in recon.",
-                _ => "That car is already on the move.",
-            });
-        }
+        var car = sim.FindCar(CarId);
+        if (ParkingBlock(car) is { } reason) return CommandResult.Fail(reason);
 
         if (sim.World.FindStall(StallId) is not { } stall)
         {
             return CommandResult.Fail("There's no stall there.");
         }
 
-        if (stall.Id == car.StallId)
+        if (stall.Id == car!.StallId)
         {
             return CommandResult.Ok;
         }
@@ -148,6 +136,16 @@ public sealed record MoveCarCommand(int CarId, int StallId) : ISimCommand
         sim.RequestCarMove(car, stall);
         return CommandResult.Ok;
     }
+
+    internal static string? ParkingBlock(Car? car) => car?.Status switch
+    {
+        null => "That car isn't in stock.",
+        CarStatus.OnStall or CarStatus.AwaitingStall => null,
+        CarStatus.OnTestDrive => "That car is out on a test drive.",
+        CarStatus.InRecon => "That car is in recon.",
+        CarStatus.Sublet or CarStatus.Consigned => "That car is off the lot right now.",
+        _ => "That car is already on the move.",
+    };
 }
 
 /// <summary>Sells a car to a wholesaler on the spot: fast cash, usually at a loss.</summary>

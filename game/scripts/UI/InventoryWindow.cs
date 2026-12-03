@@ -33,7 +33,7 @@ public partial class InventoryWindow : HudWindow
     private PanelContainer _bulk = null!;
     private Label _bulkTitle = null!;
     private Button _bulkFix = null!, _bulkFull = null!, _bulkApprove = null!, _bulkPrice = null!, _bulkAuction = null!, _bulkSell = null!,
-        _bulkJump = null!, _bulkTakeBack = null!, _bulkWarranty = null!, _bulkAsIs = null!;
+        _bulkJump = null!, _bulkTakeBack = null!, _bulkWarranty = null!, _bulkAsIs = null!, _bulkMove = null!;
     private SpinBox _bulkMarkup = null!;
 
     /// <summary>The car shown when nothing on the lot is selected: the top of the list.</summary>
@@ -112,6 +112,7 @@ public partial class InventoryWindow : HudWindow
         _bulkWarranty = Ui.Button(string.Empty, () => IssueBulk(ids => new SetBuyersGuidesCommand(ids, BuyersGuide.Warranty30)));
         _bulkAsIs = Ui.Button(string.Empty, () => IssueBulk(ids => new SetBuyersGuidesCommand(ids, BuyersGuide.AsIs)));
         _bulkTakeBack = Ui.Button(string.Empty, () => IssueBulk(ids => new WithdrawConsignmentsCommand(ids)));
+        _bulkMove = Ui.Button("Move cars", BeginParkingMove);
 
         var column = Ui.Column(6,
             Ui.Row(8, _bulkTitle, clear),
@@ -119,7 +120,7 @@ public partial class InventoryWindow : HudWindow
             Ui.Row(6, Ui.Label("Guide price +"), _bulkMarkup, _bulkPrice),
             Ui.Row(6, Ui.Term("Buyers Guide"), _bulkWarranty, _bulkAsIs),
             Ui.Row(6, _bulkAuction, _bulkSell),
-            Ui.Row(6, _bulkJump, _bulkTakeBack));
+            Ui.Row(6, _bulkMove, _bulkJump, _bulkTakeBack));
         _bulk = Ui.Callout(column, UiTheme.Accent);
         _bulk.Visible = false;
         return _bulk;
@@ -129,6 +130,15 @@ public partial class InventoryWindow : HudWindow
     private void PickWhere(Func<Car, bool> match) => _pick.Set(_session.Sim.Cars.Values.Where(match).Select(c => c.Id));
 
     private List<int> PickedIds() => _pick.Picked.Where(id => _session.Sim.FindCar(id) is not null).Order().ToList();
+
+    private void BeginParkingMove()
+    {
+        var ids = PickedIds();
+        if (MoveCarsCommand.CountMovable(_session.Sim, ids) == 0) return;
+
+        _session.BeginParkingMove(ids);
+        Close();
+    }
 
     private void IssueBulk(Func<IReadOnlyList<int>, ISimCommand> make)
     {
@@ -172,6 +182,10 @@ public partial class InventoryWindow : HudWindow
         _bulkTitle.Text = $"{Count(cars.Count)} picked";
 
         bool parked(Car c) => c.Status is CarStatus.OnStall or CarStatus.AwaitingStall;
+        int movable = MoveCarsCommand.CountMovable(sim, cars.Select(c => c.Id));
+        _bulkMove.Text = $"Move {Count(movable)}";
+        Ui.Allow(_bulkMove, movable == 0 ? "Wait until at least one of these cars is parked." : null,
+            "Choose the first empty parking space on the lot. The cars use nearby empty spaces on that floor.");
         int canFix = cars.Count(c => parked(c) && c.ActiveReconPlan is not { AwaitingApproval: true } && c.WaitingForPartsUntilDay <= sim.Today);
         string? noShop = !sim.CanRecon ? "You need a repair shop (a lift and a toolbox) and a mechanic." : null;
         string? noneFixable = canFix == 0 ? "None of these can go in now: they're already in the shop, moving, or waiting on parts or your OK." : null;

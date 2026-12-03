@@ -60,6 +60,8 @@ public sealed class GameSession
 
     public int CurrentFloor { get; private set; }
 
+    public IReadOnlyList<int> ParkingMoveCars { get; private set; } = [];
+
     public InteractionMode Mode { get; private set; } = InteractionMode.Play;
 
     public TileCoord? HoveredTile { get; set; }
@@ -93,6 +95,7 @@ public sealed class GameSession
 
     public void ReplaceSimulation(Simulation sim)
     {
+        CancelParkingMove();
         Sim = sim;
         CurrentFloor = Math.Min(CurrentFloor, sim.World.Floors.Count - 1);
         HoveredTile = null;
@@ -155,6 +158,7 @@ public sealed class GameSession
         Mode = mode;
         if (mode == InteractionMode.Build)
         {
+            CancelParkingMove();
             // Building pauses the clock; leaving Build mode picks up at the speed the game had before.
             _speedBeforeBuild = Runner.Speed;
             SetSpeed(GameSpeed.Paused);
@@ -250,6 +254,15 @@ public sealed class GameSession
 
     /// <summary>Queues a command for the sim; results come back as events.</summary>
     public void Issue(ISimCommand command) => Sim.Commands.Enqueue(command);
+
+    public void BeginParkingMove(IReadOnlyList<int> carIds)
+    {
+        SetMode(InteractionMode.Play);
+        ParkingMoveCars = carIds;
+        Notify("Click an empty parking space to move the picked cars nearby. Right-click to cancel.");
+    }
+
+    public void CancelParkingMove() => ParkingMoveCars = [];
 
     public void SetSpeed(GameSpeed speed)
     {

@@ -50,6 +50,14 @@ public partial class CarLayer : Node2D, ISessionView
             return;
         }
 
+        if (_session.ParkingMoveCars.Count > 0 && @event is InputEventMouseButton parkingClick
+            && parkingClick.ButtonIndex is MouseButton.Left or MouseButton.Right)
+        {
+            if (parkingClick.Pressed) HandleParkingClick(parkingClick);
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
         // Right click puts the car card away.
         if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } && _session.SelectedCarId != 0 && !_dragging)
         {
@@ -106,6 +114,27 @@ public partial class CarLayer : Node2D, ISessionView
 
     private ParkingStall? StallAt(Vector2 canvas) => _session!.CurrentFloorGrid.StallAt(_session.Projection.ToTile(canvas));
 
+    private void HandleParkingClick(InputEventMouseButton click)
+    {
+        var session = _session!;
+        _pressedCarId = 0;
+        _dragging = false;
+        if (click.ButtonIndex == MouseButton.Right)
+        {
+            session.CancelParkingMove();
+            session.Notify("Parking move canceled.");
+        }
+        else if (StallAt(GetCanvasTransform().AffineInverse() * click.Position) is { IsFree: true } first)
+        {
+            session.Issue(new MoveCarsCommand(session.ParkingMoveCars, first.Id));
+            session.CancelParkingMove();
+        }
+        else
+        {
+            session.Notify("Choose an empty parking space.");
+        }
+    }
+
     public override void _Draw()
     {
         if (_session is null)
@@ -159,7 +188,24 @@ public partial class CarLayer : Node2D, ISessionView
             }
         }
 
-        DrawDragPreview();
+        if (_session.ParkingMoveCars.Count > 0) DrawParkingPreview();
+        else DrawDragPreview();
+    }
+
+    private void DrawParkingPreview()
+    {
+        var session = _session!;
+        if (StallAt(GetGlobalMousePosition()) is not { } first) return;
+
+        int count = MoveCarsCommand.CountMovable(session.Sim, session.ParkingMoveCars);
+        if (!first.IsFree || count == 0)
+        {
+            DrawRect(session.Projection.RectToCanvas(first.Rect), DropBad);
+            return;
+        }
+
+        foreach (var stall in MoveCarsCommand.ParkingTargets(session.Sim, first, count))
+            DrawRect(session.Projection.RectToCanvas(stall.Rect), DropOk);
     }
 
     private void DrawCar(Car car, ContentDatabase content, bool selected)

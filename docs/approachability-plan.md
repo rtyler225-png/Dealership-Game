@@ -124,7 +124,7 @@ The systems run underneath either way. Unlocking only decides when the screens a
 - **Build 52: bulk actions** (owner request: "select multiple cars at once, and queue them all for inspection and
   repairs"). Tick cars in Cars to fix up, inspect, approve, reprice, auction or wholesale them together; Approve all
   in Shop. Rule going forward: any action a player repeats car by car gets a bulk form where it makes sense
-  (next candidate: moving cars between stalls).
+  (including moving cars between stalls in Build 64).
 - **Build 53: bulk bidding at the auction** (owner request). Tick cars and leave a max bid on each at a % of what
   dealers usually pay.
 - **Build 54: Shift/Ctrl-click picking** (owner: no tick boxes). Click, Ctrl-click and Shift-click pick cars like a file list.
@@ -134,6 +134,8 @@ The systems run underneath either way. Unlocking only decides when the screens a
 - **Build 59: trims** (owner request). 1-4 trims per model year with factory equipment, shown in the Wiki. Options per
   car and equipment preferences come later (full-game-plan.md section 4.7).
 - **Build 63: mixed parts orders.** Set quantities across part types in Market and buy all of them at once.
+- **Build 64: bulk parking moves.** Pick cars, then choose the first empty parking space on the lot. Nearby
+  empty spaces fill with the other picked cars.
 - **Later (owner request): Buy Here Pay Here.** In-house customer loans, collections and repossessions; turns the
   Route 9 Motors scenario into a true BHPH lot. Design in [full-game-plan.md section 10.1](full-game-plan.md), roadmap Phase 5b.
 

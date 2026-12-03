@@ -1,7 +1,9 @@
 using DealershipTycoon.Sim.Building;
 using DealershipTycoon.Sim.Commands;
+using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Dev;
 using DealershipTycoon.Sim.Events;
+using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.Vehicles;
 
@@ -23,6 +25,78 @@ public class BulkActionTests
         var events = new List<SimEvent>();
         sim.DrainEvents(events);
         return events;
+    }
+
+    [Fact]
+    public void Bulk_move_uses_only_initially_empty_matching_spaces_and_skips_unavailable_cars()
+    {
+        var sim = Demo();
+        var cars = sim.Cars.Values.Where(c => c.Status == CarStatus.OnStall).Take(4).ToArray();
+        var free = sim.World.Ground.Stalls.Where(s => s.IsFree).ToArray();
+        Assert.True(free.Length >= 4);
+        var first = free[1];
+        var next = free[0];
+        free[2].ReservedForCarId = cars[3].Id;
+        foreach (var space in free.Skip(3)) space.Role = StallRole.DeliveryDropoff;
+        cars[0].Status = CarStatus.InRecon;
+        int thirdSource = cars[3].StallId;
+
+        var events = InventoryTests.Run(sim, new MoveCarsCommand(
+            [cars[0].Id, cars[1].Id, cars[1].Id, cars[2].Id, cars[3].Id], first.Id));
+
+        var summary = Assert.Single(events.OfType<BulkActionFinished>());
+        Assert.Equal(BulkAction.Move, summary.Action);
+        Assert.Equal(2, summary.Done);
+        Assert.Equal(2, summary.Skipped.Count);
+        Assert.Contains(summary.Skipped, s => s.Id == cars[0].Id && s.Reason.Contains("in recon"));
+        Assert.Contains(summary.Skipped, s => s.Id == cars[3].Id && s.Reason.Contains("No more empty spaces"));
+        Assert.Equal(cars[1].Id, first.CarId);
+        Assert.Equal(cars[2].Id, next.CarId);
+        Assert.Equal(thirdSource, cars[3].StallId);
+        Assert.Equal(cars[3].Id, free[2].ReservedForCarId);
+    }
+
+    [Fact]
+    public void Bulk_move_keeps_the_group_in_place_if_the_anchor_was_taken()
+    {
+        var sim = Demo();
+        var cars = sim.Cars.Values.Where(c => c.Status == CarStatus.OnStall).Take(2).ToArray();
+        var original = cars.Select(c => c.StallId).ToArray();
+        var target = sim.World.Ground.Stalls.First(s => s.IsFree);
+        target.ReservedForCarId = cars[0].Id;
+
+        var events = InventoryTests.Run(sim, new MoveCarsCommand(cars.Select(c => c.Id).ToList(), target.Id));
+
+        var summary = Assert.Single(events.OfType<BulkActionFinished>());
+        Assert.Equal(0, summary.Done);
+        Assert.Equal(2, summary.Skipped.Count);
+        Assert.Equal(original, cars.Select(c => c.StallId));
+        Assert.DoesNotContain(events, e => e is CarParked);
+    }
+
+    [Fact]
+    public void Bulk_move_reserves_distinct_nearby_destinations_for_the_porter()
+    {
+        var sim = CustomerTests.StockedLot(cars: 2, markup: 0.75);
+        StaffTests.Hire(sim, "porter");
+        for (int tick = 0; tick < SimTime.TicksPerMinute * 70; tick++) sim.Tick();
+        var cars = sim.Cars.Values.Where(c => c.Status == CarStatus.OnStall).Take(2).ToArray();
+        Assert.Equal(2, cars.Length);
+        var first = sim.World.Ground.Stalls.Last(s => s.IsFree);
+        var nearby = sim.World.Ground.Stalls.Where(s => s.IsFree && s.Id != first.Id)
+            .OrderBy(s => s.Center.DistanceSquaredTo(first.Center)).ThenBy(s => s.Id).First();
+
+        var events = InventoryTests.Run(sim, new MoveCarsCommand(cars.Select(c => c.Id).ToList(), first.Id));
+
+        Assert.Equal(2, Assert.Single(events.OfType<BulkActionFinished>()).Done);
+        Assert.Equal(cars[0].Id, first.ReservedForCarId);
+        Assert.Equal(cars[1].Id, nearby.ReservedForCarId);
+        Assert.All(cars, car => Assert.Equal(CarStatus.Moving, car.Status));
+        for (int tick = 0; tick < SimTime.TicksPerHour * 3 && cars.Any(c => c.Status == CarStatus.Moving); tick++) sim.Tick();
+        Assert.Equal(cars[0].Id, first.CarId);
+        Assert.Equal(cars[1].Id, nearby.CarId);
+        Assert.Equal(0, first.ReservedForCarId);
+        Assert.Equal(0, nearby.ReservedForCarId);
     }
 
     [Fact]
