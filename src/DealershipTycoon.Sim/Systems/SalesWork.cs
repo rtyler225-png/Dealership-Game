@@ -150,7 +150,15 @@ internal static class SalesWork
                     }
                     else
                     {
-                        (agreed, price, reason) = Negotiate(sim, staff, cm, car);
+                        if (openDeal is { TradeInAccepted: true } && openDeal.TradeInAllowance < openDeal.CustomerTradeNumber)
+                        {
+                            // Salespeople bump the trade toward the customer's number; better ones get closer.
+                            long gap = openDeal.CustomerTradeNumber - openDeal.TradeInAllowance;
+                            long bumped = openDeal.TradeInAllowance + (long)(gap * (0.4 + 0.4 * staff.Skill));
+                            openDeal.TradeInAllowance = Inventory.MarketGuide.RoundTo(bumped, 25);
+                        }
+
+                        (agreed, price, reason) = Negotiate(sim, staff, cm, car, openDeal?.TradeInPenalty ?? 0);
                     }
 
                     if (openDeal is not null)
@@ -231,7 +239,7 @@ internal static class SalesWork
     /// The salesperson's pitch against the customer's limit. Skill and the Closer trait stretch what the customer
     /// will pay; the store never goes below the max discount or below what the car cost.
     /// </summary>
-    internal static (bool Deal, long Price, string Reason) Negotiate(Simulation sim, StaffMember staff, CustomerMind cm, Car car)
+    internal static (bool Deal, long Price, string Reason) Negotiate(Simulation sim, StaffMember staff, CustomerMind cm, Car car, long tradePenalty = 0)
     {
         var content = sim.Content;
         var rng = sim.State.Random;
@@ -244,6 +252,7 @@ internal static class SalesWork
             _ => 1.0,
         };
         double effectiveMax = cm.TargetMaxPay * (1 + persuasion) * (0.97 + 0.06 * cm.Mood) * style * (0.95 + 0.05 * staff.NeedFactor);
+        effectiveMax -= tradePenalty; // a lowball trade allowance or a loan bigger than it comes out of what they'll pay
 
         long floor = (long)Math.Max(car.TotalInvested + 100, car.StickerPrice * (1 - content.Balance.Staff.MaxDiscount));
         if (effectiveMax < floor)

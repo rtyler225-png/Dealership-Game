@@ -31,6 +31,9 @@ public sealed partial class Simulation
         // About a third of buyers bring a trade. The salesperson's skill decides how much of what's wrong with it they spot.
         int tradeInCarId = 0;
         long allowance = 0;
+        long acv = 0;
+        long customerNumber = 0;
+        long payoff = 0;
         if (rng.Chance(0.35))
         {
             int year = Clock.CurrentDate.Year;
@@ -43,7 +46,15 @@ public sealed partial class Simulation
 
             _tradeInCars[tradeIn.Id] = tradeIn;
             tradeInCarId = tradeIn.Id;
-            allowance = Math.Max(MarketGuide.SalvageFloor, MarketGuide.RoundTo(Guide.AuctionWholesale(tradeIn) * 0.90, 25));
+            acv = Guide.AuctionWholesale(tradeIn);
+            allowance = Math.Max(MarketGuide.SalvageFloor, MarketGuide.RoundTo(acv * 0.95, 25));
+
+            // Customers think their car is worth more than the store does; about one in four still owe on it.
+            customerNumber = Math.Max(allowance, MarketGuide.RoundTo(acv * (1.0 + 0.2 * rng.NextDouble()), 25));
+            if (rng.Chance(0.25))
+            {
+                payoff = MarketGuide.RoundTo(acv * (0.3 + 0.8 * rng.NextDouble()), 25);
+            }
         }
 
         double opening = mind.Haggle switch
@@ -60,12 +71,15 @@ public sealed partial class Simulation
             CarId = car.Id,
             Walkaway = walkaway,
             MaxRounds = rng.Range(3, 5),
-            CustomerOffer = Math.Min(car.StickerPrice, MarketGuide.RoundTo(walkaway * opening, 25)),
             Mood = mind.Mood,
             TradeInCarId = tradeInCarId,
+            TradeInAcv = acv,
             TradeInAllowance = allowance,
+            CustomerTradeNumber = customerNumber,
+            TradeInPayoff = payoff,
             TradeInPlan = tradeInCarId != 0 && State.Rules.AcceptTradeIns ? TradeInPlan.Keep : TradeInPlan.Decline,
         };
+        deal.CustomerOffer = Math.Min(car.StickerPrice, MarketGuide.RoundTo(deal.EffectiveWalkaway * opening, 25));
         _deals[deal.Id] = deal;
         Publish(new DealStarted(Clock.Tick, deal.Id, car.Id));
         return deal;
@@ -89,7 +103,7 @@ public sealed partial class Simulation
         var rng = State.Random;
         deal.LastCounter = counter;
         deal.Round++;
-        if (counter <= deal.Walkaway)
+        if (counter <= deal.EffectiveWalkaway)
         {
             deal.Status = DealStatus.Agreed;
             deal.AgreedPrice = counter;
@@ -97,7 +111,7 @@ public sealed partial class Simulation
             return;
         }
 
-        double overreach = (double)counter / Math.Max(1, deal.Walkaway) - 1;
+        double overreach = (double)counter / Math.Max(1, deal.EffectiveWalkaway) - 1;
         deal.Mood = Math.Clamp(deal.Mood - 0.08 - overreach * 0.6, 0, 1);
         if (deal.Round >= deal.MaxRounds || deal.Mood < 0.15)
         {
@@ -106,8 +120,8 @@ public sealed partial class Simulation
             return;
         }
 
-        long raise = (long)((deal.Walkaway - deal.CustomerOffer) * (0.35 + rng.NextDouble() * 0.25));
-        deal.CustomerOffer = Math.Min(deal.Walkaway, MarketGuide.RoundTo(deal.CustomerOffer + raise, 25));
+        long raise = (long)((deal.EffectiveWalkaway - deal.CustomerOffer) * (0.35 + rng.NextDouble() * 0.25));
+        deal.CustomerOffer = Math.Min(deal.EffectiveWalkaway, MarketGuide.RoundTo(deal.CustomerOffer + raise, 25));
         deal.LastReply = deal.Round == deal.MaxRounds - 1 ? $"Last offer: ${deal.CustomerOffer:N0}." : $"How about ${deal.CustomerOffer:N0}?";
     }
 
@@ -129,7 +143,10 @@ public sealed partial class Simulation
         car.StickerPrice = MarketGuide.StickerFor(Guide.Retail(car), Content.Balance.Inventory.DefaultMarkup);
         car.Status = CarStatus.AwaitingStall;
         State.MutableCars.Add(car.Id, car);
-        Pay(LedgerCategory.CarPurchases, deal.TradeInAllowance, $"Trade-in: {Describe(car)}");
+        // The allowance covers the customer's loan first: the store pays the lender, the customer gets what's left
+        // (or adds cash if they're upside down). Either way the store is out the allowance.
+        string lien = deal.TradeInPayoff > 0 ? $" (incl. ${deal.TradeInPayoff:N0} lien payoff)" : string.Empty;
+        Pay(LedgerCategory.CarPurchases, deal.TradeInAllowance, $"Trade-in: {Describe(car)}{lien}");
         Publish(new CarAcquired(Clock.Tick, car.Id, "trade-in"));
         if (BestFreeStall() is { } stall)
         {
@@ -148,6 +165,37 @@ public sealed partial class Simulation
             case TradeInPlan.Wholesale:
                 WholesaleNow(car);
                 break;
+        }
+    }
+
+    /// <summary>
+    /// Sets the trade allowance. Coming in under the customer's number lowers what they'll pay for the car (and
+    /// their current offer, if it's now over that); cutting it while the deal is going sours their mood.
+    /// </summary>
+    internal void SetTradeAllowance(Deal deal, long allowance)
+    {
+        long old = deal.TradeInAllowance;
+        deal.TradeInAllowance = allowance;
+        if (allowance < old && allowance < deal.CustomerTradeNumber)
+        {
+            long cut = Math.Min(old, deal.CustomerTradeNumber) - allowance;
+            deal.Mood = Math.Clamp(deal.Mood - 0.6 * cut / Math.Max(1.0, deal.CustomerTradeNumber), 0, 1);
+        }
+
+        deal.LastReply = allowance >= deal.CustomerTradeNumber
+            ? "Now that's a fair number for my car."
+            : allowance < deal.CustomerTradeNumber * 0.8
+                ? $"${allowance:N0}? My car's worth ${deal.CustomerTradeNumber:N0}, easy."
+                : $"I was hoping for ${deal.CustomerTradeNumber:N0} on my car.";
+        CapOfferToLimit(deal);
+    }
+
+    /// <summary>If the trade-in terms changed and their current offer is now more than they'd pay, they pull it back.</summary>
+    internal static void CapOfferToLimit(Deal deal)
+    {
+        if (deal.CustomerOffer > deal.EffectiveWalkaway)
+        {
+            deal.CustomerOffer = deal.EffectiveWalkaway / 25 * 25; // round down so it stays inside their limit
         }
     }
 

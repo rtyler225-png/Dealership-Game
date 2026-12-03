@@ -139,6 +139,72 @@ public class DealTests
         }
     }
 
+    private static Deal TradeDeal(long allowance, long number, long payoff, TradeInPlan plan = TradeInPlan.Keep) => new()
+    {
+        Id = 1,
+        CustomerPersonId = 2,
+        SalespersonPersonId = 3,
+        CarId = 4,
+        Walkaway = 10_000,
+        MaxRounds = 4,
+        TradeInCarId = 5,
+        TradeInAcv = 2_000,
+        TradeInAllowance = allowance,
+        CustomerTradeNumber = number,
+        TradeInPayoff = payoff,
+        TradeInPlan = plan,
+    };
+
+    [Fact]
+    public void A_short_allowance_and_negative_equity_come_out_of_what_the_customer_will_pay()
+    {
+        // Their number met, no loan: the trade costs nothing on the car's price.
+        Assert.Equal(10_000, TradeDeal(2_400, 2_400, 0).EffectiveWalkaway);
+
+        // $600 under their number counts at the shortfall weight.
+        Assert.Equal(10_000 - (long)Math.Round(600 * Deal.TradeShortfallWeight), TradeDeal(1_800, 2_400, 0).EffectiveWalkaway);
+
+        // They owe $3,000 on a car the store gives $2,400 for: the $600 gap comes straight out of their budget.
+        var upsideDown = TradeDeal(2_400, 2_400, 3_000);
+        Assert.True(upsideDown.TradeUpsideDown);
+        Assert.Equal(10_000 - 600, upsideDown.EffectiveWalkaway);
+
+        // A loan smaller than the allowance doesn't matter to the price.
+        Assert.Equal(10_000, TradeDeal(2_400, 2_400, 1_000).EffectiveWalkaway);
+
+        // However far under water, the trade takes at most 30% off what they'll pay for the car.
+        Assert.Equal(7_000, TradeDeal(0, 2_400, 9_000).EffectiveWalkaway);
+
+        // Decline the trade and they keep the car and the loan: back to their full limit.
+        Assert.Equal(10_000, TradeDeal(1_000, 2_400, 3_000, TradeInPlan.Decline).EffectiveWalkaway);
+    }
+
+    [Fact]
+    public void Lowballing_the_trade_pulls_their_offer_down_and_sours_them_and_meeting_their_number_does_not()
+    {
+        var (sim, deal) = RunUntilTradeInDeal();
+        InventoryTests.Run(sim, new TakeOverDealCommand(deal.Id), new SetTradeInCommand(deal.Id, TradeInPlan.Keep));
+        Assert.True(deal.TradeInAcv > 0);
+        Assert.True(deal.CustomerTradeNumber >= deal.TradeInAllowance);
+        Assert.True(deal.CustomerOffer <= deal.EffectiveWalkaway);
+
+        double mood = deal.Mood;
+        long fairLimit = deal.EffectiveWalkaway;
+        Assert.Empty(InventoryTests.Run(sim, new SetTradeAllowanceCommand(deal.Id, 0)).OfType<CommandRejected>());
+        Assert.True(deal.Mood < mood);
+        Assert.True(deal.EffectiveWalkaway < fairLimit);
+        Assert.True(deal.CustomerOffer <= deal.EffectiveWalkaway);
+
+        double soured = deal.Mood;
+        InventoryTests.Run(sim, new SetTradeAllowanceCommand(deal.Id, deal.CustomerTradeNumber));
+        Assert.Equal(soured, deal.Mood); // raising it back doesn't undo the insult...
+        Assert.True(deal.EffectiveWalkaway > fairLimit || deal.TradeInAllowance == deal.CustomerTradeNumber); // ...but their limit recovers
+        long lienGap = Math.Min((long)(deal.Walkaway * Deal.MaxTradePenaltyShare), Math.Max(0, deal.TradeInPayoff - deal.TradeInAllowance));
+        Assert.Equal(deal.Walkaway - lienGap, deal.EffectiveWalkaway);
+
+        Assert.NotEmpty(InventoryTests.Run(sim, new SetTradeAllowanceCommand(deal.Id, -5)).OfType<CommandRejected>());
+    }
+
     [Fact]
     public void Keep_and_recon_is_refused_without_a_recon_bay_and_tech()
     {

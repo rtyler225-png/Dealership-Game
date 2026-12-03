@@ -54,6 +54,11 @@ public partial class GameRoot : Node
         }
 
         ulong seed = Seed != 0 ? (ulong)Seed : (ulong)System.Random.Shared.NextInt64(1, long.MaxValue);
+        if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--seed=", StringComparison.Ordinal)) is { } seedArg
+            && ulong.TryParse(seedArg["--seed=".Length..], out ulong fixedSeed) && fixedSeed != 0)
+        {
+            seed = fixedSeed; // dev: replay the same game for screenshots
+        }
         var sim = Simulation.NewGame(content, ScenarioId, seed);
         _session = new GameSession(content, sim, new FixedStepRunner(content.Balance.Time)) { Theme = VisualTheme.Load() };
 
@@ -74,12 +79,14 @@ public partial class GameRoot : Node
         }
 
         _session.ActionRequested += OnAction;
-        if (args.Contains("--take-first-deal"))
+        if (args.Contains("--take-first-deal") || args.Contains("--take-trade-deal"))
         {
             bool taken = false;
+            bool tradesOnly = args.Contains("--take-trade-deal");
             _session.SimEventRaised += e =>
             {
-                if (!taken && e is DealStarted started)
+                if (!taken && e is DealStarted started
+                    && (!tradesOnly || _session.Sim.FindDeal(started.DealId) is { HasTradeIn: true }))
                 {
                     taken = true;
                     _session.SetSpeed(GameSpeed.Paused);

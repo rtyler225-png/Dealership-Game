@@ -25,8 +25,35 @@ public sealed class Deal
 
     public required int CarId { get; init; }
 
-    /// <summary>The most the customer will pay. Hidden from the player.</summary>
+    /// <summary>The most the customer will pay for the car before the trade-in is counted. Hidden from the player.</summary>
     public required long Walkaway { get; init; }
+
+    /// <summary>
+    /// How much of a dollar the customer holds against the car's price for each dollar the allowance falls short of
+    /// their own number for the trade. Under 1: lowballing the trade saves money but upsets them.
+    /// </summary>
+    public const double TradeShortfallWeight = 0.4;
+
+    /// <summary>
+    /// What the trade-in costs the deal in the customer's eyes: negative equity (a loan bigger than the allowance)
+    /// comes out of their budget dollar for dollar; an allowance under their number counts at <see cref="TradeShortfallWeight"/>.
+    /// Zero when the trade is declined (they keep their car and their loan).
+    /// </summary>
+    public long TradeInPenalty => !TradeInAccepted
+        ? 0
+        : Math.Min(
+            (long)(Walkaway * MaxTradePenaltyShare),
+            Math.Max(0, TradeInPayoff - TradeInAllowance)
+            + (long)Math.Round(TradeShortfallWeight * Math.Max(0, CustomerTradeNumber - TradeInAllowance)));
+
+    /// <summary>
+    /// The trade never takes more than this share off what they'll pay for the car: past that they don't haggle
+    /// lower, they just get annoyed (a $900 trade on a $300 car shouldn't turn into a $25 offer).
+    /// </summary>
+    public const double MaxTradePenaltyShare = 0.3;
+
+    /// <summary>The most the customer will pay for the car on this deal, trade-in counted. Hidden from the player.</summary>
+    public long EffectiveWalkaway => Math.Max(0, Walkaway - TradeInPenalty);
 
     public required int MaxRounds { get; init; }
 
@@ -52,8 +79,20 @@ public sealed class Deal
 
     public bool HasTradeIn => TradeInCarId != 0;
 
-    /// <summary>What the store offers for the trade-in, taken off the price.</summary>
-    public long TradeInAllowance { get; init; }
+    /// <summary>The store's appraisal of the trade (ACV): auction wholesale from what's known about it.</summary>
+    public long TradeInAcv { get; init; }
+
+    /// <summary>What the store offers for the trade-in, taken off the price. The player can change it.</summary>
+    public long TradeInAllowance { get; internal set; }
+
+    /// <summary>What the customer thinks their car is worth (usually more than the ACV). They say it out loud.</summary>
+    public long CustomerTradeNumber { get; init; }
+
+    /// <summary>What the customer still owes on the trade (0 if it's paid off). The store pays off the lender.</summary>
+    public long TradeInPayoff { get; init; }
+
+    /// <summary>The loan is bigger than the store's appraisal.</summary>
+    public bool TradeUpsideDown => TradeInPayoff > TradeInAcv;
 
     /// <summary>What happens to the trade-in if the deal closes.</summary>
     public TradeInPlan TradeInPlan { get; internal set; }

@@ -96,6 +96,28 @@ public sealed record SetTradeInCommand(int DealId, TradeInPlan Plan) : ISimComma
         }
 
         deal.TradeInPlan = Plan;
+        Simulation.CapOfferToLimit(deal);
+        return CommandResult.Ok;
+    }
+}
+
+/// <summary>Sets what the store gives the customer for their trade-in on a deal the player is running.</summary>
+public sealed record SetTradeAllowanceCommand(int DealId, long Allowance) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        if (sim.FindDeal(DealId) is not { Status: DealStatus.Open, PlayerControlled: true } deal || !deal.HasTradeIn)
+        {
+            return CommandResult.Fail("You're not negotiating a trade-in on that deal.");
+        }
+
+        long cap = Math.Max(deal.CustomerTradeNumber, deal.TradeInAcv) * 2;
+        if (Allowance < 0 || Allowance > cap)
+        {
+            return CommandResult.Fail($"The allowance has to be between $0 and ${cap:N0}.");
+        }
+
+        sim.SetTradeAllowance(deal, Allowance);
         return CommandResult.Ok;
     }
 }

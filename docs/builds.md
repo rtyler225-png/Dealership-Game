@@ -558,3 +558,26 @@ Started by Antigravity, finished by Claude after Antigravity hit its quota.
 - **Not fixed yet (follow-up):** legacy-defect repair costs are scaled by the *average* parts price index, so a shock
   in one category nudges unrelated repairs. Map each legacy defect to its part category instead.
 - Verified: `174/174` tests, BalanceReport (7/7), headless demo.
+
+## Build 38 — Phase 4 trade-ins: ACV vs allowance, the customer's own number, liens
+
+- **Three numbers on every trade (`Deal.TradeInAcv`, `CustomerTradeNumber`, `TradeInPayoff`):** the store's appraisal
+  (ACV = auction wholesale from what's known about the car), what the customer thinks it's worth (1.0-1.2× ACV), and
+  for about one in four, what they still owe the bank. The default allowance is 95% of ACV.
+- **The allowance is the negotiation (`SetTradeAllowanceCommand`, `Deal.EffectiveWalkaway`):** each dollar under
+  their number takes 40 cents off what they'll pay for the car; a loan bigger than the allowance (upside down) comes
+  off dollar for dollar; together capped at 30% of their limit. Cutting the allowance mid-deal sours their mood
+  (raising it back doesn't undo that), and if their current offer is now over their limit they pull it back.
+  Declining the trade removes all of it: they keep their car and their loan.
+- **Salespeople work the trade too:** on deals they run themselves they bump the allowance 40-80% of the way to the
+  customer's number (by skill) before pitching the price.
+- **Liens:** the store pays off the lender out of the allowance; the ledger line says how much went to the bank.
+- **Deal window:** ACV, their number, what you're giving, the loan ("upside down by $X"), an allowance box with
+  "Their number" and "ACV" shortcuts, a line on how they feel about it, and the whole-deal profit at their offer
+  (car + trade against ACV, or against the wholesaler's price if you're wholesaling it).
+- **Balance:** at first (60% weight, no salesperson bump) BalanceReport showed auto-sales losing ~40% of two-week
+  profit. With the numbers above, career equity over three weeks matched the no-penalty baseline. See decisions.md.
+- **Dev flags:** `--take-trade-deal` opens the first deal that has a trade-in; `--seed=N` replays a game
+  (`--seed=3 --fixed-fps 10 --quit-after 1000` reaches a trade deal on day 1).
+- Deals are live-only, so no save change. Verified: `176/176` tests (2 new in `DealTests`), BalanceReport (7/7),
+  headless demo, `--write-movie` frame of a trade deal.
