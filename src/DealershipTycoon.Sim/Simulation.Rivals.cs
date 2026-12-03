@@ -9,6 +9,9 @@ public sealed partial class Simulation
         var dealer = State.RivalDealers.FirstOrDefault(d => d.Name == name);
         if (dealer is null) return;
         State.MutableRivalRecords[dealer.Id].Buy(new RivalPurchase(Today, car.ModelId, Describe(car), price, fromPlayer), beatPlayer);
+        State.MutableWorldHistory.Add(new Catalog.WorldHistoryEntry(Today, Clock.Tick, "Rival dealers",
+            $"{dealer.Name} bought {Describe(car)}", $"Paid ${price:N0}." + (fromPlayer ? " Bought from your dealership." : " Bought at auction."),
+            car.ModelId, State.Catalog.FindModel(car.ModelId)?.ManufacturerId ?? "", dealer.Id));
     }
 
     internal void RecordPlayerAuctionWin(AuctionLot lot)

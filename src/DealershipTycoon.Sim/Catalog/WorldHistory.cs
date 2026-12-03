@@ -1,0 +1,79 @@
+using System.Globalization;
+using DealershipTycoon.Sim.Events;
+
+namespace DealershipTycoon.Sim.Catalog;
+
+/// <summary>Public career events that cannot be reconstructed from the generated catalog. Never pruned.</summary>
+public sealed record WorldHistoryEntry(int Day, long Tick, string Category, string Headline, string Detail,
+    string ModelId = "", string ManufacturerId = "", string RivalId = "");
+
+internal static class WorldHistory
+{
+    internal static void ArchiveExistingNews(Simulation sim)
+    {
+        foreach (var n in sim.Market.News.Where(n => n.Category != "industry"))
+            if (!sim.State.WorldHistory.Any(e => e.Day == n.DayIndex && e.Headline == n.Headline))
+                sim.State.MutableWorldHistory.Add(new WorldHistoryEntry(n.DayIndex, 0, "Market news", n.Headline, n.Summary));
+    }
+
+    internal static void Record(Simulation sim, SimEvent e)
+    {
+        static string Money(long value) => value.ToString("C0", CultureInfo.GetCultureInfo("en-US"));
+        int carId = e switch
+        {
+            CarAcquired x => x.CarId, ReconFinished x => x.CarId, CarSubletStarted x => x.CarId,
+            CarSubletReturned x => x.CarId, DefectFoundOnTestDrive x => x.CarId, _ => 0,
+        };
+        var car = sim.FindAnyCar(carId);
+        string name = car is null ? "Car" : sim.Describe(car);
+        (string Category, string Headline, string Detail)? text = e switch
+        {
+            CarAcquired x => ("Your dealership", $"Acquired {name}", $"Acquired through {x.How}. Paid {Money(car?.PurchaseCost ?? 0)}."),
+            ReconFinished x => ("Repairs", $"Finished repairs on {name}", $"Found {x.DefectsFound} problems and fixed {x.DefectsFixed}. Total spent on repairs: {Money(x.Spent)}."),
+            CarSubletStarted x => ("Repairs", $"Sent {name} to a specialist", $"{Shop(x.ShopType)}. Paid {Money(x.Cost)}. Due back {sim.Calendar.DateOf(x.ReturnDay).FormatMonthYear()}, day {sim.Calendar.DateOf(x.ReturnDay).DayOfMonth}."),
+            CarSubletReturned x => ("Repairs", $"{name} returned from specialist", $"{Shop(x.ShopType)} fixed {x.PartsFixed} parts."),
+            DefectFoundOnTestDrive x => ("Shop findings", $"Problem spotted on {name}", x.DefectName),
+            KnownIssueDiscovered x => ("Shop findings", $"Recurring problem discovered: {x.Name}", "Your mechanics can use this finding in future diagnosis."),
+            StaffHired x => ("Staff", $"Hired {x.Name}", StaffDetails(sim, x.StaffId)),
+            StaffLeft x => ("Staff", $"{x.Name} {(x.Quit ? "quit" : "was let go")}", x.Reason),
+            CandidatesPosted => ("Staff", "New hiring candidates available", string.Join("\n", sim.State.Candidates.Select(p => p.Name + ": " + StaffDetails(sim, p.Id)))),
+            MarketNewsPublished x => ("Market news", x.Headline, x.Summary),
+            MarketBookUpdated x => ("Price guides", $"Price guide published: {x.Month:00}/{x.Year}", Snapshot(sim)),
+            MonthStarted x => ("Monthly snapshots", $"World market snapshot: {x.NewMonth:00}/{x.NewYear}", Snapshot(sim)),
+            PartsShockStarted x => ("Parts supply", x.Headline, $"Affected parts: {sim.Content.PartCategories.Get(x.CategoryId).Name}. Supply disruption begins."),
+            PartsShockEnded x => ("Parts supply", $"Supply recovered: {sim.Content.PartCategories.Get(x.CategoryId).Name}", x.Headline),
+            WentBankrupt => ("Your dealership", "The dealership went bankrupt", "The bank stopped lending money for cars."),
+            _ => null,
+        };
+        if (text is not { } t) return;
+        string modelId = car?.ModelId ?? "";
+        string makerId = sim.State.Catalog.FindModel(modelId)?.ManufacturerId ?? "";
+        if (e is KnownIssueDiscovered issue && sim.State.Catalog.FindQuirk(issue.QuirkId) is { } quirk)
+            makerId = IndustryNotices.ManufacturerId(sim.State.Catalog, quirk);
+        sim.State.MutableWorldHistory.Add(new WorldHistoryEntry(sim.Today, e.Tick, t.Category, t.Headline, t.Detail, modelId, makerId));
+    }
+
+    private static string Shop(string id) => id switch
+    {
+        "body_shop" => "Body specialist", "machine_shop" => "Engine specialist",
+        "transmission_shop" => "Transmission specialist", _ => "Tire and brake specialist",
+    };
+    private static string Role(string id) => id switch { "recon_tech" => "Mechanic", "salesperson" => "Salesperson", "porter" => "Porter", _ => id };
+    private static string StaffDetails(Simulation sim, int id)
+    {
+        var p = sim.Staff.Concat(sim.State.Candidates).FirstOrDefault(p => p.Id == id);
+        return p is null ? "Profile unavailable." : $"{Role(p.Role)}. Pay ${p.DailyWage:N0} per open day. Skill {Math.Clamp((int)Math.Round(p.Skill * 5), 1, 5)}/5. Specialty: {p.Specialty}. "
+            + string.Join(", ", p.Traits.Select(t => sim.Content.Traits.TryGet(t, out var d) ? d.Name : t));
+    }
+    internal static string Snapshot(Simulation sim) =>
+        $"Interest rate {sim.Market.PrimeRate:P1}. Gas {sim.Market.GasPriceIndex:0.00}x. Buyer confidence {sim.Market.ConsumerConfidence:0.00}x. Import taxes {sim.Market.ImportTariffIndex:0.00}x.\n"
+        + string.Join("\n", sim.Content.Segments.Select(d =>
+        {
+            var s = sim.Market.FindSegment(d.Id);
+            return $"{d.Name}: price guide {s?.PublishedBookIndex ?? 1:0.00}x, dealers pay {s?.WholesaleIndex ?? 1:0.00}x.";
+        })) + "\nParts supply:\n" + string.Join("\n", sim.Content.PartCategories.Select(d =>
+        {
+            var s = sim.PartsMarket.FindCategory(d.Id);
+            return $"{d.Name}: {(long)Math.Round(d.StockUnitCost * (s?.PriceIndex ?? 1)):C0} per stock unit, {s?.LeadDays ?? d.BaseLeadDays} days for orders. {s?.ActiveShockHeadline ?? "Normal supply"}.";
+        }));
+}

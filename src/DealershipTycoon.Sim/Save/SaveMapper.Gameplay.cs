@@ -13,6 +13,7 @@ namespace DealershipTycoon.Sim.Save;
 /// <summary>Gameplay state beyond the map and money.</summary>
 public sealed record GameplaySave
 {
+    public IReadOnlyList<WorldHistorySave> WorldHistory { get; init; } = [];
     public IReadOnlyList<CarSave> Cars { get; init; } = [];
     public IReadOnlyList<CarSave> AuctionCars { get; init; } = [];
     public int AuctionListDay { get; init; } = -1;
@@ -84,6 +85,8 @@ public sealed record RivalPurchaseSave(int Day, string ModelId, string Descripti
 public sealed record RivalRecordSave(string DealerId, int CarsBought, long TotalSpent, int TimesBeatYou, int TimesYouBeatThem, int CarsBoughtFromYou, IReadOnlyList<RivalPurchaseSave> RecentBuys);
 
 public sealed record KnownIssueSave(string QuirkId, string Source, int DiscoveredDay, int ObservedCases);
+public sealed record WorldHistorySave(int Day, long Tick, string Category, string Headline, string Detail,
+    string ModelId, string ManufacturerId, string RivalId);
 
 public sealed record PartStateSave(
     int Health,
@@ -174,6 +177,7 @@ internal static partial class SaveMapper
 {
     private static GameplaySave SaveExtra(SimState state, ContentDatabase content) => new()
     {
+        WorldHistory = state.WorldHistory.Select(e => new WorldHistorySave(e.Day, e.Tick, e.Category, e.Headline, e.Detail, e.ModelId, e.ManufacturerId, e.RivalId)).ToList(),
         Cars = state.Cars.Values.OrderBy(c => c.Id).Select(SaveCar).ToList(),
         AuctionCars = state.AuctionCars.Values.OrderBy(c => c.Id).Select(SaveCar).ToList(),
         AuctionListDay = state.Auction.ListDay,
@@ -237,6 +241,8 @@ internal static partial class SaveMapper
 
     private static void LoadExtra(SimState state, ContentDatabase content, GameplaySave save)
     {
+        state.MutableWorldHistory.AddRange(save.WorldHistory.Select(e => new WorldHistoryEntry(e.Day, e.Tick,
+            e.Category, e.Headline, e.Detail, e.ModelId, e.ManufacturerId, e.RivalId)));
         foreach (var carSave in save.Cars)
         {
             var car = LoadCar(content, state.Catalog, carSave);

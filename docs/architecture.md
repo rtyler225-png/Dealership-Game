@@ -79,6 +79,14 @@ game/  (Godot, C#)                      src/DealershipTycoon.Sim  (plain C#, no 
 Saved (`SimState`): clock, random, store hours, the world (floors, walls, objects, stalls), ledger and car
 history, cars, the auction list, staff roster and candidates, the recon queue, reputation, rules.
 
+The public world-history journal is also saved (Save v10, still reads v7 onward). `Simulation.Publish` records
+selected public career events without consuming RNG; rival purchases append a linked entry directly. Monthly
+market/supply snapshots retain their values. The Wiki derives catalog launches, model-year updates, notices
+and disposal history from existing saved/rebuildable data, then merges these with the permanent journal.
+The rolling news ticker and eight-buy rival preview are not the history archive. New event types should be
+reviewed for public visibility before adding them to `Catalog/WorldHistory.cs`; never journal hidden faults,
+true mileage or bidding limits. Wiki query/page builders are plain C# linked into the test project.
+
 Live only (rebuilt or dropped on load): people on the map, moving vehicles, deals in progress, porter jobs,
 lift assignments, room maps and nav grids. A loaded game starts with nobody on the lot; staff clock back in
 during open hours, cars that were mid-move or on a test drive are back on their stalls, and recon starts over.

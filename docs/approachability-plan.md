@@ -99,11 +99,15 @@ The systems run underneath either way. Unlocking only decides when the screens a
   - Money separates overview, cash flow, car results, recent payments and store policies. Market shows one car
     type or part category with its explanation and full purchase prices beside the actions.
   - Deal keeps offer, mood, profit and negotiation actions together; trade-in terms sit alongside in a scrolling panel.
-- **Build 45: staff on autopilot and the unlock system.**
+- **Build 45: comprehensive live Wiki database and world log** (owner priority).
+  - Sortable models/model years, makers, hardware, rivals, current cars, staff, parts, markets, notices and findings.
+  - Maker/body/year/production filters, numeric column sorting, paginated results and linked detailed pages.
+  - Saved career-event archive and public industry chronology; refreshes while open as the world advances.
+- **Build 46: staff on autopilot and the unlock system.**
   - Safe defaults: auto parts ordering, standard repair policy, trade handling.
   - Unlock tracking with intro cards.
   - Bottom bar shows only unlocked screens.
-- **Build 46: first-week goals.**
+- **Build 47: first-week goals.**
   - A short list of goals that teaches the loop: buy 3 cars, sell one for a profit, fix one up, make $2,000 profit.
   - Each goal points at the button that does it.
   - Replaces the current tip ticker.

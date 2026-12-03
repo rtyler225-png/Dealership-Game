@@ -20,6 +20,8 @@
 
   <ItemGroup>
     <Compile Include="../../game/scripts/UI/WikiPages.cs" Link="Presentation/WikiPages.cs" />
+    <Compile Include="../../game/scripts/UI/WikiDatabase.cs" Link="Presentation/WikiDatabase.cs" />
+    <Compile Include="../../game/scripts/UI/WikiPages.Database.cs" Link="Presentation/WikiPages.Database.cs" />
     <ProjectReference Include="..\..\src\DealershipTycoon.Sim\DealershipTycoon.Sim.csproj" />
   </ItemGroup>
 

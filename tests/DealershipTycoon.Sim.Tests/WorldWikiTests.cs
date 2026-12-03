@@ -188,6 +188,6 @@ public class WorldWikiTests
         var loaded = Simulation.FromSave(sim.Content, SaveSerializer.Deserialize(json.ToJsonString()));
         Assert.All(loaded.State.RivalRecords.Values, r => Assert.Equal(0, r.CarsBought));
         Assert.Equal("", loaded.Ledger.Disposals.Single().ModelId);
-        Assert.Equal(9, loaded.CreateSave().Version);
+        Assert.Equal(SaveData.CurrentVersion, loaded.CreateSave().Version);
     }
 }

@@ -9,6 +9,8 @@ public static class Glossary
 {
     private static readonly Dictionary<string, string> Entries = new(StringComparer.OrdinalIgnoreCase)
     {
+        ["Platform"] = "The shared body structure and running gear used by several car models. Follow its page to see related cars and known recurring problems.",
+        ["World log"] = "A permanent record of public industry history and recorded career events. New launches, notices, market snapshots and dealership events are added as the game advances.",
         ["Recall"] = "A maker's public response to a serious recurring fault. Your shop can use it to diagnose; recall repairs are not available yet.",
         ["Trade bulletin"] = "Repair advice shared with shops about a recurring fault. It helps your mechanics diagnose affected cars.",
         ["Lineup"] = "The car models a maker offers in a given year.",

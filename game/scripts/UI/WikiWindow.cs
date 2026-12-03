@@ -3,108 +3,206 @@ using Godot;
 
 namespace DealershipTycoon.Game.UI;
 
+/// <summary>Sortable live database beside linked encyclopedia pages. Filters survive navigation and updates.</summary>
 public partial class WikiWindow : HudWindow
 {
+    private const int PageSize = 100;
     private GameSession _session = null!;
-    private Tree _tree = null!;
+    private Tree _table = null!;
     private RichTextLabel _page = null!;
-    private Button _back = null!;
-    private readonly Stack<string> _history = new();
-    private string _address = "home";
-    private int _treeYear = -1;
+    private OptionButton _categoryPicker = null!, _maker = null!, _body = null!, _production = null!;
+    private LineEdit _search = null!;
+    private SpinBox _from = null!, _to = null!;
+    private Label _results = null!;
+    private Button _back = null!, _previous = null!, _next = null!;
+    private readonly Stack<ViewState> _history = new();
+    private readonly Dictionary<string, TreeItem> _items = [];
+    private string _address = "home", _signature = "", _makersKey = "";
+    private WikiCategory _category;
+    private int _sort, _pageIndex, _year;
+    private bool _descending, _restoring, _latestYear = true, _building;
     private DealershipTycoon.Sim.Simulation? _lastSim;
+    private sealed record ViewState(string Address, WikiCategory Category, string Search, string Maker, string Body,
+        int Production, int From, int To, int Sort, bool Descending, int Page);
+
+    public override void _Ready()
+    {
+        float height = Math.Clamp(GetViewportRect().Size.Y - 360, 280, 480);
+        _table.CustomMinimumSize = new Vector2(640, height);
+        _page.CustomMinimumSize = new Vector2(520, height);
+        CustomMinimumSize = new Vector2(1220, Math.Min(650, GetViewportRect().Size.Y - 100));
+    }
 
     public void Bind(GameSession session)
     {
         _session = session;
-        BuildFrame("World Wiki", new Vector2(1060, 580));
+        BuildFrame("World Wiki and Database", new Vector2(1220, 650));
         _back = Ui.Button("Back", Back);
-        var search = new LineEdit { PlaceholderText = "Search makers, models, engines, dealers…", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        search.TextSubmitted += text => { Navigate("search:" + text.Trim()); search.ReleaseFocus(); };
-        Body.AddChild(Ui.Row(8, _back, Ui.Button("Home", () => Navigate("home")), search, Ui.Button("Search", () => Navigate("search:" + search.Text.Trim()))));
-        _tree = Ui.List(["Browse"], [225], new Vector2(240, 440));
-        _tree.SizeFlagsHorizontal = SizeFlags.Fill;
-        _tree.ItemSelected += () =>
+        _categoryPicker = new OptionButton { FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(210, 0) };
+        foreach (var c in Enum.GetValues<WikiCategory>()) _categoryPicker.AddItem(WikiDatabase.CategoryName(c), (int)c);
+        _categoryPicker.ItemSelected += index => ChangeCategory((WikiCategory)_categoryPicker.GetItemId((int)index));
+        _search = new LineEdit { PlaceholderText = "Filter this database...", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _search.TextChanged += _ => FilterChanged();
+        _search.TextSubmitted += _ => _search.ReleaseFocus();
+        Body.AddChild(Ui.Row(8, _back, Ui.Button("Home", () => Navigate("home")), Ui.Button("World log", () => Navigate("db:WorldLog")),
+            _categoryPicker, _search, Ui.Button("Search all", () => Navigate("search:" + _search.Text.Trim()))));
+        _maker = new OptionButton { FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(185, 0) };
+        _body = new OptionButton { FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(120, 0) };
+        _production = new OptionButton { FocusMode = FocusModeEnum.None };
+        foreach (string label in new[] { "All production", "Current", "Historical" }) _production.AddItem(label);
+        _maker.ItemSelected += _ => FilterChanged(); _body.ItemSelected += _ => FilterChanged(); _production.ItemSelected += _ => FilterChanged();
+        _from = new SpinBox { MinValue = 1900, MaxValue = 9999, Value = 1900, CustomMinimumSize = new Vector2(90, 0) };
+        _to = new SpinBox { MinValue = 1900, MaxValue = 9999, Value = session.Sim.Clock.CurrentDate.Year, CustomMinimumSize = new Vector2(90, 0) };
+        _from.ValueChanged += _ => FilterChanged();
+        _to.ValueChanged += value => { if (!_restoring) _latestYear = (int)value == _year; FilterChanged(); };
+        Body.AddChild(Ui.Row(8, _maker, _body, _production, Ui.Label("Years"), _from, Ui.Label("to"), _to,
+            Ui.Button("Clear filters", ResetFilters)));
+        _results = Ui.Text("", 850, UiTheme.Muted, 13);
+        _previous = Ui.Button("Previous 100", () => { _pageIndex = Math.Max(0, _pageIndex - 1); _signature = ""; Refresh(); });
+        _next = Ui.Button("Next 100", () => { _pageIndex++; _signature = ""; Refresh(); });
+        Body.AddChild(Ui.Row(8, _results, _previous, _next));
+        _table = Ui.List(WikiDatabase.Columns(_category), [190, 100, 65, 60, 60, 90], new Vector2(640, 480));
+        _table.ColumnTitleClicked += (col, _) =>
         {
-            if (_tree.GetSelected() is { } item) Navigate(item.GetMetadata(0).AsString());
+            int column = (int)col; _descending = column == _sort ? !_descending : false; _sort = column;
+            _pageIndex = 0; _signature = ""; Refresh();
         };
-        _page = new RichTextLabel { BbcodeEnabled = true, ScrollActive = true, SelectionEnabled = true, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(740, 440) };
-        _page.AddThemeFontSizeOverride("normal_font_size", 15);
+        _table.ItemSelected += () => { if (!_building && _table.GetSelected() is { } item) Navigate(item.GetMetadata(0).AsString()); };
+        _page = new RichTextLabel { BbcodeEnabled = true, ScrollActive = true, SelectionEnabled = true,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(520, 480) };
+        _page.AddThemeFontSizeOverride("normal_font_size", 14);
         _page.MetaClicked += meta => Navigate(meta.AsString());
-        var row = Ui.Row(12, _tree, new VSeparator(), _page);
-        row.SizeFlagsVertical = SizeFlags.ExpandFill;
-        Body.AddChild(row);
-        Body.AddChild(Ui.Text("Underlined names open another page. Only public notices and your shop's findings reveal recurring faults.", 960, UiTheme.Muted, 12));
+        var row = Ui.Row(12, _table, new VSeparator(), _page); row.SizeFlagsVertical = SizeFlags.ExpandFill; Body.AddChild(row);
+        Body.AddChild(Ui.Text("Click a heading to sort. Select a row for its full page. HP = horsepower; MPG = fuel economy. New price is the original factory price. Updates live; future events and unknown faults stay hidden.", 1170, UiTheme.Muted, 12));
         Refresh();
-        // Reproducible page renders, without driving mouse coordinates.
-        string? requested = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--wiki-page="))?.Split('=', 2)[1];
-        if (requested is not null)
+        string[] args = OS.GetCmdlineUserArgs();
+        if (args.FirstOrDefault(a => a.StartsWith("--wiki-category="))?.Split('=', 2)[1] is { } category && Enum.TryParse<WikiCategory>(category, true, out var chosen)) ChangeCategory(chosen);
+        if (args.FirstOrDefault(a => a.StartsWith("--wiki-page="))?.Split('=', 2)[1] is { } requested)
         {
-            var catalog = session.Sim.State.Catalog;
+            var c = session.Sim.State.Catalog;
             Navigate(requested switch
             {
-                "maker" => "maker:" + catalog.Manufacturers[0].Id,
-                "model" => "model:" + catalog.Models[0].Id,
-                "engine" => "engine:" + catalog.Engines.Keys.First(),
-                "trans" => "trans:" + catalog.Transmissions.Keys.First(),
+                "maker" => "maker:" + c.Manufacturers[0].Id, "model" => "model:" + c.Models[0].Id,
+                "spec" => "spec:" + c.ModelYearSpecs[0].Id, "engine" => "engine:" + c.Engines.Keys.First(),
+                "trans" => "trans:" + c.Transmissions.Keys.First(), "chassis" => "chassis:" + c.Chassis.Keys.First(),
                 "rival" => "rival:" + session.Sim.State.RivalDealers[0].Id,
-                _ => requested,
+                "log" => "log:" + new WikiDatabase(session.Sim).Timeline()[0].Id, _ => requested,
             });
         }
     }
 
+    private static string Metadata(OptionButton picker) => picker.Selected >= 0 ? picker.GetItemMetadata(picker.Selected).AsString() : "";
+    private ViewState Capture() => new(_address, _category, _search.Text, Metadata(_maker), Metadata(_body), _production.Selected,
+        (int)_from.Value, (int)_to.Value, _sort, _descending, _pageIndex);
+    private void FilterChanged() { if (_restoring) return; _pageIndex = 0; _signature = ""; Refresh(); }
+    private void ResetFilters()
+    {
+        _restoring = true; _search.Text = ""; _maker.Select(0); _body.Select(0); _production.Select(0);
+        _from.SetValueNoSignal(1900); _to.SetValueNoSignal(_year); _latestYear = true; _restoring = false; FilterChanged();
+    }
+    private void ChangeCategory(WikiCategory category)
+    {
+        if (_restoring) return;
+        _history.Push(Capture()); _category = category; _categoryPicker.Select((int)category);
+        _sort = 0; _descending = category == WikiCategory.WorldLog; ResetFilters();
+    }
     private void Navigate(string address)
     {
-        if (address == "rivals") address = "rival:";
-        if (address != _address) { _history.Push(_address); _address = address; }
-        RefreshPage();
-        _page.ScrollToLine(0);
+        if (address.StartsWith("db:"))
+        {
+            string[] parts = address.Split(':', 3);
+            if (Enum.TryParse<WikiCategory>(parts[1], out var category))
+            {
+                ChangeCategory(category);
+                if (parts.Length > 2) _search.Text = Uri.UnescapeDataString(parts[2]);
+            }
+            return;
+        }
+        if (address != _address) { _history.Push(Capture()); _address = address; }
+        if (_items.TryGetValue(address, out var item)) { _building = true; item.Select(0); _building = false; }
+        RefreshPage(false); _page.ScrollToLine(0);
     }
-
     private void Back()
     {
-        if (_history.TryPop(out var address)) { _address = address; RefreshPage(); _page.ScrollToLine(0); }
+        if (!_history.TryPop(out var state)) return;
+        _restoring = true; _address = state.Address; _category = state.Category; _categoryPicker.Select((int)_category);
+        _search.Text = state.Search; SelectMetadata(_maker, state.Maker); SelectMetadata(_body, state.Body); _production.Select(state.Production);
+        _from.SetValueNoSignal(state.From); _to.SetValueNoSignal(state.To); _latestYear = state.To == _year;
+        _sort = state.Sort; _descending = state.Descending; _pageIndex = state.Page; _signature = ""; _restoring = false;
+        Refresh(); _page.ScrollToLine(0);
+    }
+    private static void SelectMetadata(OptionButton picker, string value)
+    {
+        for (int i = 0; i < picker.ItemCount; i++) if (picker.GetItemMetadata(i).AsString() == value) { picker.Select(i); return; }
+        picker.Select(0);
     }
 
     protected override void Refresh()
     {
-        if (_session?.Sim is not { } sim) return;
+        if (_session?.Sim is not { } sim || _table is null) return;
         if (!ReferenceEquals(sim, _lastSim))
         {
-            _lastSim = sim; _address = "home"; _history.Clear(); _treeYear = -1;
+            _lastSim = sim; _history.Clear(); _address = "home"; _signature = ""; _makersKey = "";
         }
-        if (_treeYear != sim.Clock.CurrentDate.Year)
+        int year = sim.Clock.CurrentDate.Year;
+        if (year != _year) { _year = year; if (_latestYear) _to.SetValueNoSignal(year); }
+        string makersKey = string.Join('|', sim.State.Catalog.Manufacturers.Where(m => m.FoundedYear <= year).Select(m => m.Id));
+        if (makersKey != _makersKey)
         {
-            _treeYear = sim.Clock.CurrentDate.Year;
-            _tree.Clear();
-            var root = _tree.CreateItem();
-            TreeItem Add(TreeItem parent, string title, string address)
-            {
-                var item = _tree.CreateItem(parent); item.SetText(0, title); item.SetMetadata(0, address); return item;
-            }
-            Add(root, "Home", "home");
-            var makers = Add(root, "Car makers", "home");
-            foreach (var maker in sim.State.Catalog.Manufacturers.OrderBy(m => m.Name))
-            {
-                var item = Add(makers, maker.Name, "maker:" + maker.Id);
-                foreach (var model in sim.State.Catalog.Models.Where(m => m.ManufacturerId == maker.Id && m.FirstYear <= _treeYear).OrderBy(m => m.Name)) Add(item, model.Name, "model:" + model.Id);
-                item.Collapsed = true;
-            }
-            makers.Collapsed = true;
-            var rivals = Add(root, "Rival dealers", "rival:");
-            foreach (var dealer in sim.State.RivalDealers) Add(rivals, dealer.Name, "rival:" + dealer.Id);
-            rivals.Collapsed = true;
-            Add(root, "Recalls & bulletins", "notices");
-            Add(root, "Your shop's findings", "findings");
+            _makersKey = makersKey; string selectedMaker = Metadata(_maker), selectedBody = Metadata(_body);
+            _restoring = true; _maker.Clear(); _maker.AddItem("All makers"); _maker.SetItemMetadata(0, "");
+            foreach (var m in sim.State.Catalog.Manufacturers.Where(m => m.FoundedYear <= year).OrderBy(m => m.Name))
+            { _maker.AddItem(m.Name); _maker.SetItemMetadata(_maker.ItemCount - 1, m.Id); }
+            _body.Clear(); _body.AddItem("All bodies"); _body.SetItemMetadata(0, "");
+            foreach (string body in sim.State.Catalog.Models.Where(m => m.FirstYear <= year).Select(m => m.BodyType).Distinct().Order())
+            { _body.AddItem(body); _body.SetItemMetadata(_body.ItemCount - 1, body); }
+            SelectMetadata(_maker, selectedMaker); SelectMetadata(_body, selectedBody); _restoring = false;
         }
-        RefreshPage();
+        _maker.Disabled = !WikiDatabase.HasMaker(_category); _body.Disabled = !WikiDatabase.HasBody(_category);
+        _production.Disabled = !WikiDatabase.HasProduction(_category); _from.Editable = _to.Editable = WikiDatabase.HasYears(_category);
+        var query = new WikiQuery(_category, _search.Text, Metadata(_maker), Metadata(_body), (WikiProduction)_production.Selected,
+            (int)_from.Value, (int)_to.Value, _sort, _descending);
+        var rows = new WikiDatabase(sim).Query(query);
+        int pages = Math.Max(1, (rows.Count + PageSize - 1) / PageSize); _pageIndex = Math.Clamp(_pageIndex, 0, pages - 1);
+        var shown = rows.Skip(_pageIndex * PageSize).Take(PageSize).ToList();
+        string signature = $"{_category}|{_sort}|{_descending}|{_pageIndex}|" + string.Join('|', shown.Select(r => r.Address + string.Join('~', r.Cells)));
+        if (signature != _signature)
+        {
+            string? topAddress = _signature.Length > 0 ? _table.GetItemAtPosition(new Vector2(10, 40))?.GetMetadata(0).AsString() : null;
+            _signature = signature;
+            _building = true; _table.Clear(); _items.Clear(); var root = _table.CreateItem();
+            var headings = WikiDatabase.Columns(_category);
+            int[] widths = _category == WikiCategory.WorldLog ? [100, 175, 90, 85, 75, 85] : [190, 100, 65, 60, 60, 90];
+            for (int col = 0; col < 6; col++)
+            {
+                _table.SetColumnTitle(col, headings[col] + (col == _sort ? (_descending ? " v" : " ^") : ""));
+                _table.SetColumnCustomMinimumWidth(col, widths[col]); _table.SetColumnExpand(col, col == (_category == WikiCategory.WorldLog ? 1 : 0));
+            }
+            foreach (var row in shown)
+            {
+                var item = _table.CreateItem(root); item.SetMetadata(0, row.Address); _items[row.Address] = item;
+                for (int col = 0; col < 6; col++) { item.SetText(col, row.Cells[col]); item.SetTooltipText(col, row.Cells[col]); }
+                if (row.Address == _address) item.Select(0);
+            }
+            _building = false;
+            var anchor = topAddress is not null && _items.TryGetValue(topAddress, out var previousTop) ? previousTop : root.GetFirstChild();
+            if (anchor is not null) _table.ScrollToItem(anchor);
+        }
+        _results.Text = $"{rows.Count:N0} results. Page {_pageIndex + 1} of {pages}. Live as of {sim.Clock.CurrentDate.FormatMonthYear()}, day {sim.Clock.CurrentDate.DayOfMonth}.";
+        if (_category == WikiCategory.Models) _results.Text += $" Specs through {Math.Min((int)_to.Value, year)}.";
+        if (WikiDatabase.HasYears(_category) && _from.Value > _to.Value) _results.Text = "Start year must be no later than end year.";
+        Ui.Allow(_previous, _pageIndex == 0 ? "Already on the first page." : null, "Previous page of results.");
+        Ui.Allow(_next, _pageIndex >= pages - 1 ? "Already on the last page." : null, "Next page of results.");
+        RefreshPage(true);
     }
-
-    private void RefreshPage()
+    private void RefreshPage(bool keepScroll)
     {
-        if (_session.Sim is not { } sim) return;
-        string text = new WikiPages(sim).Build(_address);
-        if (_page.Text != text) _page.Text = text;
-        Ui.Allow(_back, _history.Count == 0 ? "No earlier page to return to." : null, "Return to the previous page.");
+        string text = new WikiPages(_session.Sim).Build(_address);
+        if (_page.Text != text)
+        {
+            double scroll = _page.GetVScrollBar().Value; string address = _address; _page.Text = text;
+            if (keepScroll) Callable.From(() => { if (_address == address) _page.GetVScrollBar().Value = scroll; }).CallDeferred();
+        }
+        Ui.Allow(_back, _history.Count == 0 ? "No earlier page to return to." : null, "Return to the previous page and filters.");
     }
 }

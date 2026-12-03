@@ -28,6 +28,7 @@ public sealed partial class Simulation : ITickable
     {
         Content = content;
         State = state;
+        WorldHistory.ArchiveExistingNews(this);
         IndustryNotices.CatchUp(this);
 
         // Order matters: later systems see what earlier ones did this tick. The clock runs last so every
@@ -97,7 +98,9 @@ public sealed partial class Simulation : ITickable
         };
         var sim = new Simulation(content, state);
         MarketSystem.Initialize(sim);
+        WorldHistory.ArchiveExistingNews(sim);
         PartsMarketSystem.Initialize(sim);
+        state.MutableWorldHistory.Add(new WorldHistoryEntry(sim.Today, sim.Clock.Tick, "Monthly snapshots", "World market at career start", WorldHistory.Snapshot(sim)));
         AuctionSystem.PostList(sim);
         StaffPayroll.PostCandidates(sim);
         return sim;
@@ -208,5 +211,9 @@ public sealed partial class Simulation : ITickable
         return count;
     }
 
-    internal void Publish(SimEvent simEvent) => _events.Add(simEvent);
+    internal void Publish(SimEvent simEvent)
+    {
+        _events.Add(simEvent);
+        WorldHistory.Record(this, simEvent);
+    }
 }

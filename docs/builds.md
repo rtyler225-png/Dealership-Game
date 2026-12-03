@@ -750,3 +750,39 @@ shape for every list screen on the two windows used most. The owner plays them b
 - Verified: full build, 185 tests and headless demo via `dev.ps1 check`; rendered and inspected employees,
   candidates, empty/populated Shop, spending settings, Money overview/cash/policies, both Market tabs, and
   negotiations with/without a trade. Render files live under ignored `build/b44-*`.
+
+## Build 45: Comprehensive live Wiki database and world history
+
+- Replaced the small browse tree with a sortable database beside linked encyclopedia pages. Fourteen categories:
+  models; model years/trims; makers; engines; transmissions; chassis; rivals; current owned/auction cars; staff and
+  candidates; parts/supply; car markets; published notices; shop findings; world log.
+- Search within a database, combine maker/body/year/current-or-historical filters, and click column headings for
+  numeric or text sorting. Results paginate in batches of 100. Model rows use the latest specification through
+  the selected ending year; the model-year table shows each version separately. Invalid year ranges explain why
+  no results are shown. Back restores page, category, filters, sorting and result page.
+- Expanded pages cover complete model-year factory specs and sales volume, hardware links, dimensions, weight,
+  engine materials/fuel/valvetrain/timing/compression/redline, transmission torque ratings, chassis sharing,
+  affected models for known issues, individual car knowledge, staff profiles, parts and market history.
+- Added a permanent public career journal: acquisitions, repairs, specialists, discoveries, hiring/leaving,
+  candidate profiles, rival purchases, market news, parts disruptions and monthly market/supply snapshots.
+  Price-guide snapshots keep the public values rather than only announcing that a new book appeared.
+- World log merges that journal with reconstructed maker/dealer founding, maker closures, model/hardware launches,
+  model-year updates, production endings, published recalls/bulletins and saved car disposals. Links connect the
+  log to model/maker/rival/specification pages; related pages show recent history and the home page shows updates.
+  Industry dates known only to the year are displayed as years rather than invented precise dates.
+- Save v10 maps journal entries through separate DTOs and still reads v7/v8/v9. Retained news is archived on load;
+  lost old stories cannot be recreated. Earlier industry history and saved sales remain available. Detailed career
+  journaling begins with this build. The journal is not pruned when the ticker or rival recent-buy list rolls over.
+- Queries/pages read fresh state while open, including new model years, notices, findings, purchases, sales,
+  staffing and supply changes. Preserve selection and reading position during updates. No new random draws,
+  bidding changes or balance effects. Unknown faults, hidden odometer mileage and future entities stay hidden.
+- New `WikiDatabaseTests` cover numeric sorting, combined filters, year-limited specs, every category's visibility,
+  read-only queries, live 1986 additions, exact journal save round-trip, retention beyond recent-list limits,
+  immutable market snapshots, global archive search and v7/v8/v9 migration.
+- Verified: `dev.ps1 check` (zero build warnings, **194/194 tests**, headless demo); final targeted Wiki/architecture
+  checks 23/23. Inspected database and specification/chassis/model/log/notice renders, including a 1280x720 launch.
+  One initial render hit a native Godot finalizer crash at exit; after avoiding internal Tree scrollbar wrappers,
+  five repeated page renders exited normally. Existing two ambient-audio ObjectDB warnings remain.
+- Dev renders retain `--window=catalog --wiki-page=...`; new `--wiki-category=Models|ModelYears|WorldLog|...`
+  selects a database. Artifacts and logs are in ignored `build/b45-*` and `build/check45*.log`.
+- Autopilot/unlocks move to Build 46; first-week goals to Build 47.

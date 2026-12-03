@@ -40,6 +40,9 @@ public sealed class SimState
     private readonly List<StaffMember> _staff = [];
     private readonly List<StaffMember> _candidates = [];
     private readonly List<int> _reconQueue = [];
+    private readonly List<WorldHistoryEntry> _worldHistory = [];
+    public IReadOnlyList<WorldHistoryEntry> WorldHistory => _worldHistory;
+    internal List<WorldHistoryEntry> MutableWorldHistory => _worldHistory;
 
     public SimState(
         string scenarioId,
