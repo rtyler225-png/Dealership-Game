@@ -216,6 +216,7 @@ public static class DiagnosticEngine
             }
         }
 
+        RecordReadings(car, tech, deepTeardown, rng);
         plan.RecalculateTotals(content, catalog, car, partsMarket, bayToolTags);
         plan.AwaitingApproval = policy.EnableAutoCutoff
                                 && currentRetailValue > 0
@@ -223,6 +224,29 @@ public static class DiagnosticEngine
 
         car.ActiveReconPlan = plan;
         return plan;
+    }
+
+    /// <summary>
+    /// Every part the inspection didn't flag still gets looked at. A full inspection (teardown) measures each one
+    /// exactly. A regular inspection gives the mechanic's reading: close on a sound part (closer for a skilled
+    /// mechanic), but a fault they missed reads as fine. Parts already suspected stay suspected.
+    /// </summary>
+    internal static void RecordReadings(Car car, StaffMember tech, bool deepTeardown, SimRandom rng)
+    {
+        double spread = 4 + 10 * (1 - Math.Clamp(tech.Skill, 0, 1));
+        foreach (var part in car.Parts.Where(p => p.Knowledge == PartKnowledge.Unknown))
+        {
+            bool missedFault = part.FaultState is PartFaultState.Failing or PartFaultState.Failed or PartFaultState.Patched;
+            if (deepTeardown && !missedFault)
+            {
+                part.Knowledge = PartKnowledge.Verified;
+                continue;
+            }
+
+            double reading = missedFault ? 55 + rng.NextDouble() * 20 : part.Health + (rng.NextDouble() * 2 - 1) * spread;
+            part.Knowledge = PartKnowledge.Checked;
+            part.CheckedHealth = (int)Math.Clamp(Math.Round(reading / 5) * 5, 40, 100);
+        }
     }
 
     internal static (long Cost, double LaborHours, long ProjectedRetailGain) EstimateItem(

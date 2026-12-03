@@ -77,6 +77,10 @@ public enum PartKnowledge
     Suspected = 1,
     Diagnosed = 2,
     Verified = 3,
+
+    /// <summary>Looked over in an inspection and nothing found: the shop has the mechanic's reading
+    /// (<see cref="PartState.CheckedHealth"/>), which can miss a hidden fault.</summary>
+    Checked = 4,
 }
 
 public enum OwnerArchetype

@@ -51,6 +51,7 @@ public static class SaveSerializer
                         $"The save is from an older prototype build (save format {version}) and can't be loaded by this one.");
                 }
 
+                // v15 -> v16: parts gained CheckedHealth (an inspection's reading); older parts have none.
                 // v14 -> v15: cars disclose known problems, no complaints, no suspension.
                 // v13 -> v14: cars load As Is, no recent sales can come back, store policy defaults (As Is, $250 goodwill).
                 // v12 -> v13: no goal list means an older career: every first-week goal loads done.

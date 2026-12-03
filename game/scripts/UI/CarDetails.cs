@@ -227,6 +227,8 @@ public partial class CarDetails : VBoxContainer
             _partRows.Add(new PartRow(n, h, s));
         }
 
+        _partsBody.AddChild(Ui.Text("Fixing a car up checks every part. A \"~\" reading is the mechanic's estimate and can miss a hidden fault; "
+            + "Full inspection measures every part exactly.", Width - 10, UiTheme.Muted, 12));
         _partsBody.AddChild(partGrid);
     }
 
@@ -685,6 +687,11 @@ public partial class CarDetails : VBoxContainer
                 case PartKnowledge.Suspected:
                     (row.Health.Text, row.Health.Modulate) = ("~?", UiTheme.Accent);
                     (row.Status.Text, row.Status.Modulate) = ("Might be bad", UiTheme.Accent);
+                    break;
+                case PartKnowledge.Checked:
+                    row.Health.Text = $"~{part.CheckedHealth}%";
+                    row.Health.Modulate = part.CheckedHealth >= 65 ? UiTheme.Positive : UiTheme.Accent;
+                    (row.Status.Text, row.Status.Modulate) = (part.CheckedHealth >= 65 ? "Looks OK" : "Looks worn", UiTheme.Muted);
                     break;
                 case PartKnowledge.Diagnosed:
                     (row.Health.Text, row.Health.Modulate) = ("bad?", UiTheme.Negative);

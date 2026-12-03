@@ -35,6 +35,9 @@ public sealed class PartState
 
     public PartKnowledge Knowledge { get; internal set; } = PartKnowledge.Unknown;
 
+    /// <summary>The mechanic's reading of its health when <see cref="Knowledge"/> is <see cref="PartKnowledge.Checked"/>.</summary>
+    public int CheckedHealth { get; internal set; }
+
     /// <summary>True once repaired with an Upgraded/Bulletproof component that eliminates factory quirks on this part.</summary>
     public bool QuirkCured { get; internal set; }
 

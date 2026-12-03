@@ -1089,3 +1089,21 @@ year was a single "Base" spec.
   deterministic, names, higher trims worth more used. `BalanceReport.Trim_lineup_sample` prints a lineup.
 - `DealTests.A_counter_within_their_limit_is_accepted` now counters at the effective limit: the new random sequence
   gave its seed a trade-in deal, where the buyer's limit is lower.
+
+## Build 60: A fix-up checks every part
+
+Owner: "how do we even inspect and learn these part's conditions? we need it to when we run a fix on cars, they do a
+full inspection or something." Before this build the inspection only recorded parts it found failing, so every
+sound part stayed "Not checked" for good, even after a Full inspection.
+
+- Every inspection now takes a reading of each part it didn't flag (`DiagnosticEngine.RecordReadings`):
+  - A regular fix-up inspection gives the mechanic's reading (`PartKnowledge.Checked`, `PartState.CheckedHealth`,
+    rounded to 5). On a sound part it lands within about ±4 for a skilled mechanic and ±14 for a novice.
+  - A fault nobody flagged reads 55-75: it looks fine, which is what a missed problem is.
+  - Parts already suspected from symptoms stay "Might be bad".
+  - A Full inspection measures every sound part exactly (`Verified`).
+- Car details: "~70%  Looks OK" or "Looks worn" for a reading, and a line above the list explaining "~" and Full
+  inspection. System health bars count readings.
+- Save v16 adds `CheckedHealth`. Older saves keep their parts as they were; the next inspection fills them in.
+- `InspectionReadingTests`: no part left unchecked and readings close to the truth; a Full inspection is exact;
+  missed and suspected parts; save round-trip.

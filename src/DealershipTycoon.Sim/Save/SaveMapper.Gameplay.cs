@@ -117,7 +117,8 @@ public sealed record PartStateSave(
     bool QuirkCured,
     string PartId = "",
     double ExactHealth = -1,
-    int PatchedDay = 0);
+    int PatchedDay = 0,
+    int CheckedHealth = 0);
 
 public sealed record StaffSave
 {
@@ -510,7 +511,8 @@ internal static partial class SaveMapper
             p.QuirkCured,
             VehicleComponentCatalog.ToContentId(p.PartId),
             p.ExactHealth,
-            p.PatchedDay)).ToList(),
+            p.PatchedDay,
+            p.CheckedHealth)).ToList(),
         OwnerHistory = car.OwnerHistory.Select(o => o.ToString()).ToList(),
         ObservedSymptoms = car.ObservedSymptoms.ToList(),
         ActiveQuirkIds = car.ActiveQuirkIds.ToList(),
@@ -618,6 +620,7 @@ internal static partial class SaveMapper
             part.Knowledge = Enum.TryParse<PartKnowledge>(ps.Knowledge, out var kn) ? kn : PartKnowledge.Unknown;
             part.QuirkCured = ps.QuirkCured;
             part.PatchedDay = ps.PatchedDay;
+            part.CheckedHealth = ps.CheckedHealth;
         }
 
         if (save.ActiveReconPlan is { } planSave)

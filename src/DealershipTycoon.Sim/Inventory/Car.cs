@@ -261,6 +261,11 @@ public sealed class Car
                 anyKnown = true;
                 partHealth = part.Health;
             }
+            else if (part.Knowledge == PartKnowledge.Checked)
+            {
+                anyKnown = true;
+                partHealth = part.CheckedHealth;
+            }
             else if (part.Knowledge == PartKnowledge.Diagnosed)
             {
                 // The tech's call, which may be a misdiagnosis: show what the shop believes, not the true health.
