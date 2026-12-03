@@ -177,19 +177,19 @@ public partial class GameRoot : Node
 
         if (@event.IsActionPressed(InputActions.TogglePause))
         {
-            _session.TogglePause();
+            _session.PlayerTogglePause();
         }
         else if (@event.IsActionPressed(InputActions.SpeedNormal))
         {
-            _session.SetSpeed(GameSpeed.Normal);
+            _session.ChooseSpeed(GameSpeed.Normal);
         }
         else if (@event.IsActionPressed(InputActions.SpeedFast))
         {
-            _session.SetSpeed(GameSpeed.Fast);
+            _session.ChooseSpeed(GameSpeed.Fast);
         }
         else if (@event.IsActionPressed(InputActions.SpeedFastest))
         {
-            _session.SetSpeed(GameSpeed.Fastest);
+            _session.ChooseSpeed(GameSpeed.Fastest);
         }
         else if (@event.IsActionPressed(InputActions.FloorUp))
         {

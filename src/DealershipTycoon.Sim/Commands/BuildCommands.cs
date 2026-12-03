@@ -97,6 +97,79 @@ public sealed record PlaceStallCommand(int Level, TileCoord Origin, GridRotation
     }
 }
 
+/// <summary>
+/// Picks up an object and puts it down somewhere else, possibly turned. Free; the same placement rules as buying it
+/// (indoors or outdoors, nothing in the way). If it can't go there, it stays where it was.
+/// </summary>
+public sealed record MoveObjectCommand(int Level, int ObjectId, TileCoord Origin, GridRotation Rotation) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        var grid = sim.World.Floors[Level];
+        if (grid.FindObject(ObjectId) is not { } placed)
+        {
+            return CommandResult.Fail("That's not there anymore.");
+        }
+
+        if (sim.CarOnLift.ContainsKey(ObjectId))
+        {
+            return CommandResult.Fail("There's a car up on that lift.");
+        }
+
+        var check = BuildRules.PlaceObject(sim, Level, placed.DefId, Origin, Rotation, free: true, ignoreObjectId: placed.Id);
+        if (!check.Ok)
+        {
+            return CommandResult.Fail(check.Reason!);
+        }
+
+        grid.RemoveObject(placed.Id);
+        var def = sim.Content.Objects.Get(placed.DefId);
+        grid.AddObject(placed with { Footprint = BuildRules.ObjectFootprint(def, Origin, Rotation), Rotation = Rotation });
+        return CommandResult.Ok;
+    }
+}
+
+/// <summary>Picks up a parking stall and puts it down somewhere else. A car parked on it comes along. Free.</summary>
+public sealed record MoveStallCommand(int Level, int StallId, TileCoord Origin, GridRotation Rotation) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        var grid = sim.World.Floors[Level];
+        if (grid.FindStall(StallId) is not { } stall)
+        {
+            return CommandResult.Fail("That stall's not there anymore.");
+        }
+
+        if (stall.ReservedForCarId != 0)
+        {
+            return CommandResult.Fail("A car is on its way to that stall.");
+        }
+
+        var car = sim.FindCar(stall.CarId);
+        if (car is not null && car.Status != Inventory.CarStatus.OnStall)
+        {
+            return CommandResult.Fail("Wait until its car is back and parked.");
+        }
+
+        var check = BuildRules.PlaceStall(sim, Level, Origin, Rotation, free: true, ignoreStallId: stall.Id);
+        if (!check.Ok)
+        {
+            return CommandResult.Fail(check.Reason!);
+        }
+
+        grid.RemoveStall(stall.Id);
+        var moved = new ParkingStall(stall.Id, Level, BuildRules.StallFootprint(Origin, Rotation), Rotation) { CarId = stall.CarId };
+        grid.AddStall(moved);
+        if (car is not null)
+        {
+            car.Position = moved.Center;
+            car.Heading = Rotation.Degrees() * Math.PI / 180.0;
+        }
+
+        return CommandResult.Ok;
+    }
+}
+
 /// <summary>A room shell in one go: floor, walls all around and a door on <paramref name="DoorSide"/>. All or nothing.</summary>
 public sealed record BuildRoomCommand(int Level, TileRect Rect, string FloorTypeId, Direction DoorSide) : ISimCommand
 {

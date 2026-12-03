@@ -10,8 +10,9 @@ namespace DealershipTycoon.Game.Building;
 /// Build mode input and preview. Turns mouse drags into build commands and draws a ghost of what would
 /// be built, green if it can be and red if not. The cost or reason goes to <see cref="GameSession.BuildPreviewText"/>.
 /// Floors: drag a rectangle. Walls: drag between grid corners (a line, or a room outline).
-/// Doors and windows: click a wall. Objects and stalls: click; R rotates. Demolish: click.
-/// Right-click cancels a drag, then the tool.
+/// Doors and windows: click a wall. Objects and stalls: click; R rotates. Demolish: click, or drag a box.
+/// With no tool, clicking an object or stall picks it up to move it (The Sims / Software Inc style). Holding Ctrl
+/// turns any tool into Demolish. Right-click cancels a drag, then the tool, then leaves Build mode.
 /// </summary>
 public partial class BuildController : Node2D, ISessionView
 {
@@ -20,8 +21,11 @@ public partial class BuildController : Node2D, ISessionView
     private static readonly Color BadColor = new(0.95f, 0.3f, 0.25f, 0.35f);
     private static readonly Color BadLine = new(1f, 0.35f, 0.3f, 0.95f);
 
+    private static readonly BuildTool DemolishTool = new(BuildToolKind.Demolish);
+
     private GameSession? _session;
     private WorldPos? _dragStart;
+    private BuildTool? _dragTool;
     private WorldPos _mouse;
 
     // Preview, rebuilt every frame.
@@ -83,7 +87,7 @@ public partial class BuildController : Node2D, ISessionView
             return;
         }
 
-        if (button.ButtonIndex != MouseButton.Left || _session.Tool is not { } tool)
+        if (button.ButtonIndex != MouseButton.Left)
         {
             return;
         }
@@ -91,22 +95,67 @@ public partial class BuildController : Node2D, ISessionView
         var pos = _session.Projection.ToWorld(GetCanvasTransform().AffineInverse() * button.Position);
         if (button.Pressed)
         {
+            if (ActiveTool is not { } tool)
+            {
+                // No tool: pick up whatever is under the mouse.
+                if (TryPickUp(pos))
+                {
+                    GetViewport().SetInputAsHandled();
+                }
+
+                return;
+            }
+
             if (IsDragTool(tool.Kind))
             {
                 _dragStart = pos;
+                _dragTool = tool; // keep the tool the drag began with, even if Ctrl is let go
             }
             else
             {
                 Apply(tool, pos, pos);
             }
         }
-        else if (_dragStart is { } start)
+        else if (_dragStart is { } start && _dragTool is { } dragged)
         {
-            Apply(tool, start, pos);
+            Apply(dragged, start, pos);
             _dragStart = null;
+            _dragTool = null;
         }
 
         GetViewport().SetInputAsHandled();
+    }
+
+    /// <summary>The tool in use right now: Demolish while Ctrl is held (unless carrying something), else the selected one.</summary>
+    private BuildTool? ActiveTool =>
+        Input.IsKeyPressed(Key.Ctrl) && _session!.Tool?.Kind != BuildToolKind.Move ? DemolishTool : _session!.Tool;
+
+    /// <summary>Picks up the object or stall under the mouse to move it. False if there's nothing there.</summary>
+    private bool TryPickUp(WorldPos pos)
+    {
+        var session = _session!;
+        var tile = TileCoord.FromWorld(pos);
+        var grid = session.CurrentFloorGrid;
+        if (!grid.InBounds(tile))
+        {
+            return false;
+        }
+
+        if (grid.ObjectAt(tile) is { } placed)
+        {
+            session.SetBuildRotation(placed.Rotation);
+            session.SetTool(new BuildTool(BuildToolKind.Move) { Target = new MoveTarget(false, placed.Id, placed.DefId) });
+            return true;
+        }
+
+        if (grid.StallAt(tile) is { } stall)
+        {
+            session.SetBuildRotation(stall.Rotation);
+            session.SetTool(new BuildTool(BuildToolKind.Move) { Target = new MoveTarget(true, stall.Id, null) });
+            return true;
+        }
+
+        return false;
     }
 
     private void Cancel()
@@ -114,6 +163,7 @@ public partial class BuildController : Node2D, ISessionView
         if (_dragStart is not null)
         {
             _dragStart = null;
+            _dragTool = null;
         }
         else if (_session!.Tool is not null)
         {
@@ -166,6 +216,23 @@ public partial class BuildController : Node2D, ISessionView
             case BuildToolKind.Stall:
                 session.Issue(new PlaceStallCommand(level, StallOrigin(to), session.BuildRotation));
                 break;
+            case BuildToolKind.Move when tool.Target is { } target:
+            {
+                session.Issue(target.IsStall
+                    ? new MoveStallCommand(level, target.Id, StallOrigin(to), session.BuildRotation)
+                    : new MoveObjectCommand(level, target.Id, ObjectOrigin(target.ObjectDefId!, to), session.BuildRotation));
+
+                // Put down: back to empty hands. Refused (the reason shows as an alert): still carrying it.
+                int revision = session.CurrentFloorGrid.Revision;
+                session.Sim.ProcessCommands();
+                if (session.CurrentFloorGrid.Revision != revision)
+                {
+                    session.SetTool(null);
+                }
+
+                break;
+            }
+
             case BuildToolKind.Demolish when IsAreaDrag(from, to):
                 session.Issue(new DemolishAreaCommand(level, TileSpan(from, to)));
                 break;
@@ -226,7 +293,7 @@ public partial class BuildController : Node2D, ISessionView
         _previewDoor = null;
         session.BuildPreviewText = null;
 
-        if (session.Mode != InteractionMode.Build || session.Tool is not { } tool || session.HoveredTile is null)
+        if (session.Mode != InteractionMode.Build || session.HoveredTile is null)
         {
             return;
         }
@@ -238,8 +305,52 @@ public partial class BuildController : Node2D, ISessionView
         BuildCheck check;
         string? hint = null;
 
+        if ((_dragTool ?? ActiveTool) is not { } tool)
+        {
+            // Empty hands: show what a click would pick up.
+            var tile = TileCoord.FromWorld(_mouse);
+            var grid = session.CurrentFloorGrid;
+            var target = grid.InBounds(tile) ? grid.ObjectAt(tile)?.Footprint ?? grid.StallAt(tile)?.Rect : null;
+            if (target is { } rect)
+            {
+                _previewRects.Add(projection.RectToCanvas(rect));
+                _previewOk = true;
+                session.BuildPreviewOk = true;
+                session.BuildPreviewText = "Click to move it  ·  Ctrl+click to remove it";
+            }
+
+            return;
+        }
+
         switch (tool.Kind)
         {
+            case BuildToolKind.Move when tool.Target is { } target:
+            {
+                TileRect footprint;
+                if (target.IsStall)
+                {
+                    var origin = StallOrigin(_mouse);
+                    check = BuildRules.PlaceStall(sim, level, origin, session.BuildRotation, free: true, ignoreStallId: target.Id);
+                    footprint = BuildRules.StallFootprint(origin, session.BuildRotation);
+                }
+                else
+                {
+                    var def = session.Content.Objects.Get(target.ObjectDefId!);
+                    var origin = ObjectOrigin(target.ObjectDefId!, _mouse);
+                    check = BuildRules.PlaceObject(sim, level, target.ObjectDefId!, origin, session.BuildRotation, free: true, ignoreObjectId: target.Id);
+                    footprint = BuildRules.ObjectFootprint(def, origin, session.BuildRotation);
+                }
+
+                _previewRects.Add(projection.RectToCanvas(footprint));
+                AddFacingLine(footprint, session.BuildRotation);
+                if (check.Ok)
+                {
+                    hint = "Put it here  ·  R rotates  ·  right-click puts it back";
+                }
+
+                break;
+            }
+
             case BuildToolKind.Floor:
             {
                 var rect = TileSpan(from, _mouse);

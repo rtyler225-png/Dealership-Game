@@ -17,7 +17,7 @@ public partial class ControlsWindow : HudWindow
         ]),
         ("Time", [
             ("Space", "Pause / resume"),
-            ("1  /  2  /  3", "Normal, fast, fastest"),
+            ("1  /  2  /  3", "Normal, fast, fastest (in Build mode: back to Live)"),
         ]),
         ("Play", [
             ("Left click a car", "Open its card (price, recon, wholesale)"),
@@ -27,6 +27,8 @@ public partial class ControlsWindow : HudWindow
         ("Build (the game pauses)", [
             ("Tab  (or B)", "Build mode on / off"),
             ("Left click / drag", "Place, paint, draw walls, drag a room"),
+            ("Click a stall or object", "Pick it up to move it (free)"),
+            ("Hold Ctrl", "Demolish (click, or drag a box)"),
             ("R", "Rotate (for rooms: which side the door is on)"),
             ("G", "Grid on / off"),
             ("Right click  /  Esc", "Cancel, then leave Build mode"),

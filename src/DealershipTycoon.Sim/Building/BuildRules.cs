@@ -259,7 +259,9 @@ public static class BuildRules
         _ => 0,
     };
 
-    public static BuildCheck PlaceObject(Simulation sim, int level, string defId, TileCoord origin, GridRotation rotation)
+    /// <param name="free">Moving something you already own: the same rules, but no cost.</param>
+    /// <param name="ignoreObjectId">An object being moved: its own tiles don't count as in the way.</param>
+    public static BuildCheck PlaceObject(Simulation sim, int level, string defId, TileCoord origin, GridRotation rotation, bool free = false, int ignoreObjectId = 0)
     {
         if (!sim.Content.Objects.TryGet(defId, out var def))
         {
@@ -268,7 +270,7 @@ public static class BuildRules
 
         var grid = sim.World.Floors[level];
         var footprint = ObjectFootprint(def, origin, rotation);
-        if (CheckFootprint(sim, grid, footprint, needsPavement: false) is { } problem)
+        if (CheckFootprint(sim, grid, footprint, needsPavement: false, ignoreObjectId) is { } problem)
         {
             return BuildCheck.Fail(problem);
         }
@@ -291,14 +293,15 @@ public static class BuildRules
             return BuildCheck.Fail("It can't straddle a wall.");
         }
 
-        return Affordable(sim, new BuildCheck(true, def.Cost, null, 1));
+        return free ? new BuildCheck(true, 0, null, 1) : Affordable(sim, new BuildCheck(true, def.Cost, null, 1));
     }
 
-    public static BuildCheck PlaceStall(Simulation sim, int level, TileCoord origin, GridRotation rotation)
+    /// <param name="ignoreStallId">A stall being moved: its own tiles don't count as in the way.</param>
+    public static BuildCheck PlaceStall(Simulation sim, int level, TileCoord origin, GridRotation rotation, bool free = false, int ignoreStallId = 0)
     {
         var grid = sim.World.Floors[level];
         var footprint = StallFootprint(origin, rotation);
-        if (CheckFootprint(sim, grid, footprint, needsPavement: true) is { } problem)
+        if (CheckFootprint(sim, grid, footprint, needsPavement: true, ignoreStallId: ignoreStallId) is { } problem)
         {
             return BuildCheck.Fail(problem);
         }
@@ -310,10 +313,10 @@ public static class BuildRules
             return BuildCheck.Fail("A stall can't straddle a wall.");
         }
 
-        return Affordable(sim, new BuildCheck(true, sim.Content.Balance.Building.StallCost, null, 1));
+        return free ? new BuildCheck(true, 0, null, 1) : Affordable(sim, new BuildCheck(true, sim.Content.Balance.Building.StallCost, null, 1));
     }
 
-    private static string? CheckFootprint(Simulation sim, FloorGrid grid, TileRect footprint, bool needsPavement)
+    private static string? CheckFootprint(Simulation sim, FloorGrid grid, TileRect footprint, bool needsPavement, int ignoreObjectId = 0, int ignoreStallId = 0)
     {
         if (!sim.World.LotBounds.Contains(footprint))
         {
@@ -322,12 +325,12 @@ public static class BuildRules
 
         foreach (var tile in footprint.Tiles())
         {
-            if (grid.ObjectIdAt(tile) != 0)
+            if (grid.ObjectIdAt(tile) is var objectId and not 0 && objectId != ignoreObjectId)
             {
                 return "Something is already there.";
             }
 
-            if (grid.StallIdAt(tile) != 0)
+            if (grid.StallIdAt(tile) is var stallId and not 0 && stallId != ignoreStallId)
             {
                 return "A parking stall is already there.";
             }

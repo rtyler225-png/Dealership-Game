@@ -269,3 +269,13 @@ Each Build is one committed step. Newest last.
   deals in progress above the clock with an amber Take over; the next tip as a slim strip top center.
 - Flat theme: quiet panels with hairline borders, flat buttons, tabs with an amber underline, amber for the one
   main action (Bid, Bid live, Counter, Hire), consistent type sizes.
+
+## Build 23 — Move things, Ctrl to demolish
+
+- Build mode, no tool selected: hovering highlights the stall or object under the mouse; clicking picks it up.
+  It follows the mouse in the way it faced; R turns it; a click puts it down (free, same placement rules as
+  buying it); right-click or Esc leaves it where it was. A stall with a car parked on it takes the car along;
+  a stall a car is heading to, or a lift with a car on it, can't move.
+- Hold Ctrl in Build mode: any tool becomes Demolish (click one thing or drag a box) until you let go.
+- Choosing a speed (Space, 1, 2, 3 or a speed button) in Build mode goes back to Live at that speed.
+- Sim: `MoveObjectCommand`, `MoveStallCommand`; placement checks can ignore the item being moved.

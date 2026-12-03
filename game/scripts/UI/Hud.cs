@@ -199,7 +199,7 @@ public partial class Hud : Control, ISessionView
         row.AddChild(_liveTabs);
 
         // Build: a reminder of the keys (the tray above has everything else).
-        _buildHint = Ui.Label("R rotate  ·  right-click cancel  ·  Tab back to Live", UiTheme.Muted, 14);
+        _buildHint = Ui.Label("Click a thing to move it  ·  hold Ctrl to demolish  ·  R rotate  ·  right-click cancel", UiTheme.Muted, 14);
         _buildHint.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         row.AddChild(_buildHint);
 
@@ -342,7 +342,7 @@ public partial class Hud : Control, ISessionView
     {
         var button = UiTheme.Tab(new Button { Text = text, TooltipText = tooltip, ButtonGroup = group });
         button.CustomMinimumSize = new Vector2(44, 0);
-        button.Pressed += () => _session?.SetSpeed(speed);
+        button.Pressed += () => _session?.ChooseSpeed(speed); // in Build mode this also goes back to Live
         _speedButtons[speed] = button;
         row.AddChild(button);
     }

@@ -113,6 +113,37 @@ public sealed class GameSession
         FloorChanged?.Invoke();
     }
 
+    /// <summary>
+    /// The player picks a speed (a speed button or 1/2/3). In Build mode that also means "back to the game", so it
+    /// leaves Build mode first.
+    /// </summary>
+    public void ChooseSpeed(GameSpeed speed)
+    {
+        if (Mode == InteractionMode.Build)
+        {
+            SetMode(InteractionMode.Play);
+        }
+
+        SetSpeed(speed);
+    }
+
+    /// <summary>The player presses pause/resume (Space). In Build mode it resumes the game in Live mode.</summary>
+    public void PlayerTogglePause()
+    {
+        if (Mode == InteractionMode.Build)
+        {
+            SetMode(InteractionMode.Play);
+            if (Runner.Speed == GameSpeed.Paused)
+            {
+                TogglePause();
+            }
+
+            return;
+        }
+
+        TogglePause();
+    }
+
     public void SetMode(InteractionMode mode)
     {
         if (mode == Mode)
@@ -165,6 +196,13 @@ public sealed class GameSession
 
         Tool = tool;
         BuildPreviewText = null;
+        ToolChanged?.Invoke();
+    }
+
+    /// <summary>Sets the rotation outright (picking something up keeps the way it faced).</summary>
+    public void SetBuildRotation(GridRotation rotation)
+    {
+        BuildRotation = rotation;
         ToolChanged?.Invoke();
     }
 

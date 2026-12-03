@@ -147,6 +147,69 @@ public class RoomToolTests
     }
 
     [Fact]
+    public void Moving_a_stall_is_free_and_its_parked_car_comes_along()
+    {
+        var sim = TestContent.NewGame();
+        StarterLot.Build(sim);
+        var stall = sim.World.Ground.Stalls.First();
+        var lot = sim.State.Auction.Lots[0];
+        Run(sim, new PlaceBidCommand(lot.Id, lot.RivalTopBid + 500));
+        var car = sim.FindCar(lot.Car.Id)!;
+        Assert.Equal(stall.Id, car.StallId);
+        long cash = sim.Ledger.Cash;
+
+        Assert.Empty(Run(sim, new MoveStallCommand(0, stall.Id, new TileCoord(32, 28), GridRotation.R180)).OfType<CommandRejected>());
+
+        var moved = sim.World.Ground.FindStall(stall.Id)!;
+        Assert.Equal(new TileRect(32, 28, 3, 6), moved.Rect);
+        Assert.Equal(car.Id, moved.CarId);
+        Assert.Equal(moved.Center, car.Position);
+        Assert.Equal(cash, sim.Ledger.Cash);
+        Assert.Equal(0, sim.World.Ground.StallIdAt(new TileCoord(stall.Rect.X, stall.Rect.Y)));
+    }
+
+    [Fact]
+    public void Moving_onto_something_or_off_the_paving_leaves_it_where_it_was()
+    {
+        var sim = TestContent.NewGame();
+        StarterLot.Build(sim);
+        var stalls = sim.World.Ground.Stalls.ToList();
+        var first = stalls[0];
+        var before = first.Rect;
+
+        var blocked = Run(sim, new MoveStallCommand(0, first.Id, new TileCoord(stalls[1].Rect.X, 28), GridRotation.R180)).OfType<CommandRejected>();
+        Assert.Single(blocked);
+        var offPaving = Run(sim, new MoveStallCommand(0, first.Id, new TileCoord(50, 12), GridRotation.R0)).OfType<CommandRejected>();
+        Assert.Contains("pavement", Assert.Single(offPaving).Reason);
+        Assert.Equal(before, sim.World.Ground.FindStall(first.Id)!.Rect);
+
+        first.ReservedForCarId = 42;
+        var busy = Run(sim, new MoveStallCommand(0, first.Id, new TileCoord(32, 28), GridRotation.R180)).OfType<CommandRejected>();
+        Assert.Contains("on its way", Assert.Single(busy).Reason);
+    }
+
+    [Fact]
+    public void Moving_furniture_keeps_it_and_follows_the_room_rules()
+    {
+        var sim = TestContent.NewGame();
+        StarterLot.Build(sim);
+        var desk = sim.World.Ground.Objects.Single(o => o.DefId == "desk");
+        long cash = sim.Ledger.Cash;
+
+        // Outside the trailer: a desk goes indoors.
+        var outdoors = Run(sim, new MoveObjectCommand(0, desk.Id, new TileCoord(30, 22), GridRotation.R0)).OfType<CommandRejected>();
+        Assert.Contains("indoors", Assert.Single(outdoors).Reason);
+
+        // Turned and moved along inside: fine, free, same object.
+        var target = new TileCoord(StarterLot.Trailer.X + 3, StarterLot.Trailer.Y + 2);
+        Assert.Empty(Run(sim, new MoveObjectCommand(0, desk.Id, target, GridRotation.R0)).OfType<CommandRejected>());
+        var moved = sim.World.Ground.FindObject(desk.Id)!;
+        Assert.Equal(target.X, moved.Footprint.X);
+        Assert.Equal(cash, sim.Ledger.Cash);
+        Assert.Equal("sales_office", sim.RoomsOn(0).RoomAt(target)?.TypeId);
+    }
+
+    [Fact]
     public void A_new_career_starts_with_a_free_sales_office_washroom_and_three_stalls()
     {
         var sim = TestContent.NewGame();

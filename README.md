@@ -64,7 +64,10 @@ A checklist on the left walks you through the first sale.
 | Zoom (4 levels) | Mouse wheel, `+` / `-` |
 | Pause / 1x / 2x / 4x | Space / 1 / 2 / 3 |
 | Select a car / move it / close its card | Click it / drag it onto another stall / right-click |
-| Build mode (pauses the game) / rotate / cancel | Tab (or B) / R / right-click or Esc |
+| Build mode (pauses the game) / rotate / cancel | Tab (or B), or LIVE / BUILD at the bottom left / R / right-click or Esc |
+| Move a stall or object (Build mode) | Click it with no tool selected, then click where it goes (free) |
+| Demolish (Build mode) | Hold Ctrl and click, or drag a box |
+| Leave Build mode by picking a speed | Space, 1, 2, 3 or a speed button |
 | Inventory, Auction, Recon, Staff, Finances | I, U, K, H, F |
 | Menu (save, load, new game, edge pan) | Esc |
 | At the auction: bid / jump / drop out | Space or Enter / J / X |
