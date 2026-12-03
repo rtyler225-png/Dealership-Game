@@ -45,6 +45,10 @@ public sealed class SimState
     /// <summary>Systems that have introduced themselves (see <see cref="Systems.Unlocks"/>).</summary>
     public IReadOnlySet<string> Unlocked => _unlocked;
     internal HashSet<string> MutableUnlocked => _unlocked;
+    private readonly HashSet<string> _completedGoals = [];
+    /// <summary>First-week goals reached (see <see cref="Systems.Goals"/>).</summary>
+    public IReadOnlySet<string> CompletedGoals => _completedGoals;
+    internal HashSet<string> MutableCompletedGoals => _completedGoals;
     public IReadOnlyList<WorldHistoryEntry> WorldHistory => _worldHistory;
     internal List<WorldHistoryEntry> MutableWorldHistory => _worldHistory;
 

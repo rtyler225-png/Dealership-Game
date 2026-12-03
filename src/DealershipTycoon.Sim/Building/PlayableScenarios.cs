@@ -19,7 +19,7 @@ public static class PlayableScenarios
     {
         var layout = sim.Content.Scenarios.Get(sim.State.ScenarioId).Layout;
         if (layout == ScenarioLayout.Starter) { StarterLot.Build(sim); return; }
-        sim.UnlockAll(); // an established dealership already uses every system
+        sim.MarkEstablished(); // an established dealership already uses every system
         var commands = new List<ISimCommand>();
         void Add(ISimCommand c) => commands.Add(c);
         void Object(string id, int x, int y) => Add(new PlaceObjectCommand(0, id, new(x, y), GridRotation.R0));

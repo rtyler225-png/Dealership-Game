@@ -361,6 +361,7 @@ internal static class ReconWork
                 car.ActiveReconPlan = null;
                 sim.ReturnFromRecon(car);
                 sim.Publish(new ReconFinished(now, car.Id, mind.DefectsFound, mind.DefectsFixed, car.ReconSpent));
+                sim.CompleteGoal(Goals.FixOne);
                 person.Think("Good as new", now + SimTime.TicksPerMinute * 10, true);
                 StaffSystem.BackToPost(sim, person, mind);
                 break;

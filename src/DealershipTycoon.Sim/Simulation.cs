@@ -40,6 +40,7 @@ public sealed partial class Simulation : ITickable
             new StaffSystem(),
             new TheftSystem(),
             new DailySystem(),
+            new GoalsSystem(),
             new ClockSystem(),
         ];
     }

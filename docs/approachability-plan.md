@@ -109,7 +109,7 @@ The systems run underneath either way. Unlocking only decides when the screens a
 - **Build 47: main menu and early/mid/late playable scenarios** (owner priority).
 - **Build 48: staff breaks fix** (owner bug report: rough days "with no break room" in a store that had one).
 - **Build 49: the unlock system with intro cards** (New Game only; the autopilot defaults already existed). Market tab waits for the first month; other systems get a one-time card.
-- **Build 50: first-week goals.**
+- **Build 50: first-week goals** (done: six goals with Show me buttons, New Game only; see builds.md).
   - A short list of goals that teaches the loop: buy 3 cars, sell one for a profit, fix one up, make $2,000 profit.
   - Each goal points at the button that does it.
   - Replaces the current tip ticker.

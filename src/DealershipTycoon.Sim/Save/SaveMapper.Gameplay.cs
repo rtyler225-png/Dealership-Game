@@ -17,6 +17,9 @@ public sealed record GameplaySave
 
     /// <summary>Null in saves from before unlocks (v11 and older): those careers load with everything unlocked.</summary>
     public IReadOnlyList<string>? Unlocked { get; init; }
+
+    /// <summary>Null in saves from before goals (v12 and older): those careers load with every goal done.</summary>
+    public IReadOnlyList<string>? CompletedGoals { get; init; }
     public IReadOnlyList<CarSave> Cars { get; init; } = [];
     public IReadOnlyList<CarSave> AuctionCars { get; init; } = [];
     public int AuctionListDay { get; init; } = -1;
@@ -183,6 +186,7 @@ internal static partial class SaveMapper
     {
         WorldHistory = state.WorldHistory.Select(e => new WorldHistorySave(e.Day, e.Tick, e.Category, e.Headline, e.Detail, e.ModelId, e.ManufacturerId, e.RivalId)).ToList(),
         Unlocked = state.Unlocked.Order(StringComparer.Ordinal).ToList(),
+        CompletedGoals = state.CompletedGoals.Order(StringComparer.Ordinal).ToList(),
         Cars = state.Cars.Values.OrderBy(c => c.Id).Select(SaveCar).ToList(),
         AuctionCars = state.AuctionCars.Values.OrderBy(c => c.Id).Select(SaveCar).ToList(),
         AuctionListDay = state.Auction.ListDay,
@@ -251,6 +255,11 @@ internal static partial class SaveMapper
         foreach (string id in save.Unlocked ?? Systems.Unlocks.All)
         {
             state.MutableUnlocked.Add(id);
+        }
+
+        foreach (string id in save.CompletedGoals ?? Systems.Goals.All)
+        {
+            state.MutableCompletedGoals.Add(id);
         }
 
         foreach (var carSave in save.Cars)

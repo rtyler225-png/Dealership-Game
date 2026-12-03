@@ -860,3 +860,23 @@ handle trade-ins unless the player takes over.)
   Wording uses the real button names (Other ways to fix or sell it, Auction it, Take over).
 - `UnlockTests`: locked start and single Market unlock at month end; established stores unlocked with no cards;
   save round-trip and old-save migration; no randomness used.
+
+## Build 50: First-week goals
+
+The last approachability build. Six goals teach the loop to a New Game player and replace the old one-line tips:
+buy 3 cars, hire a salesperson, build a break room, fix up a car, sell a car for a profit, make $2,000 profit on
+car sales.
+
+- `Systems/Goals.cs`: `GoalsSystem` checks once a game minute (state reads only, no randomness); fixing a car up is
+  recorded when a repair finishes. A goal stays done once reached, even if that car later sells or the salesperson
+  quits. Each publishes `GoalCompleted` (with `AllDone` on the last). `SimState.CompletedGoals` is saved (Save v13);
+  older saves load with every goal done.
+- `Simulation.MarkEstablished()` (renamed from `UnlockAll`) unlocks every system and completes every goal for the
+  demo and the three scenarios, so established stores show no goals or intro cards.
+- `GoalsPanel` (top center, replacing `GettingStarted`): the next goal, how to do it in plain words and a Show me
+  button (opens Auction, Staff, Cars, Build on the Rooms tab, or starts time); All goals expands the list with Done
+  and Now markers; – shrinks it to one line. The profit goal shows progress. Hidden once all six are done; a toast
+  announces each goal and the finish. Intro cards (Build 49) moved to the middle of the screen so the two never
+  overlap.
+- `GoalsTests`: fresh career has none; goals record from real state once and stay done; a finished repair completes
+  Fix up a car; established stores and old saves are all done; save round-trip.

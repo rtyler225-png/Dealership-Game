@@ -14,12 +14,30 @@ public sealed partial class Simulation
         }
     }
 
-    /// <summary>An established business (scenario, demo, old save): everything is already in use, no intro cards.</summary>
-    public void UnlockAll()
+    public bool IsGoalDone(string goalId) => State.CompletedGoals.Contains(goalId);
+
+    internal void CompleteGoal(string goalId)
+    {
+        if (State.MutableCompletedGoals.Add(goalId))
+        {
+            Publish(new GoalCompleted(Clock.Tick, goalId, State.CompletedGoals.Count >= Goals.All.Count));
+        }
+    }
+
+    /// <summary>
+    /// An established business (scenario, demo): every system is already in use and the first-week goals don't
+    /// apply, so no intro cards and no goals.
+    /// </summary>
+    public void MarkEstablished()
     {
         foreach (string id in Unlocks.All)
         {
             State.MutableUnlocked.Add(id);
+        }
+
+        foreach (string id in Goals.All)
+        {
+            State.MutableCompletedGoals.Add(id);
         }
     }
 }

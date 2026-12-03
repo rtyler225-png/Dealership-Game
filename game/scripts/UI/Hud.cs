@@ -100,21 +100,26 @@ public partial class Hud : Control, ISessionView
             _catalog.ShowCategoryAt(tab);
         }
 
-        var tip = new GettingStarted();
-        AddChild(tip);
-        MoveChild(tip, _windows.GetIndex());
-        tip.Bind(session);
-        tip.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop, LayoutPresetMode.Minsize, Margin);
-        tip.GrowHorizontal = GrowDirection.Both;
+        var goals = new GoalsPanel();
+        AddChild(goals);
+        MoveChild(goals, _windows.GetIndex());
+        goals.Bind(session);
+        goals.OpenBuildRooms = () =>
+        {
+            session.SetMode(InteractionMode.Build);
+            _catalog.ShowCategoryAt(1); // Rooms
+        };
+        goals.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop, LayoutPresetMode.Minsize, Margin);
+        goals.GrowHorizontal = GrowDirection.Both;
 
-        // One-time introductions to deeper systems, centered just under the tips line.
+        // One-time introductions to deeper systems, in the middle of the screen.
         var intro = new IntroCards();
         AddChild(intro);
         MoveChild(intro, _windows.GetIndex());
         intro.Bind(session);
-        intro.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop, LayoutPresetMode.Minsize, Margin);
-        intro.OffsetTop = 70;
+        intro.SetAnchorsAndOffsetsPreset(LayoutPreset.Center, LayoutPresetMode.Minsize);
         intro.GrowHorizontal = GrowDirection.Both;
+        intro.GrowVertical = GrowDirection.Both;
 
         // Deals that need you: bottom of the right-hand column, just above the clock.
         var tray = new DealsTray();
