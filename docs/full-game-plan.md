@@ -434,6 +434,30 @@ Deeper version:
 - **Service contracts** (extended warranties sold through F&I) come with the F&I system later. Big profit, real risk
   if the provider goes bust.
 
+### 10.1 Buy Here Pay Here (in-house financing) (owner request, 2026-12-03)
+
+The owner wants real BHPH gameplay for the small used lot. Build 47's Route 9 Motors scenario is only the demo's
+used-lot setup: customers pay cash or bring their own bank loan. BHPH makes the **store itself the lender**.
+
+- **The deal**: for buyers the banks turn down, the store offers its own loan: a down payment, then weekly or
+  every-two-weeks payments at a high rate (capped by a state limit). Cars sell for well over book, but most of the
+  money arrives slowly, if it arrives at all.
+- **Cash, not the car loan**: the store pays for the car itself, and the customer's loan becomes a **note** the store
+  holds. A lot of notes outstanding means little cash. The player can sell a batch of notes to a finance company at a
+  discount to raise cash.
+- **Collections**: customers come to the lot to pay (extra foot traffic). Some pay late or stop paying. Staff
+  (a collections clerk) phone and remind; the player chooses how hard to push.
+- **Repossession**: after missed payments the store can repossess (a repo agent, a fee). The car comes back worn and
+  goes back on the lot, so one car can be sold several times. Write-offs hit the books.
+- **Who qualifies**: customers get a credit score; the player sets the lowest score accepted and the minimum down
+  payment. Looser rules sell more cars and lose more to bad loans.
+- **Reputation**: harsh collections and quick repossessions hurt reputation; a fair lot gets repeat buyers and
+  referrals.
+- **Screens**: a Loans page under Money (notes, who is late, cash expected this month), loan terms in the Deal
+  window, and Wiki/World Log entries for payoffs and repossessions.
+- **Scenario**: Route 9 Motors becomes a true BHPH start once this exists.
+- **Era**: 1985 has no GPS trackers or starter-interrupt devices; those arrive in the Decades phase.
+
 ## 11. Manufacturers and franchises
 
 ### 11.1 How it works in real life (the parts the game uses)
@@ -729,6 +753,7 @@ auction, balance, new HUD). Depth on top of a loop that isn't fun yet is wasted.
 | 3 | Parts and recon | Parts categories and price index, sources and lead times, recon plan with value-add, tech specialties, sublet shops, new equipment, fix-or-wholesale | 1, 2 |
 | 4 | Auctions and trade-ins | Auction types and schedule, run lists, lanes, arbitration, transport, selling at auction with reserves, private sellers, wholesalers, ACV vs allowance, customer's own number, liens | 1-3 |
 | 5 | Disclosure and comebacks | Buyers Guide, store warranty plans, comebacks, the ethics layer for hidden problems and odometers | 1, 4 |
+| 5b | Buy Here Pay Here | In-house loans (10.1): credit scores, down payments, notes, collections, repossession and resale, selling notes, Loans page; Route 9 becomes a BHPH start | 2, 4 |
 | 6 | Company and region | State split refactor (alone), region map view, zones, parcels, gravity demand feeding walk-ins, simple rivals (auction rivals become them), second store, managers, transport between stores | 2 |
 | 7 | Manufacturers | Manufacturer AI, open points, applying, facility checks, new cars (invoice, holdback, rebates, allocation, model years), targets, CSI, factory rep, warranty work, franchise scenario | 6 |
 | 8 | Competition depth | Rival personalities and actions, auto malls/clusters tuned, encroachment protests, buyouts both ways, region changes over time | 6, 7 |
