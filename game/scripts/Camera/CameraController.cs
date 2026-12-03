@@ -83,7 +83,7 @@ public partial class CameraController : Camera2D, ISessionView
             direction = Input.GetVector(InputActions.PanLeft, InputActions.PanRight, InputActions.PanUp, InputActions.PanDown);
         }
 
-        if (direction == Vector2.Zero && EdgePanEnabled && !_dragging)
+        if (direction == Vector2.Zero && EdgePanEnabled && GameSettings.EdgePan && !_dragging && !OverUi())
         {
             direction = EdgePanDirection();
         }
@@ -94,6 +94,9 @@ public partial class CameraController : Camera2D, ISessionView
             Clamp();
         }
     }
+
+    /// <summary>No edge pan while the mouse is over a HUD panel that sits at the window edge (the top bar, the buttons).</summary>
+    private bool OverUi() => GetViewport().GuiGetHoveredControl() is { } control && control.MouseFilter != Control.MouseFilterEnum.Ignore;
 
     public override void _UnhandledInput(InputEvent @event)
     {

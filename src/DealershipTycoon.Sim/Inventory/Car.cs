@@ -80,6 +80,9 @@ public sealed class Car
 
     public bool CurtailmentPaid { get; set; }
 
+    /// <summary>A recon tech has inspected it during this recon visit, so work resumes with the repairs after closing time.</summary>
+    public bool ReconInspected { get; set; }
+
     /// <summary>The day (scenario day index) the store got the car.</summary>
     public int AcquiredDay { get; set; }
 

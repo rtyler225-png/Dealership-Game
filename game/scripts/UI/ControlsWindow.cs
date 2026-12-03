@@ -1,0 +1,83 @@
+using DealershipTycoon.Game.Core;
+using Godot;
+
+namespace DealershipTycoon.Game.UI;
+
+/// <summary>Every key and mouse control in one place (F1, or the ? button).</summary>
+public partial class ControlsWindow : HudWindow
+{
+    private static readonly (string Group, (string Keys, string Action)[] Rows)[] Sections =
+    [
+        ("Camera", [
+            ("WASD / arrow keys", "Pan"),
+            ("Middle mouse drag", "Pan"),
+            ("Mouse at the window edge", "Pan (turn off in the Menu)"),
+            ("Mouse wheel  /  + -", "Zoom in and out"),
+            ("Q  /  E", "Floor up / down"),
+        ]),
+        ("Time", [
+            ("Space", "Pause / resume"),
+            ("1  /  2  /  3", "Normal, fast, fastest"),
+        ]),
+        ("Play", [
+            ("Left click a car", "Open its card (price, recon, wholesale)"),
+            ("Drag a car to a stall", "Move it there"),
+            ("Right click", "Close the car card"),
+            ("V", "Visibility heatmap"),
+            ("G", "Grid on / off"),
+        ]),
+        ("Build (the game pauses)", [
+            ("Tab  (or B)", "Build mode on / off"),
+            ("Left click / drag", "Place, paint, draw walls, drag a room"),
+            ("R", "Rotate (for rooms: which side the door is on)"),
+            ("Right click  /  Esc", "Cancel, then leave Build mode"),
+        ]),
+        ("Screens", [
+            ("I  U  K  H  F", "Inventory, Auction, Recon, Staff, Finances"),
+            ("Esc", "Close the top window, or open the Menu"),
+            ("F1", "This list"),
+            ("F5  /  F9", "Quicksave / quickload"),
+        ]),
+        ("At the auction (a car on the block)", [
+            ("Space  /  Enter", "Bid one step"),
+            ("J", "Jump three steps (nervous dealers may fold)"),
+            ("X", "Drop out"),
+            ("Enter on a car in the list", "Put it on the block"),
+        ]),
+        ("Deals", [
+            ("Enter in the price box", "Counter-offer"),
+        ]),
+    ];
+
+    public void Bind(GameSession session)
+    {
+        BuildFrame("Controls", new Vector2(640, 0));
+        var columns = Ui.Row(28);
+        var left = Ui.Column(10);
+        var right = Ui.Column(10);
+        columns.AddChild(left);
+        columns.AddChild(right);
+        Body.AddChild(columns);
+
+        for (int i = 0; i < Sections.Length; i++)
+        {
+            var (group, rows) = Sections[i];
+            var grid = new GridContainer { Columns = 2 };
+            grid.AddThemeConstantOverride("h_separation", 14);
+            grid.AddThemeConstantOverride("v_separation", 3);
+            foreach (var (keys, action) in rows)
+            {
+                var keyLabel = Ui.Label(keys, UiTheme.Accent, 14);
+                keyLabel.CustomMinimumSize = new Vector2(150, 0);
+                grid.AddChild(keyLabel);
+                grid.AddChild(Ui.Label(action, null, 14));
+            }
+
+            (i < 4 ? left : right).AddChild(Ui.Column(3, Ui.Label(group, UiTheme.Muted, 14), grid));
+        }
+    }
+
+    protected override void Refresh()
+    {
+    }
+}

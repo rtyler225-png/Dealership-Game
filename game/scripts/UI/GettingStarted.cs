@@ -50,15 +50,15 @@ public partial class GettingStarted : PanelContainer
         var sim = _session.Sim;
         var rooms = sim.RoomsOn(0).Rooms.Select(r => r.TypeId).ToHashSet();
         bool sold = sim.Ledger.Disposals.Any(d => d.Kind == DisposalKind.Retail);
+        // In the order a new dealer meets them: stock, help, prices, staff comfort, the first sale, growth.
         var steps = new (bool Done, string Text)[]
         {
-            (sim.World.Ground.Stalls.Count >= 3, "Paint a few parking stalls on the gravel (Tab, Lot tab, Parking Stall)"),
-            (sim.Cars.Count > 0 || sold, "Buy cars at this week's auction (U)"),
-            (_carClicked, "Click a car to see its card and set its price"),
-            (sold, "Sell your first car (try 1x/2x/4x speed while the store is open)"),
-            (sim.Staff.Any(s => s.Role == "salesperson"), "Hire a salesperson so customers get help (H)"),
-            (rooms.Contains("sales_office") && rooms.Contains("restroom") && rooms.Contains("break_room"),
-                "Build a sales office, a restroom and a break room (walls + objects)"),
+            (sim.Cars.Count > 0 || sold, "Buy a car: U opens the auction. Pick one and Bid live (or Inspect it first)"),
+            (sim.Staff.Any(s => s.Role == "salesperson"), "Hire a salesperson so customers get help: H"),
+            (_carClicked, "Click one of your cars to check its price"),
+            (rooms.Contains("break_room"), "Build a break room: Tab, Rooms tab, drag a Back Room, add a table and coffee machine"),
+            (sold, "Sell a car: press 2 or 3 to speed up while the store is open"),
+            (sim.World.Ground.Stalls.Count >= 8 || rooms.Contains("showroom"), "Grow: more stalls (Lot tab) or a showroom. F1 lists every control"),
         };
 
         if (steps.All(s => s.Done))
@@ -83,7 +83,7 @@ public partial class GettingStarted : PanelContainer
 
         foreach (var (done, text) in steps)
         {
-            _list.AddChild(Ui.Label((done ? "[x] " : "[ ] ") + text, done ? UiTheme.Muted : Colors.White));
+            _list.AddChild(Ui.Label((done ? "✓  " : "•  ") + text, done ? UiTheme.Muted with { A = 0.7f } : Colors.White, 14));
         }
     }
 }

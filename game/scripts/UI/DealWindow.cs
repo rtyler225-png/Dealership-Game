@@ -77,6 +77,11 @@ public partial class DealWindow : HudWindow
 
         Body.AddChild(new HSeparator());
         _counter = Ui.MoneyBox(100, 100_000, 25, 1000);
+        _counter.GetLineEdit().TextSubmitted += _ =>
+        {
+            _counter.Apply();
+            _session.Issue(new CounterOfferCommand(_dealId, (long)_counter.Value));
+        };
         _counterButton = Ui.Button("Counter", () => _session.Issue(new CounterOfferCommand(_dealId, (long)_counter.Value)));
         _acceptButton = Ui.Button("Accept offer", () => _session.Issue(new AcceptOfferCommand(_dealId)));
         _walkButton = Ui.Button("Walk away", () => _session.Issue(new WalkAwayCommand(_dealId)));

@@ -120,6 +120,7 @@ public class InventoryTests
         AddStalls(sim, 1);
         var car = BuyCar(sim);
         long owed = car.FloorplanOwed;
+        car.StickerPrice = 900_000; // nobody buys it before midnight
 
         // Run to the first midnight.
         while (sim.Clock.DayIndex == 0)

@@ -50,7 +50,8 @@ A checklist on the left walks you through the first sale.
 4. **Sell.** Customers walk in while you're open (Mon–Sat, 9–7), browse, and think out loud. Alone, you sell at
    sticker and lose impatient buyers. Hire a salesperson (H) for test drives and haggling. Take over any deal
    from "Deals on the table" to negotiate yourself.
-5. **Run it.** Porters move cars, recon techs fix and detail them, everyone needs a restroom and a break room.
+5. **Run it.** Porters move cars, recon techs fix and detail them, everyone needs a restroom and a break room
+   (the trailer has a washroom; build a break room early: staff warn you each night before they quit).
    Watch Finances (F). Old cars: cut the price, move them to a better stall, or wholesale them.
    Unlit lots get cars stolen at night. 30 days of negative cash ends a career game (Sandbox in Finances).
 
@@ -58,13 +59,16 @@ A checklist on the left walks you through the first sale.
 
 | Action | Input |
 | --- | --- |
-| Pan | WASD / arrow keys, screen edge, middle-mouse drag |
+| Every control, in the game | F1 (or the ? button) |
+| Pan | WASD / arrow keys, middle-mouse drag, window edge (can be turned off in the Menu) |
 | Zoom (4 levels) | Mouse wheel, `+` / `-` |
 | Pause / 1x / 2x / 4x | Space / 1 / 2 / 3 |
-| Select a car / move it | Click it / drag it onto another stall |
+| Select a car / move it / close its card | Click it / drag it onto another stall / right-click |
 | Build mode (pauses the game) / rotate / cancel | Tab (or B) / R / right-click or Esc |
 | Inventory, Auction, Recon, Staff, Finances | I, U, K, H, F |
-| Menu (save, load, new game) | Esc |
+| Menu (save, load, new game, edge pan) | Esc |
+| At the auction: bid / jump / drop out | Space or Enter / J / X |
+| Counter-offer in a deal | Type the price, Enter |
 | Floor up / down | Q / E (or Page Up / Page Down) |
 | Grid on / off | G |
 | Visibility heatmap | V (or the Heatmap button) |

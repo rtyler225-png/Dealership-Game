@@ -174,6 +174,12 @@ public partial class GameRoot : Node
             return;
         }
 
+        // Clicking the map takes keyboard focus away from any text box, so game keys work again.
+        if (@event is InputEventMouseButton { Pressed: true })
+        {
+            GetViewport().GuiReleaseFocus();
+        }
+
         if (@event.IsActionPressed(InputActions.TogglePause))
         {
             _session.TogglePause();

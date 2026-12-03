@@ -48,7 +48,7 @@ public partial class InventoryWindow : HudWindow
         _tree.ItemSelected += OnItemSelected;
         Body.AddChild(_tree);
 
-        _markup = new SpinBox { MinValue = -20, MaxValue = 50, Step = 1, Value = 10, Suffix = "%", CustomMinimumSize = new Vector2(90, 0) };
+        _markup = new SpinBox { MinValue = -20, MaxValue = 50, Step = 1, Value = 8, Suffix = "%", CustomMinimumSize = new Vector2(90, 0) };
         Body.AddChild(Ui.Row(8,
             Ui.Label("Price every car at guide +"),
             _markup,

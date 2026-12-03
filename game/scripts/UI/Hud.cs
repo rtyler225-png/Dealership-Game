@@ -31,6 +31,8 @@ public partial class Hud : Control, ISessionView
     private Button _heatmapButton = null!;
     private Label _hoverLabel = null!;
     private VBoxContainer _toasts = null!;
+    private PanelContainer _pausedPill = null!;
+    private PanelContainer _hoverPanel = null!;
     private Label _debugLabel = null!;
     private Label _cashLabel = null!;
     private Label _floorplanLabel = null!;
@@ -75,7 +77,8 @@ public partial class Hud : Control, ISessionView
         AddMenuButton("Recon", "recon", "Cars being inspected, fixed and detailed (K)");
         AddMenuButton("Staff", "staff", "Hire and manage staff (H)");
         AddMenuButton("Finances", "finances", "Money in and out, store policies (F)");
-        AddMenuButton("Menu", "menu", "Save, load, new game (Esc)");
+        AddMenuButton("Menu", "menu", "Save, load, new game, settings (Esc)");
+        AddMenuButton("?", "controls", "Controls (F1)");
         _catalog.Bind(session);
         if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--build=", StringComparison.Ordinal)) is { } buildArg
             && int.TryParse(buildArg["--build=".Length..], out int tab))
@@ -98,6 +101,7 @@ public partial class Hud : Control, ISessionView
         Place(tray, LayoutPreset.BottomLeft);
         tray.OffsetBottom = -64; // above the hover readout
         tray.TakeOver += session.RequestDeal;
+        MoveChild(_toasts, _windows.GetIndex()); // toasts above the checklist and tray, below windows
         _windows.Bind(session, CreateWindows(session));
         RefreshAll();
     }
@@ -188,6 +192,10 @@ public partial class Hud : Control, ISessionView
         var finances = new FinancesWindow();
         finances.Bind(session);
         yield return ("finances", finances);
+
+        var controls = new ControlsWindow();
+        controls.Bind(session);
+        yield return ("controls", controls);
 
         var menu = new GameMenuWindow();
         menu.Bind(session);
@@ -297,10 +305,11 @@ public partial class Hud : Control, ISessionView
 
     private void BuildBottomLeft()
     {
-        var panel = Panel();
-        _hoverLabel = new Label { Text = " ", CustomMinimumSize = new Vector2(280, 0) };
-        panel.AddChild(_hoverLabel);
-        Place(panel, LayoutPreset.BottomLeft);
+        _hoverPanel = Panel();
+        _hoverPanel.MouseFilter = MouseFilterEnum.Ignore;
+        _hoverLabel = new Label { Text = string.Empty, CustomMinimumSize = new Vector2(220, 0) };
+        _hoverPanel.AddChild(_hoverLabel);
+        Place(_hoverPanel, LayoutPreset.BottomLeft);
     }
 
     private void BuildToasts()
@@ -308,8 +317,19 @@ public partial class Hud : Control, ISessionView
         _toasts = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         _toasts.AddThemeConstantOverride("separation", 6);
         AddChild(_toasts);
-        Place(_toasts, LayoutPreset.TopRight);
-        _toasts.OffsetTop = 64; // below the menu buttons
+        // Top middle, between the date bar and the screen buttons, clear of the car card on the right.
+        _toasts.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop, LayoutPresetMode.Minsize, ScreenMargin);
+        _toasts.GrowHorizontal = GrowDirection.Both;
+        _toasts.OffsetTop = 64;
+        _toasts.OffsetLeft += 100; // a little right of center: the checklist sits top left
+        _toasts.OffsetRight += 100;
+        _toasts.Alignment = BoxContainer.AlignmentMode.Center;
+
+        _pausedPill = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        _pausedPill.AddChild(Ui.Label("PAUSED  ·  Space to resume", UiTheme.Accent));
+        AddChild(_pausedPill);
+        _pausedPill.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop, LayoutPresetMode.Minsize, ScreenMargin);
+        _pausedPill.GrowHorizontal = GrowDirection.Both;
     }
 
     private void BuildDebugOverlay()
@@ -403,6 +423,9 @@ public partial class Hud : Control, ISessionView
         {
             button.SetPressedNoSignal(speed == _session.Runner.Speed);
         }
+
+        // Build mode says so in its own header.
+        _pausedPill.Visible = _session.Runner.Speed == GameSpeed.Paused && _session.Mode != InteractionMode.Build;
     }
 
     private void RefreshFloor()
@@ -426,20 +449,61 @@ public partial class Hud : Control, ISessionView
 
         // The button says what it does: open Build mode, or finish building.
         _modeButton.Text = _session.Mode == InteractionMode.Build ? "Done" : "Build";
+        RefreshSpeed();
     }
 
     private void RefreshHover()
     {
         var session = _session!;
-        if (session.HoveredTile is not { } tile)
+        var grid = session.CurrentFloorGrid;
+        if (session.HoveredTile is not { } tile || !grid.InBounds(tile))
         {
-            _hoverLabel.Text = " ";
+            _hoverPanel.Visible = false;
             return;
         }
 
-        var floor = session.Content.FloorType(session.CurrentFloorGrid.GetFloor(tile));
-        string where = session.Sim.World.LotBounds.Contains(tile) ? "your lot" : "off lot";
-        _hoverLabel.Text = $"Tile {tile.X}, {tile.Y}  ·  {floor?.Name ?? "Empty"}  ·  {where}";
+        // What's under the mouse, most specific first: a car, an object, a stall, then the room or ground.
+        var sim = session.Sim;
+        var parts = new List<string>();
+        if (grid.StallAt(tile) is { } stall)
+        {
+            if (sim.FindCar(stall.CarId) is { } car)
+            {
+                parts.Add($"{sim.Describe(car)}  {Ui.Money(car.StickerPrice)}  ·  {car.DaysInStock(sim.Today)} days in stock");
+            }
+            else
+            {
+                parts.Add("Empty stall");
+            }
+
+            parts.Add($"seen {sim.StallVisibility(stall) * 100:0}/100");
+        }
+        else if (grid.ObjectAt(tile) is { } placed && session.Content.Objects.TryGet(placed.DefId, out var def))
+        {
+            parts.Add(def.Name);
+        }
+
+        var room = sim.RoomsOn(grid.Level).RoomAt(tile);
+        if (room?.TypeId is { } roomType && session.Content.Rooms.TryGet(roomType, out var roomDef))
+        {
+            parts.Add(roomDef.Name);
+        }
+        else if (room is not null)
+        {
+            parts.Add("Room (no furniture yet)");
+        }
+        else
+        {
+            parts.Add(session.Content.FloorType(grid.GetFloor(tile))?.Name ?? "Ground");
+        }
+
+        if (!sim.World.LotBounds.Contains(tile))
+        {
+            parts.Add("not your lot");
+        }
+
+        _hoverLabel.Text = string.Join("  ·  ", parts);
+        _hoverPanel.Visible = true;
     }
 
     private void RefreshDebug()
@@ -509,7 +573,12 @@ public partial class Hud : Control, ISessionView
         }
 
         var panel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
-        panel.AddChild(new Label { Text = message });
+        panel.AddChild(new Label
+        {
+            Text = message,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            CustomMinimumSize = new Vector2(420, 0),
+        });
         _toasts.AddChild(panel);
 
         var tween = panel.CreateTween();

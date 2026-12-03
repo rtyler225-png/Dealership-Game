@@ -50,6 +50,7 @@ public sealed record CarSave
     public long InterestPaid { get; init; }
     public long ReconSpent { get; init; }
     public bool CurtailmentPaid { get; init; }
+    public bool ReconInspected { get; init; }
     public int AcquiredDay { get; init; }
     public long StickerPrice { get; init; }
     public string Status { get; init; } = nameof(CarStatus.AwaitingStall);
@@ -204,6 +205,7 @@ internal static partial class SaveMapper
         InterestPaid = car.InterestPaid,
         ReconSpent = car.ReconSpent,
         CurtailmentPaid = car.CurtailmentPaid,
+        ReconInspected = car.ReconInspected,
         AcquiredDay = car.AcquiredDay,
         StickerPrice = car.StickerPrice,
         Status = car.Status.ToString(),
@@ -227,6 +229,7 @@ internal static partial class SaveMapper
             InterestPaid = save.InterestPaid,
             ReconSpent = save.ReconSpent,
             CurtailmentPaid = save.CurtailmentPaid,
+            ReconInspected = save.ReconInspected,
             AcquiredDay = save.AcquiredDay,
             StickerPrice = save.StickerPrice,
             Status = Enum.TryParse<CarStatus>(save.Status, out var status) ? status : CarStatus.AwaitingStall,

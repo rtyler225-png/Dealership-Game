@@ -167,7 +167,8 @@ public class BalanceReport
                 if (day is 6 or 13 or 20)
                 {
                     var sales = events.OfType<CarSold>().ToList();
-                    _output.WriteLine($"seed {seed} week {day / 7 + 1}: cash {sim.Ledger.Cash - startCash,8:N0} vs start, floorplan {sim.Ledger.FloorplanBalance,7:N0}, "
+                    long equity = sim.Ledger.Cash + sim.Cars.Values.Sum(c => c.TotalInvested) - sim.Ledger.FloorplanBalance;
+                    _output.WriteLine($"seed {seed} week {day / 7 + 1}: equity {equity - startCash,7:N0}, cash {sim.Ledger.Cash - startCash,7:N0} vs start, floorplan {sim.Ledger.FloorplanBalance,7:N0}, "
                                       + $"{events.OfType<AuctionWon>().Count()} bought, {sales.Count} sold (avg profit {(sales.Count == 0 ? 0 : sales.Average(s => s.Profit)),5:N0}), "
                                       + $"{sim.Cars.Count} in stock, rep {sim.State.Reputation:P0}, staff left: "
                                       + string.Join(", ", events.OfType<StaffLeft>().Select(e => $"{e.Reason} (day {e.Tick / SimTime.TicksPerDay})")));
@@ -177,6 +178,45 @@ public class BalanceReport
                     }
                 }
             }
+        }
+
+        Assert.True(true);
+    }
+
+    [Fact]
+    public void Demo_store_sales_by_markup_with_a_salesperson()
+    {
+        foreach (double markup in new[] { 0.0, 0.05, 0.08, 0.12, 0.16 })
+        {
+            int sales = 0, unhappy = 0, days = 0, daysCount = 0, left = 0;
+            long profit = 0;
+            double rep = 0;
+            for (ulong seed = 1; seed <= 4; seed++)
+            {
+                var sim = TestContent.NewGame(seed);
+                Dev.DemoSetup.Build(sim);
+                sim.ProcessCommands();
+                sim.Commands.Enqueue(new Commands.PriceAllAtGuideCommand(markup));
+                sim.ProcessCommands();
+                var events = new List<SimEvent>();
+                for (int i = 0; i < SimTime.TicksPerDay * 12; i++)
+                {
+                    sim.Tick();
+                    sim.DrainEvents(events);
+                }
+
+                sales += events.OfType<CarSold>().Count();
+                unhappy += events.OfType<CustomerLeft>().Count(e => e.Reason == "Unhappy");
+                profit += events.OfType<CarSold>().Sum(e => e.Profit);
+                rep += sim.State.Reputation;
+                var retail = sim.Ledger.Disposals.Where(d => d.Kind == Economy.DisposalKind.Retail).ToList();
+                days += retail.Sum(d => d.DaysInStock);
+                daysCount += retail.Count;
+                left += sim.Cars.Count;
+            }
+
+            _output.WriteLine($"markup {markup,5:P0}: {sales / 4.0,4:0.0} sold per store in 12 days (8 cars + trade-ins), {(daysCount == 0 ? 0 : (double)days / daysCount),4:0.0} days to sell, "
+                              + $"{left / 4.0,3:0.0} left, avg profit {(sales == 0 ? 0 : profit / sales),6:N0}, profit {profit / 4,7:N0}, {unhappy / 48.0,4:0.0} unhappy/day, rep {rep / 4,4:P0}");
         }
 
         Assert.True(true);

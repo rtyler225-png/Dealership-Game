@@ -10,7 +10,7 @@ namespace DealershipTycoon.Sim.Tests;
 
 public class StaffTests
 {
-    private static StaffMember Hire(Simulation sim, string role)
+    internal static StaffMember Hire(Simulation sim, string role)
     {
         var candidate = sim.State.Candidates.First(c => c.Role == role);
         InventoryTests.Run(sim, new HireCommand(candidate.Id));
@@ -34,7 +34,7 @@ public class StaffTests
     }
 
     /// <summary>A showroom, sales office, break room, restroom and recon bay next to the lot.</summary>
-    private static void BuildStore(Simulation sim)
+    internal static void BuildStore(Simulation sim)
     {
         void Room(int x, int y, int w, int h, TileCoord door)
         {

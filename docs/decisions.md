@@ -29,4 +29,7 @@ Answers to the design doc's open questions, and other choices made while buildin
 | 2026-12-02 | **Live auction replaces the one sealed bid.** Two to four named rival dealers with hidden limits and nerve; tells show how close each is; jump bids can make them fold; hesitant ones can miss the hammer; inspections reveal what they don't know. The sealed bid stays as an optional absentee bid. | First playtest: "you just guess a number". Live bidding gives information and choices; the balance report shows live beats absentee and inspecting beats the winner's curse. |
 | 2026-12-02 | **Staff quit after 5 bad days (was 3), with a warning each night; the starter trailer has a washroom; hunger 8/h (was 9).** | A new hire quit on day 4 with no clear warning, before a new player could build anything. Now missing rooms nag first. |
 
+| 2026-12-02 | **Demand cut to make pricing and the floorplan matter**: 1.0 walk-ins/hour (was 2.2), half of visitors only browsing (reputation wins some over), customers pass on cars priced 6% over what they think they're worth (was 12%), default markup 8% (was 12%). | A stocked lot sold out in days at any price, so pricing wasn't a decision and interest never bit. Now guide price sells fastest, high markups sell fewer, and a sensible new player is $2.5k to $9k up after three weeks. |
+| 2026-12-02 | **Recon keeps its progress overnight** (`Car.ReconInspected`, saved). | It restarted from inspection every morning; a car with several problems could stay on the lift forever. |
+
 Still open: working title, target platforms beyond PC.

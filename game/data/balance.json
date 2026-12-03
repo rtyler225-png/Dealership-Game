@@ -25,7 +25,7 @@
     // Cars older than this are flagged in the inventory list.
     "agedCarDays": 30,
     // New stock is priced at guide value plus this markup.
-    "defaultMarkup": 0.12
+    "defaultMarkup": 0.08
   },
   "market": {
     // Retail guide = msrp x firstYearFactor x (1 - annualDepreciation)^age, then mileage and condition.
@@ -55,8 +55,10 @@
   },
   "customers": {
     // Walk-ins per open hour, before the sign, stock, prices, lighting and reputation adjust it.
-    "baseArrivalsPerHour": 2.2,
+    "baseArrivalsPerHour": 1.0,
     "maxOnLot": 25,
+    // Visitors only browsing today. They rarely buy, more often at a store with a good reputation.
+    "justLookingShare": 0.5,
     "medianBudget": 4000,
     "budgetSpread": 0.45,
     "minCarsToBrowse": 3,

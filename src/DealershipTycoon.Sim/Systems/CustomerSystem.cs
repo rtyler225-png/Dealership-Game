@@ -115,6 +115,7 @@ internal sealed class CustomerSystem : ISimSystem
             PatienceMinutes = rng.Range(balance.MinPatienceMinutes, balance.MaxPatienceMinutes),
             Haggle = (HaggleStyle)rng.NextInt(3),
             CarsToBrowse = rng.Range(balance.MinCarsToBrowse, balance.MaxCarsToBrowse + 1),
+            JustLooking = rng.Chance(balance.JustLookingShare),
             Entrance = door,
         };
 
@@ -348,7 +349,8 @@ internal sealed class CustomerSystem : ISimSystem
             return;
         }
 
-        if (car.StickerPrice > maxPay * 1.12)
+        // A little over what they think it's worth is fine (there's haggling); much more and they move on.
+        if (car.StickerPrice > maxPay * 1.06)
         {
             person.Think($"Not worth {FormatMoney(car.StickerPrice)}", now + ThoughtTicks, false);
             return;
@@ -375,6 +377,14 @@ internal sealed class CustomerSystem : ISimSystem
             }
 
             Leave(sim, person, mind, "Nothing for me");
+            return;
+        }
+
+        // Most people only browsing leave without buying; a store with a good name talks some of them into it.
+        if (mind.JustLooking && !sim.State.Random.Chance(0.1 + 0.3 * sim.State.Reputation))
+        {
+            person.Think("Just looking today. Maybe next week", now + ThoughtTicks, true);
+            Leave(sim, person, mind, "Just looking");
             return;
         }
 

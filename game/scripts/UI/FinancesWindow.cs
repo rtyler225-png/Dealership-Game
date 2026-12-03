@@ -160,11 +160,11 @@ public partial class GameMenuWindow : HudWindow
         Body.AddChild(Ui.Button("New game", () => session.RequestAction(GameAction.NewGame), "Start the scenario over"));
         Body.AddChild(Ui.Button("New game with a demo store", () => session.RequestAction(GameAction.NewDemoGame), "A ready-made dealership with stock and staff"));
         Body.AddChild(Ui.Button("Quit to desktop", () => session.RequestAction(GameAction.Quit)));
-        var keys = Ui.Label(
-            "WASD/edge/middle-drag: pan   Wheel: zoom   Space/1/2/3: speed\nB: build mode   R: rotate   I: inventory   U: auction\nH: staff   F: finances   G: grid   F3: debug   Esc: close",
-            UiTheme.Muted);
-        Body.AddChild(Ui.Spacer());
-        Body.AddChild(keys);
+        Body.AddChild(new HSeparator());
+        Body.AddChild(Ui.Button("Controls (F1)", () => session.RequestWindow("controls"), "Every key and mouse control"));
+        var edgePan = new CheckBox { Text = "Pan when the mouse touches the window edge", FocusMode = FocusModeEnum.None, ButtonPressed = GameSettings.EdgePan };
+        edgePan.Toggled += on => GameSettings.EdgePan = on;
+        Body.AddChild(edgePan);
     }
 
     protected override void Refresh()

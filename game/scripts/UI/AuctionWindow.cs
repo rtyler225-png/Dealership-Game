@@ -265,6 +265,8 @@ public partial class AuctionWindow : HudWindow
                 break;
             case Key.Space when !running:
                 break; // don't unpause the game from behind the auction
+            case Key.Key1 or Key.Key2 or Key.Key3 when running:
+                break; // the clock stays stopped while a car is on the block
             default:
                 return;
         }

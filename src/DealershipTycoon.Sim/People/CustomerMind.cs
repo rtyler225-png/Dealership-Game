@@ -58,6 +58,9 @@ public sealed class CustomerMind
 
     public required int CarsToBrowse { get; init; }
 
+    /// <summary>Only browsing today: they look and talk, but most leave without buying (good reputation wins some over).</summary>
+    public bool JustLooking { get; init; }
+
     /// <summary>Where they came in from the street, and where they'll leave.</summary>
     public required TileCoord Entrance { get; init; }
 

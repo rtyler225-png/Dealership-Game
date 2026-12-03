@@ -217,3 +217,22 @@ Each Build is one committed step. Newest last.
   bidding live up to book wins 43% of cars vs 32% absentee; inspecting first avoids most lemons; a sensible new
   player is $5k to $17k up after three weeks.
 - Developer flag: `--live-auction` opens the auction with the first car on the block.
+
+## Build 19 — Polish pass
+
+- Controls: F1 (or the ? button) opens a Controls screen with every key and mouse action. Right-click closes the
+  car card. Clicking the map takes keyboard focus away from text boxes, so game keys work again. Edge pan no
+  longer fires over HUD panels at the window edge and can be turned off in the Menu (kept in `user://settings.cfg`).
+  Speed keys can't unpause the game behind a live auction. Enter in a deal's price box counters. The Menu's
+  out-of-date key list is replaced by a Controls button.
+- UI: a PAUSED pill at the top; toasts sit top-center at a fixed wrapped width, above the checklist and clear of
+  the car card; the hover readout names what's under the mouse (car, price and days in stock, stall visibility,
+  object, room) and hides over nothing; the getting-started checklist follows the real first steps (auction,
+  salesperson, prices, break room, first sale, grow); window panels are opaque.
+- Balance (numbers from `BalanceReport`): walk-ins 1.0/hour (was 2.2); half of visitors are only browsing and
+  rarely buy (good reputation converts more); customers skip cars priced over 6% above what they think they're
+  worth (was 12%); default markup 8% (was 12%). Pricing is now a real trade: on the demo lot, guide price sells
+  9 cars in 12 days, +16% sells 5 and leaves overpriced cars aging. A sensible new career is $2.5k to $9k up in
+  equity after three weeks.
+- Fix: recon no longer restarts from inspection every morning (a car with several problems could stay on the lift
+  for days). Progress is kept on the car (`ReconInspected`, saved).

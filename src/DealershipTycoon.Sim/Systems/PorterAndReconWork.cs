@@ -142,7 +142,23 @@ internal static class ReconWork
         switch (mind.Task)
         {
             case StaffTask.GoingToLift:
-                if (person.Advance(walk))
+                if (!person.Advance(walk))
+                {
+                    break;
+                }
+
+                if (car.ReconInspected)
+                {
+                    // Picking up where yesterday left off: the remaining known problems, then the detail.
+                    foreach (var defect in car.Defects.Where(d => d.Known))
+                    {
+                        mind.RepairsLeft.Enqueue(defect.DefectId);
+                    }
+
+                    person.Think("Back to it", now + SimTime.TicksPerMinute * 10);
+                    NextRepair(sim, mind, car, now, skillTime);
+                }
+                else
                 {
                     mind.Task = StaffTask.Inspecting;
                     mind.TaskStarted = now;
@@ -169,6 +185,7 @@ internal static class ReconWork
                 }
 
                 mind.DefectsFound = found;
+                car.ReconInspected = true;
                 foreach (var defect in car.Defects.Where(d => d.Known))
                 {
                     mind.RepairsLeft.Enqueue(defect.DefectId);
@@ -210,6 +227,7 @@ internal static class ReconWork
                 }
 
                 sim.FreeLift(mind.LiftObjectId);
+                car.ReconInspected = false;
                 sim.ReturnFromRecon(car);
                 sim.Publish(new ReconFinished(now, car.Id, mind.DefectsFound, mind.DefectsFixed, car.ReconSpent));
                 person.Think("Good as new", now + SimTime.TicksPerMinute * 10, true);

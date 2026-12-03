@@ -263,6 +263,7 @@ internal sealed partial class ContentValidator
         var c = _balance.Customers;
         CheckRange(file, "customers", "baseArrivalsPerHour", c.BaseArrivalsPerHour, 0, 100);
         CheckRange(file, "customers", "maxOnLot", c.MaxOnLot, 0, 500);
+        CheckRange(file, "customers", "justLookingShare", c.JustLookingShare, 0, 1);
         CheckRange(file, "customers", "medianBudget", c.MedianBudget, 100, 1_000_000);
         CheckRange(file, "customers", "budgetSpread", c.BudgetSpread, 0, 2);
         CheckRange(file, "customers", "minCarsToBrowse", c.MinCarsToBrowse, 1, 50);

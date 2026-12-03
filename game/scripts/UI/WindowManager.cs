@@ -171,5 +171,6 @@ public partial class WindowManager : Control
         (InputActions.OpenRecon, "recon"),
         (InputActions.OpenStaff, "staff"),
         (InputActions.OpenFinances, "finances"),
+        (InputActions.OpenControls, "controls"),
     ];
 }

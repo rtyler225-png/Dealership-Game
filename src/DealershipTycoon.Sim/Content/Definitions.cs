@@ -290,6 +290,9 @@ public sealed record CustomerBalanceDef
 
     public required int MaxOnLot { get; init; }
 
+    /// <summary>Share of visitors who are only browsing today.</summary>
+    public required double JustLookingShare { get; init; }
+
     /// <summary>Budgets are log-normal around this median, with this spread (sigma of the log).</summary>
     public required double MedianBudget { get; init; }
 
