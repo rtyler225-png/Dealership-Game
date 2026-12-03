@@ -137,7 +137,7 @@ public sealed partial class Simulation
             price += AuctionHouse.Step(price);
         }
 
-        long fee = Content.Balance.Auction.BuyerFee;
+        long fee = BuyerFeeFor(price);
         if (!State.Rules.Sandbox && price > Ledger.FloorplanAvailable)
         {
             return CommandResult.Fail($"Your floorplan line only has ${Ledger.FloorplanAvailable:N0} left.");
@@ -246,12 +246,8 @@ public sealed partial class Simulation
         {
             lot.Status = LotStatus.Won;
             var car = State.AuctionCars[lot.CarId];
-            State.MutableAuctionCars.Remove(car.Id);
-            long fee = Content.Balance.Auction.BuyerFee;
-            Pay(LedgerCategory.AuctionFees, fee, $"Buyer fee: {Describe(car)}");
-            AcquireCar(car, run.Price, "auction");
+            CompleteAuctionPurchase(lot, car, run.Price);
             run.MutableLog.Add($"SOLD to you for ${run.Price:N0}!");
-            Publish(new AuctionWon(Clock.Tick, lot.Id, car.Id, run.Price));
         }
         else
         {

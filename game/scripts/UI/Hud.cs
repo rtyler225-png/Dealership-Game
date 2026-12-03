@@ -536,6 +536,14 @@ public partial class Hud : Control, ISessionView
             CarPartsArrived arrived => ($"Ordered parts arrived for {Describe(arrived.CarId)} (recon resumed)", true),
             CarSubletStarted sub => ($"{Describe(sub.CarId)} sent to {sub.ShopType.Replace('_', ' ')} ({Ui.Money(sub.Cost)})", null),
             CarSubletReturned ret => ($"{Describe(ret.CarId)} returned from sublet ({ret.PartsFixed} repaired)", true),
+            CarConsigned consigned => ($"{Describe(consigned.CarId)} goes to the auction: sells in {Math.Max(1, consigned.SaleDay - (_session?.Sim.Today ?? consigned.SaleDay - 1))}d"
+                                       + (consigned.Reserve > 0 ? $", reserve {Ui.Money(consigned.Reserve)}" : ", no reserve"), null),
+            CarSoldAtAuction sold => ($"Sold {sold.Description} at auction to {sold.Buyer} for {Ui.Money(sold.Hammer)} "
+                                      + $"(fee {Ui.Money(sold.SellerFee)}, {Ui.SignedMoney(sold.Profit)})", sold.Profit >= 0),
+            CarNoSaleAtAuction noSale => ($"No sale: {noSale.Description} topped out at {Ui.Money(noSale.TopBid)}, under your "
+                                          + $"{Ui.Money(noSale.Reserve)} reserve. It's back on the lot ({Ui.Money(noSale.Fee)} fee)", false),
+            CarReturnedByArbitration arb => ($"Arbitration won: {arb.Description} went back for {arb.DefectName}. "
+                                             + $"Refunded {Ui.Money(arb.Refund)}, out {Ui.Money(arb.Lost)}", true),
             _ => null,
         };
 

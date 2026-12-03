@@ -38,3 +38,15 @@ public sealed record MonthStarted(long Tick, int PreviousYear, int PreviousMonth
 
 /// <summary>A flat-battery car was jump-started back to running state.</summary>
 public sealed record CarJumpStarted(long Tick, int CarId) : SimEvent(Tick);
+
+/// <summary>The store sent a car to the next auction sale with a reserve (0 = none).</summary>
+public sealed record CarConsigned(long Tick, int CarId, long Reserve, int SaleDay) : SimEvent(Tick);
+
+/// <summary>The store's car sold at auction. <see cref="Profit"/> is after the seller's fee and everything invested.</summary>
+public sealed record CarSoldAtAuction(long Tick, int CarId, string Description, long Hammer, long SellerFee, long Profit, string Buyer) : SimEvent(Tick);
+
+/// <summary>Bidding didn't reach the store's reserve: the car comes back and the no-sale fee is charged.</summary>
+public sealed record CarNoSaleAtAuction(long Tick, int CarId, string Description, long TopBid, long Reserve, long Fee) : SimEvent(Tick);
+
+/// <summary>An auction purchase went back through arbitration. <see cref="Lost"/> is what the store is out (fees, interest, recon).</summary>
+public sealed record CarReturnedByArbitration(long Tick, int CarId, string Description, string DefectName, long Refund, long Lost) : SimEvent(Tick);

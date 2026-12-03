@@ -510,3 +510,29 @@ Started by Antigravity, finished by Claude after Antigravity hit its quota.
   `IsMisdiagnosis`. The instant wholesaler's offer still prices in half of the hidden defects (a deliberate Build 30
   appraisal choice, but it lets a sharp player infer hidden problems; revisit with Phase 4's "bid the car out").
 - Verified: `167/167` tests (misdiagnosis case added to `VehicleSimTests`), headless demo.
+
+## Build 36 — Phase 4 auctions: sell your cars with a reserve, fees by price, arbitration (Save v8)
+
+- **Selling at auction (`Simulation.AuctionSelling.cs`, `ConsignCarCommand`, `WithdrawConsignmentCommand`):** From the car
+  card, "Auction it (reserve = book wholesale)" or "No reserve" takes the car off the lot (`CarStatus.Consigned`, still
+  floored and accruing interest). On the next sale day, before the new list posts, the same kind of rival dealers as
+  on the auction's own lots bid on it (shared `AuctionSystem.MakeRivals`, each half-seeing hidden problems). It sells
+  to the top rival at one step over the runner-up; under the reserve it's a no-sale (`noSaleFee`) and comes back.
+  "Bring it back" withdraws it before the sale. Sales record the net after the seller's fee (`DisposalKind.Auction`).
+- **Fees by price band (`balance.json` `buyerFeeBands`/`sellerFeeBands`, `Simulation.BuyerFeeFor`/`SellerFeeFor`):**
+  $75-$200 to buy and $60-$175 to sell. Live bids, absentee bids and the anti-arbitrage opening floor all use the bands.
+  Both purchase paths now go through `CompleteAuctionPurchase`.
+- **Arbitration (`FileArbitrationCommand`, `Simulation.ArbitrableDefect`):** The auction remembers what it announced
+  (`Car.AnnouncedAtSale`). For `arbitrationDays` (3) after buying, a known serious problem on `arbitrableDefects`
+  (slipping transmission, rough engine, rust) that wasn't announced lights up "Arbitrate" on the car card: the
+  hammer price is refunded and the floorplan paid off; the `arbitrationFee` ($150), buyer's fee, interest and any recon
+  are lost (`DisposalKind.Returned`).
+- **UI:** car card auction/withdraw/arbitrate buttons and "At the auction: sells in Nd" status; auction window lists
+  your cars in the next sale, the fee range and the arbitration window; HUD toasts for consigned, sold, no-sale and
+  arbitration; Finances counts auction sales and arbitration returns.
+- **Fixes found on the way:** cars at a sublet shop were still drawn on their old stall (`CarLayer`); the wholesale
+  command allowed selling a car that was away at a sublet shop. Codex's audit (AgentHub T022) found the inventory,
+  auction and deal screens showing true mileage instead of the odometer; all three now use `DisplayedMileage`.
+- **Save v8:** cars gained `AuctionReserve`, `ArbitrationUntilDay`, `AnnouncedAtSale`. v7 saves still load (defaults are right).
+- Verified: `173/173` tests (6 new in `AuctionSellingTests`), headless demo, `--write-movie` frames of the car card and
+  auction window.

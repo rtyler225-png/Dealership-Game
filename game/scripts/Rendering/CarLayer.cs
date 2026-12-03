@@ -121,8 +121,8 @@ public partial class CarLayer : Node2D, ISessionView
 
         foreach (var car in sim.Cars.Values)
         {
-            // Cars waiting off-site or out on a test drive aren't on the map.
-            if (car.Status is CarStatus.AwaitingStall or CarStatus.OnTestDrive)
+            // Cars waiting off-site, out on a test drive, at a sublet shop or at the auction aren't on the map.
+            if (car.Status is CarStatus.AwaitingStall or CarStatus.OnTestDrive or CarStatus.Sublet or CarStatus.Consigned)
             {
                 continue;
             }

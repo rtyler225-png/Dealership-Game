@@ -52,6 +52,8 @@ public static class SaveSerializer
                 }
 
                 // Versions between OldestSupportedVersion and CurrentVersion are migrated here, one step at a time.
+                // v7 -> v8: cars gained AuctionReserve, ArbitrationUntilDay and AnnouncedAtSale; their defaults
+                // (no reserve, not eligible, nothing announced) are right for v7 saves, so no rewrite is needed.
             }
 
             save = JsonSerializer.Deserialize<SaveData>(json, Options);

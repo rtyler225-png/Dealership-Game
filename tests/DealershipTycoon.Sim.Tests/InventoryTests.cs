@@ -69,7 +69,7 @@ public class InventoryTests
         var won = Assert.Single(events.OfType<AuctionWon>());
         Assert.Equal(Math.Max(lot.OpeningBid, lot.RivalTopBid + AuctionHouse.Step(lot.RivalTopBid)), won.Price);
         Assert.Equal(won.Price, sim.Ledger.FloorplanBalance);
-        Assert.Equal(cash - sim.Content.Balance.Auction.BuyerFee, sim.Ledger.Cash);
+        Assert.Equal(cash - sim.BuyerFeeFor(won.Price), sim.Ledger.Cash);
 
         var car = sim.FindCar(lot.CarId)!;
         Assert.Equal(CarStatus.OnStall, car.Status);

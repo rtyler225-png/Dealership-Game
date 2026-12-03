@@ -26,6 +26,12 @@ public enum DisposalKind
     Retail,
     Wholesale,
     Stolen,
+
+    /// <summary>Sold at the wholesale auction.</summary>
+    Auction,
+
+    /// <summary>Sent back to the auction through arbitration.</summary>
+    Returned,
 }
 
 /// <summary>A car leaving the books, with what it made or lost after everything spent on it.</summary>

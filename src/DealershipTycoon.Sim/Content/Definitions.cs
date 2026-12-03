@@ -295,7 +295,28 @@ public sealed record AuctionBalanceDef
 
     /// <summary>Cost of a pre-sale inspection (cash).</summary>
     public required int InspectionCost { get; init; }
+
+    /// <summary>Buyer's fee by hammer price: the first band whose <see cref="FeeBandDef.UpTo"/> covers the price.</summary>
+    public IReadOnlyList<FeeBandDef> BuyerFeeBands { get; init; } = [];
+
+    /// <summary>Seller's fee by hammer price when the store sells a car at auction.</summary>
+    public IReadOnlyList<FeeBandDef> SellerFeeBands { get; init; } = [];
+
+    /// <summary>Charged to the seller when bidding doesn't reach the reserve.</summary>
+    public int NoSaleFee { get; init; } = 50;
+
+    /// <summary>Days after the sale the buyer can take a car to arbitration.</summary>
+    public int ArbitrationDays { get; init; } = 3;
+
+    /// <summary>Paid by the buyer to file an arbitration claim (kept even when the claim wins).</summary>
+    public int ArbitrationFee { get; init; } = 150;
+
+    /// <summary>Serious problems the auction must announce; selling one unannounced makes the sale arbitrable.</summary>
+    public IReadOnlyList<string> ArbitrableDefects { get; init; } = [];
 }
+
+/// <summary>One step of a price-banded fee table.</summary>
+public sealed record FeeBandDef(long UpTo, int Fee);
 
 public sealed record CustomerBalanceDef
 {

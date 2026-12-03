@@ -57,7 +57,28 @@
     // The auctioneer opens at this share of book wholesale.
     "openingShare": 0.7,
     // A pre-sale inspection (cash) finds each unannounced problem 80% of the time.
-    "inspectionCost": 60
+    "inspectionCost": 60,
+    // Fees by hammer price, like real auctions: the first band whose upTo covers the price. buyerFee above is the
+    // fallback when no band table is given.
+    "buyerFeeBands": [
+      { "upTo": 1000, "fee": 75 },
+      { "upTo": 3000, "fee": 100 },
+      { "upTo": 6000, "fee": 150 },
+      { "upTo": 999999999, "fee": 200 }
+    ],
+    "sellerFeeBands": [
+      { "upTo": 1000, "fee": 60 },
+      { "upTo": 3000, "fee": 90 },
+      { "upTo": 6000, "fee": 125 },
+      { "upTo": 999999999, "fee": 175 }
+    ],
+    // Selling: charged when bidding doesn't reach your reserve (the car comes back).
+    "noSaleFee": 50,
+    // Buying: a serious problem the auction didn't announce can be taken to arbitration for a refund of the
+    // hammer price within this many days. The fee is kept either way.
+    "arbitrationDays": 3,
+    "arbitrationFee": 150,
+    "arbitrableDefects": [ "slipping_transmission", "rough_engine", "rust" ]
   },
   "upkeep": {
     // Charged every midnight.

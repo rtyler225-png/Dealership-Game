@@ -105,7 +105,7 @@ public sealed partial class Simulation
     }
 
     /// <summary>Takes a car off the books: frees its stall and pays off its floorplan from the proceeds.</summary>
-    internal void RemoveCar(Car car, long proceeds, LedgerCategory category, string memo)
+    internal void RemoveCar(Car car, long proceeds, LedgerCategory category, string memo, DisposalKind? kindOverride = null)
     {
         if (car.StallId != 0 && World.FindStall(car.StallId) is { } stall)
         {
@@ -121,7 +121,7 @@ public sealed partial class Simulation
         }
 
         State.MutableCars.Remove(car.Id);
-        var kind = category switch
+        var kind = kindOverride ?? category switch
         {
             LedgerCategory.CarSales => DisposalKind.Retail,
             LedgerCategory.Wholesale => DisposalKind.Wholesale,

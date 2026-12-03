@@ -113,6 +113,8 @@ public partial class FinancesWindow : HudWindow
         var retail = monthDisposals.Where(d => d.Kind == DisposalKind.Retail).ToList();
         var wholesale = monthDisposals.Where(d => d.Kind == DisposalKind.Wholesale).ToList();
         var stolen = monthDisposals.Where(d => d.Kind == DisposalKind.Stolen).ToList();
+        var auctioned = monthDisposals.Where(d => d.Kind == DisposalKind.Auction).ToList();
+        var returned = monthDisposals.Where(d => d.Kind == DisposalKind.Returned).ToList();
         _cars.Text =
             $"Sold this month: {retail.Count}\n"
             + (retail.Count > 0
@@ -120,6 +122,8 @@ public partial class FinancesWindow : HudWindow
                   + $"  avg {retail.Average(d => d.DaysInStock):0} days in stock\n"
                 : string.Empty)
             + $"Wholesaled: {wholesale.Count}{(wholesale.Count > 0 ? $" ({Ui.SignedMoney(wholesale.Sum(d => d.Profit))})" : string.Empty)}\n"
+            + $"Sold at auction: {auctioned.Count}{(auctioned.Count > 0 ? $" ({Ui.SignedMoney(auctioned.Sum(d => d.Profit))})" : string.Empty)}\n"
+            + $"Returned by arbitration: {returned.Count}{(returned.Count > 0 ? $" ({Ui.SignedMoney(returned.Sum(d => d.Profit))})" : string.Empty)}\n"
             + $"Stolen: {stolen.Count}{(stolen.Count > 0 ? $" ({Ui.Money(-stolen.Sum(d => d.Invested))})" : string.Empty)}\n"
             + $"In stock now: {sim.Cars.Count}";
 

@@ -24,6 +24,9 @@ public enum CarStatus
 
     /// <summary>Off-site at a specialist sublet shop (body, transmission, machine, or tire/alignment).</summary>
     Sublet,
+
+    /// <summary>Taken to the wholesale auction to be sold in the next sale (with an optional reserve).</summary>
+    Consigned,
 }
 
 /// <summary>A problem with a car. Unknown defects are real but nobody at the store knows about them yet.</summary>
@@ -165,6 +168,19 @@ public sealed class Car
 
     /// <summary>DayIndex when sublet shop work completes and the car returns to the lot.</summary>
     public int SubletReturnDay { get; internal set; }
+
+    /// <summary>Lowest hammer price the store will accept while <see cref="CarStatus.Consigned"/> (0 = no reserve).</summary>
+    public long AuctionReserve { get; internal set; }
+
+    /// <summary>Last day the store can take this auction purchase to arbitration (0 = not eligible).</summary>
+    public int ArbitrationUntilDay { get; internal set; }
+
+    /// <summary>Defect ids the auction announced when it listed the car (arbitration only covers what it didn't).</summary>
+    public IReadOnlyList<string> AnnouncedAtSale => _announcedAtSale;
+
+    internal List<string> MutableAnnouncedAtSale => _announcedAtSale;
+
+    private readonly List<string> _announcedAtSale = [];
 
     /// <summary>The day (scenario day index) the store got the car.</summary>
     public int AcquiredDay { get; internal set; }

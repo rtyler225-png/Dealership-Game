@@ -94,7 +94,7 @@ public partial class InventoryWindow : HudWindow
         IEnumerable<Car> sorted = _sortColumn switch
         {
             0 => cars.OrderBy(sim.Describe),
-            1 => cars.OrderBy(c => c.Mileage),
+            1 => cars.OrderBy(c => c.DisplayedMileage),
             2 => cars.OrderBy(c => c.Condition),
             3 => cars.OrderBy(c => c.DaysInStock(sim.Today)),
             4 => cars.OrderBy(c => c.TotalInvested),
@@ -118,7 +118,7 @@ public partial class InventoryWindow : HudWindow
             long margin = car.StickerPrice - car.TotalInvested;
             item.SetText(0, sim.Describe(car));
             item.SetMetadata(0, car.Id);
-            item.SetText(1, car.Mileage.ToString("N0", Ui.Culture));
+            item.SetText(1, car.DisplayedMileage.ToString("N0", Ui.Culture));
             item.SetText(2, car.Condition.ToString(Ui.Culture));
             item.SetText(3, days.ToString(Ui.Culture));
             item.SetText(4, Ui.Money(car.TotalInvested));

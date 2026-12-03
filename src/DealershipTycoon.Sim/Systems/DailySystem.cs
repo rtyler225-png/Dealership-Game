@@ -302,6 +302,9 @@ internal static class AuctionSystem
         var balance = sim.Content.Balance;
         int year = sim.Clock.CurrentDate.Year;
 
+        // The store's own consigned cars run first, in the sale that's starting today.
+        sim.RunConsignmentSales();
+
         house.MutableLots.Clear();
         sim.State.MutableAuctionCars.Clear();
         house.ListDay = sim.Today;
@@ -309,10 +312,15 @@ internal static class AuctionSystem
         {
             var car = CarFactory.Create(sim.Content, sim.State.Catalog, rng, sim.State.NewId(), year);
 
-            // The auction announces some problems; the rest stay hidden.
+            // The auction announces some problems; the rest stay hidden. What it announced is remembered for
+            // arbitration: a serious problem it didn't announce lets the buyer send the car back.
             foreach (var defect in car.Defects)
             {
                 defect.Known = rng.Chance(0.5);
+                if (defect.Known)
+                {
+                    car.MutableAnnouncedAtSale.Add(defect.DefectId);
+                }
             }
 
             SymptomEngine.ObserveOnAuctionPreview(sim.Content, car, rng, inspectorSkill: 0.30);
@@ -320,26 +328,11 @@ internal static class AuctionSystem
 
             double grade = Math.Clamp(Math.Round((car.Condition / 20.0 + CarFactory.Normal(rng, 0, 0.3)) * 2) / 2, 1, 5);
 
-            // Two to four other dealers want it. Each half-sees the hidden problems (some see more than others)
-            // and has their own limit and nerve.
             long announced = sim.Guide.AuctionWholesale(car);
-            double truth = sim.Guide.TrueRetail(car) * balance.Market.WholesaleRate;
-            double spread = balance.Auction.RivalBidSpread;
-            int count = rng.Range(balance.Auction.MinRivals, balance.Auction.MaxRivals + 1);
-            var names = RivalNames.ToList();
-            var rivals = new List<AuctionRival>();
-            for (int r = 0; r < count && names.Count > 0; r++)
-            {
-                string name = names[rng.NextInt(names.Count)];
-                names.Remove(name);
-                double sharp = 0.3 + rng.NextDouble() * 0.4;
-                double estimate = announced * (1 - sharp) + truth * sharp;
-                long max = Math.Max(MarketGuide.SalvageFloor, MarketGuide.RoundTo(estimate * (1 + (rng.NextDouble() * 2 - 1) * spread), 25));
-                rivals.Add(new AuctionRival(name, max, 0.2 + rng.NextDouble() * 0.75));
-            }
+            var rivals = MakeRivals(sim, car, announced, rng);
 
             // Open where the room will take it, while keeping salvage-floor opening + buyer fee >= salvage value.
-            long antiArbitrageFloor = Math.Max(100, MarketGuide.RoundTo(MarketGuide.SalvageFloor - balance.Auction.BuyerFee + 25, 25));
+            long antiArbitrageFloor = Math.Max(100, MarketGuide.RoundTo(MarketGuide.SalvageFloor - sim.BuyerFeeFor(MarketGuide.SalvageFloor) + 25, 25));
             double cap = rivals.Count == 0 ? announced : rivals.Min(r => r.MaxBid) * 0.85;
             long rawOpening = MarketGuide.RoundTo(Math.Min(announced * balance.Auction.OpeningShare, cap), 25);
             long maxAllowedByRivals = rivals.Count == 0 ? long.MaxValue : rivals.Min(r => r.MaxBid) - 25;
@@ -348,5 +341,30 @@ internal static class AuctionSystem
         }
 
         sim.Publish(new AuctionListPosted(sim.Clock.Tick, house.Lots.Count));
+    }
+
+    /// <summary>
+    /// Two to four other dealers who want <paramref name="car"/>. Each half-sees the hidden problems (some see more
+    /// than others) and has their own limit and nerve. Used for the auction's lots and the store's consigned cars.
+    /// </summary>
+    internal static List<AuctionRival> MakeRivals(Simulation sim, Car car, long announced, Core.SimRandom rng)
+    {
+        var balance = sim.Content.Balance;
+        double truth = sim.Guide.TrueRetail(car) * balance.Market.WholesaleRate;
+        double spread = balance.Auction.RivalBidSpread;
+        int count = rng.Range(balance.Auction.MinRivals, balance.Auction.MaxRivals + 1);
+        var names = RivalNames.ToList();
+        var rivals = new List<AuctionRival>();
+        for (int r = 0; r < count && names.Count > 0; r++)
+        {
+            string name = names[rng.NextInt(names.Count)];
+            names.Remove(name);
+            double sharp = 0.3 + rng.NextDouble() * 0.4;
+            double estimate = announced * (1 - sharp) + truth * sharp;
+            long max = Math.Max(MarketGuide.SalvageFloor, MarketGuide.RoundTo(estimate * (1 + (rng.NextDouble() * 2 - 1) * spread), 25));
+            rivals.Add(new AuctionRival(name, max, 0.2 + rng.NextDouble() * 0.75));
+        }
+
+        return rivals;
     }
 }

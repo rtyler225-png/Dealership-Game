@@ -107,7 +107,7 @@ public class BalanceReport
                         // Floor-value junk bought at opening + buyerFee must not turn an automatic instant wholesale profit.
                         if (car.Year <= 1980 && sim.Guide.Wholesale(car) <= Inventory.MarketGuide.SalvageFloor)
                         {
-                            long minAcquisition = lot.OpeningBid + sim.Content.Balance.Auction.BuyerFee;
+                            long minAcquisition = lot.OpeningBid + sim.BuyerFeeFor(lot.OpeningBid);
                             Assert.True(minAcquisition >= Inventory.MarketGuide.SalvageFloor,
                                 $"Opening bid {lot.OpeningBid} + fee <= salvage floor on car {car.Id}.");
                         }

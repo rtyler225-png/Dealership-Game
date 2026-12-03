@@ -80,7 +80,7 @@ public class AuctionTests
         var won = Assert.Single(events.OfType<AuctionWon>());
         Assert.Equal(lot.SoldFor, won.Price);
         Assert.Equal(won.Price, sim.Ledger.FloorplanBalance);
-        Assert.Equal(cash - sim.Content.Balance.Auction.BuyerFee, sim.Ledger.Cash);
+        Assert.Equal(cash - sim.BuyerFeeFor(won.Price), sim.Ledger.Cash);
         Assert.NotNull(sim.FindCar(lot.CarId));
 
         // The top rival shows nerves near their limit (they then drop out, or hesitate past the hammer).

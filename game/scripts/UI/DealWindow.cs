@@ -141,7 +141,7 @@ public partial class DealWindow : HudWindow
         if (trade is not null)
         {
             var issues = trade.KnownDefects.Select(d => _session.Content.Defects.TryGet(d.DefectId, out var def) ? def.Name : d.DefectId).ToList();
-            _tradeText.Text = $"{sim.Describe(trade)}, {Ui.Miles(trade.Mileage)}, condition {trade.Condition}\n"
+            _tradeText.Text = $"{sim.Describe(trade)}, {Ui.Miles(trade.DisplayedMileage)}, condition {trade.Condition}\n"
                               + $"Issues spotted: {(issues.Count == 0 ? "none" : string.Join(", ", issues))}\n"
                               + $"Allowance {Ui.Money(deal.TradeInAllowance)}  ·  book retail {Ui.Money(sim.Guide.Retail(trade))}";
             foreach (var (plan, button) in _tradeChoices)

@@ -142,6 +142,9 @@ public sealed record CarSave
     public int WaitingForPartsUntilDay { get; init; }
     public string? SubletShopType { get; init; }
     public int SubletReturnDay { get; init; }
+    public long AuctionReserve { get; init; }
+    public int ArbitrationUntilDay { get; init; }
+    public IReadOnlyList<string> AnnouncedAtSale { get; init; } = [];
     public ReconPlanSave? ActiveReconPlan { get; init; }
     public int AcquiredDay { get; init; }
     public long StickerPrice { get; init; }
@@ -451,6 +454,9 @@ internal static partial class SaveMapper
         WaitingForPartsUntilDay = car.WaitingForPartsUntilDay,
         SubletShopType = car.SubletShopType,
         SubletReturnDay = car.SubletReturnDay,
+        AuctionReserve = car.AuctionReserve,
+        ArbitrationUntilDay = car.ArbitrationUntilDay,
+        AnnouncedAtSale = car.AnnouncedAtSale.ToList(),
         ActiveReconPlan = car.ActiveReconPlan is { } plan
             ? new ReconPlanSave(
                 plan.Items.Select(i => new ReconPlanItemSave(
@@ -504,11 +510,14 @@ internal static partial class SaveMapper
             WaitingForPartsUntilDay = save.WaitingForPartsUntilDay,
             SubletShopType = save.SubletShopType,
             SubletReturnDay = save.SubletReturnDay,
+            AuctionReserve = save.AuctionReserve,
+            ArbitrationUntilDay = save.ArbitrationUntilDay,
             AcquiredDay = save.AcquiredDay,
             StickerPrice = save.StickerPrice,
             Status = Enum.TryParse<CarStatus>(save.Status, out var status) ? status : CarStatus.AwaitingStall,
             StallId = save.StallId,
         };
+        car.MutableAnnouncedAtSale.AddRange(save.AnnouncedAtSale);
 
         for (int i = 0; i < save.Parts.Count; i++)
         {

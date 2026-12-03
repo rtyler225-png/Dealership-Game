@@ -39,6 +39,24 @@ public sealed record AuctionPassCommand : ISimCommand
     }
 }
 
+/// <summary>Takes one of the store's cars to the next auction sale. It sells to the room unless bidding stays under <paramref name="Reserve"/> (0 = no reserve).</summary>
+public sealed record ConsignCarCommand(int CarId, long Reserve) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim) => sim.ConsignCar(CarId, Reserve);
+}
+
+/// <summary>Brings a consigned car back to the lot before its sale.</summary>
+public sealed record WithdrawConsignmentCommand(int CarId) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim) => sim.WithdrawConsignment(CarId);
+}
+
+/// <summary>Sends an auction purchase back through arbitration for a serious problem the auction didn't announce.</summary>
+public sealed record FileArbitrationCommand(int CarId) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim) => sim.FileArbitration(CarId);
+}
+
 /// <summary>Pays for a pre-sale inspection of a lot, which can turn up problems the auction didn't announce.</summary>
 public sealed record InspectLotCommand(int LotId) : ISimCommand
 {

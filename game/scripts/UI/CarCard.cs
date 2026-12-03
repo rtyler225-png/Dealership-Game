@@ -54,6 +54,10 @@ public partial class CarCard : HudWindow
     private readonly Dictionary<string, Button> _subletButtons = [];
     private ScrollContainer _scroll = null!;
     private bool _scrollToBottom;
+    private Button _auctionReserve = null!;
+    private Button _auctionNoReserve = null!;
+    private Button _withdraw = null!;
+    private Button _arbitrate = null!;
 
     public void Bind(GameSession session)
     {
@@ -225,6 +229,23 @@ public partial class CarCard : HudWindow
         content.AddChild(subletRow);
         content.AddChild(_roiSummary);
         content.AddChild(_wholesale);
+
+        // Phase 4: sell it at the next auction (with or without a reserve), or arbitrate an auction purchase.
+        _auctionReserve = Ui.Button("Auction it", () =>
+            _session.Issue(new ConsignCarCommand(_session.SelectedCarId, _session.Sim.FindCar(_session.SelectedCarId) is { } c ? _session.Sim.Guide.AuctionWholesale(c) : 0)));
+        _auctionNoReserve = Ui.Button("No reserve", () => _session.Issue(new ConsignCarCommand(_session.SelectedCarId, 0)),
+            "Sell to the highest bidder at the next sale, whatever it brings");
+        _withdraw = Ui.Button("Bring it back", () => _session.Issue(new WithdrawConsignmentCommand(_session.SelectedCarId)),
+            "Pull the car out of the sale and back onto the lot");
+        foreach (var b in new[] { _auctionReserve, _auctionNoReserve, _withdraw })
+        {
+            b.AddThemeFontSizeOverride("font_size", 13);
+        }
+
+        content.AddChild(Ui.Row(6, _auctionReserve, _auctionNoReserve, _withdraw));
+        _arbitrate = UiTheme.Primary(Ui.Button("Arbitrate", () => _session.Issue(new FileArbitrationCommand(_session.SelectedCarId))));
+        _arbitrate.AddThemeFontSizeOverride("font_size", 13);
+        content.AddChild(_arbitrate);
     }
 
     private void ToggleParts()
@@ -336,6 +357,8 @@ public partial class CarCard : HudWindow
             CarStatus.InRecon => "In recon",
             CarStatus.OnTestDrive => "Out on a test drive",
             CarStatus.Sublet => $"At sublet shop (ETA {Math.Max(1, car.SubletReturnDay - sim.Today)}d)",
+            CarStatus.Consigned => $"At the auction: sells in {Math.Max(1, sim.NextAuctionDay() - sim.Today)}d"
+                                   + (car.AuctionReserve > 0 ? $" (reserve {Ui.Money(car.AuctionReserve)})" : " (no reserve)"),
             _ => car.Status.ToString(),
         };
 
@@ -487,7 +510,32 @@ public partial class CarCard : HudWindow
         }
 
         _wholesale.Text = $"Wholesale for {Ui.Money(wholesale)}";
-        _wholesale.Disabled = car.Status is CarStatus.OnTestDrive or CarStatus.Moving or CarStatus.Sublet;
+        _wholesale.Disabled = car.Status is CarStatus.OnTestDrive or CarStatus.Moving or CarStatus.Sublet or CarStatus.Consigned;
+
+        bool consigned = car.Status == CarStatus.Consigned;
+        bool canConsign = car.Status is CarStatus.OnStall or CarStatus.AwaitingStall;
+        long reserve = sim.Guide.AuctionWholesale(car);
+        int saleIn = Math.Max(1, sim.NextAuctionDay() - sim.Today);
+        _auctionReserve.Text = $"Auction it (reserve {Ui.Money(reserve)})";
+        _auctionReserve.TooltipText = $"Send it to the next sale (in {saleIn}d). Other dealers bid; if they don't reach "
+            + $"{Ui.Money(reserve)} it's a no-sale ({Ui.Money(_session.Content.Balance.Auction.NoSaleFee)} fee) and it comes back. "
+            + $"Seller's fee {Ui.Money(sim.SellerFeeFor(reserve))} at that price.";
+        _auctionReserve.Visible = !consigned;
+        _auctionNoReserve.Visible = !consigned;
+        _auctionReserve.Disabled = !canConsign;
+        _auctionNoReserve.Disabled = !canConsign;
+        _withdraw.Visible = consigned;
+
+        string? arbitrable = sim.ArbitrableDefect(car);
+        _arbitrate.Visible = arbitrable is not null;
+        if (arbitrable is not null)
+        {
+            string defectName = _session.Content.Defects.TryGet(arbitrable, out var arbDef) ? arbDef.Name : arbitrable;
+            _arbitrate.Text = $"Arbitrate: \"{defectName}\" wasn't announced";
+            _arbitrate.TooltipText = $"Send it back to the auction for a refund of the {Ui.Money(car.PurchaseCost)} hammer price. "
+                + $"Costs {Ui.Money(_session.Content.Balance.Auction.ArbitrationFee)}; the buyer's fee, interest and any recon are lost. "
+                + $"Open until day {car.ArbitrationUntilDay + 1}.";
+        }
     }
 
     private static string FormatPartBadge(PartState part)

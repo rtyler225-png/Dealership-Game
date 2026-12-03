@@ -59,6 +59,10 @@ public partial class AuctionWindow : HudWindow
 
         _info = Ui.Label(string.Empty, UiTheme.Muted);
         Body.AddChild(_info);
+        _consigned = Ui.Label(string.Empty, UiTheme.Accent, 13);
+        _consigned.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _consigned.CustomMinimumSize = new Vector2(940, 0);
+        Body.AddChild(_consigned);
 
         _tree = new Tree
         {
@@ -94,6 +98,9 @@ public partial class AuctionWindow : HudWindow
 
     /// <summary>Developer flag <c>--live-auction</c>: put the first lot on the block when the window opens.</summary>
     private bool _autoStart;
+
+    /// <summary>The store's own cars waiting to run in the next sale.</summary>
+    private Label _consigned = null!;
 
     private void BuildDetails()
     {
@@ -291,8 +298,15 @@ public partial class AuctionWindow : HudWindow
         var balance = _session.Content.Balance.Auction;
         int daysToAuction = sim.DaysUntilNextAuction();
         _info.Text = $"Floorplan available {Ui.Money(sim.Ledger.FloorplanAvailable)}  ·  cash {Ui.Money(sim.Ledger.Cash)}  ·  "
-                     + $"buyer fee {Ui.Money(balance.BuyerFee)} and inspection {Ui.Money(balance.InspectionCost)} (cash)  ·  "
-                     + $"new list in {daysToAuction} day{(daysToAuction == 1 ? string.Empty : "s")}";
+                     + $"buyer fee {Ui.Money(sim.BuyerFeeFor(500))}-{Ui.Money(sim.BuyerFeeFor(50_000))} by price and inspection {Ui.Money(balance.InspectionCost)} (cash)  ·  "
+                     + $"new list in {daysToAuction} day{(daysToAuction == 1 ? string.Empty : "s")}  ·  "
+                     + $"serious problems not announced can be arbitrated for {balance.ArbitrationDays} days";
+
+        var mine = sim.Cars.Values.Where(c => c.Status == CarStatus.Consigned).OrderBy(c => c.Id).ToList();
+        _consigned.Visible = mine.Count > 0;
+        _consigned.Text = "Your cars in the next sale: " + string.Join("  ·  ", mine.Select(c =>
+            $"{sim.Describe(c)} ({(c.AuctionReserve > 0 ? $"reserve {Ui.Money(c.AuctionReserve)}" : "no reserve")})"))
+            + "  (send cars from their car card; withdraw there too)";
 
         string signature = $"{house.ListDay}|{_selectedLotId}|" + string.Join(';', house.Lots.Select(l => $"{l.Id}{l.Status}{l.Inspected}"));
         if (signature != _signature)
@@ -460,7 +474,7 @@ public partial class AuctionWindow : HudWindow
             item.SetText(0, sim.Describe(car));
             item.SetMetadata(0, lot.Id);
             item.SetText(1, lot.Grade.ToString("0.0", Ui.Culture));
-            item.SetText(2, car.Mileage.ToString("N0", Ui.Culture));
+            item.SetText(2, car.DisplayedMileage.ToString("N0", Ui.Culture));
             var known = car.KnownDefects.Select(d => content.Defects.TryGet(d.DefectId, out var def) ? def.Name : d.DefectId).ToList();
             item.SetText(3, (known.Count == 0 ? "-" : string.Join(", ", known)) + (lot.Inspected ? "  (inspected)" : string.Empty));
             item.SetText(4, Ui.Money(sim.Guide.AuctionWholesale(car)));

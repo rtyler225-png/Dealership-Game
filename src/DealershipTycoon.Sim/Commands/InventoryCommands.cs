@@ -35,11 +35,11 @@ public sealed record PlaceBidCommand(int LotId, long MaxBid) : ISimCommand
             return CommandResult.Fail("The bank has closed your floorplan line.");
         }
 
-        long fee = sim.Content.Balance.Auction.BuyerFee;
         // Ties go to the rival, who bid first.
         var top = lot.Rivals.MaxBy(r => r.MaxBid);
         bool wins = MaxBid > lot.RivalTopBid;
         long price = Math.Max(lot.OpeningBid, Math.Min(MaxBid, lot.RivalTopBid + AuctionHouse.Step(lot.RivalTopBid)));
+        long fee = sim.BuyerFeeFor(price);
 
         if (wins)
         {
@@ -66,11 +66,7 @@ public sealed record PlaceBidCommand(int LotId, long MaxBid) : ISimCommand
 
         lot.Status = LotStatus.Won;
         lot.SoldFor = price;
-        var car = sim.State.AuctionCars[lot.CarId];
-        sim.State.MutableAuctionCars.Remove(car.Id);
-        sim.Pay(LedgerCategory.AuctionFees, fee, $"Buyer fee: {sim.Describe(car)}");
-        sim.AcquireCar(car, price, "auction");
-        sim.Publish(new AuctionWon(sim.Clock.Tick, lot.Id, car.Id, price));
+        sim.CompleteAuctionPurchase(lot, sim.State.AuctionCars[lot.CarId], price);
         return CommandResult.Ok;
     }
 }
@@ -166,6 +162,11 @@ public sealed record WholesaleCarCommand(int CarId) : ISimCommand
         if (car.Status is CarStatus.OnTestDrive or CarStatus.Moving)
         {
             return CommandResult.Fail("Wait until the car is parked.");
+        }
+
+        if (car.Status is CarStatus.Sublet or CarStatus.Consigned)
+        {
+            return CommandResult.Fail("The car is off the lot right now.");
         }
 
         sim.WholesaleNow(car);
