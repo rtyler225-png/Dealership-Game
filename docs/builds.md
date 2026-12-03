@@ -818,3 +818,26 @@ shape for every list screen on the two windows used most. The owner plays them b
 - Verified: `dev.ps1 check`, 200 tests; `PlayableScenarioTests` cover facilities, staff, stock and save round-trip
   for each scenario plus factory order costs and RNG-safe rejections. Rendered menu pages and all three scenarios
   in game (ignored `build/b47/`).
+
+## Build 48: Staff get their breaks
+
+Owner report: staff had rough days complaining of no break room in a store that had one. A 4-day probe of the
+demo and the three scenarios found three causes, all fixed:
+
+- **Blocked doors.** Route 9 Motors' restroom door opened onto a light pole, sealing the room. Nothing stopped
+  building an object on a tile touching a door, so a player's own store could do the same. New rule
+  (`BuildRules.BlocksDoor`): no object on either side of a door ("Keep the space in front of a door clear").
+  Scenario light poles are placed only where the rules allow.
+- **The walk spiral.** Walking is about 1.2 m per game minute, so on a big lot a trip to the break room took 30-90
+  game minutes each way while needs kept draining (and low needs slow walking). Needs now pause while staff are on
+  a break or walking home; lunch includes a coffee (every break room has a machine); staff heading back after a job
+  go straight to a break if they need one; idle staff take a break before the next job once a need is under 50
+  (threshold 35 + 15), so a long customer job doesn't drain them to empty. A far break room still costs working
+  time, which is the fair lesson.
+- **Misleading words.** The end-of-day message blamed "no break room" for any low hunger. `StaffPayroll.BadDayReason`
+  now says "no break room" only when there is none; otherwise "the break room is a long walk from their work, or
+  they were too busy for a break". A room that exists but can't be reached says "can't get into the break room:
+  check nothing blocks its door".
+- Regional Auto Center gets a second restroom and break room behind the showroom.
+- Old saves keep any object already blocking a door; the new message points the player at it.
+- `StaffNeedsTests`: demo and all scenarios run 4 days with no unmet needs or bad days; door rule; reason wording.

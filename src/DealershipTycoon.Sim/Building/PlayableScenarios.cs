@@ -74,13 +74,21 @@ public static class PlayableScenarios
         else
         {
             Showroom(8,6,48,24,true); Office(60,6); Office(72,6); Office(84,6); Break(60,17,16); Restroom(78,17); Parts(60,30,30,9);
+            // Staff rooms right behind the big showroom too, so salespeople aren't walking the whole lot for lunch.
+            Restroom(36,32); Break(44,32);
             for(int row=0;row<2;row++) for(int col=0;col<3;col++) Bay(94+10*col,6+15*row,9,true,col);
             foreach(int y in new[]{44,56,68,78}) for(int x=8;x<=120;x+=4) Add(new PlaceStallCommand(0,new(x,y),GridRotation.R180));
             used=36; fresh=24; sales=6; porters=3; techs=6;
         }
         Object("lot_sign",5,sim.World.LotBounds.Bottom-2);
-        for(int x=6;x<sim.World.LotBounds.Right-2;x+=16) Object("light_pole",x,sim.World.LotBounds.Bottom-8);
         sim.RunFree(commands);
+        // Light poles go wherever the build rules allow: never on a stall or in front of a door.
+        var poles = new List<ISimCommand>();
+        for(int x=6;x<sim.World.LotBounds.Right-2;x+=16)
+            foreach(int y in new[]{sim.World.LotBounds.Bottom-1,sim.World.LotBounds.Bottom-8,sim.World.LotBounds.Y+1})
+                if(BuildRules.PlaceObject(sim,0,"light_pole",new(x,y),GridRotation.R0,free:true).Ok)
+                { poles.Add(new PlaceObjectCommand(0,"light_pole",new(x,y),GridRotation.R0)); break; }
+        sim.RunFree(poles);
         void Hire(string role,int count)
         {
             for(int i=0;i<count;i++)

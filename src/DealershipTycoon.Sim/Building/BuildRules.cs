@@ -293,8 +293,19 @@ public static class BuildRules
             return BuildCheck.Fail("It can't straddle a wall.");
         }
 
+        // An object on either side of a door seals the room: staff then say there's no break room or restroom.
+        if (BlocksDoor(grid, footprint))
+        {
+            return BuildCheck.Fail("Keep the space in front of a door clear, or nobody can get through.");
+        }
+
         return free ? new BuildCheck(true, 0, null, 1) : Affordable(sim, new BuildCheck(true, def.Cost, null, 1));
     }
+
+    /// <summary>True when any tile of the footprint touches a door.</summary>
+    public static bool BlocksDoor(FloorGrid grid, TileRect footprint) =>
+        footprint.Tiles().Any(t => new[] { Direction.North, Direction.South, Direction.East, Direction.West }
+            .Any(d => grid.EdgeBetween(t, d) == EdgeKind.Door));
 
     /// <param name="ignoreStallId">A stall being moved: its own tiles don't count as in the way.</param>
     public static BuildCheck PlaceStall(Simulation sim, int level, TileCoord origin, GridRotation rotation, bool free = false, int ignoreStallId = 0)

@@ -107,11 +107,12 @@ The systems run underneath either way. Unlocking only decides when the screens a
   - Confirm successful repair requests, open Shop at the selected car, show paused/closed/queued states, retain
     inspection status after work finishes, and protect existing estimates/parts orders from accidental reinspection.
 - **Build 47: main menu and early/mid/late playable scenarios** (owner priority).
-- **Build 48: staff on autopilot and the unlock system.**
+- **Build 48: staff breaks fix** (owner bug report: rough days "with no break room" in a store that had one).
+- **Build 49: staff on autopilot and the unlock system.**
   - Safe defaults: auto parts ordering, standard repair policy, trade handling.
   - Unlock tracking with intro cards.
   - Bottom bar shows only unlocked screens.
-- **Build 49: first-week goals.**
+- **Build 50: first-week goals.**
   - A short list of goals that teaches the loop: buy 3 cars, sell one for a profit, fix one up, make $2,000 profit.
   - Each goal points at the button that does it.
   - Replaces the current tip ticker.

@@ -17,6 +17,9 @@ namespace DealershipTycoon.Sim.Systems;
 internal sealed class StaffSystem : ISimSystem
 {
     private const int ThoughtTicks = SimTime.TicksPerMinute * 15;
+
+    /// <summary>How much earlier than the usual need threshold idle staff take a break before their next job.</summary>
+    private const double IdleTopUpMargin = 15;
     private readonly HashSet<(int StaffId, NeedKind Need, int Day)> _complained = [];
 
     public void Tick(Simulation sim)
@@ -30,7 +33,13 @@ internal sealed class StaffSystem : ISimSystem
                 continue;
             }
 
-            DecayNeeds(sim, staff);
+            // On a break or walking home, the clock stops on their needs: a long walk to a far break room costs
+            // working time, but doesn't leave them hungrier when they arrive than when they set off.
+            if (mind.Task is not (StaffTask.GoingToNeed or StaffTask.UsingNeed or StaffTask.Leaving))
+            {
+                DecayNeeds(sim, staff);
+            }
+
             Update(sim, staff, person, mind);
         }
 
@@ -178,9 +187,10 @@ internal sealed class StaffSystem : ISimSystem
         staff.Bladder = Math.Max(0, staff.Bladder - balance.BladderPerHour / SimTime.TicksPerHour);
     }
 
-    private bool TryMeetNeed(Simulation sim, StaffMember staff, Person person, StaffMind mind)
+    /// <param name="topUp">Free to take a break: go a little early rather than run out in the middle of the next job.</param>
+    private bool TryMeetNeed(Simulation sim, StaffMember staff, Person person, StaffMind mind, bool topUp = false)
     {
-        double threshold = sim.Content.Balance.Staff.NeedThreshold;
+        double threshold = sim.Content.Balance.Staff.NeedThreshold + (topUp ? IdleTopUpMargin : 0);
         (NeedKind Need, double Value)[] needs =
         [
             (NeedKind.Bladder, staff.Bladder),
@@ -207,8 +217,10 @@ internal sealed class StaffSystem : ISimSystem
                 && rooms.RoomAt(new TileCoord(o.Footprint.X, o.Footprint.Y))?.TypeId == roomType)
             .OrderBy(o => new WorldPos(o.Footprint.X, o.Footprint.Y).DistanceSquaredTo(person.Position));
 
+        bool anyTarget = false;
         foreach (var target in targets)
         {
+            anyTarget = true;
             var around = Around(target.Footprint);
             if (nav.NearestOpen(around, person.Position, NavMode.Walk) is { } spot && sim.WalkTo(person, spot))
             {
@@ -228,7 +240,9 @@ internal sealed class StaffSystem : ISimSystem
                 NeedKind.Hunger => "Nowhere to eat lunch...",
                 _ => "I need coffee...",
             }, sim.Clock.Tick + ThoughtTicks, false);
-            sim.Publish(new StaffNeedUnmet(sim.Clock.Tick, staff.Id, staff.Name, $"{first} needs {label}"));
+            sim.Publish(new StaffNeedUnmet(sim.Clock.Tick, staff.Id, staff.Name, anyTarget
+                ? $"{first} can't get into {label.Replace("a ", "the ")}: check nothing blocks its door"
+                : $"{first} needs {label}"));
         }
 
         return false;
@@ -264,6 +278,12 @@ internal sealed class StaffSystem : ISimSystem
         switch (mind.Task)
         {
             case StaffTask.GoingToPost:
+                // Heading back after a job: if they need a break, go there now rather than via their post.
+                if (now % SimTime.TicksPerMinute == 0 && TryMeetNeed(sim, staff, person, mind))
+                {
+                    break;
+                }
+
                 if (person.Advance(walk))
                 {
                     mind.Task = StaffTask.Idle;
@@ -277,7 +297,7 @@ internal sealed class StaffSystem : ISimSystem
                     break;
                 }
 
-                if (!TryMeetNeed(sim, staff, person, mind) && !FindWork(sim, staff, person, mind))
+                if (!TryMeetNeed(sim, staff, person, mind, topUp: true) && !FindWork(sim, staff, person, mind))
                 {
                     // Look again in a minute.
                     mind.TaskUntil = now + SimTime.TicksPerMinute;
@@ -305,7 +325,8 @@ internal sealed class StaffSystem : ISimSystem
                     switch (mind.Need)
                     {
                         case NeedKind.Bladder: staff.Bladder = 100; break;
-                        case NeedKind.Hunger: staff.Hunger = 100; break;
+                        // Every break room has a coffee machine: lunch includes a coffee.
+                        case NeedKind.Hunger: staff.Hunger = 100; staff.Energy = Math.Min(100, staff.Energy + 50); break;
                         default: staff.Energy = Math.Min(100, staff.Energy + 50); break;
                     }
 
@@ -404,11 +425,26 @@ internal static class StaffPayroll
             }
             else if (bad)
             {
-                string why = staff.Bladder <= staff.Hunger && staff.Bladder <= staff.Energy ? "no restroom"
-                    : staff.Hunger <= staff.Energy ? "no break room" : "no coffee in a break room";
+                string why = BadDayReason(sim, staff);
                 sim.Publish(new StaffHadBadDay(sim.Clock.Tick, staff.Id, staff.Name, why, balance.BadDaysBeforeQuitting - staff.BadDays));
             }
         }
+    }
+
+    /// <summary>
+    /// Why the day went badly, in words that point at the real fix. A room that exists but didn't help means a
+    /// blocked door, a long walk, or too much work to get away.
+    /// </summary>
+    internal static string BadDayReason(Simulation sim, StaffMember staff)
+    {
+        var (tag, roomType, missing, room) =
+            staff.Bladder <= staff.Hunger && staff.Bladder <= staff.Energy ? ("toilet", "restroom", "no restroom", "the restroom")
+            : staff.Hunger <= staff.Energy ? ("table", "break_room", "no break room", "the break room")
+            : ("coffee_machine", "break_room", "no coffee machine in a break room", "the break room");
+        var rooms = sim.RoomsOn(0);
+        bool exists = sim.World.Ground.Objects.Any(o => sim.Content.Objects.TryGet(o.DefId, out var def) && def.Tags.Contains(tag)
+            && rooms.RoomAt(new TileCoord(o.Footprint.X, o.Footprint.Y))?.TypeId == roomType);
+        return exists ? $"{room} is a long walk from their work, or they were too busy for a break" : missing;
     }
 
     public static void PostCandidates(Simulation sim)
