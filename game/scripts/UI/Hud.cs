@@ -189,7 +189,7 @@ public partial class Hud : Control, ISessionView
             var tab = UiTheme.Tab(new Button { Text = text, TooltipText = $"{tip} ({key})" });
             tab.Pressed += () =>
             {
-                tab.SetPressedNoSignal(false); // the open window decides which tab is lit
+                tab.SetPressedNoSignal(_windows.IsOpen(window)); // the open windows decide which tabs are lit
                 _session?.RequestWindow(window);
             };
             _screenTabs[window] = tab;
@@ -364,7 +364,7 @@ public partial class Hud : Control, ISessionView
     {
         foreach (var (window, tab) in _screenTabs)
         {
-            tab.SetPressedNoSignal(_windows.OpenName == window);
+            tab.SetPressedNoSignal(_windows.IsOpen(window));
         }
     }
 

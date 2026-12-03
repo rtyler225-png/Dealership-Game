@@ -100,22 +100,38 @@ public static class Ui
 }
 
 /// <summary>
-/// A floating panel with a title bar and close button. Subclasses fill <see cref="Body"/> and refresh
-/// themselves in <see cref="Refresh"/>, which runs a few times a second while the window is open.
+/// A floating panel with a title bar, like the windows in Software Inc or RollerCoaster Tycoon: drag the title bar
+/// to move it, the – button (or a double-click on the title) rolls it up into just its title bar where it sits, and
+/// × closes it. Subclasses fill <see cref="Body"/> and refresh themselves in <see cref="Refresh"/>, which runs a few
+/// times a second while the panel is open and not rolled up.
 /// </summary>
 public abstract partial class HudWindow : PanelContainer
 {
     private double _refreshTimer;
+    private Vector2 _minSize;
+    private HSeparator _separator = null!;
+    private Button _minimizeButton = null!;
+    private bool _dragging;
 
     protected VBoxContainer Body { get; private set; } = null!;
 
     protected Label TitleLabel { get; private set; } = null!;
 
+    /// <summary>Rolled up to its title bar.</summary>
+    public bool Minimized { get; private set; }
+
+    /// <summary>True once the player has moved or rolled it up: its spot is theirs now, not the default.</summary>
+    public bool Detached { get; private set; }
+
     public event Action? Closed;
+
+    /// <summary>Clicked, dragged or opened: the window manager brings it to the front.</summary>
+    public event Action? Focused;
 
     protected void BuildFrame(string title, Vector2 minSize)
     {
         MouseFilter = MouseFilterEnum.Stop;
+        _minSize = minSize;
         CustomMinimumSize = minSize;
         var column = new VBoxContainer();
         column.AddThemeConstantOverride("separation", 8);
@@ -123,10 +139,21 @@ public abstract partial class HudWindow : PanelContainer
 
         TitleLabel = Ui.Label(title, UiTheme.TextPrimary, 19);
         TitleLabel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        var close = UiTheme.Ghost(Ui.Button("×", Close, "Close (Esc)"));
+        TitleLabel.MouseFilter = MouseFilterEnum.Ignore;
+        _minimizeButton = UiTheme.Ghost(Ui.Button("–", () => SetMinimized(!Minimized), "Roll up / down (or double-click the title)"));
+        _minimizeButton.AddThemeFontSizeOverride("font_size", 20);
+        var close = UiTheme.Ghost(Ui.Button("×", Close, "Close (Esc)  ·  Ctrl+X closes every window"));
         close.AddThemeFontSizeOverride("font_size", 22);
-        column.AddChild(Ui.Row(8, TitleLabel, close));
-        column.AddChild(new HSeparator());
+
+        // The title bar is the handle: drag to move, double-click to roll up.
+        var bar = Ui.Row(4, TitleLabel, _minimizeButton, close);
+        bar.MouseFilter = MouseFilterEnum.Stop;
+        bar.MouseDefaultCursorShape = CursorShape.Move;
+        bar.GuiInput += OnTitleBarInput;
+        column.AddChild(bar);
+
+        _separator = new HSeparator();
+        column.AddChild(_separator);
 
         Body = new VBoxContainer();
         Body.AddThemeConstantOverride("separation", 6);
@@ -134,21 +161,103 @@ public abstract partial class HudWindow : PanelContainer
         column.AddChild(Body);
     }
 
+    private void OnTitleBarInput(InputEvent @event)
+    {
+        switch (@event)
+        {
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true, DoubleClick: true }:
+                SetMinimized(!Minimized);
+                AcceptEvent();
+                break;
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }:
+                _dragging = true;
+                Detach();
+                Focused?.Invoke();
+                AcceptEvent();
+                break;
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false }:
+                _dragging = false;
+                AcceptEvent();
+                break;
+            case InputEventMouseMotion motion when _dragging:
+                MoveBy(motion.Relative);
+                AcceptEvent();
+                break;
+        }
+    }
+
+    /// <summary>Moves the window, keeping its title bar on screen.</summary>
+    private void MoveBy(Vector2 delta)
+    {
+        var screen = GetViewportRect().Size;
+        var to = Position + delta;
+        to.X = Math.Clamp(to.X, 80 - Size.X, screen.X - 80);
+        to.Y = Math.Clamp(to.Y, 0, screen.Y - 50);
+        Position = to;
+    }
+
+    /// <summary>
+    /// From its default spot (pinned above the dock) to a plain top-left position, so moving and rolling up keep the
+    /// title bar where it is.
+    /// </summary>
+    private void Detach()
+    {
+        if (Detached)
+        {
+            return;
+        }
+
+        var position = Position;
+        var size = Size;
+        SetAnchorsAndOffsetsPreset(LayoutPreset.TopLeft);
+        GrowHorizontal = GrowDirection.End;
+        GrowVertical = GrowDirection.End;
+        Position = position;
+        Size = size;
+        Detached = true;
+    }
+
+    /// <summary>Rolls the window up to its title bar, or back down.</summary>
+    public void SetMinimized(bool minimized)
+    {
+        if (minimized == Minimized)
+        {
+            return;
+        }
+
+        Detach();
+        Minimized = minimized;
+        Body.Visible = !minimized;
+        _separator.Visible = !minimized;
+        _minimizeButton.Text = minimized ? "□" : "–";
+        CustomMinimumSize = minimized ? new Vector2(Size.X, 0) : _minSize;
+        ResetSize();
+        if (!minimized)
+        {
+            Refresh();
+        }
+    }
+
     public void Close()
     {
         Visible = false;
+        _dragging = false;
         Closed?.Invoke();
     }
 
     public void Open()
     {
         Visible = true;
-        Refresh();
+        Focused?.Invoke();
+        if (!Minimized)
+        {
+            Refresh();
+        }
     }
 
     public override void _Process(double delta)
     {
-        if (!Visible)
+        if (!Visible || Minimized)
         {
             return;
         }

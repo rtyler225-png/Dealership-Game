@@ -227,7 +227,8 @@ public partial class AuctionWindow : HudWindow
 
     public override void _Process(double delta)
     {
-        if (Visible && _session.Sim.LiveAuction is { Finished: false })
+        // Rolled up, the sale waits for you.
+        if (Visible && !Minimized && _session.Sim.LiveAuction is { Finished: false })
         {
             _beatClock += delta;
             while (_beatClock >= BeatSeconds)
@@ -242,7 +243,8 @@ public partial class AuctionWindow : HudWindow
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (!Visible || @event is not InputEventKey { Pressed: true, Echo: false } key)
+        // Rolled up, or Ctrl held (Ctrl+X closes every window): the auction's keys stand down.
+        if (!Visible || Minimized || @event is not InputEventKey { Pressed: true, Echo: false, CtrlPressed: false } key)
         {
             return;
         }

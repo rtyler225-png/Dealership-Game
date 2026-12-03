@@ -35,7 +35,9 @@ public partial class ControlsWindow : HudWindow
         ]),
         ("Screens", [
             ("I  U  K  H  F", "Inventory, Auction, Recon, Staff, Finances"),
-            ("Esc", "Close the top window, or open the Menu"),
+            ("Esc", "Close the front window, or open the Menu"),
+            ("Ctrl+X", "Close every window"),
+            ("Drag a title bar", "Move a window; – rolls it up, double-click too"),
             ("F1", "This list"),
             ("F5  /  F9", "Quicksave / quickload"),
         ]),

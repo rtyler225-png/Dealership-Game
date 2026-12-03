@@ -279,3 +279,15 @@ Each Build is one committed step. Newest last.
 - Hold Ctrl in Build mode: any tool becomes Demolish (click one thing or drag a box) until you let go.
 - Choosing a speed (Space, 1, 2, 3 or a speed button) in Build mode goes back to Live at that speed.
 - Sim: `MoveObjectCommand`, `MoveStallCommand`; placement checks can ignore the item being moved.
+
+## Build 24 — Movable, roll-up windows
+
+- Windows work like Software Inc / RollerCoaster Tycoon: drag the title bar to move one (it stays on screen);
+  the – button or a double-click on the title rolls it up to just its title bar, right where it is (□ unrolls);
+  × closes it.
+- Several can be open at once. A new one opens above the dock, to the right of those already there (sliding
+  back on screen if it's too wide). Clicking a window brings it to the front. A screen's key or dock tab brings it
+  forward, or closes it if it's already in front. Esc closes the front window; Ctrl+X closes them all.
+- The car card is a window like the others. A live auction waits while its window is rolled up, and the
+  auction's keys ignore Ctrl (so Ctrl+X doesn't drop you out).
+- Developer flag: `--rolled-up` rolls up the windows opened with `--window=`.

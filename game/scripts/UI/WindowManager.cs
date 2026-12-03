@@ -4,30 +4,32 @@ using Godot;
 namespace DealershipTycoon.Game.UI;
 
 /// <summary>
-/// Owns the HUD's panels. One at a time opens above the dock on the left, RimWorld-style: a screen (inventory,
-/// auction, staff, recon, finances, menu, controls, a deal) or the selected car's card. Opening one closes the
-/// other. Handles their hotkeys and Esc.
+/// Owns the HUD's panels, Software Inc / RollerCoaster Tycoon style: any number can be open at once. A new one opens
+/// above the dock, to the right of the ones already there; the player can drag them anywhere and roll them up to
+/// their title bars. Clicking a panel brings it to the front. A screen's hotkey or dock tab brings it forward, or
+/// closes it if it's already in front. Esc closes the front panel (or opens the Menu when none is open); Ctrl+X
+/// closes them all.
 /// </summary>
 public partial class WindowManager : Control
 {
+    private const int Gap = 10;
+
     private readonly Dictionary<string, HudWindow> _windows = [];
+
+    /// <summary>Open panels, back to front.</summary>
+    private readonly List<HudWindow> _stack = [];
+
     private GameSession _session = null!;
     private CarCard _carCard = null!;
-    private HudWindow? _open;
+    private bool _rollUpOnStart = OS.GetCmdlineUserArgs().Contains("--rolled-up");
+    private int _framesSinceStart;
 
-    /// <summary>Fires when a screen opens or closes, so the dock can light the right tab.</summary>
+    /// <summary>Fires when a screen opens or closes, so the dock can light its tabs.</summary>
     public event Action? OpenChanged;
 
-    /// <summary>The name of the open screen, or null.</summary>
-    public string? OpenName => _open is null ? null : _windows.FirstOrDefault(kv => kv.Value == _open).Key;
+    public bool IsOpen(string name) => _windows.TryGetValue(name, out var window) && window.Visible;
 
-    private static void PlaceAboveDock(Control panel)
-    {
-        panel.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft, LayoutPresetMode.Minsize, 10);
-        panel.OffsetBottom = -(Hud.DockHeight + 10);
-        panel.GrowHorizontal = GrowDirection.End;
-        panel.GrowVertical = GrowDirection.Begin;
-    }
+    public bool AnyOpen => _stack.Count > 0;
 
     public void Bind(GameSession session, IEnumerable<(string Name, HudWindow Window)> windows)
     {
@@ -36,23 +38,12 @@ public partial class WindowManager : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 
         _carCard = new CarCard { Visible = false };
-        AddChild(_carCard);
+        Register(_carCard);
         _carCard.Bind(session);
-        PlaceAboveDock(_carCard);
 
         foreach (var (name, window) in windows)
         {
-            window.Visible = false;
-            AddChild(window);
-            PlaceAboveDock(window);
-            window.Closed += () =>
-            {
-                if (_open == window)
-                {
-                    _open = null;
-                    OpenChanged?.Invoke();
-                }
-            };
+            Register(window);
             _windows[name] = window;
         }
 
@@ -69,24 +60,79 @@ public partial class WindowManager : Control
         };
     }
 
+    private void Register(HudWindow window)
+    {
+        window.Visible = false;
+        AddChild(window);
+        window.Closed += () =>
+        {
+            _stack.Remove(window);
+            OpenChanged?.Invoke();
+        };
+        window.Focused += () => BringToFront(window);
+    }
+
+    private void BringToFront(HudWindow window)
+    {
+        _stack.Remove(window);
+        _stack.Add(window);
+        window.MoveToFront();
+    }
+
+    /// <summary>Shows a panel: a closed one opens (at its own spot if the player moved it), an open one comes forward and unrolls.</summary>
+    private void Show(HudWindow window)
+    {
+        if (window.Visible)
+        {
+            window.SetMinimized(false);
+            BringToFront(window);
+            return;
+        }
+
+        if (!window.Detached)
+        {
+            PlaceAboveDock(window);
+        }
+
+        window.Open();
+        BringToFront(window);
+        OpenChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// The default spot: above the dock, to the right of the open panels still in their default spots, or stepped
+    /// up and right of the first if there's no room left.
+    /// </summary>
+    private void PlaceAboveDock(HudWindow window)
+    {
+        float width = window.GetCombinedMinimumSize().X;
+        float screen = GetViewportRect().Size.X;
+        var docked = _stack.Where(w => w.Visible && !w.Detached).ToList();
+        float x = docked.Count == 0 ? Gap : docked.Max(w => w.Position.X + w.Size.X) + Gap;
+        float y = 0;
+        if (x + width > screen - Gap)
+        {
+            x = Gap + 36 * docked.Count;
+            y = 36 * docked.Count;
+        }
+
+        window.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft, LayoutPresetMode.Minsize, Gap);
+        window.OffsetBottom = -(Hud.DockHeight + Gap + y);
+        window.OffsetLeft = x;
+        window.OffsetRight = x;
+        window.GrowHorizontal = GrowDirection.End;
+        window.GrowVertical = GrowDirection.Begin;
+    }
+
     /// <summary>Opens the deal screen and takes over the deal.</summary>
     public void OpenDeal(int dealId)
     {
         if (_windows.TryGetValue("deal", out var window) && window is DealWindow dealWindow)
         {
-            if (_open != dealWindow)
-            {
-                Toggle("deal");
-            }
-
+            Show(dealWindow);
             dealWindow.Show(dealId);
         }
     }
-
-    public bool AnyOpen => _open is not null || _carCard.Visible;
-
-    /// <summary>The car card on the right, so notifications can step around it.</summary>
-    public Control CarCard => _carCard;
 
     public void Toggle(string name)
     {
@@ -95,74 +141,128 @@ public partial class WindowManager : Control
             return;
         }
 
-        if (_open == window)
+        // Already up front and unrolled: the key or tab closes it.
+        if (window.Visible && !window.Minimized && _stack.LastOrDefault() == window)
         {
             window.Close();
             return;
         }
 
-        _open?.Close();
         if (_session.Mode == InteractionMode.Build)
         {
             _session.SetMode(InteractionMode.Play);
         }
 
-        // One panel at a time: the car card makes way for the screen.
-        if (_carCard.Visible)
-        {
-            _session.SelectCar(0);
-        }
-
-        _open = window;
-        window.Open();
-        OpenChanged?.Invoke();
+        Show(window);
     }
 
     public void CloseAll()
     {
-        _open?.Close();
-        _open = null;
-        if (_carCard.Visible)
+        foreach (var window in _stack.ToList())
         {
-            _carCard.Close();
+            window.Close();
         }
+
+        _stack.Clear();
     }
 
-    /// <summary>Closes the topmost window. Returns false if nothing was open.</summary>
+    /// <summary>Closes the front panel. Returns false if nothing was open.</summary>
     public bool CloseTop()
     {
-        if (_carCard.Visible)
+        if (_stack.LastOrDefault(w => w.Visible) is not { } top)
         {
-            _carCard.Close();
-            return true;
+            return false;
         }
 
-        if (_open is not null)
-        {
-            _open.Close();
-            return true;
-        }
-
-        return false;
+        top.Close();
+        return true;
     }
 
     private void OnSelectionChanged()
     {
         if (_session.SelectedCarId != 0)
         {
-            _open?.Close(); // the card takes the screen's place
-            _carCard.Open();
+            Show(_carCard);
         }
         else if (_carCard.Visible)
         {
-            _carCard.Visible = false;
+            _carCard.Close();
+        }
+    }
+
+    /// <summary>
+    /// Panels in their default spots are slid back on screen if their contents made them wider (or taller) than the
+    /// room they were given. Ones the player moved stay where they put them.
+    /// </summary>
+    public override void _Process(double delta)
+    {
+        // Developer flag --rolled-up: roll up the windows a launch opened (after their first layout).
+        if (_rollUpOnStart && _stack.Count > 0 && ++_framesSinceStart > 2)
+        {
+            _rollUpOnStart = false;
+            foreach (var window in _stack)
+            {
+                window.SetMinimized(true);
+            }
+        }
+
+        var screen = GetViewportRect().Size;
+        foreach (var window in _stack)
+        {
+            if (!window.Visible || window.Detached)
+            {
+                continue;
+            }
+
+            float overRight = window.Position.X + window.Size.X - (screen.X - Gap);
+            if (overRight > 0)
+            {
+                float shift = Math.Min(overRight, window.Position.X - Gap);
+                window.OffsetLeft -= shift;
+                window.OffsetRight -= shift;
+            }
+
+            if (window.Position.Y < Gap)
+            {
+                window.OffsetBottom += Gap - window.Position.Y;
+            }
+        }
+    }
+
+    /// <summary>A click anywhere on a panel brings it to the front (without taking the click).</summary>
+    public override void _Input(InputEvent @event)
+    {
+        if (@event is not InputEventMouseButton { Pressed: true } button)
+        {
+            return;
+        }
+
+        for (int i = _stack.Count - 1; i >= 0; i--)
+        {
+            var window = _stack[i];
+            if (window.Visible && window.GetGlobalRect().HasPoint(button.Position))
+            {
+                if (i != _stack.Count - 1)
+                {
+                    BringToFront(window);
+                }
+
+                return;
+            }
         }
     }
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (@event.IsEcho() || @event is not InputEventKey { Pressed: true })
+        if (@event.IsEcho() || @event is not InputEventKey { Pressed: true } key)
         {
+            return;
+        }
+
+        if (key.CtrlPressed && key.PhysicalKeycode == Key.X)
+        {
+            CloseAll();
+            GetViewport().SetInputAsHandled();
             return;
         }
 

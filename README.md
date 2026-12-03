@@ -70,6 +70,8 @@ A checklist on the left walks you through the first sale.
 | Leave Build mode by picking a speed | Space, 1, 2, 3 or a speed button |
 | Inventory, Auction, Recon, Staff, Finances | I, U, K, H, F |
 | Menu (save, load, new game, edge pan) | Esc |
+| Move / roll up / close a window | Drag its title bar / – or double-click the title / × (Esc closes the front one) |
+| Close every window | Ctrl+X |
 | At the auction: bid / jump / drop out | Space or Enter / J / X |
 | Counter-offer in a deal | Type the price, Enter |
 | Floor up / down | Q / E (or Page Up / Page Down) |
