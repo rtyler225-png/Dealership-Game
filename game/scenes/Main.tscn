@@ -11,7 +11,6 @@
 [ext_resource type="Script" path="res://scripts/Audio/SoundBoard.cs" id="9_sound"]
 [ext_resource type="Script" path="res://scripts/Rendering/TrafficLayer.cs" id="10_traffic"]
 [ext_resource type="Script" path="res://scripts/Rendering/NightLayer.cs" id="11_night"]
-[ext_resource type="Script" path="res://scripts/Rendering/HeatmapLayer.cs" id="12_heat"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1_root")
@@ -20,9 +19,6 @@ script = ExtResource("1_root")
 
 [node name="WorldView" type="Node2D" parent="World"]
 script = ExtResource("2_world")
-
-[node name="HeatmapLayer" type="Node2D" parent="World"]
-script = ExtResource("12_heat")
 
 [node name="TrafficLayer" type="Node2D" parent="World"]
 script = ExtResource("10_traffic")

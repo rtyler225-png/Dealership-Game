@@ -241,3 +241,16 @@ Each Build is one committed step. Newest last.
 
 - The tile grid is drawn only in Build mode, so the lot looks clean while playing. G still turns it off and on
   while building.
+
+## Build 21 — HUD clean-up
+
+- One bar across the top replaces four corner panels: date, time, open/closed and the speed buttons (with
+  "PAUSED") on the left; cash and floorplan in the middle; Build and the screens on the right.
+- Gone: the bottom-right bar, the floor buttons (Q/E still work; a floor label appears once there's more than one
+  floor), the hover readout, the separate paused pill, and the build menu's duplicate cash and "paused" labels.
+- The getting-started checklist is one line: the next step and how many are done.
+- Notifications: bottom right, at most four, smaller, colour-edged (green good news, red trouble), and they step
+  around the car card and the build menu. Store open/closed, the new day and each deal starting no longer get
+  one (the bar and the deals list already show them).
+- The car card sits on the right under the bar.
+- The visibility heatmap (Build 15) is removed for now; `Simulation.VisibilityAt` stays (customers use it).

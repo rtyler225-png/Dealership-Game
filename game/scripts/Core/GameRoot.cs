@@ -99,11 +99,6 @@ public partial class GameRoot : Node
             _session.SetMode(InteractionMode.Build);
         }
 
-        if (args.Contains("--heatmap"))
-        {
-            _session.ToggleVisibilityMap();
-        }
-
         if (args.Contains("--select-car"))
         {
             sim.ProcessCommands();
@@ -207,10 +202,6 @@ public partial class GameRoot : Node
         else if (@event.IsActionPressed(InputActions.ToggleGrid))
         {
             _session.ToggleGrid();
-        }
-        else if (@event.IsActionPressed(InputActions.ToggleVisibilityMap))
-        {
-            _session.ToggleVisibilityMap();
         }
         else if (@event.IsActionPressed(InputActions.QuickSave))
         {

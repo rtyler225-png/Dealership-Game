@@ -7,7 +7,7 @@ using Godot;
 namespace DealershipTycoon.Game.UI;
 
 /// <summary>
-/// The Build mode menu along the bottom of the screen: a header (Build mode, paused, cash, controls, Done),
+/// The Build mode menu along the bottom of the screen: a header (Build mode, what the tool does, Done),
 /// category tabs, cards with a drawn preview and price, and an info panel that explains the hovered or
 /// selected item, or, with nothing picked, what makes the category's room and whether you have one.
 /// </summary>
@@ -32,7 +32,6 @@ public partial class BuildCatalog : PanelContainer
     private readonly List<Button> _tabs = [];
     private GameSession? _session;
     private HBoxContainer _cardRow = null!;
-    private Label _cashLabel = null!;
     private Label _hintLabel = null!;
     private Label _infoTitle = null!;
     private Label _infoMeta = null!;
@@ -92,13 +91,11 @@ public partial class BuildCatalog : PanelContainer
     private Control BuildHeader()
     {
         var title = Ui.Label("BUILD MODE", UiTheme.Accent, 17);
-        var paused = Ui.Label("Game paused", UiTheme.Muted, 14);
         _hintLabel = Ui.Label("", UiTheme.Muted, 14);
         _hintLabel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _hintLabel.HorizontalAlignment = HorizontalAlignment.Center;
-        _cashLabel = Ui.Label();
         var done = Ui.Button("Done (Tab)", () => _session?.SetMode(InteractionMode.Play), "Back to Play mode; the game resumes");
-        return Ui.Row(12, title, paused, _hintLabel, _cashLabel, done);
+        return Ui.Row(12, title, _hintLabel, done);
     }
 
     private Control BuildTabs()
@@ -247,8 +244,6 @@ public partial class BuildCatalog : PanelContainer
         var sim = _session.Sim;
         bool sandbox = sim.State.Rules.Sandbox;
         long cash = sim.Ledger.Cash;
-        _cashLabel.Text = sandbox ? "Sandbox" : "Cash " + Ui.Money(cash);
-        _cashLabel.Modulate = cash < 0 ? UiTheme.Negative : Colors.White;
         foreach (var (item, _, cost) in _cards)
         {
             cost.Modulate = !sandbox && item.Cost > cash ? UiTheme.Negative : UiTheme.Accent;

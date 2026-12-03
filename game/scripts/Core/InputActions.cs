@@ -26,7 +26,6 @@ public static class InputActions
     public const string FloorDown = "floor_down";
     public const string ToggleBuildMode = "toggle_build_mode";
     public const string ToggleGrid = "toggle_grid";
-    public const string ToggleVisibilityMap = "toggle_visibility_map";
 
     public const string Rotate = "build_rotate";
     public const string Cancel = "cancel";
@@ -63,7 +62,6 @@ public static class InputActions
         AddKeys(FloorDown, Key.E, Key.Pagedown);
         AddKeys(ToggleBuildMode, Key.Tab, Key.B);
         AddKeys(ToggleGrid, Key.G);
-        AddKeys(ToggleVisibilityMap, Key.V);
         AddKeys(Rotate, Key.R);
         AddKeys(Cancel, Key.Escape);
         AddKeys(OpenInventory, Key.I);

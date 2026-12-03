@@ -32,4 +32,7 @@ Answers to the design doc's open questions, and other choices made while buildin
 | 2026-12-02 | **Demand cut to make pricing and the floorplan matter**: 1.0 walk-ins/hour (was 2.2), half of visitors only browsing (reputation wins some over), customers pass on cars priced 6% over what they think they're worth (was 12%), default markup 8% (was 12%). | A stocked lot sold out in days at any price, so pricing wasn't a decision and interest never bit. Now guide price sells fastest, high markups sell fewer, and a sensible new player is $2.5k to $9k up after three weeks. |
 | 2026-12-02 | **Recon keeps its progress overnight** (`Car.ReconInspected`, saved). | It restarted from inspection every morning; a car with several problems could stay on the lift forever. |
 
+| 2026-12-02 | **Heatmap removed for now.** | Owner: pointless at this stage; may come back later (it's in git, Build 15). |
+| 2026-12-02 | **Placeholder art stays** until visual assets are generated later (Gemini or ChatGPT), keeping today's colors and drawn shapes. | Owner's plan. Keep the renderer easy to swap: colors in `visual_theme.json`, drawing in `CarArt`, `CarSideView`, `WorldView`. |
+
 Still open: working title, target platforms beyond PC.

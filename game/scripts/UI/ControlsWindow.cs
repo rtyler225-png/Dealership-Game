@@ -23,7 +23,6 @@ public partial class ControlsWindow : HudWindow
             ("Left click a car", "Open its card (price, recon, wholesale)"),
             ("Drag a car to a stall", "Move it there"),
             ("Right click", "Close the car card"),
-            ("V", "Visibility heatmap"),
         ]),
         ("Build (the game pauses)", [
             ("Tab  (or B)", "Build mode on / off"),

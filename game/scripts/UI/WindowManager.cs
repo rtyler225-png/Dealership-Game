@@ -23,9 +23,10 @@ public partial class WindowManager : Control
         _carCard = new CarCard { Visible = false };
         AddChild(_carCard);
         _carCard.Bind(session);
-        _carCard.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterRight, LayoutPresetMode.Minsize, 12);
+        _carCard.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight, LayoutPresetMode.Minsize, 10);
+        _carCard.OffsetTop = Hud.TopBarHeight + 10;
         _carCard.GrowHorizontal = GrowDirection.Begin;
-        _carCard.GrowVertical = GrowDirection.Both;
+        _carCard.GrowVertical = GrowDirection.End;
 
         foreach (var (name, window) in windows)
         {
@@ -72,6 +73,9 @@ public partial class WindowManager : Control
     }
 
     public bool AnyOpen => _open is not null || _carCard.Visible;
+
+    /// <summary>The car card on the right, so notifications can step around it.</summary>
+    public Control CarCard => _carCard;
 
     public void Toggle(string name)
     {
