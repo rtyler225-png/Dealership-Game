@@ -443,6 +443,18 @@ public class VehicleSimTests
         Assert.Null(hiddenHurtCar.PerceivedSystemHealth(VehicleSystem.EngineCore, sim.Content));
         Assert.NotNull(hiddenHurtCar.PerceivedSystemHealth(VehicleSystem.BodyFrameInterior, sim.Content));
 
+        // A misdiagnosed (healthy but "Diagnosed") part shows the tech's belief, exactly like a correctly diagnosed one.
+        var misdiagnosed = new Car(105, spec.ModelId, 1981, 65_000, 72, "blue", []) { ModelYearSpecId = spec.Id };
+        misdiagnosed.Part(PartId.TransmissionCore).Knowledge = PartKnowledge.Diagnosed;
+        var correctlyDiagnosed = new Car(106, spec.ModelId, 1981, 65_000, 72, "blue", []) { ModelYearSpecId = spec.Id };
+        correctlyDiagnosed.Part(PartId.TransmissionCore).ExactHealth = 20;
+        correctlyDiagnosed.Part(PartId.TransmissionCore).FaultState = PartFaultState.Failed;
+        correctlyDiagnosed.Part(PartId.TransmissionCore).Knowledge = PartKnowledge.Diagnosed;
+        var transSystem = VehicleComponentCatalog.SystemOf(PartId.TransmissionCore);
+        Assert.Equal(
+            correctlyDiagnosed.PerceivedSystemHealth(transSystem, sim.Content),
+            misdiagnosed.PerceivedSystemHealth(transSystem, sim.Content));
+
         // Rollover cue depends strictly on visible mileage/condition/age cues, not hidden ActualMileage.
         var wornLowCluster = new Car(103, spec.ModelId, 1978, 125_000, 48, "tan", []) { ModelYearSpecId = spec.Id };
         var wornLowUncapped = new Car(104, spec.ModelId, 1978, 25_000, 48, "tan", []) { ModelYearSpecId = spec.Id };

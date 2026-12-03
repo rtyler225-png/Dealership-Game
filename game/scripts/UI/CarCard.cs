@@ -385,6 +385,14 @@ public partial class CarCard : HudWindow
                     row.Status.Text = "Suspected";
                     row.Status.Modulate = UiTheme.Accent;
                 }
+                else if (part.Knowledge == PartKnowledge.Diagnosed)
+                {
+                    // The tech's diagnosis (possibly wrong). True health is only shown once verified or repaired.
+                    row.Health.Text = "bad?";
+                    row.Health.Modulate = UiTheme.Negative;
+                    row.Status.Text = "Tech says replace";
+                    row.Status.Modulate = UiTheme.Accent;
+                }
                 else
                 {
                     row.Health.Text = $"{part.Health}%";

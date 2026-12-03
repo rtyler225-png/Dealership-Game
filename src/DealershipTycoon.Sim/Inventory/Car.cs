@@ -208,6 +208,8 @@ public sealed class Car
     /// on walkaround, while mechanical systems return <c>null</c> until at least one part in that system is
     /// diagnosed or verified (estimating unknown sibling parts at a baseline 75%).
     /// </summary>
+    public const int DiagnosedBelievedHealth = 30;
+
     public int? PerceivedSystemHealth(VehicleSystem system, ContentDatabase content)
     {
         if (system == VehicleSystem.BodyFrameInterior)
@@ -228,10 +230,16 @@ public sealed class Car
 
             var part = _parts[i];
             double partHealth;
-            if (part.Knowledge is PartKnowledge.Diagnosed or PartKnowledge.Verified)
+            if (part.Knowledge == PartKnowledge.Verified)
             {
                 anyKnown = true;
                 partHealth = part.Health;
+            }
+            else if (part.Knowledge == PartKnowledge.Diagnosed)
+            {
+                // The tech's call, which may be a misdiagnosis: show what the shop believes, not the true health.
+                anyKnown = true;
+                partHealth = DiagnosedBelievedHealth;
             }
             else
             {

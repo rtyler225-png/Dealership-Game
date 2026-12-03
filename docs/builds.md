@@ -498,3 +498,15 @@ Started by Antigravity, finished by Claude after Antigravity hit its quota.
   and caps the result at the car's clean guide value.
 - Verified: `167/167` tests (2 new in `PartsAndSubletTests`), `7/7` `BalanceReport`, headless demo, and
   `--write-movie` frames of the parts tab, car card bottom, staff and recon windows.
+
+## Build 35 — Audit of Builds 30–33: misdiagnosis no longer shows through
+
+- **Fix: misdiagnosed parts showed their true health (`Car.PerceivedSystemHealth`, `CarCard.cs`).** A tech's wrong
+  call marks a healthy part `Diagnosed`, and both the system bars and the 30-part list then showed its real health
+  ("88% OK"), so the player could see the misdiagnosis and skip it, which defeated the parts-cannon mechanic.
+  `Diagnosed` parts now show the tech's belief (bars use `Car.DiagnosedBelievedHealth` = 30; the part list says
+  "bad? · Tech says replace"). True health appears once a part is `Verified` (deep teardown, repair, or sublet).
+- Checked and left as is: per-item recon gains don't depend on hidden state; the recon window never shows
+  `IsMisdiagnosis`. The instant wholesaler's offer still prices in half of the hidden defects (a deliberate Build 30
+  appraisal choice, but it lets a sharp player infer hidden problems; revisit with Phase 4's "bid the car out").
+- Verified: `167/167` tests (misdiagnosis case added to `VehicleSimTests`), headless demo.
