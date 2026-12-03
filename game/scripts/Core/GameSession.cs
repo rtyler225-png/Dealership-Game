@@ -234,6 +234,8 @@ public sealed class GameSession
     public event Action<string>? WindowRequested;
 
     public void RequestWindow(string name) => WindowRequested?.Invoke(name);
+    public event Action<string>? WindowShowRequested;
+    public void ShowWindow(string name) => WindowShowRequested?.Invoke(name);
 
     /// <summary>Asks the HUD to open the deal screen for a deal and take it over.</summary>
     public event Action<int>? DealRequested;

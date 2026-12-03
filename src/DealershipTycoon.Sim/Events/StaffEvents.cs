@@ -1,5 +1,7 @@
 namespace DealershipTycoon.Sim.Events;
 
+public sealed record ReconQueued(long Tick, int CarId, bool FullInspection) : SimEvent(Tick);
+
 public sealed record StaffHired(long Tick, int StaffId, string Name, string Role) : SimEvent(Tick);
 
 public sealed record StaffLeft(long Tick, int StaffId, string Name, bool Quit, string Reason) : SimEvent(Tick);

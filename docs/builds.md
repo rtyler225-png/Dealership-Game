@@ -786,3 +786,14 @@ shape for every list screen on the two windows used most. The owner plays them b
 - Dev renders retain `--window=catalog --wiki-page=...`; new `--wiki-category=Models|ModelYears|WorldLog|...`
   selects a database. Artifacts and logs are in ignored `build/b45-*` and `build/check45*.log`.
 - Autopilot/unlocks move to Build 46; first-week goals to Build 47.
+
+## Build 46: Repair requests show their progress
+
+- Fixed completed repair work resetting `ReconInspected` to false, which made a finished car still look untouched
+  and repeatedly suggested another inspection. Explicit new repair requests still start a fresh inspection.
+- Successful requests publish `ReconQueued`, show a confirmation and open Shop focused on that car. The car panel
+  distinguishes waiting for opening time, a free bay/mechanic and active work. Paused time is stated explicitly.
+- Explicit show-window requests bring Shop forward without toggling it closed. Existing estimates and parts
+  orders cannot be silently erased by another Fix it up / Full inspection click.
+- Verified: `dev.ps1 check`, 196 tests and headless demo; regression tests queue before opening, observe real
+  completion and retained inspection state, and protect approval/parts waits. Main menu/scenarios follow in Build 47.

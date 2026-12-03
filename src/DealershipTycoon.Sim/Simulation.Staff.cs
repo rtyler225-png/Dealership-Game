@@ -115,12 +115,15 @@ public sealed partial class Simulation
             return CommandResult.Fail("Hire a mechanic first (H).");
         }
 
+        if (car.ActiveReconPlan is { AwaitingApproval: true }) return CommandResult.Fail("Review and approve the existing repair plan in Shop first.");
+        if (car.WaitingForPartsUntilDay > Today) return CommandResult.Fail("Parts are already on order. Work resumes when they arrive.");
         car.DeepTeardownRequested = deepTeardown;
         car.ReconInspected = false;
         car.WaitingForPartsUntilDay = 0;
         car.ActiveReconPlan = null;
         car.Status = CarStatus.InRecon;
         State.MutableReconQueue.Add(car.Id);
+        Publish(new Events.ReconQueued(Clock.Tick, car.Id, deepTeardown));
         return CommandResult.Ok;
     }
 

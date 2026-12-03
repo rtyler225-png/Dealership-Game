@@ -355,7 +355,7 @@ internal static class ReconWork
                 }
 
                 sim.FreeLift(mind.LiftObjectId);
-                car.ReconInspected = false;
+                car.ReconInspected = true;
                 car.DeepTeardownRequested = false;
                 car.WaitingForPartsUntilDay = 0;
                 car.ActiveReconPlan = null;

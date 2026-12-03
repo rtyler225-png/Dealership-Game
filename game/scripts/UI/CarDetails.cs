@@ -102,14 +102,14 @@ public partial class CarDetails : VBoxContainer
         _arbitrate = UiTheme.Primary(Ui.Button("Return it", () => _session.Issue(new FileArbitrationCommand(CarId))));
         _approve = UiTheme.Primary(Ui.Button("Approve repairs", () => _session.Issue(new ApproveReconPlanCommand(CarId)),
             "Pay for the repairs and let the mechanic finish"));
-        _openShop = Ui.Button("Choose repairs", () => _session.RequestWindow("recon"),
+        _openShop = Ui.Button("Choose repairs", () => _session.ShowWindow("recon"),
             "Open the Repair Shop and pick which repairs to do, part by part");
         _calloutButtons = Ui.Row(6, _arbitrate, _approve, _openShop);
         _callout = Ui.Callout(Ui.Column(6, _nextStep, _calloutButtons), UiTheme.Accent);
         _calloutStyle = (StyleBoxFlat)_callout.GetThemeStylebox("panel");
         AddChild(_callout);
 
-        _recon = UiTheme.Primary(Ui.Button("Fix it up", () => _session.Issue(new SendToReconCommand(CarId, false))));
+        _recon = UiTheme.Primary(Ui.Button("Fix it up", () => SendForRepairs(false)));
         _jumpStart = Ui.Button("Jump-start", () => _session.Issue(new JumpStartCarCommand(CarId)),
             "Jump-start the dead battery so customers can test drive it");
         _wholesale = Ui.Button("Sell to a dealer", () => _session.Issue(new WholesaleCarCommand(CarId)));
@@ -210,7 +210,7 @@ public partial class CarDetails : VBoxContainer
 
     private void BuildOther(VBoxContainer other)
     {
-        _deepTeardown = Ui.Button("Full inspection", () => _session.Issue(new SendToReconCommand(CarId, true)));
+        _deepTeardown = Ui.Button("Full inspection", () => SendForRepairs(true));
         other.AddChild(Ui.Row(8, _deepTeardown));
 
         other.AddChild(Ui.Label("Send to an outside specialist", null, 14));
@@ -247,6 +247,20 @@ public partial class CarDetails : VBoxContainer
     }
 
     private Car? ShownCar => _session.Sim.FindCar(CarId);
+
+    private void SendForRepairs(bool full)
+    {
+        _session.Issue(new SendToReconCommand(CarId, full));
+        _session.Sim.ProcessCommands();
+        if (ShownCar is { Status: CarStatus.InRecon })
+        {
+            _session.SelectCar(CarId);
+            _session.ShowWindow("recon");
+            if (_session.Runner.Speed == DealershipTycoon.Sim.Core.GameSpeed.Paused)
+                _session.Notify("Repair queued. Time is paused: press Play for the mechanic to work.");
+        }
+        Refresh();
+    }
 
     private void Nudge(long amount)
     {
@@ -362,13 +376,14 @@ public partial class CarDetails : VBoxContainer
 
         bool awaitingApproval = car.ActiveReconPlan is { AwaitingApproval: true };
         _approve.Visible = awaitingApproval && arbitrable is null;
-        _openShop.Visible = awaitingApproval && arbitrable is null;
-        _calloutButtons.Visible = _arbitrate.Visible || _approve.Visible;
+        _openShop.Visible = (awaitingApproval && arbitrable is null) || car.Status == CarStatus.InRecon;
+        _openShop.Text = awaitingApproval ? "Choose repairs" : "View repair progress";
+        _calloutButtons.Visible = _arbitrate.Visible || _approve.Visible || _openShop.Visible;
 
         // The main buttons: only the ones that can apply to this car right now; the rest are hidden, not greyed.
         bool consigned = car.Status == CarStatus.Consigned;
         bool parked = car.Status is CarStatus.OnStall or CarStatus.AwaitingStall;
-        _recon.Visible = parked;
+        _recon.Visible = parked && !awaitingApproval;
         Ui.Allow(_recon, sim.CanRecon ? null : "You need a repair shop first: build a room with a lift and a toolbox, and hire a mechanic.",
             Glossary.Explain("Fix it up")!);
         _jumpStart.Visible = car.BatteryFlat && parked;
@@ -410,6 +425,7 @@ public partial class CarDetails : VBoxContainer
         bool parked = car.Status is CarStatus.OnStall or CarStatus.AwaitingStall;
         string? notHere = parked ? null : "Only for a car that's parked on your lot.";
         string? noShop = sim.CanRecon ? null : "You need a repair shop and a mechanic first.";
+        _deepTeardown.Visible = car.ActiveReconPlan is not { AwaitingApproval: true };
         Ui.Allow(_deepTeardown, notHere ?? noShop,
             "Like Fix it up, but the mechanic strips it down: 2 hours slower, and they almost never miss a problem");
 
@@ -491,7 +507,15 @@ public partial class CarDetails : VBoxContainer
             case CarStatus.InRecon when car.WaitingForPartsUntilDay > sim.Today:
                 return ("Waiting for parts", $"In the repair shop, waiting {Days(car.WaitingForPartsUntilDay - sim.Today)} for parts.", UiTheme.Muted);
             case CarStatus.InRecon:
-                return ("In the shop", "In the repair shop being fixed up.", UiTheme.Muted);
+                var status = sim.ReconStatuses().FirstOrDefault(s => s.CarId == car.Id);
+                return status?.Stage switch
+                {
+                    DealershipTycoon.Sim.People.ReconStage.AfterHours => ("Queued for repair", "Queued for repair. Your mechanic starts when the shop opens.", UiTheme.Accent),
+                    DealershipTycoon.Sim.People.ReconStage.NoBay => ("Needs repair bay", "Queued, but there is no working repair bay. Build a room with a lift and a toolbox.", UiTheme.Negative),
+                    DealershipTycoon.Sim.People.ReconStage.NoTech => ("Needs a mechanic", "Queued, but you need to hire a mechanic.", UiTheme.Negative),
+                    DealershipTycoon.Sim.People.ReconStage.Waiting => ("Queued for repair", "Waiting for a free mechanic and repair bay. Open Shop to see the queue.", UiTheme.Accent),
+                    _ => ("In the shop", "Your mechanic is inspecting, repairing or cleaning this car. Open Shop to see progress.", UiTheme.Muted),
+                };
             case CarStatus.OnTestDrive:
                 return ("Test drive", "A customer is out test driving it.", UiTheme.Positive);
             case CarStatus.Moving:

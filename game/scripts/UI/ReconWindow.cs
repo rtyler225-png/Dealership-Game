@@ -52,6 +52,10 @@ public partial class ReconWindow : HudWindow
     public void Bind(GameSession session)
     {
         _session = session;
+        session.WindowShowRequested += name =>
+        {
+            if (name == "recon") { _selectedCar = session.SelectedCarId; _queueKey = "__init__"; _plansSignature = "__init__"; }
+        };
         BuildFrame("Repair shop", new Vector2(1020, 0));
         _summary = Ui.Text("", 980, UiTheme.Muted, 14);
         Body.AddChild(_summary);
@@ -124,6 +128,8 @@ public partial class ReconWindow : HudWindow
             : selectedStatus is not null
             ? $"{StepText(selectedStatus)}. Progress: {selectedStatus.Progress:P0}. Mechanic: {selectedStatus.TechName ?? "not assigned"}."
             : "Choose a car to review its repairs. Add cars through Fix it up in the Cars window.";
+        if (_session.Runner.Speed == DealershipTycoon.Sim.Core.GameSpeed.Paused)
+            _progressSummary.Text += " Time is paused: press Play to advance work.";
         RefreshPlans();
         RefreshPolicies();
     }

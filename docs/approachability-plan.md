@@ -103,11 +103,15 @@ The systems run underneath either way. Unlocking only decides when the screens a
   - Sortable models/model years, makers, hardware, rivals, current cars, staff, parts, markets, notices and findings.
   - Maker/body/year/production filters, numeric column sorting, paginated results and linked detailed pages.
   - Saved career-event archive and public industry chronology; refreshes while open as the world advances.
-- **Build 46: staff on autopilot and the unlock system.**
+- **Build 46: repair queue feedback and inspection-state fix** (owner bug report).
+  - Confirm successful repair requests, open Shop at the selected car, show paused/closed/queued states, retain
+    inspection status after work finishes, and protect existing estimates/parts orders from accidental reinspection.
+- **Build 47: main menu and early/mid/late playable scenarios** (owner priority).
+- **Build 48: staff on autopilot and the unlock system.**
   - Safe defaults: auto parts ordering, standard repair policy, trade handling.
   - Unlock tracking with intro cards.
   - Bottom bar shows only unlocked screens.
-- **Build 47: first-week goals.**
+- **Build 49: first-week goals.**
   - A short list of goals that teaches the loop: buy 3 cars, sell one for a profit, fix one up, make $2,000 profit.
   - Each goal points at the button that does it.
   - Replaces the current tip ticker.

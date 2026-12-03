@@ -49,6 +49,7 @@ public partial class WindowManager : Control
 
         session.SelectionChanged += OnSelectionChanged;
         session.WindowRequested += Toggle;
+        session.WindowShowRequested += name => { if (_windows.TryGetValue(name, out var window)) Show(window); };
         session.DealRequested += OpenDeal;
         session.SimulationReplaced += CloseAll;
         session.ModeChanged += () =>

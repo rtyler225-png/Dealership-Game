@@ -508,6 +508,8 @@ public partial class Hud : Control, ISessionView
             StaffNeedUnmet unmet => (unmet.What, false),
             StaffHadBadDay bad => ($"{bad.Name} had a rough day ({bad.Why}). {bad.DaysLeft} more and they quit", false),
             DefectFoundOnTestDrive defect => ($"Test drive found a problem: {defect.DefectName.ToLowerInvariant()} ({Describe(defect.CarId)})", false),
+            ReconQueued queued => ($"Queued {Describe(queued.CarId)} for {(queued.FullInspection ? "full inspection" : "inspection and repairs")}. "
+                + (_session?.Runner.Speed == GameSpeed.Paused ? "Time is paused: press Play to start work." : _session?.Sim.IsStoreOpen == false ? "Your mechanic starts when the store opens." : "Open Shop to follow progress."), true),
             ReconFinished recon => ($"{Describe(recon.CarId)} is fixed up: {recon.DefectsFound} problem{(recon.DefectsFound == 1 ? string.Empty : "s")} found, {recon.DefectsFixed} fixed", true),
             CandidatesPosted => ("New job candidates this week (H)", null),
             AuctionWon won => ($"You bought {Describe(won.CarId)} for {Ui.Money(won.Price)}", true),
