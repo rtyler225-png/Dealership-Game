@@ -2,7 +2,8 @@
 
 - Godot 4.7.2 .NET + C#. Sim in `src/DealershipTycoon.Sim` must never reference Godot (a test enforces it).
   Presentation in `game/scripts`. Content in `game/data/*.json`. Read `docs/architecture.md` first.
-  The long-term plan (market, auctions, parts, franchises, region map, several stores) is `docs/full-game-plan.md`.
+  The long-term plan (market, auctions, parts, franchises, region map, several stores) is `docs/full-game-plan.md`,
+  and the Phase 1 procedural vehicle & industry simulation spec (Builds 25–28) is `docs/vehicle-simulation.md`.
 - State changes go through `ISimCommand`; the sim reports through `SimEvent`s. Saved state lives in `SimState`
   and must be mapped in `Save/SaveMapper*.cs`. People, deals and vehicles are live-only.
 - Work is tracked as numbered **Builds** (see `docs/builds.md`). Commit at the end of each Build with the

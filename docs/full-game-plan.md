@@ -3,7 +3,9 @@
 Written 2026-12-02. This is the plan for everything after the prototype: the used-car market, auctions, vehicle
 condition and damage, repairs and parts, trade-ins, manufacturers and franchises, and a region map with several
 stores and rival dealers. It extends the "Full game vision" table in [design-doc.md](design-doc.md). Nothing in
-it is built yet. Decisions already made in [decisions.md](decisions.md) still stand.
+it is built yet. Decisions already made in [decisions.md](decisions.md) still stand. For the detailed Phase 1
+engineering, procedural manufacturer, component, symptom, and recon specification, see
+[vehicle-simulation.md](vehicle-simulation.md).
 
 The goal is one connected economy, not a pile of features. A car should have a life story that touches every
 system: built by a manufacturer, sold new by some dealer, driven for years, traded in, run through an auction,
@@ -128,29 +130,33 @@ there is only one.
 
 ## 4. Vehicles: condition, mileage, damage, history
 
-### 4.1 Components instead of one condition number
+### 4.1 Two-tier components, engineering physics and symptoms (decided)
 
-Today a car has `Condition` (0-100 visible wear) and a list of hidden `Defects`. Replace one number with a few
-**component systems**, each with its own wear (0-100):
+Today a car has `Condition` (0-100 visible wear) and a list of hidden `Defects`. Replace that with the two-tier
+architecture specified in [vehicle-simulation.md](vehicle-simulation.md): **7 top-level systems** summarizing
+**30 replaceable parts** (`PartState[30]`, ~12-15 dedicated to engine, cooling, fuel/ignition, and drivetrain):
 
-| System | Wears from | Shows up as |
+| System (7) | Key Parts (30 total) | Shows up as |
 | --- | --- | --- |
-| Engine | Miles, age, model reliability, maintenance | Rough running, oil leaks, smoke, failure |
-| Transmission | Miles, towing (pickups), abuse | Slipping, hard shifts |
-| Suspension & steering | Miles, roads | Clunks, alignment, worn shocks |
-| Brakes | Miles | Worn pads, warped rotors |
-| Tires | Miles, alignment | Tread depth (visible to anyone) |
-| Electrical | Age, model quirks | Gremlins, dead A/C, dead gauges |
-| Body & paint | Age, climate, accidents | Rust, dents, scratches, faded paint |
-| Interior | Age, owner care | Torn seats, cracked dash, smells |
+| Engine Core (7) | Pistons/rings, bearings, head/gasket, valvetrain, timing, oil pump/seals, mounts | Smoke, knock, rough idle, oil leaks, seized engine |
+| Fuel, Ignition & Exhaust (5) | Carb/EFI, fuel pump/tank, ignition, starter, exhaust/cat | Hard cold start, rich/black smoke, rough idle, noise |
+| Cooling (3) | Radiator, water pump, thermostat & hoses | Overheating, coolant puddles, cascades into head gasket |
+| Transmission & Drivetrain (4) | Trans core, clutch/converter, cooler/fluid, axle/diff/CV | Slipping, hard shifts, cooked fluid |
+| Chassis, Brakes & Tires (4) | Brakes, tires, shocks/bushings, steering/alignment | Pulls, grinding, clunks, tread depth |
+| Electrical & HVAC (3) | Battery, alternator, wiring harness & A/C | Dead battery on lot, electrical flicker, dead A/C |
+| Body, Frame & Interior (4) | Frame/subframe, panels/paint, glass, interior trim | Rust, dents, cracks, torn interior |
 
-- **Defects** stay as discrete faults (`defects.json`), but each belongs to a component and becomes more likely as
-  that component wears. Existing defect ids map onto components (`slipping_transmission` → Transmission).
-- **Overall condition** shown on the card becomes a weighted summary, so the card stays simple. The detail view
-  shows the component bars, but only what the store knows (see 4.5).
-- Model data gains per-component reliability (a fictional import with a bulletproof engine but rust-prone body;
-  a domestic with a weak automatic). This is what makes models feel different.
-- Keep it to about 8 components. More is spreadsheet, not game.
+- **Engineering & stress physics:** Procedural engines, transmissions, and chassis carry physical specs
+  (displacement, iron vs. aluminum block/head, OHV/SOHC/DOHC, interference belt vs. chain, torque capacity, curb
+  weight). HP, torque, MPG, and physical wear multipliers emerge from those specs (e.g., iron-block/aluminum-head
+  overheating head-gasket risk, under-specced auto transmissions).
+- **Symptoms & misdiagnosis:** Before inspection, cars expose observable **symptoms** shared by overlapping parts
+  (e.g., *Overheating* could be thermostat, water pump, radiator, or head gasket). Techs can misdiagnose without
+  skill, shop diagnostic tools, or `KnownIssues` experience.
+- **Overall condition** shown on the card remains a weighted summary of the 7 systems, with an expandable 30-part
+  detail view gated by what the store knows (see 4.5).
+- **Procedural quirks & prior life:** `CarFactory` runs a synthetic prior-life simulation (1-3 owner archetypes stepped
+  in 10k-mile chunks) combined with 3-layer constrained procedural manufacturer flaws (see [vehicle-simulation.md](vehicle-simulation.md)).
 
 ### 4.2 Mileage
 
@@ -272,10 +278,12 @@ Parts make repairs cost something that moves, and later they are a business of t
 
 | Source | Cost | Speed | Quality | Notes |
 | --- | --- | --- | --- | --- |
-| OEM (manufacturer) | High | Days; some backordered | Best; no comebacks | Franchise dealers get dealer cost and faster supply |
-| Aftermarket | Medium | Fast (local parts store) | Varies by brand | Some customers and warranties care |
-| Used / salvage yard | Low | Varies; availability random | Risky; may fail sooner | Great for old cars |
-| Rebuilt (engines, transmissions) | Medium | Slow | Good | Big savings on big jobs |
+| OEM (manufacturer) | High | Days; some backordered | Factory spec; factory quirks remain | Franchise dealers get dealer cost and faster supply |
+| Upgraded / Bulletproof | Highest | Slower | Permanently cures factory quirk; resale premium | Highlighted to savvy buyers |
+| Budget Aftermarket | Low-Med | Fast (local parts store) | 1.35x future wear; slight comeback risk | Thin-margin flips |
+| Used / salvage yard | Low | Varies; availability random | 45-75% health; risky | Great for old cars |
+| Rebuilt / Machine | Med (high labor) | Slow | Restores major cores | Needs skilled tech/equipment or sublet |
+| Hack / Patch (shady) | Very low | Fast | Masks symptoms briefly, doubles real decay | High comeback and legal risk |
 
 - **Lead times and backorders**: a repair can wait for parts. A car waiting for a transmission still costs floorplan
   interest every day, which is the point.
@@ -292,14 +300,19 @@ should.
 
 ### 7.1 Recon (for your own stock)
 
-Today recon is inspect → fix known defects → detail. Extend it into **a recon plan per car**:
+Today recon is inspect → fix known defects → detail. Extend it into **a recon plan per car** and **store/price-band
+Recon Policies** (see [vehicle-simulation.md](vehicle-simulation.md)):
 
-- After inspection, the game shows each problem with its fix options (parts source, cost, time) and **what it adds
-  to the value**, so the player sees the return: "Fix brakes: $140, +$300 retail. Paint: $600, +$450. Skip."
-- Jobs: mechanical repairs, body work, paint, glass, tires, interior repair, detail (exists), and later
-  "make-ready" packages (a pre-set bundle per price band).
-- **Tech skill and specialties**: mechanic, body tech, detailer. Skill sets speed and the chance a fix is done right.
-  A botched job becomes a comeback (section 10).
+- After diagnostic inspection (with misdiagnosis risk unless using Deep Teardown or high-skill techs + bay diagnostic
+  tools), the game shows each issue with repair-tier options, cost, time and **what it adds to the value**:
+  "Fix brakes: $140, +$300 retail. Paint: $600, +$450. Skip."
+- **Policies & overrides:** Store-wide or price-band presets (`QuickFlip`, `StandardRetail`, `QualityBulletproof`,
+  `ShadyBandAid`) plus an auto-wholesale cutoff keep large lots manageable while allowing per-part overrides.
+- Jobs: mechanical repairs, body work, paint, glass, tires, interior repair, preventive fluid/timing service, detail
+  (exists), and later "make-ready" packages.
+- **Tech skill and specialties**: mechanic, body tech, detailer, plus engine/import/electrical specialties. Skill and
+  tools set diagnostic accuracy, speed and the chance a fix is done right. A botched or misdiagnosed job becomes a
+  comeback (section 10).
 - **Sublet**: send work to an outside shop (a body shop, a transmission shop) on the region map: no bay needed,
   costs more, takes days, and the car is off the lot.
 - **Equipment** gates jobs: lift, toolbox (exist), paint booth, frame machine, alignment rack, tire machine. More
@@ -435,7 +448,9 @@ dealer hurts" mechanic.
 
 ### 11.2 Manufacturers in the game
 
-Each manufacturer (fictional, one or more brands each) is an AI with:
+Each manufacturer is **procedurally generated per career** during the Software Inc–style 1970–1985 pre-game industry
+simulation (`WorldCatalog` in [vehicle-simulation.md](vehicle-simulation.md)), shaped by era-indexed national profiles
+(`USA`, `Japan`, `Europe`, later `Emerging`) and individual Company DNA. Each manufacturer is an AI with:
 
 - **Product line** by model year, with launches, redesigns, discontinuations; quality and reputation per model.
 - **Health**: market share, cash, reputation. Weak manufacturers push harder incentives, cut allocation of good
@@ -660,12 +675,16 @@ SimState (today: one store)          →    GameState
   second store. Mixing the refactor with features is how regressions hide.
 - `SaveData` version bump with a migration that wraps an old save into a one-store company.
 
-### 16.2 Cars
+### 16.2 Cars & Procedural WorldCatalog
 
-- `Car` becomes `Vehicle` with components, mutable mileage, title brand, history and a VIN. Cars the store owns
-  reference it; the used-car pool and auction lots hold vehicles too. Saved, with a cap on the pool size.
-- `MarketGuide` gains the segment index and parts index inputs but keeps the same role: the single place values
-  come from.
+- `SimState.Catalog` (`WorldCatalog`, generated from `CareerSeed` and persisted in `SaveData`) holds the career's
+  procedural manufacturers, engine/transmission/chassis families, model-year specs, constrained procedural quirks, and
+  the store's `KnownIssues` discovery log.
+- `Car` expands to carry `ModelYearSpecId`, `PartState[30]`, observed symptoms, mutable mileage (plus 5-digit rollover),
+  title brand, history, recon plan, and a VIN. Cars the store owns reference it; the used-car pool and auction lots hold
+  vehicles too. Saved, with a cap on the pool size.
+- `MarketGuide` prices from component health, known/unknown faults, bulletproof upgrades, segment index and parts index,
+  keeping its role as the single place values come from.
 
 ### 16.3 Time
 
@@ -677,9 +696,9 @@ SimState (today: one store)          →    GameState
 
 | File | Holds |
 | --- | --- |
-| `components.json` | Vehicle systems, weights for the overall condition |
-| `defects.json` (extended) | Component, parts category and amount, labor hours, severity, disclosure seriousness |
-| `parts.json` | Part categories, base prices, brand factors, sources (OEM/aftermarket/used/rebuilt) |
+| `nations.json`, `company_names.json`, `body_archetypes.json` | Era-indexed national engineering curves, curated name pools, body size/weight/MSRP envelopes for `WorldCatalog` |
+| `parts.json`, `symptoms.json`, `quirk_templates.json`, `engineering_rules.json` | 7-system / 30-part definitions, observable symptoms, hardware-gated quirk templates, physics & cascade rules |
+| `parts.json` (Phase 3 extensions) | Part categories, regional price indexes, sources (OEM/aftermarket/used/rebuilt/upgraded) |
 | `segments.json` | Segment definitions and season curves |
 | `timeline_1985.json` | Monthly macro values and scripted events |
 | `manufacturers.json` | Manufacturers, brands, product plans, franchise terms, personalities |
@@ -705,7 +724,7 @@ auction, balance, new HUD). Depth on top of a loop that isn't fun yet is wasted.
 | Phase | Theme | Main pieces | Depends on |
 | --- | --- | --- | --- |
 | 0 | Decide foundations | Time scale (3.1), pool size, region scale; record in `decisions.md` | Owner |
-| 1 | Vehicles get deep | Components, mutable mileage and bands, damage and lot damage, title brands, history log, knowledge per component, card redesign | — |
+| 1 | Vehicles & procedural industry (Builds 25–28) | Procedural `WorldCatalog` (1970–85 history), engineering physics, 30-part `Car`, prior-life `CarFactory`, symptoms & misdiagnosis, repair tiers & Recon Policies, lot wear, 10k-car realism audit (see [vehicle-simulation.md](vehicle-simulation.md)) | — |
 | 2 | The market moves | Calendar (short months), segments, demand index, timeline 1985-87, monthly book, Market screen, news ticker, depreciation curves | 1 |
 | 3 | Parts and recon | Parts categories and price index, sources and lead times, recon plan with value-add, tech specialties, sublet shops, new equipment, fix-or-wholesale | 1, 2 |
 | 4 | Auctions and trade-ins | Auction types and schedule, run lists, lanes, arbitration, transport, selling at auction with reserves, private sellers, wholesalers, ACV vs allowance, customer's own number, liens | 1-3 |
@@ -748,8 +767,7 @@ manufacturers' finance arms.
    Phase 6?
 5. **Ethics depth**: how far should shady practices go (hiding defects, odometer rollback, hidden fees, auction
    shills)? The design doc says "possible, with consequences".
-6. **Brands**: how many fictional manufacturers by the 1990s? Each one is content work (models, history, a
-   personality).
+6. **Brands** *(Resolved)*: procedurally generated per career in `WorldCatalog` (~8–12 active + 0–2 bankrupt in 1985, with new emerging entrants arriving in later decades).
 7. **Collector cars**: a late-game niche (old cars appreciating), yes or no?
 8. **Real places**: a generated fictional region (recommended, no licensing worries), or loosely modelled on a real
    city?
