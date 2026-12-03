@@ -16,7 +16,7 @@ namespace DealershipTycoon.Game.UI;
 public partial class AuctionWindow : HudWindow
 {
     private const double BeatSeconds = 0.25;
-    private static readonly string[] Columns = ["Car", "Grade", "Miles", "Known issues", "Book wholesale", "Result"];
+    private static readonly string[] Columns = ["Car", "Grade", "Miles", "Known problems", "Dealers pay", "Result"];
 
     private GameSession _session = null!;
     private Tree _tree = null!;
@@ -297,15 +297,15 @@ public partial class AuctionWindow : HudWindow
         var house = sim.State.Auction;
         var balance = _session.Content.Balance.Auction;
         int daysToAuction = sim.DaysUntilNextAuction();
-        _info.Text = $"Floorplan available {Ui.Money(sim.Ledger.FloorplanAvailable)}  ·  cash {Ui.Money(sim.Ledger.Cash)}  ·  "
-                     + $"buyer fee {Ui.Money(sim.BuyerFeeFor(500))}-{Ui.Money(sim.BuyerFeeFor(50_000))} by price and inspection {Ui.Money(balance.InspectionCost)} (cash)  ·  "
+        _info.Text = $"You can spend {Ui.Money(sim.Ledger.FloorplanAvailable)} (car loan)  ·  cash {Ui.Money(sim.Ledger.Cash)}  ·  "
+                     + $"auction fee {Ui.Money(sim.BuyerFeeFor(500))}-{Ui.Money(sim.BuyerFeeFor(50_000))} per car you win  ·  inspection {Ui.Money(balance.InspectionCost)}  ·  "
                      + $"new list in {daysToAuction} day{(daysToAuction == 1 ? string.Empty : "s")}  ·  "
-                     + $"serious problems not announced can be arbitrated for {balance.ArbitrationDays} days";
+                     + $"a serious problem they didn't mention? You can return it within {balance.ArbitrationDays} days";
 
         var mine = sim.Cars.Values.Where(c => c.Status == CarStatus.Consigned).OrderBy(c => c.Id).ToList();
         _consigned.Visible = mine.Count > 0;
         _consigned.Text = "Your cars in the next sale: " + string.Join("  ·  ", mine.Select(c =>
-            $"{sim.Describe(c)} ({(c.AuctionReserve > 0 ? $"reserve {Ui.Money(c.AuctionReserve)}" : "no reserve")})"))
+            $"{sim.Describe(c)} ({(c.AuctionReserve > 0 ? $"minimum {Ui.Money(c.AuctionReserve)}" : "no minimum")})"))
             + "  (send cars from their car card; withdraw there too)";
 
         string signature = $"{house.ListDay}|{_selectedLotId}|" + string.Join(';', house.Lots.Select(l => $"{l.Id}{l.Status}{l.Inspected}"));
@@ -353,11 +353,11 @@ public partial class AuctionWindow : HudWindow
         var content = _session.Content;
         var known = car.KnownDefects.Select(d => content.Defects.TryGet(d.DefectId, out var def) ? $"{def.Name} (~{Ui.Money(def.RepairCost)})" : d.DefectId).ToList();
         var symptoms = car.ObservedSymptoms.Select(s => content.Symptoms.TryGet(s, out var sym) ? sym.Name : s).ToList();
-        _lotTitle.Text = $"{sim.Describe(car)}  ·  grade {lot.Grade.ToString("0.0", Ui.Culture)}  ·  {Ui.Miles(car.DisplayedMileage)}";
+        _lotTitle.Text = $"{sim.Describe(car)}  ·  grade {lot.Grade.ToString("0.0", Ui.Culture)} of 5  ·  {Ui.Miles(car.DisplayedMileage)}";
         string inspection = lot.Inspected ? "Inspected." : "Not inspected: there may be problems nobody has announced.";
-        string symNote = symptoms.Count == 0 ? string.Empty : $"  Symptoms noticed: {string.Join(", ", symptoms)}.";
-        _lotFacts.Text = $"Known issues: {(known.Count == 0 ? "none" : string.Join(", ", known))}.{symNote}  {inspection}\n"
-                         + $"Book wholesale {Ui.Money(sim.Guide.AuctionWholesale(car))}, retail {Ui.Money(sim.Guide.Retail(car))}.  "
+        string symNote = symptoms.Count == 0 ? string.Empty : $"  Noticed: {string.Join(", ", symptoms)}.";
+        _lotFacts.Text = $"Known problems: {(known.Count == 0 ? "none" : string.Join(", ", known))}.{symNote}  {inspection}\n"
+                         + $"Dealers usually pay about {Ui.Money(sim.Guide.AuctionWholesale(car))}; customers pay about {Ui.Money(sim.Guide.Retail(car))} (guide price).  "
                          + $"{lot.Rivals.Count} other dealers are interested. Bidding opens at {Ui.Money(lot.OpeningBid)}.";
 
         bool open = lot.Status == LotStatus.Open;
@@ -453,7 +453,7 @@ public partial class AuctionWindow : HudWindow
         _doneButton.Visible = run.Finished;
         _limit.Text = run.Finished || car is null
             ? string.Empty
-            : $"Book wholesale {Ui.Money(sim.Guide.AuctionWholesale(car))}  ·  you can spend {Ui.Money(sim.Ledger.FloorplanAvailable)}";
+            : $"Dealers usually pay about {Ui.Money(sim.Guide.AuctionWholesale(car))}  ·  you can spend {Ui.Money(sim.Ledger.FloorplanAvailable)}";
     }
 
     private void RebuildList(DealershipTycoon.Sim.Simulation sim, AuctionHouse house)

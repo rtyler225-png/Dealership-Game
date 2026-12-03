@@ -35,7 +35,7 @@ public partial class StaffWindow : HudWindow
 
         var help = Ui.Label(
             "Salespeople help waiting customers, take test drives and haggle. Porters drive cars when you move them. "
-            + "Recon techs fix and detail cars in a recon bay. Everyone needs a restroom and a break room, or they slow down and quit.",
+            + "Mechanics fix up and clean cars in your repair shop. Everyone needs a restroom and a break room, or they slow down and quit.",
             UiTheme.Muted);
         help.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         help.CustomMinimumSize = new Vector2(860, 0);
@@ -182,7 +182,7 @@ public partial class StaffWindow : HudWindow
             StaffTask.GoingToCar or StaffTask.Driving => "Moving a car",
             StaffTask.GoingToLift or StaffTask.Inspecting => "Inspecting a car",
             StaffTask.Repairing => "Repairing",
-            StaffTask.Detailing => "Detailing",
+            StaffTask.Detailing => "Cleaning a car",
             StaffTask.Leaving => "Going home",
             _ => mind.Task.ToString(),
         };

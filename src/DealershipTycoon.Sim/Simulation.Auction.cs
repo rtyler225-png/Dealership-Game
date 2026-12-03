@@ -33,7 +33,7 @@ public sealed partial class Simulation
 
         if (State.Rules.Bankrupt)
         {
-            return CommandResult.Fail("The bank has closed your floorplan line.");
+            return CommandResult.Fail("The bank has stopped lending you money for cars.");
         }
 
         var car = State.AuctionCars[lot.CarId];
@@ -140,7 +140,7 @@ public sealed partial class Simulation
         long fee = BuyerFeeFor(price);
         if (!State.Rules.Sandbox && price > Ledger.FloorplanAvailable)
         {
-            return CommandResult.Fail($"Your floorplan line only has ${Ledger.FloorplanAvailable:N0} left.");
+            return CommandResult.Fail($"The bank will only lend you ${Ledger.FloorplanAvailable:N0} more.");
         }
 
         if (!CanAfford(fee))

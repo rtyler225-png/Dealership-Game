@@ -321,7 +321,7 @@ public partial class BuildCatalog : PanelContainer
             [
                 RoomItem(content, "Office", "carpet", "Carpet. For a sales office or a break room."),
                 RoomItem(content, "Showroom", "showroom_tile", "Showroom tile. Big enough for stalls inside, so cars are seen first and never stolen."),
-                RoomItem(content, "Garage", "shop_floor", "Sealed concrete. For a recon bay: a lift needs 3×6 tiles."),
+                RoomItem(content, "Garage", "shop_floor", "Sealed concrete. For a repair shop: a lift needs 3×6 tiles."),
                 RoomItem(content, "Back Room", "linoleum", "Linoleum. For a restroom or a break room."),
             ]));
 

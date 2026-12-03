@@ -58,7 +58,7 @@ public partial class GettingStarted : PanelContainer
             (_carClicked, "Click one of your cars to check its price"),
             (rooms.Contains("break_room"), "Build a break room: Tab, Rooms, drag a Back Room, add a table and coffee machine"),
             (sold, "Sell a car: speed up with 2 or 3 while the store is open"),
-            (sim.World.Ground.Stalls.Count >= 8 || rooms.Contains("showroom"), "Grow: more stalls (Lot tab) or a showroom"),
+            (sim.World.Ground.Stalls.Count >= 8 || rooms.Contains("showroom"), "Grow: more parking spaces (Lot tab) or a showroom"),
         };
 
         int done = steps.Count(s => s.Done);

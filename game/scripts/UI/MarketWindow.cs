@@ -35,10 +35,10 @@ public partial class MarketWindow : HudWindow
     {
         _session = session;
         _showPartsTab = OS.GetCmdlineUserArgs().Contains("--parts-tab");
-        BuildFrame("Market & Parts Supply", new Vector2(836, 0));
+        BuildFrame("Market", new Vector2(836, 0));
 
-        _segmentsTabBtn = Ui.Button("Vehicle Segments", () => SwitchTab(parts: false), "Segment demand indexes, macro rates, and Market Wire news");
-        _partsTabBtn = Ui.Button("Parts & Supply", () => SwitchTab(parts: true), "Replacement part category indexes, lead times, supply shocks, and Parts Room stock");
+        _segmentsTabBtn = Ui.Button("Car prices", () => SwitchTab(parts: false), "Which kinds of cars are selling well, and the news that moves prices");
+        _partsTabBtn = Ui.Button("Parts", () => SwitchTab(parts: true), "Repair part prices, how long orders take, shortages, and your parts stock");
         Body.AddChild(Ui.Row(8, _segmentsTabBtn, _partsTabBtn));
         Body.AddChild(new HSeparator());
 
@@ -84,7 +84,7 @@ public partial class MarketWindow : HudWindow
         _segmentsView.AddChild(segScroll);
 
         _segmentsView.AddChild(new HSeparator());
-        _segmentsView.AddChild(Ui.Label("Market Wire & Macro News", UiTheme.Accent, 14));
+        _segmentsView.AddChild(Ui.Label("News", UiTheme.Accent, 14));
 
         var newsScroll = new ScrollContainer
         {
@@ -141,17 +141,17 @@ public partial class MarketWindow : HudWindow
         string frozenTag = sim.State.Rules.FreezeMarket ? "  ·  [FROZEN]" : string.Empty;
         _macroLabel.Text =
             $"{sim.Clock.CurrentDate.FormatCompact(cal.DaysPerMonth)}  ·  "
-            + $"Prime {market.PrimeRate:P1}  ·  Gas {market.GasPriceIndex:0.00}x  ·  "
-            + $"Confidence {market.ConsumerConfidence:0.00}x  ·  Tariffs {market.ImportTariffIndex:0.00}x  ·  "
-            + $"Next printed book in {daysToBook}d{frozenTag}";
+            + $"Interest rate {market.PrimeRate:P1}  ·  Gas prices {market.GasPriceIndex:0.00}x  ·  "
+            + $"Buyer confidence {market.ConsumerConfidence:0.00}x  ·  Import taxes {market.ImportTariffIndex:0.00}x  ·  "
+            + $"New price guide in {daysToBook}d{frozenTag}";
 
         int cap = PartsMarketState.PartsCapacity(sim);
         int used = parts.TotalStockUnits;
         int shockCount = parts.Categories.Values.Count(c => c.ActiveShockHeadline is not null);
         _partsHeader.Text =
-            $"Parts Room inventory: {used}/{cap} kit slots"
-            + (cap == 0 ? " (build an enclosed Parts Room with Parts Shelves in Build > Recon to stock ahead & skip order lead times)" : " (stocked kits skip OEM/shock waits)")
-            + $"  ·  Active supply shocks: {shockCount}";
+            $"Parts in stock: {used}/{cap}"
+            + (cap == 0 ? " (build a room with Parts Shelves to keep parts on hand, so repairs don't wait for orders)" : " (parts in stock mean no waiting for orders)")
+            + $"  ·  Shortages right now: {shockCount}";
 
         foreach (var child in _filterBar.GetChildren().OfType<Button>())
         {
@@ -183,7 +183,7 @@ public partial class MarketWindow : HudWindow
         var grid = new GridContainer { Columns = 5 };
         grid.AddThemeConstantOverride("h_separation", 14);
         grid.AddThemeConstantOverride("v_separation", 5);
-        foreach (string header in new[] { "Segment", "Wholesale", "Book", "MoM", "Driver" })
+        foreach (string header in new[] { "Car type", "Dealers pay", "Guide", "This month", "Why" })
         {
             grid.AddChild(Ui.Label(header, UiTheme.Muted, 13));
         }
@@ -242,7 +242,7 @@ public partial class MarketWindow : HudWindow
         var grid = new GridContainer { Columns = 6 };
         grid.AddThemeConstantOverride("h_separation", 12);
         grid.AddThemeConstantOverride("v_separation", 6);
-        foreach (string header in new[] { "Part Category", "Price", "Lead", "Stock", "Supply Status", "Order Kit" })
+        foreach (string header in new[] { "Part type", "Price", "Wait", "In stock", "Supply", "Buy for stock" })
         {
             grid.AddChild(Ui.Label(header, UiTheme.Muted, 13));
         }
@@ -256,8 +256,8 @@ public partial class MarketWindow : HudWindow
             int lead = st?.LeadDays ?? def.BaseLeadDays;
             int stocked = sim.PartsMarket.StockCount(def.Id);
             string status = st?.ActiveShockHeadline is { } shock
-                ? $"SHOCK ({Math.Max(1, st.ShockEndsDay - sim.Today)}d left): {shock}"
-                : "Normal regional supply";
+                ? $"SHORTAGE ({Math.Max(1, st.ShockEndsDay - sim.Today)}d left): {shock}"
+                : "Normal";
 
             var nameLbl = Ui.Label(def.Name, Colors.White, 13);
             nameLbl.CustomMinimumSize = new Vector2(215, 0);
@@ -278,9 +278,9 @@ public partial class MarketWindow : HudWindow
             string catId = def.Id;
             long unitCost = (long)Math.Round(def.StockUnitCost * priceIdx);
             var buyOne = Ui.Button($"+1 ({Ui.Money(unitCost)})", () => _session.Issue(new BuyPartsStockCommand(catId, 1)),
-                $"Stock 1 {def.Name} kit in your Parts Room");
+                $"Buy 1 {def.Name} part to keep in stock");
             var buyFive = Ui.Button("+5", () => _session.Issue(new BuyPartsStockCommand(catId, 5)),
-                $"Stock 5 {def.Name} kits ({Ui.Money(unitCost * 5)})");
+                $"Buy 5 {def.Name} parts to keep in stock ({Ui.Money(unitCost * 5)})");
             bool full = cap <= 0 || used >= cap;
             buyOne.Disabled = full;
             buyFive.Disabled = cap <= 0 || used + 5 > cap;
@@ -301,7 +301,7 @@ public partial class MarketWindow : HudWindow
         ClearChildren(_newsBox);
         if (market.News.Count == 0)
         {
-            _newsBox.AddChild(Ui.Label("No market bulletins published yet.", UiTheme.Muted, 13));
+            _newsBox.AddChild(Ui.Label("No news yet.", UiTheme.Muted, 13));
             return;
         }
 

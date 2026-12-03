@@ -36,7 +36,7 @@ public sealed record BuyPartsStockCommand(string CategoryId, int Units) : ISimCo
             return CommandResult.Fail($"Need {totalCost:C0} cash to stock {Units} {def.Name} kit(s).");
         }
 
-        sim.Pay(LedgerCategory.Recon, totalCost, $"Stock parts: {Units}x {def.Name}");
+        sim.Pay(LedgerCategory.Recon, totalCost, $"Parts for stock: {Units}x {def.Name}");
         sim.State.PartsMarket.MutableStockUnits[CategoryId] = sim.State.PartsMarket.StockCount(CategoryId) + Units;
         return CommandResult.Ok;
     }
@@ -61,18 +61,18 @@ public sealed record SubletCarCommand(int CarId, string ShopType) : ISimCommand
 
         if (car.Status is not (CarStatus.OnStall or CarStatus.AwaitingStall or CarStatus.InRecon))
         {
-            return CommandResult.Fail("Wait until the car is parked or free before subletting.");
+            return CommandResult.Fail("Wait until the car is parked before sending it to a specialist.");
         }
 
         long est = EstimateSubletCost(sim, car, ShopType);
         if (est <= 0)
         {
-            return CommandResult.Fail("Nothing known to be wrong in that shop's area. Inspect the car first.");
+            return CommandResult.Fail("Nothing known to be wrong in that shop's area. Fix the car up first so your mechanic can find problems.");
         }
 
         if (!sim.CanAfford(est))
         {
-            return CommandResult.Fail($"Sublet requires {est:C0} cash.");
+            return CommandResult.Fail($"The specialist wants ${est:N0} up front.");
         }
 
         int days = SubletDays(ShopType);
@@ -83,7 +83,7 @@ public sealed record SubletCarCommand(int CarId, string ShopType) : ISimCommand
             car.StallId = 0;
         }
 
-        sim.Pay(LedgerCategory.Recon, est, $"Sublet ({ShopType}): {sim.Describe(car)}");
+        sim.Pay(LedgerCategory.Recon, est, $"Specialist ({ShopType.Replace('_', ' ')}): {sim.Describe(car)}");
         car.ReconSpent += est;
         car.ReconInspected = false;
         car.ActiveReconPlan = null;

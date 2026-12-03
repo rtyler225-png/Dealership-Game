@@ -237,7 +237,7 @@ public class StaffTests
         var car = sim.Cars.Values.First();
 
         var rejected = Assert.IsType<CommandRejected>(Assert.Single(InventoryTests.Run(sim, new SendToReconCommand(car.Id))));
-        Assert.Contains("recon bay", rejected.Reason);
+        Assert.Contains("repair shop", rejected.Reason);
     }
 
     [Fact]

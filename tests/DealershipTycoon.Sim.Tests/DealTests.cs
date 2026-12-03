@@ -215,7 +215,7 @@ public class DealTests
         }
 
         var rejected = InventoryTests.Run(sim, new SetTradeInCommand(deal.Id, TradeInPlan.KeepAndRecon)).OfType<CommandRejected>();
-        Assert.Contains("recon tech", Assert.Single(rejected).Reason);
+        Assert.Contains("mechanic", Assert.Single(rejected).Reason);
     }
 
     [Fact]

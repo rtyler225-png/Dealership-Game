@@ -45,13 +45,13 @@ public partial class DealWindow : HudWindow
 
         _offer = Ui.Label(string.Empty, UiTheme.Accent, 24);
         _round = Ui.Label(string.Empty, UiTheme.Muted);
-        Body.AddChild(Ui.Row(16, Ui.Label("Their offer", UiTheme.Muted), _offer, _round));
+        Body.AddChild(Ui.Row(16, Ui.Explain(Ui.Label("Their offer", UiTheme.Muted), "What the customer will pay right now. Counter higher and they may come up a bit, but push too hard and they leave."), _offer, _round));
 
         _mood = new ProgressBar { MinValue = 0, MaxValue = 1, Step = 0.01, ShowPercentage = false, CustomMinimumSize = new Vector2(200, 14) };
         Body.AddChild(Ui.Row(10, Ui.Label("Customer mood", UiTheme.Muted), _mood));
         Body.AddChild(new HSeparator());
 
-        Body.AddChild(Ui.Facts(out _car, "Sticker", "Guide (retail)", "You've put in", "Profit at their offer"));
+        Body.AddChild(Ui.Facts(out _car, "Asking price", "Guide price", "Cost so far", "Profit at their offer"));
 
         _tradeBox = Ui.Column(4);
         _tradeText = Ui.Label();
@@ -66,8 +66,8 @@ public partial class DealWindow : HudWindow
         {
             (TradeInPlan.Decline, "Decline", "Turn it down. Some buyers walk over it."),
             (TradeInPlan.Keep, "Keep it", "Take it and put it on the lot for sale"),
-            (TradeInPlan.KeepAndRecon, "Keep + recon", "Take it and queue it for recon right away"),
-            (TradeInPlan.Wholesale, "Wholesale it", "Take it and sell it straight on to a wholesaler"),
+            (TradeInPlan.KeepAndRecon, "Keep + fix up", "Take it and send it to your repair shop right away"),
+            (TradeInPlan.Wholesale, "Sell to a dealer", "Take it and sell it straight on to another dealer for quick cash"),
         })
         {
             var button = new Button { Text = text, ToggleMode = true, ButtonGroup = group, FocusMode = FocusModeEnum.None, TooltipText = tip };
@@ -88,13 +88,13 @@ public partial class DealWindow : HudWindow
             _allowance.Apply();
             SetAllowance((long)_allowance.Value);
         };
-        _setAllowance = Ui.Button("Set allowance", () => SetAllowance((long)_allowance.Value),
-            "Under their number, they'll pay less for the car and get annoyed if you cut it mid-deal");
+        _setAllowance = Ui.Button("Offer this", () => SetAllowance((long)_allowance.Value),
+            "Below their number, they'll pay less for your car, and cutting it mid-deal annoys them");
         _theirNumber = Ui.Button("Their number", () => SetAllowance(CurrentDeal()?.CustomerTradeNumber ?? 0),
             "Give them what they think their car is worth");
-        _atAcv = Ui.Button("ACV", () => SetAllowance(CurrentDeal()?.TradeInAcv ?? 0),
-            "Give them your appraisal: what the car is worth to the store");
-        _tradeBox.AddChild(Ui.Row(6, Ui.Label("Allowance", UiTheme.Muted), _allowance, _setAllowance, _theirNumber, _atAcv));
+        _atAcv = Ui.Button("Worth to you", () => SetAllowance(CurrentDeal()?.TradeInAcv ?? 0),
+            "Give them what the car is worth to you: about what another dealer would pay");
+        _tradeBox.AddChild(Ui.Row(6, Ui.Explain(Ui.Label("Your offer", UiTheme.Muted), "What you give them for their car. It comes off what they pay for yours."), _allowance, _setAllowance, _theirNumber, _atAcv));
         _tradeOutcome = Ui.Label(string.Empty, UiTheme.Muted);
         _tradeOutcome.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _tradeOutcome.CustomMinimumSize = new Vector2(480, 0);
@@ -177,9 +177,9 @@ public partial class DealWindow : HudWindow
         {
             long allowance = deal.TradeInAccepted ? deal.TradeInAllowance : 0;
             long profit = deal.CustomerOffer - car.TotalInvested;
-            _car["Sticker"].Text = Ui.Money(car.StickerPrice);
-            _car["Guide (retail)"].Text = Ui.Money(sim.Guide.Retail(car));
-            _car["You've put in"].Text = Ui.Money(car.TotalInvested);
+            _car["Asking price"].Text = Ui.Money(car.StickerPrice);
+            _car["Guide price"].Text = Ui.Money(sim.Guide.Retail(car));
+            _car["Cost so far"].Text = Ui.Money(car.TotalInvested);
             _car["Profit at their offer"].Text = Ui.SignedMoney(profit) + TradeCashNote(deal.CustomerOffer - allowance + deal.TradeInPayoff, allowance);
             _car["Profit at their offer"].Modulate = profit >= 0 ? UiTheme.Positive : UiTheme.Negative;
         }
@@ -190,13 +190,13 @@ public partial class DealWindow : HudWindow
         {
             var issues = trade.KnownDefects.Select(d => _session.Content.Defects.TryGet(d.DefectId, out var def) ? def.Name : d.DefectId).ToList();
             _tradeText.Text = $"{sim.Describe(trade)}, {Ui.Miles(trade.DisplayedMileage)}, condition {trade.Condition}\n"
-                              + $"Issues spotted: {(issues.Count == 0 ? "none" : string.Join(", ", issues))}  ·  book retail {Ui.Money(sim.Guide.Retail(trade))}";
+                              + $"Problems spotted: {(issues.Count == 0 ? "none" : string.Join(", ", issues))}  ·  guide price {Ui.Money(sim.Guide.Retail(trade))}";
             string loan = deal.TradeInPayoff <= 0
                 ? "Paid off."
                 : deal.TradeUpsideDown
-                    ? $"Still owes {Ui.Money(deal.TradeInPayoff)}: upside down by {Ui.Money(deal.TradeInPayoff - deal.TradeInAcv)}."
-                    : $"Still owes {Ui.Money(deal.TradeInPayoff)} (you pay off the bank).";
-            _tradeNumbers.Text = $"Your appraisal (ACV) {Ui.Money(deal.TradeInAcv)}  ·  they want {Ui.Money(deal.CustomerTradeNumber)}  ·  you're giving {Ui.Money(deal.TradeInAllowance)}\n{loan}";
+                    ? $"They still owe {Ui.Money(deal.TradeInPayoff)} on it: more than it's worth, by {Ui.Money(deal.TradeInPayoff - deal.TradeInAcv)}."
+                    : $"They still owe {Ui.Money(deal.TradeInPayoff)} on it (you pay off their bank out of your offer).";
+            _tradeNumbers.Text = $"Worth to you {Ui.Money(deal.TradeInAcv)}  ·  they want {Ui.Money(deal.CustomerTradeNumber)}  ·  you're offering {Ui.Money(deal.TradeInAllowance)}\n{loan}";
             foreach (var (plan, button) in _tradeChoices)
             {
                 button.SetPressedNoSignal(plan == deal.TradeInPlan);
@@ -204,8 +204,8 @@ public partial class DealWindow : HudWindow
 
             _tradeChoices[TradeInPlan.KeepAndRecon].Disabled = deal.Status != DealStatus.Open || !sim.CanRecon;
             _tradeChoices[TradeInPlan.KeepAndRecon].TooltipText = sim.CanRecon
-                ? "Take it and queue it for recon right away"
-                : "Needs a recon bay (lift + toolbox) and a recon tech";
+                ? "Take it and send it to your repair shop right away"
+                : "Needs a repair shop (a room with a lift and a toolbox) and a mechanic";
             long wholesale = sim.Guide.Wholesale(trade);
             long shortBy = deal.CustomerTradeNumber - deal.TradeInAllowance;
             long underwater = deal.TradeInPayoff - deal.TradeInAllowance;
@@ -216,8 +216,8 @@ public partial class DealWindow : HudWindow
             _tradeOutcome.Text = deal.TradeInPlan switch
             {
                 TradeInPlan.Decline => "They keep their car (and their loan) and pay the full price in cash.",
-                TradeInPlan.Wholesale => $"A wholesaler pays {Ui.Money(wholesale)} for it: {Ui.SignedMoney(wholesale - deal.TradeInAllowance)} against the allowance.",
-                TradeInPlan.KeepAndRecon => "It goes on the lot and into the recon queue.",
+                TradeInPlan.Wholesale => $"Another dealer pays {Ui.Money(wholesale)} for it: {Ui.SignedMoney(wholesale - deal.TradeInAllowance)} compared with your offer.",
+                TradeInPlan.KeepAndRecon => "It goes on the lot and into the repair shop.",
                 _ => "It goes on the lot, priced at guide.",
             } + feeling;
 
@@ -232,7 +232,7 @@ public partial class DealWindow : HudWindow
                 };
                 long whole = carProfit + tradeProfit;
                 _wholeDeal.Text = deal.TradeInAccepted
-                    ? $"Whole deal at their offer: car {Ui.SignedMoney(carProfit)}, trade {Ui.SignedMoney(tradeProfit)} vs ACV = {Ui.SignedMoney(whole)}"
+                    ? $"Whole deal at their offer: your car {Ui.SignedMoney(carProfit)}, their car {Ui.SignedMoney(tradeProfit)} = {Ui.SignedMoney(whole)}"
                     : $"Whole deal at their offer: {Ui.SignedMoney(carProfit)}";
                 _wholeDeal.Modulate = whole >= 0 ? UiTheme.Positive : UiTheme.Negative;
             }

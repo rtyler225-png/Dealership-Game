@@ -110,7 +110,7 @@ public class InventoryTests
 
         var events = Run(sim, new PlaceBidCommand(lot.Id, lot.RivalTopBid + 100));
 
-        Assert.Contains("floorplan", Assert.IsType<CommandRejected>(Assert.Single(events)).Reason);
+        Assert.Contains("lend you", Assert.IsType<CommandRejected>(Assert.Single(events)).Reason);
         Assert.Equal(LotStatus.Open, lot.Status);
     }
 

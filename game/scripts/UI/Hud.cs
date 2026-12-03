@@ -29,13 +29,13 @@ public partial class Hud : Control, ISessionView
 
     private static readonly (string Window, string Text, string Key, string Tip)[] Screens =
     [
-        ("inventory", "Inventory", "I", "Cars in stock and their prices"),
-        ("auction", "Auction", "U", "This week's auction"),
+        ("inventory", "Cars", "I", "Every car you own, its price and what you'd make"),
+        ("auction", "Auction", "U", "Buy cars from the auction"),
         ("staff", "Staff", "H", "Hire and manage staff"),
-        ("recon", "Recon", "K", "Cars being inspected, fixed and detailed"),
-        ("finances", "Finances", "F", "Money in and out, store policies"),
-        ("catalog", "Makers", "C", "Automaker encyclopedia and Known Issues"),
-        ("market", "Market", "M", "Segment demand indexes, macro rates, and news"),
+        ("recon", "Shop", "K", "Your repair shop: cars being inspected, fixed and cleaned"),
+        ("finances", "Money", "F", "Are you making money? Profit, costs and store rules"),
+        ("catalog", "Makers", "C", "Car makers, their models and their common problems"),
+        ("market", "Market", "M", "Which kinds of cars are in demand, parts prices and the news"),
     ];
 
     private readonly Dictionary<GameSpeed, Button> _speedButtons = [];
@@ -238,15 +238,13 @@ public partial class Hud : Control, ISessionView
         panel.SetAnchorsAndOffsetsPreset(LayoutPreset.TopLeft, LayoutPresetMode.Minsize, Margin);
 
         _cashLabel = Ui.Label(string.Empty, UiTheme.TextPrimary, 22);
-        _cashLabel.TooltipText = "Cash in the bank";
+        Ui.Explain(_cashLabel, Glossary.Explain("Cash")!);
         _cashLabel.MouseFilter = MouseFilterEnum.Pass;
         _floorplanLabel = Ui.Label(string.Empty, UiTheme.Muted, 13);
-        _floorplanLabel.TooltipText = "The floorplan loan pays for your cars: used of your credit line. Interest is charged daily.";
-        _floorplanLabel.MouseFilter = MouseFilterEnum.Pass;
+        Ui.Explain(_floorplanLabel, Glossary.Explain("Car loan")!);
         _repLabel = Ui.Label(string.Empty, UiTheme.Muted, 13);
-        _repLabel.TooltipText = "Reputation: more walk-ins, and more browsers turn into buyers";
-        _repLabel.MouseFilter = MouseFilterEnum.Pass;
-        _tickerButton = UiTheme.Ghost(Ui.Button("Market steady", () => _session?.RequestWindow("market"), "Open Market & Economy (M)"));
+        Ui.Explain(_repLabel, Glossary.Explain("Reputation")!);
+        _tickerButton = UiTheme.Ghost(Ui.Button("Market steady", () => _session?.RequestWindow("market"), "What's happening in the car market (M)"));
         _tickerButton.Alignment = HorizontalAlignment.Left;
         _tickerButton.AddThemeFontSizeOverride("font_size", 12);
         _tickerButton.CustomMinimumSize = new Vector2(260, 0);
@@ -413,12 +411,12 @@ public partial class Hud : Control, ISessionView
         if (ledger.FloorplanBalance != _shownFloorplan)
         {
             _shownFloorplan = ledger.FloorplanBalance;
-            _floorplanLabel.Text = $"Floorplan {Ui.Money(ledger.FloorplanBalance)} of {Ui.Money(ledger.FloorplanLimit)}";
+            _floorplanLabel.Text = $"Car loan {Ui.Money(ledger.FloorplanBalance)}  ·  can borrow {Ui.Money(Math.Max(0, ledger.FloorplanLimit - ledger.FloorplanBalance))} more";
         }
 
         _repLabel.Text = $"Reputation {sim.State.Reputation * 100:0}";
         string latestNews = sim.Market.News.Count > 0 ? sim.Market.News[0].Headline : "Market calm";
-        string tickerText = $"[Market M] {sim.Market.PrimeRate:P1} prime · {latestNews}";
+        string tickerText = $"News: {latestNews}";
         if (tickerText != _shownHeadline)
         {
             _shownHeadline = tickerText;
@@ -510,7 +508,7 @@ public partial class Hud : Control, ISessionView
             StaffNeedUnmet unmet => (unmet.What, false),
             StaffHadBadDay bad => ($"{bad.Name} had a rough day ({bad.Why}). {bad.DaysLeft} more and they quit", false),
             DefectFoundOnTestDrive defect => ($"Test drive found a problem: {defect.DefectName.ToLowerInvariant()} ({Describe(defect.CarId)})", false),
-            ReconFinished recon => ($"Recon done on {Describe(recon.CarId)}: {recon.DefectsFound} found, {recon.DefectsFixed} fixed", true),
+            ReconFinished recon => ($"{Describe(recon.CarId)} is fixed up: {recon.DefectsFound} problem{(recon.DefectsFound == 1 ? string.Empty : "s")} found, {recon.DefectsFixed} fixed", true),
             CandidatesPosted => ("New job candidates this week (H)", null),
             AuctionWon won => ($"You bought {Describe(won.CarId)} for {Ui.Money(won.Price)}", true),
             AuctionLost { Price: 0 } => ("No bids: the car was pulled from the sale", null),
@@ -519,30 +517,30 @@ public partial class Hud : Control, ISessionView
             LotInspected { Found: 0 } symOnly => ($"Inspection noted {symOnly.SymptomsFound} symptom{(symOnly.SymptomsFound == 1 ? string.Empty : "s")}", null),
             LotInspected found => ($"Inspection turned up {found.Found} problem{(found.Found == 1 ? string.Empty : "s")} nobody announced", false),
             CarJumpStarted jumped => ($"Jump-started {Describe(jumped.CarId)}", true),
-            ReconApprovalNeeded app => ($"Recon cutoff: {Describe(app.CarId)} est. {Ui.Money(app.EstimatedCost)} vs {Ui.Money(app.RetailValue)} book (K)", false),
-            KnownIssueDiscovered issue => ($"Known Issue logged: {issue.Name} (+15% future diagnosis)", true),
+            ReconApprovalNeeded app => ($"Your mechanic wants {Ui.Money(app.EstimatedCost)} to fix {Describe(app.CarId)} (worth {Ui.Money(app.RetailValue)}). Open the car to approve", false),
+            KnownIssueDiscovered issue => ($"Your mechanics learned a common problem: {issue.Name}. They'll spot it more easily now", true),
             AuctionListPosted => ("A new auction list is out (U)", null),
-            CarNeedsStall needs => ($"{Describe(needs.CarId)} needs a free stall", false),
-            CarWholesaled sold => ($"Wholesaled {sold.Description} for {Ui.Money(sold.Price)} ({Ui.SignedMoney(sold.Profit)})", sold.Profit >= 0),
-            CarAged aged => ($"{Describe(aged.CarId)} has sat {aged.Days} days: cut the price or wholesale it", false),
+            CarNeedsStall needs => ($"No parking space for {Describe(needs.CarId)}: build more spaces", false),
+            CarWholesaled sold => ($"Sold {sold.Description} to a dealer for {Ui.Money(sold.Price)} ({Ui.SignedMoney(sold.Profit)})", sold.Profit >= 0),
+            CarAged aged => ($"{Describe(aged.CarId)} has sat {aged.Days} days: drop the price or sell it to a dealer", false),
             CashNegative negative => ($"Cash is negative! Day {negative.Days} of {negative.DaysAllowed} before the bank pulls the plug", false),
-            WentBankrupt => ("BANKRUPT. The bank has closed your floorplan line. (Sandbox in Finances lets you keep playing.)", false),
-            MonthStarted month => ($"{new GameDate(month.PreviousYear, month.PreviousMonth, 1).FullMonthName} is over. Finances (F) has the results", null),
-            MarketNewsPublished news => ($"Market News: {news.Headline} (M)", null),
-            MarketBookUpdated updated => ($"{new GameDate(updated.Year, updated.Month, 1).FormatMonthYear()} printed guide updated (M)", null),
-            PartsShockStarted shock => ($"Parts shock: {shock.Headline} (M)", false),
-            PartsShockEnded ended => ($"Parts supply eased: {ended.Headline}", true),
-            CarWaitingForParts wait => ($"Parts ordered for {Describe(wait.CarId)}: {wait.PartName} (ETA Day {wait.ReadyDay + 1})", null),
-            CarPartsArrived arrived => ($"Ordered parts arrived for {Describe(arrived.CarId)} (recon resumed)", true),
-            CarSubletStarted sub => ($"{Describe(sub.CarId)} sent to {sub.ShopType.Replace('_', ' ')} ({Ui.Money(sub.Cost)})", null),
-            CarSubletReturned ret => ($"{Describe(ret.CarId)} returned from sublet ({ret.PartsFixed} repaired)", true),
+            WentBankrupt => ("BANKRUPT. The bank has stopped lending you money for cars. (Sandbox in Money lets you keep playing.)", false),
+            MonthStarted month => ($"{new GameDate(month.PreviousYear, month.PreviousMonth, 1).FullMonthName} is over. Money (F) has the results", null),
+            MarketNewsPublished news => ($"News: {news.Headline} (M)", null),
+            MarketBookUpdated updated => ($"New price guide for {new GameDate(updated.Year, updated.Month, 1).FormatMonthYear()}: guide prices changed (M)", null),
+            PartsShockStarted shock => ($"Parts shortage: {shock.Headline}. Repairs cost more for a while (M)", false),
+            PartsShockEnded ended => ($"Parts shortage over: {ended.Headline}", true),
+            CarWaitingForParts wait => ($"Waiting on a part for {Describe(wait.CarId)} ({wait.PartName}), arrives day {wait.ReadyDay + 1}", null),
+            CarPartsArrived arrived => ($"Parts arrived for {Describe(arrived.CarId)}: back to the shop", true),
+            CarSubletStarted sub => ($"{Describe(sub.CarId)} sent to the {sub.ShopType.Replace('_', ' ')} ({Ui.Money(sub.Cost)})", null),
+            CarSubletReturned ret => ($"{Describe(ret.CarId)} is back from the specialist ({ret.PartsFixed} fixed)", true),
             CarConsigned consigned => ($"{Describe(consigned.CarId)} goes to the auction: sells in {Math.Max(1, consigned.SaleDay - (_session?.Sim.Today ?? consigned.SaleDay - 1))}d"
-                                       + (consigned.Reserve > 0 ? $", reserve {Ui.Money(consigned.Reserve)}" : ", no reserve"), null),
+                                       + (consigned.Reserve > 0 ? $", minimum {Ui.Money(consigned.Reserve)}" : ", no minimum"), null),
             CarSoldAtAuction sold => ($"Sold {sold.Description} at auction to {sold.Buyer} for {Ui.Money(sold.Hammer)} "
-                                      + $"(fee {Ui.Money(sold.SellerFee)}, {Ui.SignedMoney(sold.Profit)})", sold.Profit >= 0),
+                                      + $"(auction fee {Ui.Money(sold.SellerFee)}, {Ui.SignedMoney(sold.Profit)})", sold.Profit >= 0),
             CarNoSaleAtAuction noSale => ($"No sale: {noSale.Description} topped out at {Ui.Money(noSale.TopBid)}, under your "
-                                          + $"{Ui.Money(noSale.Reserve)} reserve. It's back on the lot ({Ui.Money(noSale.Fee)} fee)", false),
-            CarReturnedByArbitration arb => ($"Arbitration won: {arb.Description} went back for {arb.DefectName}. "
+                                          + $"{Ui.Money(noSale.Reserve)} minimum. It's back on the lot ({Ui.Money(noSale.Fee)} fee)", false),
+            CarReturnedByArbitration arb => ($"Returned {arb.Description} to the auction ({arb.DefectName}). "
                                              + $"Refunded {Ui.Money(arb.Refund)}, out {Ui.Money(arb.Lost)}", true),
             _ => null,
         };

@@ -132,7 +132,7 @@ public sealed partial class Simulation
         if (car.FloorplanOwed > 0)
         {
             Ledger.FloorplanBalance -= car.FloorplanOwed;
-            Ledger.Post(Clock.Tick, Today, LedgerCategory.FloorplanPayoff, -car.FloorplanOwed, $"Payoff: {memo}");
+            Ledger.Post(Clock.Tick, Today, LedgerCategory.FloorplanPayoff, -car.FloorplanOwed, $"Car loan paid back: {memo}");
             car.FloorplanOwed = 0;
         }
     }

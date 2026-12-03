@@ -125,7 +125,7 @@ public class AuctionTests
         InventoryTests.Run(sim, new StartAuctionCommand(lot.Id));
 
         var rejected = InventoryTests.Run(sim, new AuctionBidCommand()).OfType<CommandRejected>();
-        Assert.Contains("floorplan line", Assert.Single(rejected).Reason);
+        Assert.Contains("lend you", Assert.Single(rejected).Reason);
 
         sim.Ledger.FloorplanBalance = 0;
         InventoryTests.Run(sim, new AuctionBidCommand());

@@ -34,7 +34,7 @@ public sealed partial class Simulation
     internal void CompleteAuctionPurchase(AuctionLot lot, Car car, long price)
     {
         State.MutableAuctionCars.Remove(car.Id);
-        Pay(LedgerCategory.AuctionFees, BuyerFeeFor(price), $"Buyer fee: {Describe(car)}");
+        Pay(LedgerCategory.AuctionFees, BuyerFeeFor(price), $"Auction fee: {Describe(car)}");
         AcquireCar(car, price, "auction");
         car.ArbitrationUntilDay = Today + Content.Balance.Auction.ArbitrationDays;
         Publish(new AuctionWon(Clock.Tick, lot.Id, car.Id, price));
@@ -68,7 +68,7 @@ public sealed partial class Simulation
 
         if (reserve < 0)
         {
-            return CommandResult.Fail("A reserve can't be negative.");
+            return CommandResult.Fail("The minimum price can't be negative.");
         }
 
         ReleaseCarFromWork(car);
@@ -140,7 +140,7 @@ public sealed partial class Simulation
             {
                 long fee = Content.Balance.Auction.NoSaleFee;
                 long reserve = car.AuctionReserve;
-                Pay(LedgerCategory.AuctionFees, fee, $"No-sale fee: {description}");
+                Pay(LedgerCategory.AuctionFees, fee, $"Auction no-sale fee: {description}");
                 ReturnFromAuction(car);
                 Publish(new CarNoSaleAtAuction(Clock.Tick, car.Id, description, hammer, reserve, fee));
                 continue;
@@ -210,7 +210,7 @@ public sealed partial class Simulation
         string description = Describe(car);
         long refund = car.PurchaseCost;
         long lost = car.TotalInvested - refund + fee;
-        Pay(LedgerCategory.AuctionFees, fee, $"Arbitration fee: {description}");
+        Pay(LedgerCategory.AuctionFees, fee, $"Return fee: {description}");
         car.ArbitrationUntilDay = 0;
         RemoveCar(car, refund, LedgerCategory.CarPurchases, $"Arbitration refund: {description}", DisposalKind.Returned);
         string defectName = Content.Defects.TryGet(defectId, out var def) ? def.Name : defectId;

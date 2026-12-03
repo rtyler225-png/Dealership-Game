@@ -51,7 +51,7 @@ public partial class ReconWindow : HudWindow
     public void Bind(GameSession session)
     {
         _session = session;
-        BuildFrame("Recon & Policies", new Vector2(730, 0));
+        BuildFrame("Repair shop", new Vector2(730, 0));
 
         _summary = Ui.Label(string.Empty, UiTheme.Muted);
         _toolsSummary = Ui.Label(string.Empty, UiTheme.Muted, 13);
@@ -76,18 +76,18 @@ public partial class ReconWindow : HudWindow
         _grid.AddThemeConstantOverride("v_separation", 8);
         content.AddChild(_grid);
 
-        _empty = Ui.Label("No cars currently in the recon queue. Open a car's card and press \"Send to recon\" or \"Deep teardown\".", UiTheme.Muted, 14);
+        _empty = Ui.Label("No cars in the shop. Open a car's card and press \"Fix it up\".", UiTheme.Muted, 14);
         _empty.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _empty.CustomMinimumSize = new Vector2(680, 0);
         content.AddChild(_empty);
 
         content.AddChild(new HSeparator());
-        content.AddChild(Ui.Label("Active Recon Plans & Part Tier Overrides", UiTheme.Accent, 14));
+        content.AddChild(Ui.Label("Repair plans (click a repair to change it)", UiTheme.Accent, 14));
         _plansBox = Ui.Column(8);
         content.AddChild(_plansBox);
 
         content.AddChild(new HSeparator());
-        content.AddChild(Ui.Label("Store Recon Policies (Default by Price Band)", UiTheme.Accent, 14));
+        content.AddChild(Ui.Label("How your mechanics fix cars, by price", UiTheme.Accent, 14));
         _policiesBox = Ui.Column(6);
         content.AddChild(_policiesBox);
     }
@@ -99,7 +99,7 @@ public partial class ReconWindow : HudWindow
         int lifts = sim.World.Ground.Objects.Count(o => o.DefId == "vehicle_lift");
         int techs = sim.Staff.Count(s => s.Role == "recon_tech");
         int onShift = sim.StaffOnShift("recon_tech").Count();
-        _summary.Text = $"{statuses.Count} car(s) in queue  ·  {lifts} lift(s)  ·  {techs} tech(s), {onShift} on shift";
+        _summary.Text = $"{statuses.Count} car(s) in queue  ·  {lifts} lift(s)  ·  {techs} mechanic(s), {onShift} on shift";
 
         if (sim.World.Ground.Revision != _shownToolsRevision)
         {
@@ -107,9 +107,9 @@ public partial class ReconWindow : HudWindow
             var tools = DealershipTycoon.Sim.Vehicles.DiagnosticEngine.CollectBayToolTags(sim);
             int partsCap = DealershipTycoon.Sim.Parts.PartsMarketState.PartsCapacity(sim);
             string equipLine = tools.Count == 0
-                ? "Bay diagnostic tools: none installed (add in Build > Recon to reduce parts-cannon misdiagnosis)"
-                : "Bay gear active: " + string.Join(", ", tools.OrderBy(t => t).Select(FormatToolTag));
-            _toolsSummary.Text = $"{equipLine}\nParts Room: {sim.PartsMarket.TotalStockUnits}/{partsCap} kits stocked";
+                ? "Diagnostic tools: none yet (buy them in Build mode so your mechanics guess wrong less often)"
+                : "Tools in the shop: " + string.Join(", ", tools.OrderBy(t => t).Select(FormatToolTag));
+            _toolsSummary.Text = $"{equipLine}\nParts in stock: {sim.PartsMarket.TotalStockUnits}/{partsCap}";
         }
 
         var queue = statuses.Select(s => s.CarId).ToList();
@@ -159,7 +159,7 @@ public partial class ReconWindow : HudWindow
 
         if (planCars.Count == 0)
         {
-            _plansBox.AddChild(Ui.Label("No active diagnostic plans right now (plans appear once a tech completes inspection).", UiTheme.Muted, 13));
+            _plansBox.AddChild(Ui.Label("No repair plans yet. A plan appears once a mechanic has inspected a car.", UiTheme.Muted, 13));
             return;
         }
 
@@ -172,7 +172,7 @@ public partial class ReconWindow : HudWindow
             {
                 header.AddChild(Ui.Label("[PAUSED BY CUTOFF]", UiTheme.Negative, 13));
                 int id = car.Id;
-                header.AddChild(Ui.Button("Approve & Finish", () => _session.Issue(new ApproveReconPlanCommand(id))));
+                header.AddChild(Ui.Button("Approve repairs", () => _session.Issue(new ApproveReconPlanCommand(id))));
             }
             else if (plan.DeepTeardown)
             {
@@ -212,7 +212,7 @@ public partial class ReconWindow : HudWindow
                     grid.AddChild(Ui.Button(
                         $"{FormatTier(item.Tier)} ↻",
                         () => _session.Issue(new SetReconPartTierCommand(carId, partId, nextTier)),
-                        $"Click to cycle repair tier (next: {FormatTier(nextTier)})"));
+                        $"Click to change how this is repaired (next: {FormatTier(nextTier)})"));
                 }
             }
 
@@ -235,7 +235,7 @@ public partial class ReconWindow : HudWindow
         var grid = new GridContainer { Columns = 4 };
         grid.AddThemeConstantOverride("h_separation", 12);
         grid.AddThemeConstantOverride("v_separation", 6);
-        foreach (string col in new[] { "Price Band", "Default Preset", "Auto-Wholesale Cutoff", "Max Recon % of Retail" })
+        foreach (string col in new[] { "Cars priced", "How they fix them", "Ask before big bills", "Ask above (% of price)" })
         {
             grid.AddChild(Ui.Label(col, UiTheme.Muted, 13));
         }
@@ -246,7 +246,7 @@ public partial class ReconWindow : HudWindow
             string bandLabel = band switch
             {
                 ReconPolicyBand.Budget => "Budget (< $4k)",
-                ReconPolicyBand.Retail => "Retail ($4k–$10k)",
+                ReconPolicyBand.Retail => "Mid ($4k–$10k)",
                 _ => "Premium (> $10k)",
             };
             grid.AddChild(Ui.Label(bandLabel, null, 13));
@@ -255,12 +255,12 @@ public partial class ReconWindow : HudWindow
             grid.AddChild(Ui.Button(
                 $"{FormatPreset(rule.Preset)} ↻",
                 () => _session.Issue(new SetReconPolicyCommand(band, nextPreset, rule.EnableAutoCutoff, rule.AutoCutoffMaxPctOfRetail)),
-                $"Click to cycle default recon preset (next: {FormatPreset(nextPreset)})"));
+                $"Click to change (next: {FormatPreset(nextPreset)})"));
 
             var cutoffBtn = Ui.Button(
-                rule.EnableAutoCutoff ? "Pause & Alert" : "Off",
+                rule.EnableAutoCutoff ? "Ask me" : "Just fix it",
                 () => _session.Issue(new SetReconPolicyCommand(band, rule.Preset, !rule.EnableAutoCutoff, rule.AutoCutoffMaxPctOfRetail)),
-                "Toggle whether expensive recon plans pause for approval");
+                "Whether your mechanic stops and asks you before an expensive repair");
             cutoffBtn.Modulate = rule.EnableAutoCutoff ? UiTheme.Accent : UiTheme.Muted;
             grid.AddChild(cutoffBtn);
 
@@ -268,7 +268,7 @@ public partial class ReconWindow : HudWindow
             grid.AddChild(Ui.Button(
                 $"{rule.AutoCutoffMaxPctOfRetail:P0} ↻",
                 () => _session.Issue(new SetReconPolicyCommand(band, rule.Preset, rule.EnableAutoCutoff, nextPct)),
-                "Click to cycle auto-cutoff threshold percentage"));
+                "Repairs costing more than this share of the car's price need your OK"));
         }
 
         _policiesBox.AddChild(grid);
@@ -356,30 +356,30 @@ public partial class ReconWindow : HudWindow
 
     private static string FormatPreset(ReconPreset preset) => preset switch
     {
-        ReconPreset.QuickFlip => "Quick Flip",
-        ReconPreset.StandardRetail => "Standard Retail",
-        ReconPreset.QualityBulletproof => "Quality / Bulletproof",
-        ReconPreset.ShadyBandAid => "Shady Band-Aid",
+        ReconPreset.QuickFlip => "Quick and cheap",
+        ReconPreset.StandardRetail => "Standard",
+        ReconPreset.QualityBulletproof => "Top quality",
+        ReconPreset.ShadyBandAid => "Cheapest patch-up",
         _ => preset.ToString(),
     };
 
     private static string FormatTier(RepairTier tier) => tier switch
     {
-        RepairTier.BudgetAftermarket => "Budget",
+        RepairTier.BudgetAftermarket => "Cheap part",
         RepairTier.Upgraded => "Bulletproof",
-        RepairTier.HackPatch => "Hack/Patch",
+        RepairTier.HackPatch => "Quick patch",
         _ => tier.ToString(),
     };
 
     private static string StepText(ReconStatus status) => status.Stage switch
     {
         ReconStage.GoingToLift => "Putting it on the lift",
-        ReconStage.Inspecting => "Diagnosing",
+        ReconStage.Inspecting => "Inspecting",
         ReconStage.Repairing => status.RepairsLeft > 1 ? $"Fixing: {status.Repair} (+{status.RepairsLeft - 1} more)" : $"Fixing: {status.Repair}",
-        ReconStage.Detailing => "Detailing",
+        ReconStage.Detailing => "Cleaning",
         ReconStage.AfterHours => "Waiting for opening time",
-        ReconStage.NoBay => "No recon bay (lift + toolbox)",
-        ReconStage.NoTech => "No recon tech: hire one (H)",
+        ReconStage.NoBay => "No repair shop (needs a room with a lift and a toolbox)",
+        ReconStage.NoTech => "No mechanic: hire one (H)",
         _ => "Waiting for a free lift",
     };
 }

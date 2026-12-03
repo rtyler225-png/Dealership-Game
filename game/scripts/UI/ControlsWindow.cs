@@ -20,8 +20,8 @@ public partial class ControlsWindow : HudWindow
             ("1  /  2  /  3", "Normal, fast, fastest (in Build mode: back to Live)"),
         ]),
         ("Play", [
-            ("Left click a car", "Open its card (price, recon, wholesale)"),
-            ("Drag a car to a stall", "Move it there"),
+            ("Left click a car", "Open its card (price, fix it up, sell it)"),
+            ("Drag a car to a parking space", "Move it there"),
             ("Right click", "Close the car card"),
         ]),
         ("Build (the game pauses)", [
@@ -34,7 +34,7 @@ public partial class ControlsWindow : HudWindow
             ("Right click  /  Esc", "Cancel, then leave Build mode"),
         ]),
         ("Screens", [
-            ("I  U  K  H  F  C  M", "Inventory, Auction, Recon, Staff, Finances, Makers, Market"),
+            ("I  U  K  H  F  C  M", "Cars, Auction, Shop, Staff, Money, Makers, Market"),
             ("Esc", "Close the front window, or open the Menu"),
             ("Ctrl+X", "Close every window"),
             ("Drag a title bar", "Move a window; – rolls it up, double-click too"),

@@ -90,11 +90,11 @@ internal sealed class DailySystem : ISimSystem
                 sim.Ledger.FloorplanBalance -= due;
                 car.CurtailmentPaid = true;
                 curtailments += due;
-                sim.Pay(LedgerCategory.FloorplanCurtailment, due, $"Curtailment: {sim.Describe(car)}");
+                sim.Pay(LedgerCategory.FloorplanCurtailment, due, $"Car loan early paydown: {sim.Describe(car)}");
             }
         }
 
-        sim.Pay(LedgerCategory.FloorplanInterest, interest, $"Floorplan interest ({sim.State.Cars.Count} cars)");
+        sim.Pay(LedgerCategory.FloorplanInterest, interest, $"Car loan interest ({sim.State.Cars.Count} cars)");
         return interest;
     }
 

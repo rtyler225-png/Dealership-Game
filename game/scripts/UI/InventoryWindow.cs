@@ -8,7 +8,7 @@ namespace DealershipTycoon.Game.UI;
 /// <summary>Every car in stock in a sortable list, with the bulk pricing tool. Click a row to open its card.</summary>
 public partial class InventoryWindow : HudWindow
 {
-    private static readonly string[] Columns = ["Car", "Miles", "Cond.", "Days", "Invested", "Guide", "Sticker", "Margin", "Where"];
+    private static readonly string[] Columns = ["Car", "Miles", "Cond.", "Days", "Cost so far", "Guide", "Asking", "Profit", "Where"];
 
     private GameSession _session = null!;
     private Tree _tree = null!;
@@ -22,7 +22,7 @@ public partial class InventoryWindow : HudWindow
     public void Bind(GameSession session)
     {
         _session = session;
-        BuildFrame("Inventory", new Vector2(860, 480));
+        BuildFrame("Your cars", new Vector2(860, 480));
 
         _summary = Ui.Label(string.Empty, UiTheme.Muted);
         Body.AddChild(_summary);
@@ -52,7 +52,7 @@ public partial class InventoryWindow : HudWindow
         Body.AddChild(Ui.Row(8,
             Ui.Label("Price every car at guide +"),
             _markup,
-            Ui.Button("Apply", () => _session.Issue(new PriceAllAtGuideCommand(_markup.Value / 100.0)), "Set every sticker to guide value plus this markup")));
+            Ui.Button("Apply", () => _session.Issue(new PriceAllAtGuideCommand(_markup.Value / 100.0)), "Set every asking price to the guide price plus this much")));
     }
 
     private void SortBy(int column)
@@ -78,8 +78,8 @@ public partial class InventoryWindow : HudWindow
 
         _summary.Text = cars.Count == 0
             ? "No cars yet. Buy some at the auction (U)."
-            : $"{cars.Count} cars  ·  {Ui.Money(cars.Sum(c => c.TotalInvested))} invested  ·  "
-              + $"{Ui.Money(sim.Ledger.FloorplanBalance)} owed on the floorplan  ·  {cars.Count(c => c.DaysInStock(sim.Today) >= aged)} aged {aged}+ days";
+            : $"{cars.Count} cars  ·  they've cost you {Ui.Money(cars.Sum(c => c.TotalInvested))}  ·  "
+              + $"{Ui.Money(sim.Ledger.FloorplanBalance)} owed on the car loan  ·  {cars.Count(c => c.DaysInStock(sim.Today) >= aged)} sitting {aged}+ days";
 
         // Rebuilding the list resets its scroll position, so only do it when something shown has changed.
         string signature = string.Join(';', cars.Select(c => $"{c.Id},{c.StickerPrice},{c.Status},{c.DaysInStock(sim.Today)},{c.TotalInvested},{c.Condition},{c.Defects.Count(d => d.Known)}"))
@@ -128,9 +128,11 @@ public partial class InventoryWindow : HudWindow
             item.SetText(8, car.Status switch
             {
                 CarStatus.OnStall => "Lot",
-                CarStatus.AwaitingStall => "Needs stall",
-                CarStatus.InRecon => "Recon",
+                CarStatus.AwaitingStall => "No space",
+                CarStatus.InRecon => "Shop",
                 CarStatus.OnTestDrive => "Test drive",
+                CarStatus.Sublet => "Specialist",
+                CarStatus.Consigned => "Auction",
                 _ => "Moving",
             });
             if (days >= aged)

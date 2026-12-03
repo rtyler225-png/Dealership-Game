@@ -581,3 +581,43 @@ Started by Antigravity, finished by Claude after Antigravity hit its quota.
   (`--seed=3 --fixed-fps 10 --quit-after 1000` reaches a trade deal on day 1).
 - Deals are live-only, so no save change. Verified: `176/176` tests (2 new in `DealTests`), BalanceReport (7/7),
   headless demo, `--write-movie` frame of a trade deal.
+
+## Build 39 — Plain words and summary first (approachability, part 1)
+
+The owner's first look at Builds 18-38: too technical, too much like a real dealership, and the money side is
+confusing. Direction: keep the deep sim, ease players into it (`docs/approachability-plan.md`). This build changes
+only what's on screen; the sim, its names in code, and saves are untouched.
+
+- **One plain vocabulary everywhere** (UI strings, toasts, ledger memos, rejection messages, content names):
+  - Recon becomes "Fix it up", the Shop / Repair Shop, and Mechanic.
+  - Wholesale becomes "Sell to a dealer" / "Dealer price".
+  - Floorplan becomes "Car loan".
+  - Book / guide becomes "Guide price".
+  - Sticker becomes "Asking price".
+  - Sublet becomes "Specialist".
+  - Reserve becomes "Minimum price".
+  - Arbitration becomes "Return it".
+  - Segment becomes "Car type".
+  - ACV becomes "Worth to you", and Allowance becomes "Your offer".
+  - Prime becomes "Interest rate".
+  - Curtailment becomes "early paydown".
+  - Repair tiers and recon presets get plain names.
+  - Dock tabs: Cars, Auction, Staff, Shop, Money, Makers, Market.
+- **Glossary tooltips (`Glossary.cs`, `Ui.Term`, `Ui.Explain`):** every fact label with a glossary entry explains
+  itself on hover (help cursor), in a sentence about what it is and why it matters.
+- **Car card, summary first:**
+  - The top shows the car in one line (paint, body, miles, shape, days on lot), then the asking price with
+    nudges, then Cost so far / Guide price (and how far you are from it) / Profit at asking.
+  - Below that, one suggested next step in plain words (fix it up, jump-start it, it's priced too high, it's
+    sitting too long, sell it to a dealer, return it to the auction...).
+  - The main buttons follow (Fix it up, Sell to a dealer, plus Jump-start / Return it / Bring it back when they
+    apply), then the known problems.
+  - Everything else (specs, health bars, 30 parts, cost breakdown, fix-or-sell estimate, full inspection,
+    specialists, auction selling) is under "More ▸".
+- **HUD:** "Car loan $X · can borrow $Y more" instead of floorplan of limit; the market line is just the latest news.
+- **Money (was Finances):** opens with "March so far: +$X profit". That's the profit on cars gone this month after
+  what they cost, minus wages, rent and running costs, with a hover note on what's counted. The cash-flow table
+  follows with plain category names.
+- **Dev flag:** `--card-more` opens the car card's More section for screenshots.
+- Verified: `176/176` tests (4 message assertions updated), headless demo, `--write-movie` frames of the car card
+  (summary and More), HUD, Money and Repair shop windows.

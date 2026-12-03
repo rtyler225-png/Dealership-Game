@@ -71,13 +71,38 @@ public static class Ui
         values = [];
         foreach (string name in names)
         {
-            grid.AddChild(Label(name, UiTheme.Muted));
+            grid.AddChild(Term(name));
             var value = Label();
             grid.AddChild(value);
             values[name] = value;
         }
 
         return grid;
+    }
+
+    /// <summary>
+    /// A muted label for a term. If the glossary explains it, hovering shows the explanation (and the cursor turns
+    /// into a help pointer so players learn they can hover).
+    /// </summary>
+    public static Label Term(string text, Color? color = null, int? fontSize = null)
+    {
+        var label = Label(text, color ?? UiTheme.Muted, fontSize);
+        if (Glossary.Explain(text) is { } explanation)
+        {
+            Explain(label, explanation);
+        }
+
+        return label;
+    }
+
+    /// <summary>Gives any control a plain-language hover explanation.</summary>
+    public static T Explain<T>(T control, string explanation)
+        where T : Control
+    {
+        control.TooltipText = explanation;
+        control.MouseFilter = Control.MouseFilterEnum.Pass;
+        control.MouseDefaultCursorShape = Control.CursorShape.Help;
+        return control;
     }
 
     public static Control Spacer(float height = 6) => new Control { CustomMinimumSize = new Vector2(0, height) };

@@ -8,11 +8,11 @@
       "requires": [ { "tag": "toilet" }, { "tag": "sink" } ]
     },
     {
-      "id": "recon_bay", "name": "Recon Bay", "priority": 20, "description": "Recon techs inspect, repair and detail cars here. Send a car from its card.",
+      "id": "recon_bay", "name": "Repair Shop", "priority": 20, "description": "Mechanics inspect, repair and clean cars here. Send a car with Fix it up on its card.",
       "requires": [ { "tag": "lift" }, { "tag": "toolbox" } ]
     },
     {
-      "id": "parts_room", "name": "Parts Room", "priority": 12, "description": "Stores replacement parts (+10 stock slots per Parts Shelf) so repairs skip shipping delays.",
+      "id": "parts_room", "name": "Parts Room", "priority": 12, "description": "Keeps repair parts on hand (10 per Parts Shelf), so repairs don't wait for deliveries.",
       "requires": [ { "tag": "parts_shelf" } ]
     },
     {

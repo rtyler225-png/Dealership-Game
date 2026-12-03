@@ -92,7 +92,7 @@ public sealed record SetTradeInCommand(int DealId, TradeInPlan Plan) : ISimComma
 
         if (Plan == TradeInPlan.KeepAndRecon && !sim.CanRecon)
         {
-            return CommandResult.Fail("Recon needs a recon bay (lift + toolbox) and a recon tech.");
+            return CommandResult.Fail("Fixing it up needs a repair shop (a room with a lift and a toolbox) and a mechanic.");
         }
 
         deal.TradeInPlan = Plan;

@@ -32,7 +32,7 @@ public sealed record PlaceBidCommand(int LotId, long MaxBid) : ISimCommand
 
         if (sim.State.Rules.Bankrupt)
         {
-            return CommandResult.Fail("The bank has closed your floorplan line.");
+            return CommandResult.Fail("The bank has stopped lending you money for cars.");
         }
 
         // Ties go to the rival, who bid first.
@@ -46,7 +46,7 @@ public sealed record PlaceBidCommand(int LotId, long MaxBid) : ISimCommand
             long available = sim.Ledger.FloorplanAvailable;
             if (!sim.State.Rules.Sandbox && price > available)
             {
-                return CommandResult.Fail($"Your floorplan line only has ${available:N0} left; this car would need ${price:N0}.");
+                return CommandResult.Fail($"The bank will only lend you ${available:N0} more; this car needs ${price:N0}.");
             }
 
             if (!sim.CanAfford(fee))

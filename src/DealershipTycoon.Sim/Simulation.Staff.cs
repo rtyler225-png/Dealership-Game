@@ -107,12 +107,12 @@ public sealed partial class Simulation
 
         if (!ReconLifts().Any())
         {
-            return CommandResult.Fail("You need a recon bay: a room with a two-post lift and a toolbox.");
+            return CommandResult.Fail("You need a repair shop: a room with a two-post lift and a toolbox.");
         }
 
         if (!State.Staff.Any(s => s.Role == "recon_tech"))
         {
-            return CommandResult.Fail("Hire a recon tech first (H).");
+            return CommandResult.Fail("Hire a mechanic first (H).");
         }
 
         car.DeepTeardownRequested = deepTeardown;
@@ -142,7 +142,7 @@ public sealed partial class Simulation
     {
         if (FindCar(carId) is not { } car || car.ActiveReconPlan is not { } plan)
         {
-            return CommandResult.Fail("No active recon plan for that car.");
+            return CommandResult.Fail("That car has no repair plan.");
         }
 
         if (!DiagnosticEngine.IsRepairTierAllowed(Content, car, partId, tier))
@@ -178,7 +178,7 @@ public sealed partial class Simulation
     {
         if (FindCar(carId) is not { } car || car.ActiveReconPlan is not { } plan)
         {
-            return CommandResult.Fail("No recon plan awaiting approval.");
+            return CommandResult.Fail("No repairs are waiting for your OK.");
         }
 
         plan.AwaitingApproval = false;

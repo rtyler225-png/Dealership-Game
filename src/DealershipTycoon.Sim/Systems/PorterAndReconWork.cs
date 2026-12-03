@@ -305,8 +305,8 @@ internal static class ReconWork
                     if (sim.CanAfford(bill))
                     {
                         string partName = sim.Content.VehicleParts[(int)plannedItem.PartId].Name;
-                        string kitNote = plannedItem.StockKitCredit > 0 ? " (stocked kit)" : string.Empty;
-                        sim.Pay(LedgerCategory.Recon, bill, $"Recon ({plannedItem.Tier}){kitNote}: {partName}, {sim.Describe(car)}");
+                        string kitNote = plannedItem.StockKitCredit > 0 ? " (part from stock)" : string.Empty;
+                        sim.Pay(LedgerCategory.Recon, bill, $"Repair{kitNote}: {partName}, {sim.Describe(car)}");
                         car.ReconSpent += bill + plannedItem.StockKitCredit;
                         string? newQuirkId = DiagnosticEngine.ApplyPartRepair(sim.Content, sim.State.Catalog, car, plannedItem, sim.State.Random, sim.Today);
                         if (newQuirkId is not null && sim.State.Catalog.FindQuirk(newQuirkId) is { } quirk)
@@ -349,7 +349,7 @@ internal static class ReconWork
                 var balance = sim.Content.Balance.Staff;
                 if (sim.CanAfford((long)balance.DetailCost))
                 {
-                    sim.Pay(LedgerCategory.Recon, (long)balance.DetailCost, $"Detail: {sim.Describe(car)}");
+                    sim.Pay(LedgerCategory.Recon, (long)balance.DetailCost, $"Cleaning: {sim.Describe(car)}");
                     car.ReconSpent += (long)balance.DetailCost;
                     car.Condition = Math.Min(98, car.Condition + balance.DetailConditionGain);
                 }

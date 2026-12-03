@@ -1,0 +1,94 @@
+# Easy to pick up, deep underneath
+
+Owner feedback (2026-12-03, first look at Builds 18-38): too technical and too much like a real dealership. The money
+side is the most confusing, and the game is hard to get into unless you already know the car business. The goal is
+to be easy to pick up and play, and deep and complex once you get into the weeds.
+
+The rule from here on: **keep the deep simulation, simplify what's on top of it.** The sim stays as detailed as it is.
+What changes is what the player has to read, understand and decide before they can have fun.
+
+## What a new player sees today (Build 38, seed 3)
+
+- **HUD, top left:** "Floorplan $20,250 of $60,000" and "[Market M] 10.5% prime · Steady Spring". That's two
+  finance terms on the first screen.
+- **Car card:** the top half is the drivetrain spec (HP, MPG, layout), then "Segment: Import GT & Sport Hatches", then
+  7 health bars that are all "?" on an uninspected car. The answers to "what did I pay, what's it worth, what will I
+  make" are below that, along with an ROI line ("Fix $X (Nd lead, $Y carry) -> ... retail vs ... wholesale").
+- **Finances:** the first number is construction spending. Floorplan, interest, buyer fees and arbitration all
+  get their own lines, but nothing answers "am I making money?"
+- **Seven screens in the bottom bar** (Inventory, Auction, Staff, Recon, Finances, Makers, Market), all available
+  on minute one.
+- **Jargon in UI strings:** recon (46 uses), wholesale (20), book (13), reserve (11), floorplan (11), diagnose (9),
+  interest (7), arbitration (7), segment (6), sublet (5), index (5), allowance, ACV, OEM/aftermarket, prime, ROI, lien.
+
+## Three layers
+
+1. **Surface (everyone, from minute one).** Every screen opens with the one thing you need, in plain words. A car's
+   card leads with *Paid · Worth about · Asking · You'd make*, then a suggested next step ("Fix it up first",
+   "Ready to sell", "Sell it to a dealer now"). Money shows as one profit number that already counts fees,
+   interest and repairs.
+2. **Details (one click, for the curious).** "More ▸" sections hold everything that's there today: the part-by-part
+   health, the price breakdown, fees by price band, lead times, the market index. Every term has a tooltip with a
+   one-line explanation and why it matters.
+3. **Levers (when you're ready).** Staff handle the deep systems on sensible defaults: salespeople handle trades,
+   the tech follows a standard fix-up policy, parts are ordered automatically. The player can step in and override
+   (take over a deal, edit a repair plan, set reserves). The depth becomes optional skill, not required chores.
+
+## Plain-language names (proposal; the code keeps its names)
+
+| Today | Shown as | Tooltip explains |
+|---|---|---|
+| Floorplan | Car loan | The bank pays for your cars; you pay it back when each sells, plus interest every day it sits. |
+| Prime / interest | Interest rate | What the car loan costs per year. |
+| Recon | Fix-up (the Shop) | Repairs and cleaning before a car goes on sale. |
+| Wholesale | Sell to a dealer | Quick cash, below what a customer would pay. |
+| Book / guide | Guide price | What the price guide says a car like this sells for. |
+| ACV | What it's worth to you | |
+| Allowance | Your offer for their car | |
+| Reserve | Minimum price | |
+| Arbitration | Return it | |
+| Sublet | Send to a specialist | |
+| Segment | Type | |
+| OEM / aftermarket / rebuild | Best / Cheap / Rebuilt parts | |
+| ROI | Fix or sell? | |
+| Lien / payoff | Still owes on it | |
+
+## Unlock the systems as the store grows
+
+These are available from the start: buying at auction, pricing, selling, a basic fix-up, and hiring.
+
+Everything else appears with a one-time intro card the first time it becomes useful:
+
+| System | Appears when |
+|---|---|
+| Market screen | The first month ends |
+| Parts Room and parts stock | First parts wait |
+| Specialist shops | First car the tech can't handle well |
+| Selling at auction | A car has sat 10+ days |
+| Trade-in negotiation | First trade deal you open |
+| Repair plans | You open the Shop the second time |
+
+The systems run underneath either way. Unlocking only decides when the screens and buttons show up.
+
+## Builds
+
+- **Build 39: plain words and summary first.**
+  - Rename pass on UI strings, using the table above.
+  - HUD shows cash and car loan, with the market details moved into a tooltip.
+  - The car card leads with a summary block and a suggested next step; specs and parts move under "More ▸".
+  - Finances opens with "This month: N sold, profit $X" and the full breakdown below it.
+  - A glossary tooltip helper is used everywhere.
+- **Build 40: staff on autopilot and the unlock system.**
+  - Safe defaults: auto parts ordering, standard repair policy, trade handling.
+  - Unlock tracking with intro cards.
+  - Bottom bar shows only unlocked screens.
+- **Build 41: first-week goals.**
+  - A short list of goals that teaches the loop: buy 3 cars, sell one for a profit, fix one up, make $2,000 profit.
+  - Each goal points at the button that does it.
+  - Replaces the current tip ticker.
+
+## Not changing
+
+The vehicle simulation, hidden information, markets, parts, auctions and trade-in maths stay as they are. Balance is
+only touched where a default changes (for example, staff now handle something automatically). Each build checks it
+against a same-RNG baseline.

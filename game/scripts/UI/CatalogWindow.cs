@@ -207,7 +207,7 @@ public partial class CatalogWindow : HudWindow
         if (catalog.KnownIssues.Count == 0)
         {
             var empty = Ui.Label(
-                $"No chronic manufacturer defects uncovered yet.\nWhen your recon techs diagnose and repair recurring factory flaws on specific model/engine families, they will be logged here—granting a permanent +{DiagnosticEngine.KnownIssueAccuracyBonus:P0} diagnostic accuracy bonus.",
+                $"No chronic manufacturer defects uncovered yet.\nWhen your mechanics find and fix the same factory flaw on a model again and again on specific model/engine families, they will be logged here—granting a permanent +{DiagnosticEngine.KnownIssueAccuracyBonus:P0} diagnostic accuracy bonus.",
                 UiTheme.Muted, 14);
             empty.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             empty.CustomMinimumSize = new Vector2(690, 0);

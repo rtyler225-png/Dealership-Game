@@ -13,6 +13,8 @@ public partial class FinancesWindow : HudWindow
 {
     private GameSession _session = null!;
     private Label _summary = null!;
+    private Label _headline = null!;
+    private Label _headlineDetail = null!;
     private GridContainer _flows = null!;
     private Label _cars = null!;
     private Label _recent = null!;
@@ -23,9 +25,17 @@ public partial class FinancesWindow : HudWindow
     public void Bind(GameSession session)
     {
         _session = session;
-        BuildFrame("Finances", new Vector2(820, 540));
+        BuildFrame("Money", new Vector2(820, 540));
 
-        _summary = Ui.Label();
+        // The headline answers "am I making money?" before any table.
+        _headline = Ui.Label(string.Empty, UiTheme.Positive, 24);
+        Body.AddChild(_headline);
+        _headlineDetail = Ui.Explain(Ui.Label(string.Empty, UiTheme.Muted, 14),
+            "Profit counts cars you got rid of (sold, sold to a dealer or at auction, returned or stolen) minus what each "
+            + "one cost you, then takes off wages, rent and other running costs. Buildings and cars still on the lot aren't "
+            + "counted: they're things you own, not money lost.");
+        Body.AddChild(_headlineDetail);
+        _summary = Ui.Label(string.Empty, UiTheme.Muted, 14);
         Body.AddChild(_summary);
         Body.AddChild(new HSeparator());
 
@@ -35,11 +45,11 @@ public partial class FinancesWindow : HudWindow
 
         _flows = new GridContainer { Columns = 3 };
         _flows.AddThemeConstantOverride("h_separation", 24);
-        columns.AddChild(Ui.Column(4, Ui.Label("Cash in and out", UiTheme.Accent), _flows));
+        columns.AddChild(Ui.Column(4, Ui.Explain(Ui.Label("Cash in and out", UiTheme.Accent), "Every dollar that came in or went out, by kind. Buying a car with the car loan doesn't cost cash until it sells and you pay the bank back."), _flows));
 
         _cars = Ui.Label();
         _recent = Ui.Label(string.Empty, UiTheme.Muted);
-        columns.AddChild(Ui.Column(4, Ui.Label("Cars", UiTheme.Accent), _cars, Ui.Spacer(), Ui.Label("Recent", UiTheme.Accent), _recent));
+        columns.AddChild(Ui.Column(4, Ui.Label("Cars this month", UiTheme.Accent), _cars, Ui.Spacer(), Ui.Label("Recent", UiTheme.Accent), _recent));
 
         Body.AddChild(new HSeparator());
         _tradeIns = new CheckBox { Text = "Salespeople take trade-ins", FocusMode = FocusModeEnum.None };
@@ -60,7 +70,7 @@ public partial class FinancesWindow : HudWindow
         string health = rules.Bankrupt
             ? "  ·  BANKRUPT"
             : ledger.DaysNegativeCash > 0 ? $"  ·  {ledger.DaysNegativeCash} days in the red" : string.Empty;
-        _summary.Text = $"Cash {Ui.Money(ledger.Cash)}  ·  Floorplan owed {Ui.Money(ledger.FloorplanBalance)} of {Ui.Money(ledger.FloorplanLimit)}  ·  "
+        _summary.Text = $"Cash {Ui.Money(ledger.Cash)}  ·  Car loan {Ui.Money(ledger.FloorplanBalance)} (can borrow up to {Ui.Money(ledger.FloorplanLimit)})  ·  "
                         + $"Reputation {sim.State.Reputation:P0}{health}{(rules.EverSandbox ? "  ·  sandbox game" : string.Empty)}";
         _summary.Modulate = rules.Bankrupt || ledger.Cash < 0 ? UiTheme.Negative : Colors.White;
 
@@ -110,20 +120,30 @@ public partial class FinancesWindow : HudWindow
         _flows.AddChild(MoneyLabel(totalLast));
 
         var monthDisposals = ledger.Disposals.Where(d => InMonth(d.DayIndex, thisMonthIdx)).ToList();
+        long carProfit = monthDisposals.Sum(d => d.Profit);
+        long running = ledger.Entries
+            .Where(e => e.Category is LedgerCategory.Wages or LedgerCategory.Utilities or LedgerCategory.Theft or LedgerCategory.Other
+                        && InMonth(e.DayIndex, thisMonthIdx))
+            .Sum(e => e.Amount);
+        long profit = carProfit + running;
+        _headline.Text = $"{thisMonth.FullMonthName} so far: {Ui.SignedMoney(profit)} profit";
+        _headline.Modulate = profit >= 0 ? UiTheme.Positive : UiTheme.Negative;
+        _headlineDetail.Text = $"{monthDisposals.Count} car{(monthDisposals.Count == 1 ? string.Empty : "s")} gone ({Ui.SignedMoney(carProfit)} after what they cost you)"
+                               + $"  ·  wages, rent and running costs {Ui.Money(running)}";
         var retail = monthDisposals.Where(d => d.Kind == DisposalKind.Retail).ToList();
         var wholesale = monthDisposals.Where(d => d.Kind == DisposalKind.Wholesale).ToList();
         var stolen = monthDisposals.Where(d => d.Kind == DisposalKind.Stolen).ToList();
         var auctioned = monthDisposals.Where(d => d.Kind == DisposalKind.Auction).ToList();
         var returned = monthDisposals.Where(d => d.Kind == DisposalKind.Returned).ToList();
         _cars.Text =
-            $"Sold this month: {retail.Count}\n"
+            $"Sold to customers: {retail.Count}\n"
             + (retail.Count > 0
-                ? $"  gross profit {Ui.Money(retail.Sum(d => d.Profit))}, avg {Ui.Money(retail.Sum(d => d.Profit) / retail.Count)} a car\n"
-                  + $"  avg {retail.Average(d => d.DaysInStock):0} days in stock\n"
+                ? $"  profit {Ui.SignedMoney(retail.Sum(d => d.Profit))}, about {Ui.Money(retail.Sum(d => d.Profit) / retail.Count)} a car\n"
+                  + $"  on the lot {retail.Average(d => d.DaysInStock):0} days on average\n"
                 : string.Empty)
-            + $"Wholesaled: {wholesale.Count}{(wholesale.Count > 0 ? $" ({Ui.SignedMoney(wholesale.Sum(d => d.Profit))})" : string.Empty)}\n"
+            + $"Sold to dealers: {wholesale.Count}{(wholesale.Count > 0 ? $" ({Ui.SignedMoney(wholesale.Sum(d => d.Profit))})" : string.Empty)}\n"
             + $"Sold at auction: {auctioned.Count}{(auctioned.Count > 0 ? $" ({Ui.SignedMoney(auctioned.Sum(d => d.Profit))})" : string.Empty)}\n"
-            + $"Returned by arbitration: {returned.Count}{(returned.Count > 0 ? $" ({Ui.SignedMoney(returned.Sum(d => d.Profit))})" : string.Empty)}\n"
+            + $"Returned to the auction: {returned.Count}{(returned.Count > 0 ? $" ({Ui.SignedMoney(returned.Sum(d => d.Profit))})" : string.Empty)}\n"
             + $"Stolen: {stolen.Count}{(stolen.Count > 0 ? $" ({Ui.Money(-stolen.Sum(d => d.Invested))})" : string.Empty)}\n"
             + $"In stock now: {sim.Cars.Count}";
 
@@ -145,16 +165,16 @@ public partial class FinancesWindow : HudWindow
         LedgerCategory.CarSales => "Car sales",
         LedgerCategory.CarPurchases => "Car purchases",
         LedgerCategory.AuctionFees => "Auction fees",
-        LedgerCategory.Wholesale => "Wholesale",
-        LedgerCategory.Recon => "Recon parts",
+        LedgerCategory.Wholesale => "Sold to dealers",
+        LedgerCategory.Recon => "Repairs",
         LedgerCategory.Wages => "Wages",
         LedgerCategory.Utilities => "Rent and utilities",
-        LedgerCategory.FloorplanInterest => "Floorplan interest",
-        LedgerCategory.FloorplanCurtailment => "Curtailments",
-        LedgerCategory.FloorplanPayoff => "Floorplan payoffs",
+        LedgerCategory.FloorplanInterest => "Car loan interest",
+        LedgerCategory.FloorplanCurtailment => "Car loan: early paydowns",
+        LedgerCategory.FloorplanPayoff => "Car loan paid back",
         LedgerCategory.Construction => "Construction",
         LedgerCategory.DemolitionRefund => "Demolition refunds",
-        LedgerCategory.Theft => "Theft",
+        LedgerCategory.Theft => "Theft (insurance deductible)",
         _ => "Other",
     };
 }
