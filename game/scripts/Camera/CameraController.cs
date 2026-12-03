@@ -10,10 +10,10 @@ namespace DealershipTycoon.Game.Camera;
 public partial class CameraController : Camera2D, ISessionView
 {
     /// <summary>Zoom factors from farthest to closest. 1 = 32 px per meter.</summary>
-    private static readonly float[] ZoomLevels = [0.5f, 0.75f, 1.25f, 2f];
+    private static readonly float[] ZoomLevels = [0.25f, 0.4f, 0.5f, 0.75f, 1.25f, 2f];
 
     private GameSession? _session;
-    private int _zoomIndex = 1; // close enough to read prices, with most of the lot in view
+    private int _zoomIndex = 3; // close enough to read prices, with most of the lot in view
     private bool _dragging;
     private bool _mouseInWindow = true;
 
@@ -31,7 +31,7 @@ public partial class CameraController : Camera2D, ISessionView
     public void Bind(GameSession session)
     {
         _session = session;
-        session.SimulationReplaced += Clamp;
+        session.SimulationReplaced += CenterOnLot;
         if (OS.GetCmdlineUserArgs().Contains("--no-edge-pan"))
         {
             EdgePanEnabled = false;
@@ -48,6 +48,10 @@ public partial class CameraController : Camera2D, ISessionView
         }
 
         var lot = _session.Projection.RectToCanvas(_session.Sim.World.LotBounds);
+        float fit = Math.Min((GetViewportRect().Size.X - 100) / lot.Size.X, (GetViewportRect().Size.Y - 180) / lot.Size.Y);
+        _zoomIndex = 0;
+        for (int i=0;i<ZoomLevels.Length;i++) if (ZoomLevels[i] <= Math.Min(.75f,fit)) _zoomIndex=i;
+        Zoom = Vector2.One * ZoomLevels[_zoomIndex];
         Position = lot.GetCenter();
         Clamp();
     }

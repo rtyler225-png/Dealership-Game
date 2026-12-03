@@ -797,3 +797,24 @@ shape for every list screen on the two windows used most. The owner plays them b
   orders cannot be silently erased by another Fix it up / Full inspection click.
 - Verified: `dev.ps1 check`, 196 tests and headless demo; regression tests queue before opening, observe real
   completion and retained inspection state, and protect approval/parts waits. Main menu/scenarios follow in Build 47.
+
+## Build 47: Main menu, three playable scenarios and factory-new cars
+
+- The game now opens on a title screen (`scenes/FrontEnd.tscn`): New Game, Load Game (lists saves with date, cash
+  and car count), Scenarios, Settings (fullscreen, volume, edge-pan; saved in `user://settings.cfg`) and Quit to
+  Desktop. In game, Menu > Main menu asks before leaving; Menu > Settings opens the same panel. `GameLaunch` passes
+  one request from the menu to `GameRoot`; no simulation exists until a game is chosen. Dev args (`--demo`,
+  `--scenario=`, `--window=`, `--empty-lot`) skip the menu; `--menu-page=new|load|scenarios|settings` renders a page.
+- Scenarios (`game/data/scenarios/*.json`, `layout` field, built by `Building/PlayableScenarios.cs` through normal
+  commands): **Route 9 Motors** (early: used lot like the demo, 8 cars, 1 bay, 3 staff), **Crossroads Auto** (mid:
+  26 cars incl. 8 factory-new, showroom, 2 equipped bays, 7 staff), **Regional Auto Center** (late: 60 cars incl.
+  24 new, large showroom, 6 equipped bays, 15 staff, 100+ spaces). Starting stock carries normal car loans.
+  Customers still pay cash or use their own bank; in-house (buy-here-pay-here) lending is not simulated yet.
+- Factory-new stock: `OrderNewCarCommand` buys a current-year model at 88% of sticker on the car loan plus $150
+  cash delivery (mixed/large scenarios and sandbox only). `CarFactory.CreateNew` makes zero-mile, inspected cars
+  that can still carry latent model faults. `Simulation.CurrentFactoryLineup()` is shared by the scenario builder
+  and the new Order factory-new cars window (Cars > Order factory-new cars), which shows sticker, invoice,
+  delivery, profit at sticker and on-screen reasons when ordering is blocked. Save v11 adds `Car.IsFactoryNew`.
+- Verified: `dev.ps1 check`, 200 tests; `PlayableScenarioTests` cover facilities, staff, stock and save round-trip
+  for each scenario plus factory order costs and RNG-safe rejections. Rendered menu pages and all three scenarios
+  in game (ignored `build/b47/`).

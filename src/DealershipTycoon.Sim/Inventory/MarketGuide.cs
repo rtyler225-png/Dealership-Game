@@ -209,7 +209,7 @@ public sealed class MarketGuide
         double age = _calendar.FractionalAgeYears(dayIndex, car.Year);
         double earlyDep = Math.Pow(1 - Balance.AnnualDepreciation, Math.Min(age, 10.0));
         double lateDep = Math.Pow(0.95, Math.Max(0.0, age - 10.0));
-        double value = msrp * Balance.FirstYearFactor * earlyDep * lateDep;
+        double value = msrp * (car.IsFactoryNew ? 1.0 : Balance.FirstYearFactor) * earlyDep * lateDep;
 
         // Mileage bands against expected miles for fractional age.
         double expectedMiles = Balance.MilesPerYear * Math.Max(0.5, age);

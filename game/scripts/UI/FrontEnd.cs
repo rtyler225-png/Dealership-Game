@@ -1,0 +1,146 @@
+using DealershipTycoon.Game.Core;
+using DealershipTycoon.Sim.Content;
+using DealershipTycoon.Sim.Core;
+using DealershipTycoon.Sim.Save;
+using Godot;
+
+namespace DealershipTycoon.Game.UI;
+
+/// <summary>Title screen. No simulation is created or advanced until a game is chosen.</summary>
+public partial class FrontEnd : Control
+{
+    private ContentDatabase _content = null!;
+    private VBoxContainer _page = null!;
+    private Label _status = null!;
+    private bool _busy;
+    private readonly List<Button> _navigation = [];
+    public override void _Ready()
+    {
+        GameSettings.Apply();
+        var args=OS.GetCmdlineUserArgs();
+        if(!args.Contains("--menu") && (args.Contains("--demo") || args.Contains("--empty-lot") || args.Any(a=>a.StartsWith("--scenario=") || a.StartsWith("--window="))))
+        {
+            Callable.From(()=>GetTree().ChangeSceneToFile("res://scenes/Main.tscn")).CallDeferred(); return;
+        }
+        Theme=UiTheme.Create(); SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); Resized+=QueueRedraw;
+        try { _content=ContentDatabase.Load(new GodotContentSource("res://data")); }
+        catch(ContentLoadException ex) { AddChild(Ui.Text(ex.Message,900,UiTheme.Negative,16)); return; }
+        var center=new CenterContainer(); center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); AddChild(center);
+        var title=Ui.Label("CAR DEALERSHIP TYCOON",UiTheme.Accent,36);
+        var subtitle=Ui.Label("Start small, or take over an established dealership.",UiTheme.Muted,16);
+        var nav=Ui.Column(10);
+        void Nav(string name,Action action)
+        {
+            var button=Ui.Button(name,()=>{if(!_busy)action();}); button.CustomMinimumSize=new Vector2(250,48);
+            nav.AddChild(button);_navigation.Add(button);
+        }
+        Nav("New Game",ShowNewGame); Nav("Load Game",ShowLoad); Nav("Scenarios",ShowScenarios); Nav("Settings",ShowSettings); Nav("Quit to Desktop",()=>GetTree().Quit());
+        nav.AddChild(Ui.Spacer(18)); nav.AddChild(Ui.Text("1985\nA procedural car world and a dealership of your own.",245,UiTheme.Muted,14));
+        var panel=new PanelContainer { CustomMinimumSize=new Vector2(670,480) };
+        var scroll=new ScrollContainer { HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,CustomMinimumSize=new Vector2(640,450) };
+        _page=Ui.Column(12);_page.SizeFlagsHorizontal=SizeFlags.ExpandFill;scroll.AddChild(_page);panel.AddChild(scroll);
+        _status=Ui.Text("",940,UiTheme.Negative,14);
+        center.AddChild(Ui.Column(12,title,subtitle,Ui.Spacer(12),Ui.Row(28,nav,panel),_status));
+        ShowWelcome();
+        string? page=args.FirstOrDefault(a=>a.StartsWith("--menu-page="))?.Split('=',2)[1];
+        if(page=="scenarios")ShowScenarios();else if(page=="settings")ShowSettings();else if(page=="load")ShowLoad();else if(page=="new")ShowNewGame();
+    }
+    public override void _Draw()
+    {
+        // A faint top-down parking lot behind everything; the opaque menu panels sit on top of it.
+        DrawRect(new Rect2(Vector2.Zero,Size),Color.FromHtml("#10171F"));
+        var line=Color.FromHtml("#1C2631"); var blue=Color.FromHtml("#1F2A36"); var tan=Color.FromHtml("#2C2620");
+        for(float y=40,row=0;y<Size.Y;y+=130,row++)
+        {
+            DrawRect(new Rect2(0,y+100,Size.X,4),line);
+            for(float x=20+(row%2)*30,col=0;x<Size.X;x+=62,col++)
+            {
+                DrawRect(new Rect2(x,y,48,90),line,false,2);
+                int pick=(int)(row*7+col*3)%5;
+                if(pick<3) DrawRect(new Rect2(x+9,y+10,30,68),pick==1?tan:blue);
+            }
+        }
+    }
+    private void Clear(string title,int navIndex=-1)
+    {
+        for(int i=0;i<_navigation.Count;i++) _navigation[i].Modulate=i==navIndex?UiTheme.Accent:Colors.White;
+        foreach(var child in _page.GetChildren()){_page.RemoveChild(child);child.QueueFree();}
+        _status.Text=""; _page.AddChild(Ui.Label(title,UiTheme.Accent,23));
+    }
+    private void ShowWelcome()
+    {
+        Clear("Your next dealership");
+        _page.AddChild(Ui.Text("New Game starts a fresh career with a small office and a few parking spaces. Buy your first cars and build the business from there.",600,null,16));
+        _page.AddChild(new HSeparator());
+        _page.AddChild(Ui.Text("Want to get straight into running a dealership? Scenarios gives you three ready-to-play businesses: a small used lot, a mixed new-and-used dealer, or a fully developed auto center.",600,null,16));
+        _page.AddChild(Ui.Text("Each world generates its own makers, models and history. Your Wiki keeps track as it develops.",600,UiTheme.Muted,14));
+    }
+    private LineEdit SeedBox()
+    {
+        var seed=new LineEdit {PlaceholderText="World seed (optional)",CustomMinimumSize=new Vector2(310,36)};
+        _page.AddChild(seed);_page.AddChild(Ui.Text("Leave blank for a new world. Reuse a seed to replay the same generated car industry.",600,UiTheme.Muted,13));return seed;
+    }
+    private void Start(string scenario,LineEdit seed)
+    {
+        ulong value=0;
+        if(seed.Text.Trim().Length>0 && (!ulong.TryParse(seed.Text.Trim(),out value)||value==0)){_status.Text="Enter a positive whole-number seed, or leave it blank.";return;}
+        if(value==0)value=(ulong)System.Random.Shared.NextInt64(1,long.MaxValue);
+        Launch(new(scenario,value));
+    }
+    private void ShowNewGame()
+    {
+        Clear("New Game",0);var scenario=_content.Scenarios.Get("used_lot_1985");
+        _page.AddChild(Ui.Text(scenario.Description,600,null,16));
+        _page.AddChild(Ui.Text("Starts with a small sales office, restroom and three parking spaces. No cars or employees yet.",600,UiTheme.Muted,14));
+        var seed=SeedBox();_page.AddChild(UiTheme.Primary(Ui.Button("Start new game",()=>Start(scenario.Id,seed))));
+    }
+    private void ShowScenarios()
+    {
+        Clear("Choose a starting dealership",2);
+        var scenarios=_content.Scenarios.Where(s=>s.Layout!=ScenarioLayout.Starter).OrderBy(s=>s.Layout).ToArray();
+        var pick=new OptionButton {FocusMode=FocusModeEnum.None};
+        foreach(var s in scenarios)pick.AddItem((s.Layout==ScenarioLayout.UsedLot?"Early: ":s.Layout==ScenarioLayout.MixedDealer?"Mid: ":"Late: ")+s.Name);
+        _page.AddChild(pick);
+        var description=Ui.Text("",600,null,16);var money=Ui.Text("",600,UiTheme.Muted,14);_page.AddChild(description);_page.AddChild(money);
+        var seed=SeedBox();var play=UiTheme.Primary(Ui.Button("Start scenario",()=>Start(scenarios[pick.Selected].Id,seed)));
+        void ShowSelected()
+        {
+            var s=scenarios[pick.Selected];description.Text=s.Description;
+            money.Text=$"Cash: {Ui.Money(s.StartingCash)}. Car-loan limit: {Ui.Money(s.FloorplanCreditLimit)}.\nExisting buildings and equipment are included. Starting cars carry normal car loans and running costs apply.";
+            play.Text="Play "+s.Name;
+        }
+        pick.ItemSelected+=_=>ShowSelected();pick.Select(0);ShowSelected();_page.AddChild(play);
+    }
+    private void ShowLoad()
+    {
+        Clear("Load Game",1);var names=SaveFiles.ListNames();
+        if(names.Count==0){_page.AddChild(Ui.Text("No saved games yet. In a game, use Menu > Quicksave or press F5. Saved games will appear here.",600,null,16));return;}
+        var pick=new OptionButton {FocusMode=FocusModeEnum.None};foreach(string name in names)pick.AddItem(name);
+        var details=Ui.Text("",600,null,15);_page.AddChild(pick);_page.AddChild(details);
+        var load=UiTheme.Primary(Ui.Button("Load selected game",()=>Launch(new("used_lot_1985",1,names[pick.Selected]))));
+        void ShowSelected()
+        {
+            try
+            {
+                var save=SaveFiles.ReadInfo(names[pick.Selected]);
+                if(!_content.Scenarios.TryGet(save.ScenarioId,out var scenario))throw new SaveLoadException("This save's scenario is not installed.");
+                var calendar=new SimCalendar(DateOnly.ParseExact(save.Clock.StartDate,"yyyy-MM-dd"),save.Clock.DaysPerMonth);
+                details.Text=$"{scenario.Name}\n{calendar.DateOf((int)(save.Clock.Tick/SimTime.TicksPerDay)).FormatMonthYear()}\nCash: {Ui.Money(save.Ledger.Cash)}. Cars: {save.Extra.Cars.Count}.\nSaved {save.SavedAtUtc:yyyy-MM-dd HH:mm} UTC.";load.Disabled=false;
+            }
+            catch(Exception ex) when(ex is SaveLoadException or IOException or FormatException)
+            {details.Text="Cannot load this save: "+ex.Message;load.Disabled=true;}
+        }
+        pick.ItemSelected+=_=>ShowSelected();pick.Select(0);ShowSelected();_page.AddChild(load);
+    }
+    private void ShowSettings(){Clear("Settings",3);_page.AddChild(SettingsPanel.Create(590));}
+    private void Launch(GameLaunchRequest request)
+    {
+        if(_busy)return;_busy=true;foreach(var b in _navigation)b.Disabled=true;
+        _status.Text="Loading dealership...";GameLaunch.Set(request);
+        Callable.From(()=>
+        {
+            var result=GetTree().ChangeSceneToFile("res://scenes/Main.tscn");
+            if(result!=Error.Ok){_busy=false;foreach(var b in _navigation)b.Disabled=false;_status.Text="Could not open game: "+result;GameLaunch.Take();}
+        }).CallDeferred();
+    }
+}

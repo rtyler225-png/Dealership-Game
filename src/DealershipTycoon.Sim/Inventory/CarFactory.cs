@@ -174,6 +174,17 @@ public static class CarFactory
         return car;
     }
 
+    /// <summary>Factory stock has no prior owners or wear, but can carry latent family quirks.</summary>
+    public static Car CreateNew(ContentDatabase content, WorldCatalog catalog, SimRandom rng, int id, ModelYearSpec spec)
+    {
+        var paints = content.PaintColors.ToList();
+        var car = new Car(id, spec.ModelId, spec.Year, 0, 100, paints[rng.NextInt(paints.Count)].Id, [])
+        { ModelYearSpecId = spec.Id, IsFactoryNew = true, ReconInspected = true };
+        foreach (var part in car.Parts) { part.ExactHealth = 100; part.Knowledge = PartKnowledge.Verified; }
+        foreach (var quirk in catalog.QuirksForSpec(spec)) if (rng.Chance(quirk.IncidenceRate)) car.MutableActiveQuirkIds.Add(quirk.Id);
+        return car;
+    }
+
     private static void ApplyOwnerMaintenance(
         ContentDatabase content,
         Car car,

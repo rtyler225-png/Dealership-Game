@@ -122,6 +122,7 @@ public sealed record CarDefectSave(string Id, bool Known);
 
 public sealed record CarSave
 {
+    public bool IsFactoryNew { get; init; }
     public required int Id { get; init; }
     public required string ModelId { get; init; }
     public string ModelYearSpecId { get; init; } = string.Empty;
@@ -440,6 +441,7 @@ internal static partial class SaveMapper
 
     private static CarSave SaveCar(Car car) => new()
     {
+        IsFactoryNew = car.IsFactoryNew,
         Id = car.Id,
         ModelId = car.ModelId,
         ModelYearSpecId = car.ModelYearSpecId,
@@ -519,6 +521,7 @@ internal static partial class SaveMapper
             .Select(d => new CarDefect(d.Id, d.Known));
         var car = new Car(save.Id, save.ModelId, save.Year, miles, save.Condition, save.PaintId, defects)
         {
+            IsFactoryNew = save.IsFactoryNew,
             ModelYearSpecId = save.ModelYearSpecId,
             BatteryFlat = save.BatteryFlat,
             LotPuddleType = save.LotPuddleType,

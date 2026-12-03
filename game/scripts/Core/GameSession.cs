@@ -21,6 +21,7 @@ public enum GameAction
     QuickLoad,
     NewGame,
     NewDemoGame,
+    MainMenu,
     Quit,
 }
 

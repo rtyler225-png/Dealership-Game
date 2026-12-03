@@ -48,9 +48,9 @@ public sealed partial class Simulation
     }
 
     /// <summary>Takes ownership of a car bought for <paramref name="cost"/>, financed on the floorplan, and parks it.</summary>
-    internal void AcquireCar(Car car, long cost, string how)
+    internal void AcquireCar(Car car, long cost, string how, long cashFees = 0)
     {
-        car.PurchaseCost = cost;
+        car.PurchaseCost = cost + cashFees;
         car.BookValueAtPurchase = Guide.Retail(car);
         car.FloorplanOwed = cost;
         car.AcquiredDay = Today;

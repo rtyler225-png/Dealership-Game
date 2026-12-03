@@ -197,8 +197,8 @@ public partial class GameMenuWindow : HudWindow
         BuildFrame("Game", new Vector2(320, 0));
         Body.AddChild(Ui.Button("Quicksave (F5)", () => session.RequestAction(GameAction.QuickSave)));
         Body.AddChild(Ui.Button("Quickload (F9)", () => session.RequestAction(GameAction.QuickLoad)));
-        Body.AddChild(Ui.Button("New game", () => session.RequestAction(GameAction.NewGame), "Start the scenario over"));
-        Body.AddChild(Ui.Button("New game with a demo store", () => session.RequestAction(GameAction.NewDemoGame), "A ready-made dealership with stock and staff"));
+        Body.AddChild(Ui.Button("Settings", () => session.ShowWindow("settings")));
+        Body.AddChild(Ui.Button("Main menu", () => session.RequestAction(GameAction.MainMenu)));
         Body.AddChild(Ui.Button("Quit to desktop", () => session.RequestAction(GameAction.Quit)));
         Body.AddChild(new HSeparator());
         Body.AddChild(Ui.Button("Controls (F1)", () => session.RequestWindow("controls"), "Every key and mouse control"));

@@ -36,6 +36,11 @@ public partial class GameRoot : Node
 
     public override void _Ready()
     {
+        var launch = GameLaunch.Take();
+        var args = OS.GetCmdlineUserArgs();
+        GameSettings.Apply();
+        if (launch is not null) ScenarioId = launch.ScenarioId;
+        if (args.FirstOrDefault(a => a.StartsWith("--scenario="))?.Split('=', 2)[1] is { } requestedScenario) ScenarioId = requestedScenario;
         ContentDatabase content;
         try
         {
@@ -59,18 +64,26 @@ public partial class GameRoot : Node
         {
             seed = fixedSeed; // dev: replay the same game for screenshots
         }
-        var sim = Simulation.NewGame(content, ScenarioId, seed);
+        if (launch is not null) seed = launch.Seed;
+        Simulation sim;
+        try
+        {
+            sim = launch?.SaveName is { } saveName ? SaveFiles.Load(content, saveName) : Simulation.NewGame(content, ScenarioId, seed);
+            ScenarioId = sim.State.ScenarioId;
+        }
+        catch (Exception ex) when (ex is SaveLoadException or IOException)
+        { ShowFatalError("Could not load game", ex.Message); return; }
         _session = new GameSession(content, sim, new FixedStepRunner(content.Balance.Time)) { Theme = VisualTheme.Load() };
 
         // Developer launch options, passed after "--" on the command line.
-        var args = OS.GetCmdlineUserArgs();
-        if (args.Contains("--demo"))
+        if (launch?.SaveName is not null) { /* Saved buildings, stock and staff are already restored. */ }
+        else if (args.Contains("--demo"))
         {
             DemoSetup.Build(sim);
         }
         else if (!args.Contains("--empty-lot"))
         {
-            StarterLot.Build(sim);
+            PlayableScenarios.Build(sim);
         }
 
         if (args.Contains("--fast"))
@@ -273,10 +286,24 @@ public partial class GameRoot : Node
             case GameAction.NewDemoGame:
                 StartNewGame(action == GameAction.NewDemoGame);
                 break;
+            case GameAction.MainMenu:
+                ConfirmMainMenu();
+                break;
             case GameAction.Quit:
                 GetTree().Quit();
                 break;
         }
+    }
+
+    private void ConfirmMainMenu()
+    {
+        if (_session is null) return;
+        var speed = _session.Runner.Speed; _session.SetSpeed(GameSpeed.Paused);
+        var dialog = new ConfirmationDialog { Title = "Return to main menu", DialogText = "Unsaved progress will be lost. Save your game first if you want to keep it.", OkButtonText = "Return to main menu", Theme = UI.UiTheme.Create() };
+        AddChild(dialog);
+        dialog.Canceled += () => { _session.SetSpeed(speed); dialog.QueueFree(); };
+        dialog.Confirmed += () => GetTree().ChangeSceneToFile("res://scenes/FrontEnd.tscn");
+        dialog.PopupCentered(new Vector2I(470,180));
     }
 
     private void StartNewGame(bool demo)
@@ -293,7 +320,7 @@ public partial class GameRoot : Node
         }
         else
         {
-            StarterLot.Build(sim);
+            PlayableScenarios.Build(sim);
         }
 
         _session.ReplaceSimulation(sim);
@@ -372,7 +399,7 @@ public partial class GameRoot : Node
             VerticalAlignment = VerticalAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Center,
         };
-        panel.AddChild(label);
+        panel.AddChild(UI.Ui.Column(12, label, UI.Ui.Button("Main menu", () => GetTree().ChangeSceneToFile("res://scenes/FrontEnd.tscn"))));
         layer.AddChild(panel);
         AddChild(layer);
     }

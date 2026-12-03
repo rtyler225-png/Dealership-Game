@@ -53,6 +53,17 @@ public static class SaveFiles
         return Simulation.FromSave(content, SaveSerializer.Deserialize(file.GetAsText()));
     }
 
+    public static IReadOnlyList<string> ListNames() => DirAccess.DirExistsAbsolute(Directory)
+        ? DirAccess.GetFilesAt(Directory).Where(f=>f.EndsWith(".json",StringComparison.OrdinalIgnoreCase)).Select(f=>f[..^5]).OrderBy(f=>f).ToList()
+        : [];
+
+    public static SaveData ReadInfo(string name)
+    {
+        using var file=FileAccess.Open(PathFor(name),FileAccess.ModeFlags.Read);
+        if(file is null) throw new SaveLoadException("Could not read this save.");
+        return SaveSerializer.Deserialize(file.GetAsText());
+    }
+
     /// <summary>The real folder on disk, for showing the player where saves are.</summary>
     public static string GlobalDirectory => ProjectSettings.GlobalizePath(Directory);
 }

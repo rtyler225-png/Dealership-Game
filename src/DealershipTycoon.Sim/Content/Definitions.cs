@@ -455,6 +455,8 @@ public sealed record StoreHoursDef
     public required IReadOnlyList<DayOfWeek> OpenDays { get; init; }
 }
 
+public enum ScenarioLayout { Starter, UsedLot, MixedDealer, Flagship }
+
 public sealed record ScenarioDef : IContentDef
 {
     public const string DateFormat = "yyyy-MM-dd";
@@ -477,6 +479,7 @@ public sealed record ScenarioDef : IContentDef
     public required StoreHoursDef Store { get; init; }
     public required int StartingCash { get; init; }
     public required int FloorplanCreditLimit { get; init; }
+    public ScenarioLayout Layout { get; init; } = ScenarioLayout.Starter;
 
     [JsonIgnore]
     public DateOnly StartDateValue => DateOnly.ParseExact(StartDate, DateFormat, CultureInfo.InvariantCulture);

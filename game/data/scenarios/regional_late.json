@@ -1,0 +1,62 @@
+{
+  "id": "regional_late",
+  "name": "Regional Auto Center",
+  "description": "Late game: a fully developed dealership with twenty-four factory-new cars, thirty-six used cars, a large indoor showroom, six equipped repair bays, fifteen employees and more than one hundred parking spaces.",
+  "layout": "flagship",
+  "year": 1985,
+  "startDate": "1985-03-04",
+  "startTime": "09:00",
+  "startingCash": 750000,
+  "floorplanCreditLimit": 2000000,
+  "map": {
+    "width": 128,
+    "height": 88,
+    "maxFloors": 1,
+    "lotBounds": {
+      "x": 4,
+      "y": 4,
+      "width": 120,
+      "height": 80
+    },
+    "vehicleEntry": {
+      "x": 0,
+      "y": 86
+    },
+    "vehicleExit": {
+      "x": 127,
+      "y": 86
+    },
+    "terrain": [
+      {
+        "floor": "grass",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 88
+        }
+      },
+      {
+        "floor": "road",
+        "rect": {
+          "x": 0,
+          "y": 84,
+          "width": 128,
+          "height": 4
+        }
+      }
+    ]
+  },
+  "store": {
+    "openTime": "09:00",
+    "closeTime": "19:00",
+    "openDays": [
+      "monday",
+      "tuesday",
+      "wednesday",
+      "thursday",
+      "friday",
+      "saturday"
+    ]
+  }
+}

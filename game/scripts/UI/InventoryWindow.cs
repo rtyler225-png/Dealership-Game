@@ -17,6 +17,7 @@ public partial class InventoryWindow : HudWindow
     private GameSession _session = null!;
     private Tree _tree = null!;
     private Label _summary = null!;
+    private Button _factory = null!;
     private CarDetails _details = null!;
     private Label _empty = null!;
     private SpinBox _markup = null!;
@@ -34,7 +35,8 @@ public partial class InventoryWindow : HudWindow
         BuildFrame("Your cars", new Vector2(940, 0));
 
         _summary = Ui.Label(string.Empty, UiTheme.Muted);
-        Body.AddChild(_summary);
+        _factory = Ui.Button("Order factory-new cars", () => _session.ShowWindow("factory"));
+        Body.AddChild(Ui.Row(12, _summary, _factory));
 
         _tree = Ui.List(Columns, [215, 72, 72, 120], new Vector2(520, 380));
         _tree.ColumnTitleClicked += (column, _) => SortBy((int)column);
@@ -87,6 +89,7 @@ public partial class InventoryWindow : HudWindow
     protected override void Refresh()
     {
         var sim = _session.Sim;
+        _factory.Visible = sim.CanOrderNewCars;
         var content = _session.Content;
         var cars = sim.Cars.Values
             .Select(c => (Car: c, Advice: CarDetails.Advise(sim, content, c)))
@@ -151,7 +154,7 @@ public partial class InventoryWindow : HudWindow
         {
             var item = _tree.CreateItem(root);
             long margin = car.StickerPrice - car.TotalInvested;
-            item.SetText(0, sim.Describe(car));
+            item.SetText(0, (car.IsFactoryNew ? "NEW " : "") + sim.Describe(car));
             item.SetMetadata(0, car.Id);
             item.SetText(1, Ui.Money(car.StickerPrice));
             item.SetText(2, Ui.SignedMoney(margin));

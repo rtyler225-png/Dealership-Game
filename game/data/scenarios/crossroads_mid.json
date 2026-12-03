@@ -1,0 +1,62 @@
+{
+  "id": "crossroads_mid",
+  "name": "Crossroads Auto",
+  "description": "Mid game: a mixed new-and-used dealership. Eight factory-new cars, eighteen used cars, an indoor showroom, two repair bays and seven employees. Factory stock can be replenished from Cars.",
+  "layout": "mixedDealer",
+  "year": 1985,
+  "startDate": "1985-03-04",
+  "startTime": "09:00",
+  "startingCash": 120000,
+  "floorplanCreditLimit": 400000,
+  "map": {
+    "width": 96,
+    "height": 64,
+    "maxFloors": 1,
+    "lotBounds": {
+      "x": 4,
+      "y": 4,
+      "width": 88,
+      "height": 56
+    },
+    "vehicleEntry": {
+      "x": 0,
+      "y": 62
+    },
+    "vehicleExit": {
+      "x": 95,
+      "y": 62
+    },
+    "terrain": [
+      {
+        "floor": "grass",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "width": 96,
+          "height": 64
+        }
+      },
+      {
+        "floor": "road",
+        "rect": {
+          "x": 0,
+          "y": 60,
+          "width": 96,
+          "height": 4
+        }
+      }
+    ]
+  },
+  "store": {
+    "openTime": "09:00",
+    "closeTime": "19:00",
+    "openDays": [
+      "monday",
+      "tuesday",
+      "wednesday",
+      "thursday",
+      "friday",
+      "saturday"
+    ]
+  }
+}

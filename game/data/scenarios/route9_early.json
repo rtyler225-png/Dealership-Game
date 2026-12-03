@@ -1,0 +1,62 @@
+{
+  "id": "route9_early",
+  "name": "Route 9 Motors",
+  "description": "Early game: a small used-car lot like the demo store. Eight older used cars, one repair bay and three employees. Customers pay cash or bring their own bank loan (the lot doesn't lend money to buyers yet).",
+  "layout": "usedLot",
+  "year": 1985,
+  "startDate": "1985-03-04",
+  "startTime": "09:00",
+  "startingCash": 25000,
+  "floorplanCreditLimit": 80000,
+  "map": {
+    "width": 64,
+    "height": 40,
+    "maxFloors": 1,
+    "lotBounds": {
+      "x": 4,
+      "y": 4,
+      "width": 56,
+      "height": 32
+    },
+    "vehicleEntry": {
+      "x": 0,
+      "y": 38
+    },
+    "vehicleExit": {
+      "x": 63,
+      "y": 38
+    },
+    "terrain": [
+      {
+        "floor": "grass",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "width": 64,
+          "height": 40
+        }
+      },
+      {
+        "floor": "road",
+        "rect": {
+          "x": 0,
+          "y": 36,
+          "width": 64,
+          "height": 4
+        }
+      }
+    ]
+  },
+  "store": {
+    "openTime": "09:00",
+    "closeTime": "19:00",
+    "openDays": [
+      "monday",
+      "tuesday",
+      "wednesday",
+      "thursday",
+      "friday",
+      "saturday"
+    ]
+  }
+}

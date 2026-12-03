@@ -157,6 +157,6 @@ public class WikiDatabaseTests
         var second = Simulation.FromSave(sim.Content, SaveSerializer.Deserialize(SaveSerializer.Serialize(loaded.CreateSave())));
         Assert.Equal(news.Count + 1, second.State.WorldHistory.Count);
         Assert.Contains(second.State.WorldHistory, e => e.Headline == "New archived event");
-        Assert.Equal(10, second.CreateSave().Version);
+        Assert.Equal(SaveData.CurrentVersion, second.CreateSave().Version);
     }
 }

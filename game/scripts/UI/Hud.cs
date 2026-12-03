@@ -299,6 +299,8 @@ public partial class Hud : Control, ISessionView
         finances.Bind(session);
         yield return ("finances", finances);
 
+        var factory = new FactoryStockWindow(); factory.Bind(session); yield return ("factory", factory);
+        var settings = new SettingsWindow(); settings.Bind(session); yield return ("settings", settings);
         var controls = new ControlsWindow();
         controls.Bind(session);
         yield return ("controls", controls);

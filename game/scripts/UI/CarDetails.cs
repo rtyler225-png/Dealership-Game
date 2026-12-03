@@ -297,7 +297,7 @@ public partial class CarDetails : VBoxContainer
 
         Title = sim.Describe(car);
         _name.Text = Title;
-        _subtitle.Text = $"{paint} {body.ToLowerInvariant()}  ·  {Ui.Miles(car.DisplayedMileage)}  ·  {ConditionWord(car.Condition)} shape  ·  "
+        _subtitle.Text = (car.IsFactoryNew ? "Factory-new. " : "Used car. ") + $"{paint} {body.ToLowerInvariant()}  ·  {Ui.Miles(car.DisplayedMileage)}  ·  {ConditionWord(car.Condition)} shape  ·  "
                          + (days == 1 ? "1 day on the lot" : $"{days} days on the lot");
         _picture.Show(model.BodyType, p is not null ? Color.FromHtml(p.Hex) : Colors.Gray);
 

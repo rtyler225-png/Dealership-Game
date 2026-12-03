@@ -72,6 +72,7 @@ public sealed class Car
     public string ModelYearSpecId { get; internal set; } = string.Empty;
 
     public int Year { get; }
+    public bool IsFactoryNew { get; internal set; }
 
     /// <summary>True accumulated miles. Kept in sync with <see cref="Mileage"/> until Build 27 rollover UI.</summary>
     public int ActualMileage { get; internal set; }
