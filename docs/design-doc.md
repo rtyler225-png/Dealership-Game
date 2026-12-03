@@ -158,6 +158,8 @@ Build in this order. Each step ends with something you can play, so the loop can
 ## Full game vision
 
 These decisions are locked for the full game. The prototype's architecture must not block any of them.
+The detailed plan for them (market, auctions, vehicles, parts, trade-ins, franchises, the region map, several
+stores, rivals and a phased roadmap) is in [full-game-plan.md](full-game-plan.md).
 
 | Area | Decision |
 | --- | --- |

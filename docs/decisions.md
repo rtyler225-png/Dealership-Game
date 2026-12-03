@@ -35,4 +35,8 @@ Answers to the design doc's open questions, and other choices made while buildin
 | 2026-12-02 | **Heatmap removed for now.** | Owner: pointless at this stage; may come back later (it's in git, Build 15). |
 | 2026-12-02 | **Placeholder art stays** until visual assets are generated later (Gemini or ChatGPT), keeping today's colors and drawn shapes. | Owner's plan. Keep the renderer easy to swap: colors in `visual_theme.json`, drawing in `CarArt`, `CarSideView`, `WorldView`. |
 
-Still open: working title, target platforms beyond PC.
+| 2026-12-02 | **Full-game plan written** ([full-game-plan.md](full-game-plan.md)): deep vehicles, a moving market, parts, auctions, trade-ins, franchises, a region map with rivals, several stores, in phases. | Owner asked for a detailed, connected simulation. It's a plan, not decisions; its open questions are below. |
+
+Still open: working title, target platforms beyond PC. From the full-game plan (section 19): time scale (short
+months recommended), region scale, how stores you aren't looking at run, starting scenarios, ethics depth, number
+of brands, collector cars, generated vs real places.
