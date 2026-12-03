@@ -43,6 +43,8 @@ public sealed class Car
     private readonly List<CarDefect> _defects;
     private readonly PartState[] _parts;
     private readonly List<OwnerArchetype> _ownerHistory = [];
+    private readonly List<string> _observedSymptoms = [];
+    private readonly List<string> _activeQuirkIds = [];
 
     public Car(int id, string modelId, int year, int mileage, int condition, string paintId, IEnumerable<CarDefect> defects)
     {
@@ -89,8 +91,40 @@ public sealed class Car
 
     internal List<OwnerArchetype> MutableOwnerHistory => _ownerHistory;
 
+    /// <summary>Observable symptoms discovered on auction preview, lot inspection, or test drives (symptom IDs).</summary>
+    public IReadOnlyList<string> ObservedSymptoms => _observedSymptoms;
+
+    internal List<string> MutableObservedSymptoms => _observedSymptoms;
+
+    /// <summary>Subset of <see cref="Catalog.WorldCatalog.Quirks"/> IDs that actually affect this specific vehicle.</summary>
+    public IReadOnlyList<string> ActiveQuirkIds => _activeQuirkIds;
+
+    internal List<string> MutableActiveQuirkIds => _activeQuirkIds;
+
+    /// <summary>True if the battery went flat from sitting unstarted on the lot.</summary>
+    public bool BatteryFlat { get; internal set; }
+
+    /// <summary>Visible fluid puddle beneath a parked car on the lot ("oil", "coolant", "atf"), or null.</summary>
+    public string? LotPuddleType { get; internal set; }
+
+    /// <summary>Consecutive lot days parked without being driven or jump-started.</summary>
+    public int DaysSinceStarted { get; internal set; }
+
     /// <summary>Number of failure cascades triggered during this car's simulated prior life (for realism audits).</summary>
     public int PriorLifeCascadesCount { get; internal set; }
+
+    internal bool AddObservedSymptom(string symptomId)
+    {
+        if (string.IsNullOrWhiteSpace(symptomId) || _observedSymptoms.Contains(symptomId, StringComparer.Ordinal))
+        {
+            return false;
+        }
+
+        _observedSymptoms.Add(symptomId);
+        return true;
+    }
+
+    internal void ClearObservedSymptom(string symptomId) => _observedSymptoms.Remove(symptomId);
 
     public IEnumerable<CarDefect> KnownDefects => _defects.Where(d => d.Known);
 

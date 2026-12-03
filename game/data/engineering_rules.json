@@ -1,12 +1,12 @@
 // Physics coefficients, stress thresholds, cascade odds, and prior-life owner archetypes.
 {
-  "hpPerLiterBase": 36.0,
+  "hpPerLiterBase": 45.0,
   "torquePerLiterBase": 46.0,
   "ironAluGasketMultiplier": 1.45,
   "ironAluOverheatMultiplier": 3.5,
   "transTorqueOverloadThreshold": 0.88,
   "transTorqueOverloadMultiplier": 2.1,
-  "lowPowerToWeightThreshold": 38.0,
+  "lowPowerToWeightThreshold": 34.0,
   "lowPowerToWeightMultiplier": 1.55,
   "highSpecificOutputThreshold": 64.0,
   "highSpecificOutputMultiplier": 1.65,

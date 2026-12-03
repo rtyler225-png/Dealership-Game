@@ -56,37 +56,32 @@ public partial class ArchitectureTests
     [Fact]
     public void Sim_domain_types_have_no_public_mutators()
     {
-        Type[] domainTypes =
+        string[] domainNamespaces =
         [
-            typeof(Car),
-            typeof(CarDefect),
-            typeof(ParkingStall),
-            typeof(FloorGrid),
-            typeof(World),
-            typeof(StaffMember),
-            typeof(Person),
-            typeof(CustomerMind),
-            typeof(StaffMind),
-            typeof(Ledger),
-            typeof(SimState),
-            typeof(GameRules),
-            typeof(AuctionHouse),
-            typeof(AuctionLot),
-            typeof(AuctionRun),
-            typeof(AuctionRun.Bidder),
-            typeof(Deal),
-            typeof(Vehicle),
-            typeof(WorldCatalog),
-            typeof(Manufacturer),
-            typeof(EngineFamily),
-            typeof(TransmissionFamily),
-            typeof(ChassisPlatform),
-            typeof(VehicleModel),
-            typeof(ModelYearSpec),
-            typeof(CatalogQuirk),
-            typeof(KnownIssueRecord),
-            typeof(PartState),
+            "DealershipTycoon.Sim.Catalog",
+            "DealershipTycoon.Sim.Vehicles",
+            "DealershipTycoon.Sim.Inventory",
+            "DealershipTycoon.Sim.State",
+            "DealershipTycoon.Sim.Economy",
+            "DealershipTycoon.Sim.People",
+            "DealershipTycoon.Sim.Deals",
+            "DealershipTycoon.Sim.Grid",
         ];
+
+        var domainTypes = typeof(SimState).Assembly
+            .GetTypes()
+            .Where(t => t.IsPublic
+                        && !t.IsEnum
+                        && !(t.IsAbstract && t.IsSealed)
+                        && !typeof(Delegate).IsAssignableFrom(t)
+                        && !typeof(Exception).IsAssignableFrom(t)
+                        && t.Namespace is { } ns
+                        && domainNamespaces.Any(prefix => ns == prefix || ns.StartsWith(prefix + ".", StringComparison.Ordinal))
+                        && t != typeof(MarketGuide))
+            .OrderBy(t => t.FullName)
+            .ToList();
+
+        Assert.True(domainTypes.Count >= 25, $"Expected >=25 discovered domain types, found {domainTypes.Count}.");
 
         Type[] mutableCollectionDefs =
         [
@@ -99,7 +94,7 @@ public partial class ArchitectureTests
         var violations = new List<string>();
         foreach (var type in domainTypes)
         {
-            foreach (var prop in type.GetProperties(BindingFlags.Instance | BindingFlags.Public))
+            foreach (var prop in type.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly))
             {
                 if (prop.SetMethod is { IsPublic: true } setMethod)
                 {
@@ -116,6 +111,14 @@ public partial class ArchitectureTests
                 if (propType.IsGenericType && mutableCollectionDefs.Contains(propType.GetGenericTypeDefinition()))
                 {
                     violations.Add($"{type.Name}.{prop.Name} exposes mutable collection {propType.Name}");
+                }
+            }
+
+            foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly))
+            {
+                if (!field.IsInitOnly && !type.IsValueType)
+                {
+                    violations.Add($"{type.Name}.{field.Name} is a mutable public field");
                 }
             }
         }
@@ -220,12 +223,16 @@ public partial class ArchitectureTests
             sim.DrainEvents([]);
         }
 
-        string json = SaveSerializer.Serialize(sim.CreateSave());
-        var loadedA = Simulation.FromSave(TestContent.Database, SaveSerializer.Deserialize(json));
-        var loadedB = Simulation.FromSave(TestContent.Database, SaveSerializer.Deserialize(json));
+        string originalJson = SaveSerializer.Serialize(sim.CreateSave() with { SavedAtUtc = DateTime.UnixEpoch });
+        var loadedA = Simulation.FromSave(TestContent.Database, SaveSerializer.Deserialize(originalJson));
+        var loadedB = Simulation.FromSave(TestContent.Database, SaveSerializer.Deserialize(originalJson));
+        string immediateResaveJson = SaveSerializer.Serialize(loadedA.CreateSave() with { SavedAtUtc = DateTime.UnixEpoch });
 
+        Assert.Equal(originalJson, immediateResaveJson);
         Assert.Equal(sim.State.CareerSeed, loadedA.State.CareerSeed);
         Assert.Equal(sim.State.Catalog.Manufacturers.Count, loadedA.State.Catalog.Manufacturers.Count);
+        Assert.Equal(sim.State.Catalog.ModelYearSpecs.Count, loadedA.State.Catalog.ModelYearSpecs.Count);
+        Assert.Equal(sim.State.Catalog.Quirks.Count, loadedA.State.Catalog.Quirks.Count);
         Assert.Equal(sim.Clock.Tick, loadedA.Clock.Tick);
         Assert.Equal(sim.Ledger.Cash, loadedA.Ledger.Cash);
         Assert.Equal(sim.Ledger.FloorplanBalance, loadedA.Ledger.FloorplanBalance);
@@ -237,8 +244,17 @@ public partial class ArchitectureTests
         {
             var restored = loadedA.FindCar(car.Id)!;
             Assert.Equal(car.ModelYearSpecId, restored.ModelYearSpecId);
-            Assert.Equal(car.Parts.Select(p => (p.Health, p.FaultState, p.QualityTier)),
-                         restored.Parts.Select(p => (p.Health, p.FaultState, p.QualityTier)));
+            Assert.Equal(car.ActualMileage, restored.ActualMileage);
+            Assert.Equal(car.OwnerHistory, restored.OwnerHistory);
+            Assert.Equal(car.ActiveQuirkIds, restored.ActiveQuirkIds);
+            Assert.Equal(car.ObservedSymptoms, restored.ObservedSymptoms);
+            Assert.Equal(car.BatteryFlat, restored.BatteryFlat);
+            Assert.Equal(car.LotPuddleType, restored.LotPuddleType);
+            Assert.Equal(car.DaysSinceStarted, restored.DaysSinceStarted);
+            Assert.Equal(car.Defects.Select(d => (d.DefectId, d.Known)),
+                         restored.Defects.Select(d => (d.DefectId, d.Known)));
+            Assert.Equal(car.Parts.Select(p => (p.PartId, p.Health, p.ExactHealth, p.FaultState, p.QualityTier, p.InstalledMileage, p.LastServicedMileage, p.Knowledge, p.QuirkCured)),
+                         restored.Parts.Select(p => (p.PartId, p.Health, p.ExactHealth, p.FaultState, p.QualityTier, p.InstalledMileage, p.LastServicedMileage, p.Knowledge, p.QuirkCured)));
         }
         Assert.Equal(sim.State.AuctionCars.Keys.Order(), loadedA.State.AuctionCars.Keys.Order());
         Assert.Equal(sim.State.Auction.Lots.Select(l => (l.Id, l.CarId, l.Status)), loadedA.State.Auction.Lots.Select(l => (l.Id, l.CarId, l.Status)));

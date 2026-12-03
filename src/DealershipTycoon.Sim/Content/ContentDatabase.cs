@@ -46,6 +46,7 @@ public sealed class ContentDatabase
     public const string PartsFileName = "parts.json";
     public const string QuirkTemplatesFileName = "quirk_templates.json";
     public const string EngineeringRulesFileName = "engineering_rules.json";
+    public const string SymptomsFileName = "symptoms.json";
     public const string ScenariosDirectory = "scenarios";
 
     /// <summary>JSON settings for content files: camelCase names, comments and trailing commas allowed, unknown fields rejected.</summary>
@@ -67,6 +68,7 @@ public sealed class ContentDatabase
         PartsFile parts,
         QuirkTemplatesFile quirkTemplates,
         EngineeringRulesDef engineeringRules,
+        SymptomsFile symptoms,
         IReadOnlyList<ScenarioDef> scenarios)
     {
         Names = names;
@@ -89,6 +91,7 @@ public sealed class ContentDatabase
         VehicleParts = new Registry<PartDef>(parts.Parts);
         QuirkTemplates = new Registry<QuirkTemplateDef>(quirkTemplates.Quirks);
         EngineeringRules = engineeringRules;
+        Symptoms = new Registry<SymptomDef>(symptoms.Symptoms);
         Scenarios = new Registry<ScenarioDef>(scenarios);
     }
 
@@ -112,6 +115,7 @@ public sealed class ContentDatabase
     public Registry<PartDef> VehicleParts { get; }
     public Registry<QuirkTemplateDef> QuirkTemplates { get; }
     public EngineeringRulesDef EngineeringRules { get; }
+    public Registry<SymptomDef> Symptoms { get; }
     public Registry<ScenarioDef> Scenarios { get; }
 
     public FloorTypeHandle FloorHandle(string floorTypeId)
@@ -148,6 +152,7 @@ public sealed class ContentDatabase
         var parts = ReadFile<PartsFile>(source, PartsFileName, errors);
         var quirkTemplates = ReadFile<QuirkTemplatesFile>(source, QuirkTemplatesFileName, errors);
         var engineeringRules = ReadFile<EngineeringRulesDef>(source, EngineeringRulesFileName, errors);
+        var symptoms = ReadFile<SymptomsFile>(source, SymptomsFileName, errors);
 
         var scenarios = new List<(string File, ScenarioDef Def)>();
         foreach (string file in source.ListFiles(ScenariosDirectory).Where(f => f.EndsWith(".json", StringComparison.OrdinalIgnoreCase)))
@@ -179,6 +184,7 @@ public sealed class ContentDatabase
             parts!,
             quirkTemplates!,
             engineeringRules!,
+            symptoms!,
             scenarios);
         try
         {
@@ -210,6 +216,7 @@ public sealed class ContentDatabase
             parts!,
             quirkTemplates!,
             engineeringRules!,
+            symptoms!,
             scenarios.Select(s => s.Def).ToList());
     }
 

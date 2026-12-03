@@ -23,7 +23,7 @@ public sealed record AuctionWon(long Tick, int LotId, int CarId, long Price) : S
 public sealed record AuctionLost(long Tick, int LotId, long Price) : SimEvent(Tick);
 
 /// <summary>A pre-sale inspection finished; <paramref name="Found"/> problems the auction hadn't announced turned up.</summary>
-public sealed record LotInspected(long Tick, int LotId, int Found) : SimEvent(Tick);
+public sealed record LotInspected(long Tick, int LotId, int Found, int SymptomsFound = 0) : SimEvent(Tick);
 
 /// <summary>The midnight bill: floorplan interest and upkeep.</summary>
 public sealed record DailyCharges(long Tick, long Interest, long Upkeep, long Curtailments) : SimEvent(Tick);
@@ -35,3 +35,6 @@ public sealed record WentBankrupt(long Tick) : SimEvent(Tick);
 
 /// <summary>The first day of a new month started. <paramref name="Previous"/> is the month that just ended.</summary>
 public sealed record MonthStarted(long Tick, DateOnly Previous) : SimEvent(Tick);
+
+/// <summary>A flat-battery car was jump-started back to running state.</summary>
+public sealed record CarJumpStarted(long Tick, int CarId) : SimEvent(Tick);

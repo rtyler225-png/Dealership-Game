@@ -25,6 +25,7 @@ internal sealed partial class ContentValidator
     private readonly PartsFile _parts;
     private readonly QuirkTemplatesFile _quirkTemplates;
     private readonly EngineeringRulesDef _engineeringRules;
+    private readonly SymptomsFile _symptoms;
     private readonly IReadOnlyList<(string File, ScenarioDef Def)> _scenarios;
     private List<ContentError> _errors = [];
 
@@ -43,6 +44,7 @@ internal sealed partial class ContentValidator
         PartsFile parts,
         QuirkTemplatesFile quirkTemplates,
         EngineeringRulesDef engineeringRules,
+        SymptomsFile symptoms,
         IReadOnlyList<(string File, ScenarioDef Def)> scenarios)
     {
         _defects = defects;
@@ -59,6 +61,7 @@ internal sealed partial class ContentValidator
         _parts = parts;
         _quirkTemplates = quirkTemplates;
         _engineeringRules = engineeringRules;
+        _symptoms = symptoms;
         _scenarios = scenarios;
     }
 
@@ -85,6 +88,7 @@ internal sealed partial class ContentValidator
         ValidateParts();
         ValidateQuirkTemplates();
         ValidateEngineeringRules();
+        ValidateSymptoms();
         ValidateScenarios();
     }
 
@@ -691,6 +695,45 @@ internal sealed partial class ContentValidator
         if (seen.Count != Enum.GetValues<OwnerArchetype>().Length)
         {
             Error(file, "ownerArchetypes must define every OwnerArchetype enum value.");
+        }
+    }
+
+    private void ValidateSymptoms()
+    {
+        const string file = ContentDatabase.SymptomsFileName;
+        CheckIds(file, "symptom", _symptoms.Symptoms);
+        if (_symptoms.Symptoms.Count == 0)
+        {
+            Error(file, "At least one symptom is needed.");
+        }
+
+        var parts = _parts.Parts.Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var s in _symptoms.Symptoms)
+        {
+            CheckName(file, s.Id, s.Name);
+            CheckRange(file, s.Id, "baseClarity", s.BaseClarity, 0, 1);
+            CheckRange(file, s.Id, "testDriveNoticeChance", s.TestDriveNoticeChance, 0, 1);
+            CheckRange(file, s.Id, "auctionPreviewNoticeChance", s.AuctionPreviewNoticeChance, 0, 1);
+            CheckRange(file, s.Id, "severity", s.Severity, 1, 3);
+            if (s.PuddleColor is not ("none" or "oil" or "coolant" or "atf"))
+            {
+                Error(file, $"Symptom '{s.Id}' has invalid puddleColor '{s.PuddleColor}'.");
+            }
+
+            if (s.Candidates.Count == 0)
+            {
+                Error(file, $"Symptom '{s.Id}' needs at least one candidate part.");
+            }
+
+            foreach (var candidate in s.Candidates)
+            {
+                if (!parts.Contains(candidate.PartId))
+                {
+                    Error(file, $"Symptom '{s.Id}' references unknown partId '{candidate.PartId}'.");
+                }
+
+                CheckRange(file, s.Id, $"candidate.{candidate.PartId}.weight", candidate.Weight, 0.01, 10.0);
+            }
         }
     }
 

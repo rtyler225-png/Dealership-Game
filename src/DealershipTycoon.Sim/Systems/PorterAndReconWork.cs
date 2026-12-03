@@ -4,6 +4,7 @@ using DealershipTycoon.Sim.Events;
 using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.People;
+using DealershipTycoon.Sim.Vehicles;
 
 namespace DealershipTycoon.Sim.Systems;
 
@@ -30,12 +31,49 @@ internal static class PorterWork
             return true;
         }
 
+        // Idle porters also walk over and jump-start cars whose batteries went flat on the lot.
+        var flatCar = sim.Cars.Values
+            .Where(c => c.Status == CarStatus.OnStall && c.BatteryFlat && c.StallId != 0
+                        && !sim.People.Values.Any(p => p.Staff is { Role: "porter", Task: StaffTask.GoingToCar, TargetStallId: 0 } other && other.CarId == c.Id))
+            .OrderBy(c => c.Id)
+            .FirstOrDefault();
+        if (flatCar is not null)
+        {
+            mind.CarId = flatCar.Id;
+            mind.TargetStallId = 0;
+            mind.Task = StaffTask.GoingToCar;
+            if (sim.ViewingSpot(flatCar, person.Position) is not { } spot || !sim.WalkTo(person, spot))
+            {
+                person.StopMoving();
+            }
+
+            return true;
+        }
+
         return false;
     }
 
     public static void Update(Simulation sim, StaffMember staff, Person person, StaffMind mind, double walk)
     {
         var car = sim.FindCar(mind.CarId);
+        if (mind.TargetStallId == 0)
+        {
+            if (car is null || !car.BatteryFlat)
+            {
+                StaffSystem.BackToPost(sim, person, mind);
+                return;
+            }
+
+            if (person.Advance(walk))
+            {
+                sim.JumpStartCar(car.Id);
+                person.Think("Jump-started it", sim.Clock.Tick + SimTime.TicksPerMinute * 8, true);
+                StaffSystem.BackToPost(sim, person, mind);
+            }
+
+            return;
+        }
+
         var stall = sim.World.FindStall(mind.TargetStallId);
         if (car is null || stall is null)
         {
@@ -203,6 +241,18 @@ internal static class ReconWork
                     sim.Pay(LedgerCategory.Recon, def.RepairCost, $"Parts: {def.Name}, {sim.Describe(car)}");
                     car.ReconSpent += def.RepairCost;
                     car.MutableDefects.RemoveAll(d => d.DefectId == id);
+                    for (int i = 0; i < VehicleComponentCatalog.PartCount; i++)
+                    {
+                        var part = car.Parts[i];
+                        if (sim.Content.VehicleParts[i].LegacyDefectId == id
+                            && part.FaultState is PartFaultState.Failing or PartFaultState.Failed)
+                        {
+                            part.ReplaceWith(PartQualityTier.Oem, 96, car.ActualMileage, curesQuirk: false);
+                        }
+                    }
+
+                    car.RecalculateCondition(sim.Content);
+                    SymptomEngine.PruneResolvedSymptoms(sim.Content, car);
                     mind.DefectsFixed++;
                 }
 

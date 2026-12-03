@@ -659,3 +659,29 @@ public sealed record EngineeringRulesDef
     public required double CascadeSuspensionToTiresMultiplier { get; init; }
     public required IReadOnlyList<OwnerArchetypeDef> OwnerArchetypes { get; init; }
 }
+
+// ---------------------------------------------------------------- symptoms.json
+
+public sealed record SymptomCandidateDef
+{
+    public required string PartId { get; init; }
+    public required double Weight { get; init; }
+}
+
+public sealed record SymptomDef : IContentDef
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public required double BaseClarity { get; init; }
+    public required double TestDriveNoticeChance { get; init; }
+    public required double AuctionPreviewNoticeChance { get; init; }
+    public bool LeavesLotPuddle { get; init; }
+    public string PuddleColor { get; init; } = "none";
+    public int Severity { get; init; } = 1;
+    public required IReadOnlyList<SymptomCandidateDef> Candidates { get; init; }
+}
+
+public sealed record SymptomsFile
+{
+    public required IReadOnlyList<SymptomDef> Symptoms { get; init; }
+}

@@ -1,7 +1,10 @@
+using DealershipTycoon.Sim.Catalog;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Events;
+using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.Vehicles;
 
 namespace DealershipTycoon.Sim.Systems;
 
@@ -24,6 +27,11 @@ internal sealed class DailySystem : ISimSystem
     internal static void RunDay(Simulation sim)
     {
         var clock = sim.Clock;
+        if (clock.Date.Year > sim.State.Catalog.CurrentIndustryYear)
+        {
+            WorldCatalogGenerator.AdvanceModelYear(sim.Content, sim.State.Catalog, clock.Date.Year);
+        }
+
         if (clock.Date.Day == 1)
         {
             sim.Publish(new MonthStarted(clock.Tick, clock.Date.AddDays(-1)));
@@ -32,6 +40,7 @@ internal sealed class DailySystem : ISimSystem
         long interest = ChargeFloorplan(sim, out long curtailments);
         long upkeep = ChargeUpkeep(sim);
         long wages = StaffPayroll.PayDay(sim);
+        TickLotDegradation(sim);
         FlagAgedCars(sim);
 
         if (clock.DayOfWeek == DayOfWeek.Monday)
@@ -102,6 +111,68 @@ internal sealed class DailySystem : ISimSystem
         }
     }
 
+    /// <summary>
+    /// Simulates idle lot wear once per day: weak batteries can go flat after 2-3 weeks unstarted, leaky parts
+    /// leave visible puddles beneath stalls, and cars parked outdoors slowly weather paint and subframe.
+    /// </summary>
+    private static void TickLotDegradation(Simulation sim)
+    {
+        var rng = sim.State.Random;
+        foreach (var car in sim.State.Cars.Values.OrderBy(c => c.Id))
+        {
+            if (car.Status is not (CarStatus.OnStall or CarStatus.AwaitingStall))
+            {
+                continue;
+            }
+
+            car.DaysSinceStarted++;
+
+            var battery = car.Part(PartId.Battery);
+            if (!car.BatteryFlat && battery.Health < 45 && car.DaysSinceStarted >= 14)
+            {
+                double drainChance = Math.Clamp((car.DaysSinceStarted - 13) / 8.0, 0.15, 1.0);
+                if (rng.Chance(drainChance))
+                {
+                    car.BatteryFlat = true;
+                    if (sim.Content.Symptoms.TryGet("hard_cold_start", out var hardStart))
+                    {
+                        SymptomEngine.RecordObservation(car, hardStart);
+                    }
+                }
+            }
+
+            car.LotPuddleType = SymptomEngine.VisibleLotPuddle(car);
+            string? puddleSymptom = car.LotPuddleType switch
+            {
+                "oil" => "oil_puddle",
+                "coolant" => "coolant_puddle",
+                "atf" => "trans_slip",
+                _ => null,
+            };
+            if (puddleSymptom is not null && sim.Content.Symptoms.TryGet(puddleSymptom, out var sym))
+            {
+                SymptomEngine.RecordObservation(car, sym);
+            }
+
+            if (!IsIndoors(sim, car))
+            {
+                car.Part(PartId.BodyPanelsPaint).ApplyWear(0.05);
+                car.Part(PartId.FrameSubframe).ApplyWear(0.03);
+                car.RecalculateCondition(sim.Content);
+            }
+        }
+    }
+
+    private static bool IsIndoors(Simulation sim, Car car)
+    {
+        if (car.StallId == 0 || sim.World.FindStall(car.StallId) is not { } stall)
+        {
+            return false;
+        }
+
+        return sim.RoomsOn(stall.Level).RoomAt(new TileCoord(stall.Rect.X, stall.Rect.Y)) is not null;
+    }
+
     private static void CheckBankruptcy(Simulation sim)
     {
         var ledger = sim.Ledger;
@@ -163,6 +234,7 @@ internal static class AuctionSystem
                 defect.Known = rng.Chance(0.5);
             }
 
+            SymptomEngine.ObserveOnAuctionPreview(sim.Content, car, rng, inspectorSkill: 0.30);
             sim.State.MutableAuctionCars.Add(car.Id, car);
 
             double grade = Math.Clamp(Math.Round((car.Condition / 20.0 + CarFactory.Normal(rng, 0, 0.3)) * 2) / 2, 1, 5);

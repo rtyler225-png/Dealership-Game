@@ -2,6 +2,7 @@ using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Events;
 using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.Vehicles;
 
 namespace DealershipTycoon.Sim;
 
@@ -293,7 +294,8 @@ public sealed partial class Simulation
             }
         }
 
-        Publish(new LotInspected(Clock.Tick, lot.Id, found));
+        var symptomsFound = SymptomEngine.ObserveOnAuctionPreview(Content, car, State.Random, inspectorSkill: 0.80);
+        Publish(new LotInspected(Clock.Tick, lot.Id, found, symptomsFound.Count));
         return CommandResult.Ok;
     }
 }

@@ -1,64 +1,137 @@
 using DealershipTycoon.Sim.Catalog;
 using DealershipTycoon.Sim.Content;
+using DealershipTycoon.Sim.Vehicles;
 
 namespace DealershipTycoon.Sim.Inventory;
 
 /// <summary>
-/// The in-game price guide ("the book"). Values a car by model/year spec, mileage and condition, minus the
-/// cost of fixing the defects the store knows about. Everyone uses it: the player's pricing tools, the
-/// auction's other bidders and customers judging a sticker price.
+/// The in-game price guide ("the book"). Values a car by model/year spec, mileage bands (including 5-digit
+/// odometer rollover), component health, upgraded/bulletproof premiums, orphan brand discount, and known faults.
 /// </summary>
 public sealed class MarketGuide
 {
+    private const long SalvageFloor = 250;
     private readonly ContentDatabase _content;
-    private readonly int _year;
+    private readonly Func<int> _yearProvider;
     private readonly WorldCatalog? _catalog;
 
     public MarketGuide(ContentDatabase content, int currentYear, WorldCatalog? catalog = null)
+        : this(content, () => currentYear, catalog)
+    {
+    }
+
+    public MarketGuide(ContentDatabase content, Func<int> yearProvider, WorldCatalog? catalog = null)
     {
         _content = content;
-        _year = currentYear;
+        _yearProvider = yearProvider;
         _catalog = catalog;
     }
 
     private MarketBalanceDef Balance => _content.Balance.Market;
 
-    /// <summary>Retail value of the car as the store knows it (known defects only), rounded to $25.</summary>
-    public long Retail(Car car) => RoundTo(RetailBeforeDefects(car) - KnownRepairCost(car) * 1.2, 25);
+    /// <summary>Retail value of the car as the store and buyers see it (displayed mileage + known faults), rounded to $25.</summary>
+    public long Retail(Car car) => RoundTo(Math.Max(SalvageFloor, RetailBeforeDefects(car, useActualMileage: false) - KnownRepairCost(car) * 1.2), 25);
 
-    /// <summary>What it's really worth if every defect were known. Only the sim's own judges use this.</summary>
+    /// <summary>What it's really worth if actual mileage and every defect were known. Only judges/true checks use this.</summary>
     public long TrueRetail(Car car) =>
-        RoundTo(RetailBeforeDefects(car) - car.Defects.Sum(d => RepairCost(d.DefectId)) * 1.2, 25);
+        RoundTo(Math.Max(SalvageFloor, RetailBeforeDefects(car, useActualMileage: true) - TrueRepairCost(car) * 1.2), 25);
 
-    /// <summary>What a wholesaler pays today. They inspect, so they price in half of the unknown defects too.</summary>
+    /// <summary>What a wholesaler pays today. Appraisers check real mileage/wear and price in half of unknown defects.</summary>
     public long Wholesale(Car car)
     {
-        double unknown = car.Defects.Where(d => !d.Known).Sum(d => RepairCost(d.DefectId)) * 0.5;
-        return RoundTo(Retail(car) * Balance.WholesaleRate - unknown, 25);
+        long actualBook = RoundTo(Math.Max(SalvageFloor, RetailBeforeDefects(car, useActualMileage: true) - KnownRepairCost(car) * 1.2), 25);
+        double unknown = Math.Max(0, TrueRepairCost(car) - KnownRepairCost(car)) * 0.5;
+        return RoundTo(Math.Max(SalvageFloor, actualBook * Balance.WholesaleRate - unknown), 25);
     }
 
-    /// <summary>Wholesale value as announced at auction: condition grade and announced defects only.</summary>
+    /// <summary>Wholesale value as announced at auction: condition grade, actual mileage check, and announced defects.</summary>
     public long AuctionWholesale(Car car) => RoundTo(Retail(car) * Balance.WholesaleRate, 25);
 
-    public long KnownRepairCost(Car car) => car.KnownDefects.Sum(d => (long)RepairCost(d.DefectId));
+    public long KnownRepairCost(Car car)
+    {
+        long bridgeKnown = car.KnownDefects.Sum(d => (long)RepairCost(d.DefectId));
+        var covered = car.KnownDefects.Select(d => d.DefectId).ToHashSet(StringComparer.Ordinal);
+        long extraParts = 0;
+        for (int i = 0; i < VehicleComponentCatalog.PartCount; i++)
+        {
+            var part = car.Parts[i];
+            if (part.FaultState is not (PartFaultState.Failing or PartFaultState.Failed))
+            {
+                continue;
+            }
 
-    private double RetailBeforeDefects(Car car)
+            if (part.Knowledge is not (PartKnowledge.Diagnosed or PartKnowledge.Verified))
+            {
+                continue;
+            }
+
+            var def = _content.VehicleParts[i];
+            if (def.LegacyDefectId is not null && covered.Contains(def.LegacyDefectId))
+            {
+                continue;
+            }
+
+            extraParts += def.BasePartsCost + (long)Math.Round(def.BaseLaborHours * 25.0);
+        }
+
+        return bridgeKnown + extraParts;
+    }
+
+    private long TrueRepairCost(Car car) => car.Defects.Sum(d => (long)RepairCost(d.DefectId));
+
+    private double RetailBeforeDefects(Car car, bool useActualMileage)
     {
         var (msrp, popularity, isOrphan) = ResolveModelMetrics(car);
-        int age = Math.Max(0, _year - car.Year);
+        int age = Math.Max(0, _yearProvider() - car.Year);
         double value = msrp * Balance.FirstYearFactor * Math.Pow(1 - Balance.AnnualDepreciation, age);
 
-        // Mileage against the expected miles for its age.
+        // Mileage bands against expected miles for age.
         double expectedMiles = Balance.MilesPerYear * Math.Max(0.5, age);
-        double mileageFactor = Math.Clamp(1 - (car.Mileage - expectedMiles) / 100_000.0 * 0.35, 0.55, 1.15);
+        double apparentMiles = useActualMileage ? car.ActualMileage : car.DisplayedMileage;
+        if (!useActualMileage && car.HasFiveDigitOdometer && car.ActualMileage >= 100_000 && car.Condition < 60)
+        {
+            // Sharp buyers notice worn pedals/paint on a "12k mile" old car and suspect odometer rollover (TMU).
+            double suspicion = Math.Clamp((60 - car.Condition) / 28.0, 0.15, 0.85);
+            apparentMiles = apparentMiles * (1 - suspicion) + car.ActualMileage * suspicion;
+        }
 
-        // Condition 0-100 maps to 55%-100%.
+        double mileageFactor = MileageBandFactor(apparentMiles, expectedMiles);
+
+        // Condition 0-100 maps to 55%-100%, refined by powertrain component health and bulletproof upgrades.
         double conditionFactor = 0.55 + 0.45 * Math.Clamp(car.Condition, 0, 100) / 100.0;
+        double componentFactor = 1.0;
+        double bulletproofFactor = 1.0;
+        if (!string.IsNullOrEmpty(car.ModelYearSpecId))
+        {
+            double ptHealth = car.SystemHealth(VehicleSystem.EngineCore, _content) * 0.55
+                              + car.SystemHealth(VehicleSystem.TransmissionDrivetrain, _content) * 0.45;
+            componentFactor = Math.Clamp(0.92 + 0.08 * (ptHealth / 75.0), 0.86, 1.07);
+
+            int bulletproofCount = car.Parts.Count(p => p.QualityTier == PartQualityTier.Upgraded || p.QuirkCured);
+            bulletproofFactor = Math.Clamp(1.0 + bulletproofCount * 0.025, 1.0, 1.10);
+        }
 
         // Popular models hold value; orphan/defunct brands trade at a parts-scarcity discount.
         double demandFactor = (0.9 + 0.2 * popularity) * (isOrphan ? 0.84 : 1.0);
 
-        return Math.Max(300, value * mileageFactor * conditionFactor * demandFactor);
+        return Math.Max(300, value * mileageFactor * conditionFactor * componentFactor * bulletproofFactor * demandFactor);
+    }
+
+    private static double MileageBandFactor(double miles, double expectedMiles)
+    {
+        double ratio = miles / Math.Max(5_000.0, expectedMiles);
+        double delta = (miles - expectedMiles) / 100_000.0;
+        double baseCurve = 1.0 - delta * 0.35;
+        if (miles < 35_000 && ratio < 0.85)
+        {
+            baseCurve += 0.05;
+        }
+        else if (miles > 110_000)
+        {
+            baseCurve -= (miles - 110_000) / 150_000.0 * 0.08;
+        }
+
+        return Math.Clamp(baseCurve, 0.50, 1.15);
     }
 
     private (int Msrp, double Popularity, bool IsOrphan) ResolveModelMetrics(Car car)

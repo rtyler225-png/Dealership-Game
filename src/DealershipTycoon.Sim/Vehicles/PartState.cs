@@ -9,14 +9,21 @@ public sealed class PartState
     public PartState(PartId partId, int health = 100)
     {
         PartId = partId;
-        Health = Math.Clamp(health, 0, 100);
+        ExactHealth = Math.Clamp(health, 0, 100);
         FaultState = FaultForHealth(Health);
     }
 
     public PartId PartId { get; }
 
     /// <summary>Remaining health, 0 (failed) to 100 (new).</summary>
-    public int Health { get; internal set; }
+    public int Health
+    {
+        get => Math.Clamp((int)Math.Round(ExactHealth), 0, 100);
+        internal set => ExactHealth = Math.Clamp(value, 0, 100);
+    }
+
+    /// <summary>Sub-integer wear accumulator so small daily weathering (e.g., 0.05/day) is preserved accurately.</summary>
+    public double ExactHealth { get; internal set; }
 
     public PartFaultState FaultState { get; internal set; }
 
@@ -46,18 +53,17 @@ public sealed class PartState
             return;
         }
 
-        int next = Math.Clamp((int)Math.Round(Health - amount), 0, 100);
-        Health = next;
+        ExactHealth = Math.Clamp(ExactHealth - amount, 0, 100);
         if (FaultState != PartFaultState.Patched)
         {
-            FaultState = FaultForHealth(next);
+            FaultState = FaultForHealth(Health);
         }
     }
 
     internal void ReplaceWith(PartQualityTier tier, int health, int mileage, bool curesQuirk)
     {
         QualityTier = tier;
-        Health = Math.Clamp(health, 0, 100);
+        ExactHealth = Math.Clamp(health, 0, 100);
         FaultState = FaultForHealth(Health);
         InstalledMileage = mileage;
         LastServicedMileage = mileage;

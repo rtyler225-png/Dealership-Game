@@ -110,7 +110,7 @@ public static class EngineeringPhysics
         return (hp, torque);
     }
 
-    public static (double ZeroToSixtySec, double CombinedMpg, int Msrp) ComputeVehicleMetrics(
+    public static (double ZeroToSixtySec, double CombinedMpg, int Msrp, int CurbWeightLbs) ComputeVehicleMetrics(
         BodyArchetypeDef body,
         Manufacturer maker,
         EngineFamily engine,
@@ -149,7 +149,9 @@ public static class EngineeringPhysics
         double mpg = Math.Clamp(Math.Round(baseMpg * eraEfficiency * fuelBonus * gearBonus * drivePenalty, 1), 10.0, 46.0);
 
         double baseMsrp = Lerp(body.MsrpMin, body.MsrpMax, Math.Clamp(sizeFraction, 0, 1));
-        double techAdder = (engine.Valvetrain == ValvetrainKind.Dohc ? 750 : engine.Valvetrain == ValvetrainKind.Sohc ? 250 : 0)
+        double displacementAdder = Math.Max(-250, (engine.DisplacementL - 2.0) * 320);
+        double techAdder = displacementAdder
+                           + (engine.Valvetrain == ValvetrainKind.Dohc ? 750 : engine.Valvetrain == ValvetrainKind.Sohc ? 250 : 0)
                            + (engine.FuelDelivery == FuelDeliveryKind.Mpfi ? 500 : engine.FuelDelivery == FuelDeliveryKind.Diesel ? 800 : 0)
                            + (engine.Aspiration == AspirationKind.Turbo ? 1100 : 0)
                            + (trans.Kind == TransmissionKind.OverdriveAuto ? 650 : trans.Kind == TransmissionKind.Auto ? 400 : 0)
@@ -158,7 +160,7 @@ public static class EngineeringPhysics
         int msrp = (int)(Math.Round((baseMsrp + techAdder) * makerFactor / 100.0) * 100);
         msrp = Math.Clamp(msrp, 4800, 26000);
 
-        return (zeroToSixty, mpg, msrp);
+        return (zeroToSixty, mpg, msrp, curbWeight);
     }
 
     /// <summary>
@@ -200,7 +202,11 @@ public static class EngineeringPhysics
         if (torqueRatio >= rules.TransTorqueOverloadThreshold)
         {
             double severity = 1.0 + (torqueRatio - rules.TransTorqueOverloadThreshold) * 2.5;
-            mult[(int)PartId.TransCoolerFluid] *= rules.TransTorqueOverloadMultiplier * severity;
+            if (trans.Kind != TransmissionKind.Manual)
+            {
+                mult[(int)PartId.TransCoolerFluid] *= rules.TransTorqueOverloadMultiplier * severity;
+            }
+
             mult[(int)PartId.ClutchTorqueConverter] *= 1.55 * severity;
             mult[(int)PartId.TransmissionCore] *= 1.40 * severity;
         }

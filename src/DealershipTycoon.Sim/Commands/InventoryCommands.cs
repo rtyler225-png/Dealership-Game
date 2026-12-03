@@ -172,3 +172,9 @@ public sealed record WholesaleCarCommand(int CarId) : ISimCommand
         return CommandResult.Ok;
     }
 }
+
+/// <summary>Jump-starts a car whose battery went flat while sitting on the lot.</summary>
+public sealed record JumpStartCarCommand(int CarId) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim) => sim.JumpStartCar(CarId);
+}

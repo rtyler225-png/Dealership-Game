@@ -1,0 +1,267 @@
+// Observable symptoms revealed on auctions, test drives, or lot stalls before lift teardown.
+// Multiple parts intentionally share symptoms, creating diagnostic ambiguity without shop tools.
+{
+  "symptoms": [
+    {
+      "id": "white_exhaust_smoke",
+      "name": "White Exhaust Smoke",
+      "baseClarity": 0.55,
+      "testDriveNoticeChance": 0.72,
+      "auctionPreviewNoticeChance": 0.45,
+      "leavesLotPuddle": false,
+      "puddleColor": "none",
+      "severity": 3,
+      "candidates": [
+        { "partId": "cylinder_head_gasket", "weight": 1.0 },
+        { "partId": "radiator", "weight": 0.35 },
+        { "partId": "carb_efi", "weight": 0.30 }
+      ]
+    },
+    {
+      "id": "blue_exhaust_smoke",
+      "name": "Blue Oil Smoke",
+      "baseClarity": 0.52,
+      "testDriveNoticeChance": 0.75,
+      "auctionPreviewNoticeChance": 0.42,
+      "leavesLotPuddle": false,
+      "puddleColor": "none",
+      "severity": 3,
+      "candidates": [
+        { "partId": "block_pistons_rings", "weight": 1.0 },
+        { "partId": "valvetrain", "weight": 0.65 },
+        { "partId": "oil_pump_seals", "weight": 0.45 }
+      ]
+    },
+    {
+      "id": "black_exhaust_smoke",
+      "name": "Black Rich Smoke",
+      "baseClarity": 0.60,
+      "testDriveNoticeChance": 0.78,
+      "auctionPreviewNoticeChance": 0.48,
+      "leavesLotPuddle": false,
+      "puddleColor": "none",
+      "severity": 2,
+      "candidates": [
+        { "partId": "carb_efi", "weight": 1.0 },
+        { "partId": "distributor_ignition", "weight": 0.65 },
+        { "partId": "exhaust_muffler_cat", "weight": 0.40 }
+      ]
+    },
+    {
+      "id": "overheating",
+      "name": "Temp Gauge Climbing / Overheating",
+      "baseClarity": 0.48,
+      "testDriveNoticeChance": 0.68,
+      "auctionPreviewNoticeChance": 0.28,
+      "leavesLotPuddle": false,
+      "puddleColor": "none",
+      "severity": 3,
+      "candidates": [
+        { "partId": "thermostat_hoses", "weight": 0.95 },
+        { "partId": "water_pump", "weight": 0.85 },
+        { "partId": "radiator", "weight": 0.85 },
+        { "partId": "cylinder_head_gasket", "weight": 0.65 }
+      ]
+    },
+    {
+      "id": "milky_oil",
+      "name": "Milky Residue on Dipstick",
+      "baseClarity": 0.68,
+      "testDriveNoticeChance": 0.25,
+      "auctionPreviewNoticeChance": 0.55,
+      "leavesLotPuddle": false,
+      "puddleColor": "none",
+      "severity": 3,
+      "candidates": [
+        { "partId": "cylinder_head_gasket", "weight": 1.0 },
+        { "partId": "block_pistons_rings", "weight": 0.45 },
+        { "partId": "trans_cooler_fluid", "weight": 0.35 }
+      ]
+    },
+    {
+      "id": "engine_knock",
+      "name": "Metallic Engine Knock",
+      "baseClarity": 0.54,
+      "testDriveNoticeChance": 0.85,
+      "auctionPreviewNoticeChance": 0.62,
+      "leavesLotPuddle": false,
+      "puddleColor": "none",
+      "severity": 3,
+      "candidates": [
+        { "partId": "rod_main_bearings", "weight": 1.0 },
+        { "partId": "valvetrain", "weight": 0.60 },
+        { "partId": "distributor_ignition", "weight": 0.50 },
+        { "partId": "block_pistons_rings", "weight": 0.45 }
+      ]
+    },
+    {
+      "id": "rough_idle",
+      "name": "Rough Idle & Stumbling",
+      "baseClarity": 0.46,
+      "testDriveNoticeChance": 0.80,
+      "auctionPreviewNoticeChance": 0.58,
+      "leavesLotPuddle": false,
+      "puddleColor": "none",
+      "severity": 2,
+      "candidates": [
+        { "partId": "carb_efi", "weight": 1.0 },
+        { "partId": "distributor_ignition", "weight": 0.90 },
+        { "partId": "valvetrain", "weight": 0.55 },
+        { "partId": "engine_mounts", "weight": 0.55 },
+        { "partId": "fuel_pump_tank", "weight": 0.45 }
+      ]
+    },
+    {
+      "id": "hard_cold_start",
+      "name": "Slow Crank / Hard Cold Start",
+      "baseClarity": 0.45,
+      "testDriveNoticeChance": 0.70,
+      "auctionPreviewNoticeChance": 0.52,
+      "leavesLotPuddle": false,
+      "puddleColor": "none",
+      "severity": 2,
+      "candidates": [
+        { "partId": "battery", "weight": 1.0 },
+        { "partId": "starter_motor", "weight": 0.90 },
+        { "partId": "alternator", "weight": 0.55 },
+        { "partId": "carb_efi", "weight": 0.55 },
+        { "partId": "fuel_pump_tank", "weight": 0.50 },
+        { "partId": "distributor_ignition", "weight": 0.50 }
+      ]
+    },
+    {
+      "id": "oil_puddle",
+      "name": "Dark Oil Drip Under Engine",
+      "baseClarity": 0.62,
+      "testDriveNoticeChance": 0.30,
+      "auctionPreviewNoticeChance": 0.65,
+      "leavesLotPuddle": true,
+      "puddleColor": "oil",
+      "severity": 2,
+      "candidates": [
+        { "partId": "oil_pump_seals", "weight": 1.0 },
+        { "partId": "cylinder_head_gasket", "weight": 0.45 },
+        { "partId": "rod_main_bearings", "weight": 0.35 }
+      ]
+    },
+    {
+      "id": "coolant_puddle",
+      "name": "Green Coolant Drip Under Nose",
+      "baseClarity": 0.60,
+      "testDriveNoticeChance": 0.30,
+      "auctionPreviewNoticeChance": 0.65,
+      "leavesLotPuddle": true,
+      "puddleColor": "coolant",
+      "severity": 2,
+      "candidates": [
+        { "partId": "thermostat_hoses", "weight": 0.95 },
+        { "partId": "water_pump", "weight": 0.90 },
+        { "partId": "radiator", "weight": 0.90 },
+        { "partId": "cylinder_head_gasket", "weight": 0.40 }
+      ]
+    },
+    {
+      "id": "trans_slip",
+      "name": "Delayed Shift / Slipping Gears",
+      "baseClarity": 0.56,
+      "testDriveNoticeChance": 0.84,
+      "auctionPreviewNoticeChance": 0.35,
+      "leavesLotPuddle": true,
+      "puddleColor": "atf",
+      "severity": 3,
+      "candidates": [
+        { "partId": "transmission_core", "weight": 1.0 },
+        { "partId": "clutch_torque_converter", "weight": 0.95 },
+        { "partId": "trans_cooler_fluid", "weight": 0.70 }
+      ]
+    },
+    {
+      "id": "grinding_brakes",
+      "name": "Brake Squeal / Grinding Pedal",
+      "baseClarity": 0.78,
+      "testDriveNoticeChance": 0.90,
+      "auctionPreviewNoticeChance": 0.50,
+      "leavesLotPuddle": false,
+      "puddleColor": "none",
+      "severity": 2,
+      "candidates": [
+        { "partId": "brakes", "weight": 1.0 },
+        { "partId": "axle_diff_cv", "weight": 0.40 }
+      ]
+    },
+    {
+      "id": "pulls_left",
+      "name": "Pulls Under Braking / Drift",
+      "baseClarity": 0.54,
+      "testDriveNoticeChance": 0.85,
+      "auctionPreviewNoticeChance": 0.32,
+      "leavesLotPuddle": false,
+      "puddleColor": "none",
+      "severity": 2,
+      "candidates": [
+        { "partId": "steering_alignment", "weight": 1.0 },
+        { "partId": "brakes", "weight": 0.55 },
+        { "partId": "tires", "weight": 0.55 },
+        { "partId": "shocks_bushings", "weight": 0.50 }
+      ]
+    },
+    {
+      "id": "electrical_flicker",
+      "name": "Dim Lights / Dash Flicker",
+      "baseClarity": 0.58,
+      "testDriveNoticeChance": 0.62,
+      "auctionPreviewNoticeChance": 0.52,
+      "leavesLotPuddle": false,
+      "puddleColor": "none",
+      "severity": 2,
+      "candidates": [
+        { "partId": "alternator", "weight": 1.0 },
+        { "partId": "wiring_hvac", "weight": 0.85 },
+        { "partId": "battery", "weight": 0.75 }
+      ]
+    },
+    {
+      "id": "suspension_clunk",
+      "name": "Front-End Clunk Over Bumps",
+      "baseClarity": 0.64,
+      "testDriveNoticeChance": 0.82,
+      "auctionPreviewNoticeChance": 0.40,
+      "leavesLotPuddle": false,
+      "puddleColor": "none",
+      "severity": 2,
+      "candidates": [
+        { "partId": "shocks_bushings", "weight": 1.0 },
+        { "partId": "steering_alignment", "weight": 0.70 },
+        { "partId": "axle_diff_cv", "weight": 0.65 }
+      ]
+    },
+    {
+      "id": "exhaust_noise",
+      "name": "Loud Exhaust Rattle / Leak",
+      "baseClarity": 0.82,
+      "testDriveNoticeChance": 0.92,
+      "auctionPreviewNoticeChance": 0.72,
+      "leavesLotPuddle": false,
+      "puddleColor": "none",
+      "severity": 1,
+      "candidates": [
+        { "partId": "exhaust_muffler_cat", "weight": 1.0 },
+        { "partId": "engine_mounts", "weight": 0.35 }
+      ]
+    },
+    {
+      "id": "visible_rust",
+      "name": "Rust Perforation & Bubbling",
+      "baseClarity": 0.88,
+      "testDriveNoticeChance": 0.70,
+      "auctionPreviewNoticeChance": 0.88,
+      "leavesLotPuddle": false,
+      "puddleColor": "none",
+      "severity": 2,
+      "candidates": [
+        { "partId": "body_panels_paint", "weight": 1.0 },
+        { "partId": "frame_subframe", "weight": 0.85 }
+      ]
+    }
+  ]
+}

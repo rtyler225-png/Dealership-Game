@@ -144,7 +144,8 @@ public sealed class EngineFamily
         int redlineRpm,
         int horsepower,
         int peakTorqueLbFt,
-        double reliabilityBase)
+        double reliabilityBase,
+        int slotIndex = 0)
     {
         Id = id;
         ManufacturerId = manufacturerId;
@@ -165,6 +166,7 @@ public sealed class EngineFamily
         Horsepower = horsepower;
         PeakTorqueLbFt = peakTorqueLbFt;
         ReliabilityBase = reliabilityBase;
+        SlotIndex = slotIndex;
     }
 
     public string Id { get; }
@@ -186,6 +188,7 @@ public sealed class EngineFamily
     public int Horsepower { get; }
     public int PeakTorqueLbFt { get; }
     public double ReliabilityBase { get; internal set; }
+    public int SlotIndex { get; }
 }
 
 public sealed class TransmissionFamily
@@ -200,7 +203,8 @@ public sealed class TransmissionFamily
         int gears,
         int torqueCapacityLbFt,
         bool hasExternalCooler,
-        double reliabilityBase)
+        double reliabilityBase,
+        int slotIndex = 0)
     {
         Id = id;
         ManufacturerId = manufacturerId;
@@ -212,6 +216,7 @@ public sealed class TransmissionFamily
         TorqueCapacityLbFt = torqueCapacityLbFt;
         HasExternalCooler = hasExternalCooler;
         ReliabilityBase = reliabilityBase;
+        SlotIndex = slotIndex;
     }
 
     public string Id { get; }
@@ -224,6 +229,7 @@ public sealed class TransmissionFamily
     public int TorqueCapacityLbFt { get; }
     public bool HasExternalCooler { get; }
     public double ReliabilityBase { get; internal set; }
+    public int SlotIndex { get; }
 }
 
 public sealed class ChassisPlatform

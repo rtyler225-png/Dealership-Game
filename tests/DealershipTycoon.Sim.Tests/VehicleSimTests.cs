@@ -1,7 +1,11 @@
 using DealershipTycoon.Sim.Catalog;
+using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Core;
+using DealershipTycoon.Sim.Events;
+using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.Save;
+using DealershipTycoon.Sim.Systems;
 using DealershipTycoon.Sim.Vehicles;
 
 namespace DealershipTycoon.Sim.Tests;
@@ -100,5 +104,112 @@ public class VehicleSimTests
 
         WorldCatalogGenerator.AdvanceModelYear(TestContent.Database, catalog, 1986);
         Assert.Contains(catalog.Manufacturers, m => m.NationId == "emerging");
+    }
+
+    [Fact]
+    public void WorldCatalog_Generate_matches_incremental_AdvanceModelYear()
+    {
+        var incremental = WorldCatalogGenerator.Generate(TestContent.Database, careerSeed: 31415, targetYear: 1985);
+        WorldCatalogGenerator.AdvanceModelYear(TestContent.Database, incremental, 1986);
+
+        var direct = WorldCatalogGenerator.Generate(TestContent.Database, careerSeed: 31415, targetYear: 1986);
+
+        Assert.Equal(direct.Manufacturers.Select(m => m.Id), incremental.Manufacturers.Select(m => m.Id));
+        Assert.Equal(direct.Models.Select(m => m.Id), incremental.Models.Select(m => m.Id));
+        Assert.Equal(direct.ModelYearSpecs.Select(s => s.Id), incremental.ModelYearSpecs.Select(s => s.Id));
+        Assert.Equal(direct.Quirks.Select(q => (q.Id, q.TemplateId, q.TargetFamilyId)),
+                     incremental.Quirks.Select(q => (q.Id, q.TemplateId, q.TargetFamilyId)));
+    }
+
+    [Fact]
+    public void Symptoms_flag_overlapping_candidates_as_suspected_without_verifying_root_part()
+    {
+        var car = new Car(1, "sedan_a", 1984, 52_000, 72, "red", []);
+        car.Part(PartId.CylinderHeadGasket).Health = 22;
+        car.Part(PartId.CylinderHeadGasket).FaultState = PartFaultState.Failing;
+
+        var rng = new SimRandom(42);
+        var observed = SymptomEngine.ObserveOnAuctionPreview(TestContent.Database, car, rng, inspectorSkill: 0.95);
+        if (observed.Count == 0)
+        {
+            observed = SymptomEngine.ObserveOnTestDrive(TestContent.Database, car, rng);
+        }
+
+        Assert.NotEmpty(car.ObservedSymptoms);
+        Assert.Contains(car.Parts, p => p.Knowledge == PartKnowledge.Suspected);
+        Assert.DoesNotContain(car.Parts, p => p.Knowledge == PartKnowledge.Verified);
+
+        // Once the gasket is replaced, pruning clears the gasket-only symptoms.
+        car.Part(PartId.CylinderHeadGasket).ReplaceWith(PartQualityTier.Upgraded, 100, car.ActualMileage, curesQuirk: true);
+        SymptomEngine.PruneResolvedSymptoms(TestContent.Database, car);
+        Assert.DoesNotContain("milky_oil", car.ObservedSymptoms);
+    }
+
+    [Fact]
+    public void Lot_degradation_drains_weak_battery_creates_puddles_and_indoor_stall_protects_paint()
+    {
+        var sim = TestContent.NewGame(seed: 101);
+        sim.State.Rules.Sandbox = true;
+        var setupEvents = new List<SimEvent>();
+        setupEvents.AddRange(InventoryTests.Run(sim, new PaintFloorCommand(0, new TileRect(10, 18, 12, 10), "asphalt")));
+        setupEvents.AddRange(InventoryTests.Run(sim, new PlaceStallCommand(0, new TileCoord(12, 22), GridRotation.R180)));
+
+        // Build an enclosed showroom around stall #2 so it is protected indoors.
+        setupEvents.AddRange(InventoryTests.Run(sim, new BuildRoomCommand(0, new TileRect(24, 18, 10, 10), "showroom_tile", Direction.South)));
+        setupEvents.AddRange(InventoryTests.Run(sim, new PlaceObjectCommand(0, "reception_desk", new TileCoord(26, 20), GridRotation.R0)));
+        setupEvents.AddRange(InventoryTests.Run(sim, new PlaceStallCommand(0, new TileCoord(28, 22), GridRotation.R180)));
+        Assert.DoesNotContain(setupEvents, e => e is CommandRejected);
+
+        var outdoorCar = CarFactory.Create(sim.Content, sim.State.Catalog, new SimRandom(11), sim.State.NewId(), 1985);
+        outdoorCar.Part(PartId.Battery).ExactHealth = 35;
+        outdoorCar.Part(PartId.Battery).FaultState = PartFaultState.Failing;
+        outdoorCar.Part(PartId.OilPumpSeals).ExactHealth = 28;
+        outdoorCar.Part(PartId.OilPumpSeals).FaultState = PartFaultState.Failing;
+        double startOutdoorPaint = outdoorCar.Part(PartId.BodyPanelsPaint).ExactHealth;
+
+        var indoorCar = CarFactory.Create(sim.Content, sim.State.Catalog, new SimRandom(12), sim.State.NewId(), 1985);
+        double startIndoorPaint = indoorCar.Part(PartId.BodyPanelsPaint).ExactHealth;
+
+        var stalls = sim.World.Ground.Stalls.OrderBy(s => s.Id).ToList();
+        sim.AcquireCar(outdoorCar, 1500, "test");
+        sim.ParkCar(outdoorCar, stalls[0]);
+        sim.AcquireCar(indoorCar, 1500, "test");
+        sim.ParkCar(indoorCar, stalls[1]);
+
+        for (int day = 0; day < 22; day++)
+        {
+            DailySystem.RunDay(sim);
+        }
+
+        Assert.True(outdoorCar.BatteryFlat);
+        Assert.Equal("oil", outdoorCar.LotPuddleType);
+        Assert.Contains("oil_puddle", outdoorCar.ObservedSymptoms);
+        Assert.Contains("hard_cold_start", outdoorCar.ObservedSymptoms);
+        Assert.True(outdoorCar.Part(PartId.BodyPanelsPaint).ExactHealth < startOutdoorPaint - 0.5);
+        Assert.Equal(startIndoorPaint, indoorCar.Part(PartId.BodyPanelsPaint).ExactHealth, precision: 6);
+
+        InventoryTests.Run(sim, new JumpStartCarCommand(outdoorCar.Id));
+        Assert.False(outdoorCar.BatteryFlat);
+        Assert.Equal(0, outdoorCar.DaysSinceStarted);
+    }
+
+    [Fact]
+    public void MarketGuide_prices_bulletproof_premium_rollover_suspicion_and_salvage_floor()
+    {
+        var sim = TestContent.NewGame(seed: 77);
+        var spec = sim.State.Catalog.ModelYearSpecs.First();
+
+        var clean = new Car(1, spec.ModelId, 1985, 35_000, 82, "blue", []) { ModelYearSpecId = spec.Id };
+        var bulletproof = new Car(2, spec.ModelId, 1985, 35_000, 82, "blue", []) { ModelYearSpecId = spec.Id };
+        bulletproof.Part(PartId.CylinderHeadGasket).ReplaceWith(PartQualityTier.Upgraded, 100, 35_000, curesQuirk: true);
+        bulletproof.Part(PartId.TimingSystem).ReplaceWith(PartQualityTier.Upgraded, 100, 35_000, curesQuirk: true);
+
+        Assert.True(sim.Guide.Retail(bulletproof) > sim.Guide.Retail(clean));
+
+        // High actual mileage on a 5-digit odometer shows as 15k displayed, but Wholesale sees true mileage and rough condition creates TMU suspicion.
+        var freshRollover = new Car(3, spec.ModelId, 1982, 115_000, 72, "blue", []) { ModelYearSpecId = spec.Id };
+        var roughRollover = new Car(4, spec.ModelId, 1982, 115_000, 44, "blue", []) { ModelYearSpecId = spec.Id };
+        Assert.True(sim.Guide.Retail(freshRollover) > sim.Guide.Retail(roughRollover));
+        Assert.True(sim.Guide.Wholesale(roughRollover) >= 250);
     }
 }

@@ -114,14 +114,19 @@ public class StaffTests
     [Fact]
     public void Haggling_with_a_salesperson_sells_more_than_selling_at_sticker()
     {
-        var withSeller = CustomerTests.StockedLot(cars: 12, markup: 0.12, seed: 3);
-        BuildStore(withSeller);
-        Hire(withSeller, "salesperson");
-        int sellerSales = RunTicks(withSeller, SimTime.TicksPerDay * 4).OfType<CarSold>().Count();
+        int sellerSales = 0;
+        int ownerSales = 0;
+        foreach (ulong seed in new ulong[] { 1, 2, 3 })
+        {
+            var withSeller = CustomerTests.StockedLot(cars: 12, markup: 0.12, seed: seed);
+            BuildStore(withSeller);
+            Hire(withSeller, "salesperson");
+            sellerSales += RunTicks(withSeller, SimTime.TicksPerDay * 5).OfType<CarSold>().Count();
 
-        var alone = CustomerTests.StockedLot(cars: 12, markup: 0.12, seed: 3);
-        BuildStore(alone);
-        int ownerSales = RunTicks(alone, SimTime.TicksPerDay * 4).OfType<CarSold>().Count();
+            var alone = CustomerTests.StockedLot(cars: 12, markup: 0.12, seed: seed);
+            BuildStore(alone);
+            ownerSales += RunTicks(alone, SimTime.TicksPerDay * 5).OfType<CarSold>().Count();
+        }
 
         Assert.True(sellerSales > ownerSales, $"with salesperson {sellerSales}, owner alone {ownerSales}");
     }

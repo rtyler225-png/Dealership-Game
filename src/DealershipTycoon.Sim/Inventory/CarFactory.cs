@@ -90,6 +90,10 @@ public static class CarFactory
         var activeQuirks = catalog.QuirksForSpec(spec)
             .Where(q => rng.Chance(q.IncidenceRate))
             .ToList();
+        foreach (var quirk in activeQuirks)
+        {
+            car.MutableActiveQuirkIds.Add(quirk.Id);
+        }
 
         var rules = content.EngineeringRules;
         int actualMiles = 0;
@@ -121,14 +125,18 @@ public static class CarFactory
                         wear *= owner.RustExposure;
                     }
 
-                    foreach (var quirk in activeQuirks)
+                    if (!car.Parts[p].QuirkCured)
                     {
-                        if (quirk.TargetPartId == partId && actualMiles >= quirk.TriggerMileageStart)
+                        int partMiles = Math.Max(0, actualMiles - car.Parts[p].InstalledMileage);
+                        foreach (var quirk in activeQuirks)
                         {
-                            double windowProgress = actualMiles >= quirk.TriggerMileageEnd
-                                ? 1.0
-                                : 0.45 + 0.55 * (actualMiles - quirk.TriggerMileageStart) / (double)Math.Max(1, quirk.TriggerMileageEnd - quirk.TriggerMileageStart);
-                            wear *= 1.0 + (quirk.WearMultiplier - 1.0) * windowProgress;
+                            if (quirk.TargetPartId == partId && partMiles >= quirk.TriggerMileageStart)
+                            {
+                                double windowProgress = partMiles >= quirk.TriggerMileageEnd
+                                    ? 1.0
+                                    : 0.45 + 0.55 * (partMiles - quirk.TriggerMileageStart) / (double)Math.Max(1, quirk.TriggerMileageEnd - quirk.TriggerMileageStart);
+                                wear *= 1.0 + (quirk.WearMultiplier - 1.0) * windowProgress;
+                            }
                         }
                     }
 
@@ -253,6 +261,13 @@ public static class CarFactory
 
             if (!rng.Chance(fixChance))
             {
+                continue;
+            }
+
+            // Fluid-service parts (oil changes, ATF fluid changes) refresh service history without replacing hardware.
+            if (partId is PartId.OilPumpSeals or PartId.TransCoolerFluid && routineServiceDue && !wearThreshold && !criticalToDrive)
+            {
+                state.LastServicedMileage = actualMiles;
                 continue;
             }
 

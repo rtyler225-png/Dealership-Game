@@ -19,6 +19,7 @@ public class ContentTests
         Assert.Equal(7, content.VehicleSystems.Count);
         Assert.Equal(30, content.VehicleParts.Count);
         Assert.True(content.QuirkTemplates.Count >= 12);
+        Assert.Equal(17, content.Symptoms.Count);
         Assert.True(content.Scenarios.Contains(TestContent.Scenario));
     }
 

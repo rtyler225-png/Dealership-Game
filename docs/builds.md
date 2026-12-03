@@ -329,3 +329,30 @@ Each Build is one committed step. Newest last.
   `VehicleSimTests`, and verified the 10,000-car `BalanceReport.Vehicle_realism_audit_ten_thousand_cars` (Japan 80.3 >
   Europe 78.4 > USA 77.3 powertrain health, 3–5yr failing parts 0.46–0.79, recon/retail 5.7%–10.8%, cascade rate
   1.95%; 141/141 tests + headless Godot demo pass).
+
+## Build 27 — Observable symptoms, upgraded MarketGuide, lot degradation & catalog hardening
+
+- **Observable symptoms (`symptoms.json`, `SymptomEngine`):** Added 17 overlapping observable symptoms
+  (`white_exhaust_smoke`, `milky_oil`, `engine_knock`, `trans_slip`, `oil_puddle`, `coolant_puddle`, etc.) validated in
+  `ContentValidator` (`ValidateSymptoms`). Added `SymptomEngine` mapping failing/failed unpatched parts to active
+  symptoms, observing them on auction previews (`AuctionSystem.PostList`, `InspectLot`), test drives (`SalesWork`), and
+  lot stalls without leaking the hidden root part ID (`PartKnowledge.Suspected`).
+- **Midnight lot degradation & jump-starts (`DailySystem`, `PorterWork`):** Cars parked on the lot increment
+  `DaysSinceStarted`; weak batteries (`Health < 45`) go flat between days 14–21 (`BatteryFlat`), aborting test drives
+  unless cleared by `JumpStartCarCommand` or an idle porter; leaky parts drop visible stall puddles (`oil`, `coolant`,
+  `atf`); outdoor stalls weather paint (`0.05/day`) and subframe (`0.03/day`) while enclosed indoor stalls protect
+  vehicles. Also hooked year-boundary `WorldCatalogGenerator.AdvanceModelYear` checks in `DailySystem`.
+- **Upgraded `MarketGuide`:** Refines retail valuation using dynamic simulation year (`_yearProvider`), powertrain
+  component health weighting, piecewise mileage bands, 5-digit odometer rollover (`DisplayedMileage` vs TMU wear
+  suspicion vs `ActualMileage` wholesale appraisal), `Upgraded`/`QuirkCured` premiums (up to `+10%`), and a `$250`
+  post-deduction salvage floor.
+- **Claude Build 26 audit hardening (`T020`):** Made `WorldCatalogGenerator.Generate` iterate via per-year deterministic
+  `AdvanceModelYear` (verifying `Generate(1985) + AdvanceModelYear(1986) == Generate(1986)`), added `SlotIndex` on
+  engine/transmission families to preserve compact/mid/large lineups across retirements, unified engine-adjusted
+  `CurbWeightLbs` for both 0–60 and brake stress, disabled manual transmission `TransCoolerFluid` overload, tuned
+  `hpPerLiterBase` (`45.0`) / `lowPowerToWeightThreshold` (`34.0`), added sub-integer `PartState.ExactHealth`,
+  persisted `ActiveQuirkIds` and keyed `PartStateSave` by `PartId`, aged quirks by `partMiles`, kept routine oil/ATF
+  services from overwriting OEM hardware with `BudgetAftermarket`, replaced trademarked model/engine names in
+  `company_names.json`, synced `ReconWork` repairs into `PartState` + `SymptomEngine.PruneResolvedSymptoms`, and
+  upgraded `ArchitectureTests` to auto-discover domain types and verify full JSON save round-trip (`145/145` tests +
+  6/6 `BalanceReport` + headless Godot demo pass).

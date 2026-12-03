@@ -29,7 +29,7 @@ public sealed partial class Simulation : ITickable
 
         // Order matters: later systems see what earlier ones did this tick. The clock runs last so every
         // system in a tick sees the same time.
-        Guide = new MarketGuide(content, content.Scenarios.Get(state.ScenarioId).Year, state.Catalog);
+        Guide = new MarketGuide(content, () => State.Clock.Date.Year, state.Catalog);
         _systems =
         [
             new CustomerSystem(),

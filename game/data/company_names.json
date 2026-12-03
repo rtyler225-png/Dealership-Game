@@ -8,7 +8,7 @@
         "Sterling Coach", "Wolverine Auto", "Chesapeake", "Monroe", "Keystone",
         "Heartland", "Liberty Works", "Taggart", "Prescott"
       ],
-      "engineNames": ["IronDuke", "Vanguard", "Starfire", "Thunderhead", "Workhorse", "Liberty", "TorqueMaster", "FleetSix"]
+      "engineNames": ["CastFour", "Vanguard", "Starfire", "Thunderhead", "Workhorse", "Liberty", "TorqueMaster", "FleetSix"]
     },
     {
       "id": "japan",
@@ -17,7 +17,7 @@
         "Mizuno", "Aoki", "Kuroda", "Shinano", "Ohashi",
         "Nisshin", "Yamato"
       ],
-      "engineNames": ["Sora-Tech", "Kaze", "Kamui", "TwinSpark", "Hikari", "Shogun", "EcoMill", "Breeze"]
+      "engineNames": ["Sora-Tech", "Kaze", "Kamui", "DualSpark", "Hikari", "Shogun", "EcoMill", "Breeze"]
     },
     {
       "id": "europe",
@@ -26,7 +26,7 @@
         "Bellini", "Solberg", "Nordlund", "Kessler", "Valois",
         "Corsetti", "Stahlberg"
       ],
-      "engineNames": ["Autobahn", "AlpenDrive", "TwinCam", "Turbomatik", "EuroSix", "Strada", "Valvetronic", "Komet"]
+      "engineNames": ["Autobahn", "AlpenDrive", "TwinCam", "Turbomatik", "EuroSix", "Strada", "MultiValve", "Komet"]
     },
     {
       "id": "emerging",
@@ -42,28 +42,28 @@
       "id": "sedan",
       "names": [
         "Meridian", "Calloway", "Countess", "Matsu", "Corso",
-        "Diplomat", "Regent", "Sovereign", "Belmont", "Fairmont",
-        "Cavalier", "Concord", "Century", "Riviera", "Monarch",
-        "Corona", "Accordant", "Solace", "Vento", "Stanza",
-        "Berlinetta", "Verona", "Ambassador", "Horizon", "Senator"
+        "Envoy", "Regent", "Pinnacle", "Belmont", "Oakridge",
+        "Brigadier", "Wayfarer", "Calder", "Rivermont", "Halcyon",
+        "Alder", "Mariner", "Solace", "Clearwater", "Castellan",
+        "Valletta", "Verona", "Patrician", "Windward", "Senator"
       ]
     },
     {
       "id": "pickup",
       "names": [
-        "Trailhand", "Workmaster", "Hauler", "Frontier", "Ranchero",
+        "Trailhand", "Workmaster", "Hauler", "Outpost", "Stockman",
         "Timberline", "Ironclad", "Outrider", "Prairie", "Ridgeback",
-        "Brawn", "Stevedore", "Yukon", "Bison", "Sierra",
-        "Pathfinder", "Longbed", "Roughneck", "Badlands", "Freighter"
+        "Brawn", "Stevedore", "Klondike", "Bison", "Cragline",
+        "Trailblazer", "Longbed", "Roughneck", "Badlands", "Freighter"
       ]
     },
     {
       "id": "hatchback",
       "names": [
-        "Sprite", "Breeze", "Sora", "Piccolo", "Spark",
-        "Zephyr", "Swift", "Sprint", "Zip", "Metro",
-        "Civic-Star", "Pebble", "Dart", "Kestrel", "Brio",
-        "Chariot", "Pippin", "Skylark", "Wren", "Jolt"
+        "Pixie", "Breeze", "Sora", "Piccolo", "Lark",
+        "Zephyr", "Dartmouth", "Scamp", "Zip", "Comet",
+        "CityStar", "Pebble", "Sparrow", "Kestrel", "Bramble",
+        "Chariot", "Pippin", "Meadowlark", "Wren", "Jolt"
       ]
     }
   ]

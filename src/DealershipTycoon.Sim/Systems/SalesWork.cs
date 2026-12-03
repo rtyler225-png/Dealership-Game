@@ -4,6 +4,7 @@ using DealershipTycoon.Sim.Events;
 using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.People;
+using DealershipTycoon.Sim.Vehicles;
 
 namespace DealershipTycoon.Sim.Systems;
 
@@ -80,6 +81,19 @@ internal static class SalesWork
                         return;
                     }
 
+                    if (car.BatteryFlat)
+                    {
+                        if (sim.Content.Symptoms.TryGet("hard_cold_start", out var deadBattery))
+                        {
+                            SymptomEngine.RecordObservation(car, deadBattery);
+                        }
+
+                        sim.ChangeReputation(-0.005);
+                        Abort(sim, person, mind, customer, cm, "Battery's dead—it won't even start");
+                        return;
+                    }
+
+                    car.DaysSinceStarted = 0;
                     mind.Task = StaffTask.TestDrive;
                     mind.TaskUntil = now + (long)(SimTime.TicksPerMinute * sim.Content.Balance.Staff.TestDriveMinutes);
                     car.Status = CarStatus.OnTestDrive;
@@ -275,6 +289,15 @@ internal static class SalesWork
             cm.TargetMaxPay -= (long)(def.RepairCost * 1.5);
             found = def.Name;
             sim.Publish(new DefectFoundOnTestDrive(sim.Clock.Tick, car.Id, def.Name));
+        }
+
+        var observedSymptoms = SymptomEngine.ObserveOnTestDrive(sim.Content, car, sim.State.Random);
+        if (found is null && observedSymptoms.Count > 0)
+        {
+            var top = observedSymptoms.OrderByDescending(s => s.Severity).First();
+            cm.TargetMaxPay -= top.Severity * 75L;
+            found = top.Name;
+            sim.Publish(new DefectFoundOnTestDrive(sim.Clock.Tick, car.Id, top.Name));
         }
 
         return found;

@@ -1,3 +1,4 @@
+using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Events;
 using DealershipTycoon.Sim.Grid;
@@ -172,5 +173,23 @@ public sealed partial class Simulation
 
         double score = 0.25 + 0.45 * road + (lit ? 0.12 : 0) + (showroom ? 0.35 : 0);
         return Math.Clamp(score, 0, 1);
+    }
+
+    internal CommandResult JumpStartCar(int carId)
+    {
+        if (FindCar(carId) is not { } car)
+        {
+            return CommandResult.Fail("That car isn't in stock.");
+        }
+
+        if (!car.BatteryFlat)
+        {
+            return CommandResult.Ok;
+        }
+
+        car.BatteryFlat = false;
+        car.DaysSinceStarted = 0;
+        Publish(new CarJumpStarted(Clock.Tick, car.Id));
+        return CommandResult.Ok;
     }
 }

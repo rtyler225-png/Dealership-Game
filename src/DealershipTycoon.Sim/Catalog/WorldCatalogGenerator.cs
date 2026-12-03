@@ -16,24 +16,24 @@ public static class WorldCatalogGenerator
 
     public static WorldCatalog Generate(ContentDatabase content, ulong careerSeed, int targetYear)
     {
-        var rng = new SimRandom(careerSeed ^ CatalogSalt);
+        var initRng = new SimRandom(careerSeed ^ CatalogSalt);
         var catalog = new WorldCatalog(careerSeed, StartHistoryYear);
 
         var usedBrandNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var usedModelNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         // 10 active makers (4 USA, 3 Japan, 3 Europe) + 1 bankrupt orphan maker (USA or Europe).
-        SpawnNationMakers(content, catalog, rng, "usa", 4, StartHistoryYear, bankruptInYear: null, usedBrandNames, usedModelNames);
-        SpawnNationMakers(content, catalog, rng, "japan", 3, StartHistoryYear, bankruptInYear: null, usedBrandNames, usedModelNames);
-        SpawnNationMakers(content, catalog, rng, "europe", 3, StartHistoryYear, bankruptInYear: null, usedBrandNames, usedModelNames);
+        SpawnNationMakers(content, catalog, initRng, "usa", 4, StartHistoryYear, bankruptInYear: null, usedBrandNames, usedModelNames);
+        SpawnNationMakers(content, catalog, initRng, "japan", 3, StartHistoryYear, bankruptInYear: null, usedBrandNames, usedModelNames);
+        SpawnNationMakers(content, catalog, initRng, "europe", 3, StartHistoryYear, bankruptInYear: null, usedBrandNames, usedModelNames);
 
-        string orphanNation = rng.Chance(0.55) ? "usa" : "europe";
-        int bankruptYear = rng.Range(1979, Math.Max(1980, targetYear));
-        SpawnNationMakers(content, catalog, rng, orphanNation, 1, StartHistoryYear, bankruptYear, usedBrandNames, usedModelNames);
+        string orphanNation = initRng.Chance(0.55) ? "usa" : "europe";
+        int bankruptYear = initRng.Range(1979, 1985);
+        SpawnNationMakers(content, catalog, initRng, orphanNation, 1, StartHistoryYear, bankruptYear, usedBrandNames, usedModelNames);
 
         for (int year = StartHistoryYear; year <= targetYear; year++)
         {
-            AdvanceModelYear(content, catalog, year, rng, usedBrandNames, usedModelNames);
+            AdvanceModelYear(content, catalog, year);
         }
 
         catalog.CurrentIndustryYear = targetYear;
@@ -57,9 +57,9 @@ public static class WorldCatalogGenerator
         HashSet<string> usedBrands,
         HashSet<string> usedModels)
     {
-        // Emerging-market entrants arrive on schedule (e.g., 1986+).
+        // Emerging-market entrants arrive on or after their scheduled entry year.
         if (content.Nations.TryGet("emerging", out var emerging)
-            && year == emerging.FirstEntryYear
+            && year >= emerging.FirstEntryYear
             && catalog.Manufacturers.All(m => m.NationId != "emerging"))
         {
             SpawnNationMakers(content, catalog, rng, "emerging", 2, year, bankruptInYear: null, usedBrands, usedModels);
@@ -166,9 +166,14 @@ public static class WorldCatalogGenerator
             .Where(e => e.ManufacturerId == maker.Id && year >= e.FirstYear && year <= e.LastYear)
             .ToList();
         int targetEngines = maker.IsOrphan ? 2 : 3;
-        while (activeEngines.Count < targetEngines)
+        for (int slot = 0; slot < targetEngines; slot++)
         {
-            var engine = CreateEngineFamily(content, catalog, maker, nation, era, year, activeEngines.Count, rng);
+            if (activeEngines.Any(e => e.SlotIndex == slot))
+            {
+                continue;
+            }
+
+            var engine = CreateEngineFamily(content, catalog, maker, nation, era, year, slot, rng);
             catalog.AddEngine(engine);
             activeEngines.Add(engine);
             MaybeAssignEngineQuirk(content, catalog, maker, nation, era, engine, year, rng);
@@ -177,10 +182,15 @@ public static class WorldCatalogGenerator
         var activeTrans = catalog.Transmissions.Values
             .Where(t => t.ManufacturerId == maker.Id && year >= t.FirstYear && year <= t.LastYear)
             .ToList();
-        while (activeTrans.Count < 2)
+        for (int slot = 0; slot < 2; slot++)
         {
-            bool preferAuto = activeTrans.Count == 1 || (maker.NationId == "usa" && rng.Chance(0.65));
-            var trans = CreateTransmissionFamily(catalog, maker, era, year, preferAuto, rng);
+            if (activeTrans.Any(t => t.SlotIndex == slot))
+            {
+                continue;
+            }
+
+            bool preferAuto = slot == 1 || (maker.NationId == "usa" && rng.Chance(0.65));
+            var trans = CreateTransmissionFamily(catalog, maker, era, year, preferAuto, slot, rng);
             catalog.AddTransmission(trans);
             activeTrans.Add(trans);
             MaybeAssignTransmissionQuirk(content, catalog, maker, era, trans, year, rng);
@@ -273,7 +283,7 @@ public static class WorldCatalogGenerator
         string name = $"{disp:0.0}L {baseName}";
         return new EngineFamily(
             id, maker.Id, name, year, lastYear, disp, layout, block, head, valvetrain,
-            isInterference, timing, asp, fuel, comp, redline, hp, torque, rel);
+            isInterference, timing, asp, fuel, comp, redline, hp, torque, rel, slotIndex);
     }
 
     private static TransmissionFamily CreateTransmissionFamily(
@@ -282,6 +292,7 @@ public static class WorldCatalogGenerator
         NationEraProfileDef era,
         int year,
         bool automatic,
+        int slotIndex,
         SimRandom rng)
     {
         int seq = catalog.Transmissions.Values.Count(t => t.ManufacturerId == maker.Id) + 1;
@@ -327,7 +338,7 @@ public static class WorldCatalogGenerator
             TransmissionKind.OverdriveAuto => $"{gears}-Speed Overdrive Auto",
             _ => $"{gears}-Speed Automatic",
         };
-        return new TransmissionFamily(id, maker.Id, name, year, lastYear, kind, gears, torqueCap, hasCooler, rel);
+        return new TransmissionFamily(id, maker.Id, name, year, lastYear, kind, gears, torqueCap, hasCooler, rel, slotIndex);
     }
 
     private static void EnsureModelsAndSpecsForYear(
@@ -412,10 +423,12 @@ public static class WorldCatalogGenerator
         // Emit ModelYearSpec entries for each active model this year.
         var makerEngines = catalog.Engines.Values
             .Where(e => e.ManufacturerId == maker.Id && year >= e.FirstYear && year <= e.LastYear)
-            .OrderBy(e => e.DisplacementL)
+            .OrderBy(e => e.SlotIndex)
+            .ThenBy(e => e.DisplacementL)
             .ToList();
         var makerTrans = catalog.Transmissions.Values
-            .Where(t => t.ManufacturerId == maker.Id && year >= t.FirstYear && year <= t.LastYear)
+            .Where(t => t.ManufacturerId == maker.Id && year >= t.FirstYear && t.LastYear >= year)
+            .OrderBy(t => t.SlotIndex)
             .ToList();
 
         foreach (var model in activeModels)
@@ -430,7 +443,7 @@ public static class WorldCatalogGenerator
 
             double sizeFrac = (chassis.BaseCurbWeightLbs - arch.CurbWeightMinLbs)
                               / (double)Math.Max(1, arch.CurbWeightMaxLbs - arch.CurbWeightMinLbs);
-            var (zeroToSixty, mpg, msrp) = EngineeringPhysics.ComputeVehicleMetrics(
+            var (zeroToSixty, mpg, msrp, curbWeight) = EngineeringPhysics.ComputeVehicleMetrics(
                 arch, maker, engine, trans, chassis, year, sizeFrac);
 
             int volume = (int)Math.Round(12_000 * (0.35 + model.Popularity) * (maker.IsOrphan ? 0.55 : 1.0));
@@ -446,7 +459,7 @@ public static class WorldCatalogGenerator
                     chassis.Id,
                     "Base",
                     year,
-                    chassis.BaseCurbWeightLbs,
+                    curbWeight,
                     engine.Horsepower,
                     engine.PeakTorqueLbFt,
                     zeroToSixty,
@@ -557,7 +570,7 @@ public static class WorldCatalogGenerator
         bool makerHasMajorEngineQuirk = catalog.Quirks.Any(q =>
             q.Severity == QuirkSeverity.Major
             && q.Scope == QuirkScope.Engine
-            && q.TargetFamilyId.StartsWith(maker.Id + "_", StringComparison.Ordinal));
+            && catalog.FindEngine(q.TargetFamilyId)?.ManufacturerId == maker.Id);
 
         var eligible = content.QuirkTemplates.Where(q =>
             q.Scope == QuirkScope.Transmission

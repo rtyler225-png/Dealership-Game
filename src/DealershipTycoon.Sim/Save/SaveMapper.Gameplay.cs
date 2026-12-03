@@ -30,7 +30,9 @@ public sealed record PartStateSave(
     int InstalledMileage,
     int LastServicedMileage,
     string Knowledge,
-    bool QuirkCured);
+    bool QuirkCured,
+    string PartId = "",
+    double ExactHealth = -1);
 
 public sealed record StaffSave
 {
@@ -64,6 +66,11 @@ public sealed record CarSave
     public required IReadOnlyList<CarDefectSave> Defects { get; init; }
     public IReadOnlyList<PartStateSave> Parts { get; init; } = [];
     public IReadOnlyList<string> OwnerHistory { get; init; } = [];
+    public IReadOnlyList<string> ObservedSymptoms { get; init; } = [];
+    public IReadOnlyList<string> ActiveQuirkIds { get; init; } = [];
+    public bool BatteryFlat { get; init; }
+    public string? LotPuddleType { get; init; }
+    public int DaysSinceStarted { get; init; }
     public int PriorLifeCascadesCount { get; init; }
     public long PurchaseCost { get; init; }
     public long FloorplanOwed { get; init; }
@@ -257,8 +264,15 @@ internal static partial class SaveMapper
             p.InstalledMileage,
             p.LastServicedMileage,
             p.Knowledge.ToString(),
-            p.QuirkCured)).ToList(),
+            p.QuirkCured,
+            VehicleComponentCatalog.ToContentId(p.PartId),
+            p.ExactHealth)).ToList(),
         OwnerHistory = car.OwnerHistory.Select(o => o.ToString()).ToList(),
+        ObservedSymptoms = car.ObservedSymptoms.ToList(),
+        ActiveQuirkIds = car.ActiveQuirkIds.ToList(),
+        BatteryFlat = car.BatteryFlat,
+        LotPuddleType = car.LotPuddleType,
+        DaysSinceStarted = car.DaysSinceStarted,
         PriorLifeCascadesCount = car.PriorLifeCascadesCount,
         PurchaseCost = car.PurchaseCost,
         FloorplanOwed = car.FloorplanOwed,
@@ -286,6 +300,9 @@ internal static partial class SaveMapper
         var car = new Car(save.Id, save.ModelId, save.Year, miles, save.Condition, save.PaintId, defects)
         {
             ModelYearSpecId = save.ModelYearSpecId,
+            BatteryFlat = save.BatteryFlat,
+            LotPuddleType = save.LotPuddleType,
+            DaysSinceStarted = save.DaysSinceStarted,
             PriorLifeCascadesCount = save.PriorLifeCascadesCount,
             PurchaseCost = save.PurchaseCost,
             FloorplanOwed = save.FloorplanOwed,
@@ -299,20 +316,25 @@ internal static partial class SaveMapper
             StallId = save.StallId,
         };
 
-        if (save.Parts.Count == VehicleComponentCatalog.PartCount)
+        for (int i = 0; i < save.Parts.Count; i++)
         {
-            for (int i = 0; i < VehicleComponentCatalog.PartCount; i++)
+            var ps = save.Parts[i];
+            int idx = !string.IsNullOrEmpty(ps.PartId) && VehicleComponentCatalog.TryFromContentId(ps.PartId, out var parsedId)
+                ? (int)parsedId
+                : i;
+            if ((uint)idx >= VehicleComponentCatalog.PartCount)
             {
-                var ps = save.Parts[i];
-                var part = car.Parts[i];
-                part.Health = Math.Clamp(ps.Health, 0, 100);
-                part.FaultState = Enum.TryParse<PartFaultState>(ps.FaultState, out var fs) ? fs : PartState.FaultForHealth(part.Health);
-                part.QualityTier = Enum.TryParse<PartQualityTier>(ps.QualityTier, out var qt) ? qt : PartQualityTier.Factory;
-                part.InstalledMileage = ps.InstalledMileage;
-                part.LastServicedMileage = ps.LastServicedMileage;
-                part.Knowledge = Enum.TryParse<PartKnowledge>(ps.Knowledge, out var kn) ? kn : PartKnowledge.Unknown;
-                part.QuirkCured = ps.QuirkCured;
+                continue;
             }
+
+            var part = car.Parts[idx];
+            part.ExactHealth = ps.ExactHealth >= 0 ? Math.Clamp(ps.ExactHealth, 0, 100) : Math.Clamp(ps.Health, 0, 100);
+            part.FaultState = Enum.TryParse<PartFaultState>(ps.FaultState, out var fs) ? fs : PartState.FaultForHealth(part.Health);
+            part.QualityTier = Enum.TryParse<PartQualityTier>(ps.QualityTier, out var qt) ? qt : PartQualityTier.Factory;
+            part.InstalledMileage = ps.InstalledMileage;
+            part.LastServicedMileage = ps.LastServicedMileage;
+            part.Knowledge = Enum.TryParse<PartKnowledge>(ps.Knowledge, out var kn) ? kn : PartKnowledge.Unknown;
+            part.QuirkCured = ps.QuirkCured;
         }
 
         foreach (string owner in save.OwnerHistory)
@@ -321,6 +343,16 @@ internal static partial class SaveMapper
             {
                 car.MutableOwnerHistory.Add(parsedOwner);
             }
+        }
+
+        foreach (string sym in save.ObservedSymptoms)
+        {
+            car.AddObservedSymptom(sym);
+        }
+
+        foreach (string q in save.ActiveQuirkIds)
+        {
+            car.MutableActiveQuirkIds.Add(q);
         }
 
         return car;
