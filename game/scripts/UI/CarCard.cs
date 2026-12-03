@@ -90,7 +90,7 @@ public partial class CarCard : HudWindow
 
         var sim = _session.Sim;
         var content = _session.Content;
-        var model = content.CarModels.Get(car.ModelId);
+        var model = sim.GetModelInfo(car.ModelId);
         string paint = content.PaintColors.TryGet(car.PaintId, out var p) ? p.Name : car.PaintId;
         string body = content.BodyTypes.TryGet(model.BodyType, out var b) ? b.Name : model.BodyType;
 

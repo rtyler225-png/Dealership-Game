@@ -49,7 +49,7 @@ public partial class TrafficLayer : Node2D, ISessionView
 
         _mapWidth = ground.Width;
         var paints = session.Content.PaintColors;
-        var models = session.Content.CarModels;
+        var catalogModels = session.Sim.State.Catalog.Models;
         // One speed per lane and even spacing, so cars in a lane never drive through each other.
         float eastSpeed = 6.5f + (float)_random.NextDouble() * 3.5f;
         float westSpeed = 6.5f + (float)_random.NextDouble() * 3.5f;
@@ -57,7 +57,17 @@ public partial class TrafficLayer : Node2D, ISessionView
         for (int i = 0; i < CarCount; i++)
         {
             bool east = i % 2 == 0;
-            var model = models[_random.Next(models.Count)];
+            (string Body, double Length, double Width) model;
+            if (catalogModels.Count > 0)
+            {
+                var picked = catalogModels[_random.Next(catalogModels.Count)];
+                model = (picked.BodyType, picked.LengthM, picked.WidthM);
+            }
+            else
+            {
+                var legacy = session.Content.CarModels[_random.Next(session.Content.CarModels.Count)];
+                model = (legacy.BodyType, legacy.LengthM, legacy.WidthM);
+            }
             _cars.Add(new PassingCar
             {
                 X = -6 + (i / 2) * spacing + (float)_random.NextDouble() * spacing * 0.5f,
@@ -65,9 +75,9 @@ public partial class TrafficLayer : Node2D, ISessionView
                 Speed = east ? eastSpeed : westSpeed,
                 East = east,
                 Paint = Color.FromHtml(paints[_random.Next(paints.Count)].Hex),
-                Length = (float)model.LengthM,
-                Width = (float)model.WidthM,
-                Body = model.BodyType,
+                Length = (float)model.Length,
+                Width = (float)model.Width,
+                Body = model.Body,
             });
         }
     }

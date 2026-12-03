@@ -252,4 +252,83 @@ public class BalanceReport
 
         Assert.True(true);
     }
+
+    /// <summary>
+    /// Layer 3 Realism Audit: generates 20 procedural career histories (1970-1985) x 500 used vehicles = 10,000 cars
+    /// and asserts national reliability rankings, plausible failure rates, cascade rates, and dealer recon margins.
+    /// </summary>
+    [Fact]
+    public void Vehicle_realism_audit_ten_thousand_cars()
+    {
+        var content = TestContent.Database;
+        var nationHealthSum = new Dictionary<string, double>(StringComparer.Ordinal);
+        var nationCount = new Dictionary<string, int>(StringComparer.Ordinal);
+        long totalCascades = 0;
+        long totalCars = 0;
+
+        for (ulong seed = 1; seed <= 20; seed++)
+        {
+            var catalog = Catalog.WorldCatalogGenerator.Generate(content, seed, 1985);
+            int activeMakers = catalog.Manufacturers.Count(m => !m.IsOrphan);
+            int orphanMakers = catalog.Manufacturers.Count(m => m.IsOrphan);
+            Assert.InRange(activeMakers, 8, 12);
+            Assert.InRange(orphanMakers, 0, 2);
+
+            var guide = new Inventory.MarketGuide(content, 1985, catalog);
+            var rng = new SimRandom(seed * 1009 + 7);
+
+            int fourYrCount = 0;
+            int fourYrFailingSum = 0;
+            double reconPctSum = 0;
+            int seedCascades = 0;
+
+            for (int i = 0; i < 500; i++)
+            {
+                var car = Inventory.CarFactory.Create(content, catalog, rng, i + 1, 1985);
+                var spec = catalog.FindSpec(car.ModelYearSpecId)!;
+                var maker = catalog.FindManufacturer(spec.ManufacturerId)!;
+
+                double ptHealth = (car.SystemHealth(Vehicles.VehicleSystem.EngineCore, content)
+                                   + car.SystemHealth(Vehicles.VehicleSystem.TransmissionDrivetrain, content)) / 2.0;
+                nationHealthSum[maker.NationId] = nationHealthSum.GetValueOrDefault(maker.NationId) + ptHealth;
+                nationCount[maker.NationId] = nationCount.GetValueOrDefault(maker.NationId) + 1;
+
+                int failingOrFailed = car.Parts.Count(p => p.FaultState is Vehicles.PartFaultState.Failing or Vehicles.PartFaultState.Failed);
+                if (1985 - car.Year is >= 3 and <= 5)
+                {
+                    fourYrCount++;
+                    fourYrFailingSum += failingOrFailed;
+                }
+
+                long reconCost = car.Defects.Sum(d => (long)(content.Defects.TryGet(d.DefectId, out var def) ? def.RepairCost : 0));
+                reconPctSum += reconCost / (double)Math.Max(300, guide.Retail(car));
+                if (car.PriorLifeCascadesCount > 0)
+                {
+                    seedCascades++;
+                }
+            }
+
+            totalCascades += seedCascades;
+            totalCars += 500;
+
+            double meanFourYrFaults = fourYrCount == 0 ? 0 : fourYrFailingSum / (double)fourYrCount;
+            double meanReconPct = reconPctSum / 500.0;
+            _output.WriteLine($"seed {seed,2}: {activeMakers} makers (+{orphanMakers} orphan), {catalog.Quirks.Count,2} quirks, "
+                              + $"3-5yr mean failing parts {meanFourYrFaults:0.00}, recon/retail {meanReconPct:P1}, cascades {seedCascades}/500");
+
+            Assert.InRange(meanFourYrFaults, 0.25, 3.00);
+            Assert.InRange(meanReconPct, 0.01, 0.35);
+        }
+
+        double japanAvg = nationHealthSum["japan"] / nationCount["japan"];
+        double usaAvg = nationHealthSum["usa"] / nationCount["usa"];
+        double europeAvg = nationHealthSum["europe"] / nationCount["europe"];
+        double cascadeRate = totalCascades / (double)totalCars;
+
+        _output.WriteLine($"Aggregate 10,000-car powertrain health: Japan {japanAvg:0.0}, USA {usaAvg:0.0}, Europe {europeAvg:0.0}; cascade rate {cascadeRate:P2}");
+
+        Assert.True(japanAvg > usaAvg, $"Expected Japan ({japanAvg:0.0}) > USA ({usaAvg:0.0}) powertrain health.");
+        Assert.True(japanAvg > europeAvg, $"Expected Japan ({japanAvg:0.0}) > Europe ({europeAvg:0.0}) powertrain health.");
+        Assert.InRange(cascadeRate, 0.002, 0.30);
+    }
 }

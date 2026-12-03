@@ -1,9 +1,10 @@
+using DealershipTycoon.Sim.Catalog;
 using DealershipTycoon.Sim.Content;
 
 namespace DealershipTycoon.Sim.Inventory;
 
 /// <summary>
-/// The in-game price guide ("the book"). Values a car by model, year, mileage and condition, minus the
+/// The in-game price guide ("the book"). Values a car by model/year spec, mileage and condition, minus the
 /// cost of fixing the defects the store knows about. Everyone uses it: the player's pricing tools, the
 /// auction's other bidders and customers judging a sticker price.
 /// </summary>
@@ -11,11 +12,13 @@ public sealed class MarketGuide
 {
     private readonly ContentDatabase _content;
     private readonly int _year;
+    private readonly WorldCatalog? _catalog;
 
-    public MarketGuide(ContentDatabase content, int currentYear)
+    public MarketGuide(ContentDatabase content, int currentYear, WorldCatalog? catalog = null)
     {
         _content = content;
         _year = currentYear;
+        _catalog = catalog;
     }
 
     private MarketBalanceDef Balance => _content.Balance.Market;
@@ -41,9 +44,9 @@ public sealed class MarketGuide
 
     private double RetailBeforeDefects(Car car)
     {
-        var model = _content.CarModels.Get(car.ModelId);
+        var (msrp, popularity, isOrphan) = ResolveModelMetrics(car);
         int age = Math.Max(0, _year - car.Year);
-        double value = model.Msrp * Balance.FirstYearFactor * Math.Pow(1 - Balance.AnnualDepreciation, age);
+        double value = msrp * Balance.FirstYearFactor * Math.Pow(1 - Balance.AnnualDepreciation, age);
 
         // Mileage against the expected miles for its age.
         double expectedMiles = Balance.MilesPerYear * Math.Max(0.5, age);
@@ -52,10 +55,33 @@ public sealed class MarketGuide
         // Condition 0-100 maps to 55%-100%.
         double conditionFactor = 0.55 + 0.45 * Math.Clamp(car.Condition, 0, 100) / 100.0;
 
-        // Popular models hold value.
-        double demandFactor = 0.9 + 0.2 * model.Popularity;
+        // Popular models hold value; orphan/defunct brands trade at a parts-scarcity discount.
+        double demandFactor = (0.9 + 0.2 * popularity) * (isOrphan ? 0.84 : 1.0);
 
         return Math.Max(300, value * mileageFactor * conditionFactor * demandFactor);
+    }
+
+    private (int Msrp, double Popularity, bool IsOrphan) ResolveModelMetrics(Car car)
+    {
+        if (_catalog is not null)
+        {
+            if (!string.IsNullOrEmpty(car.ModelYearSpecId) && _catalog.FindSpec(car.ModelYearSpecId) is { } spec)
+            {
+                var cModel = _catalog.FindModel(spec.ModelId);
+                var maker = _catalog.FindManufacturer(spec.ManufacturerId);
+                return (spec.Msrp, cModel?.Popularity ?? 0.5, maker?.IsOrphan ?? false);
+            }
+
+            if (_catalog.FindModel(car.ModelId) is { } catalogModel)
+            {
+                var yearSpec = _catalog.ModelYearSpecs.FirstOrDefault(s => s.ModelId == catalogModel.Id && s.Year == car.Year);
+                var maker = _catalog.FindManufacturer(catalogModel.ManufacturerId);
+                return (yearSpec?.Msrp ?? 7800, catalogModel.Popularity, maker?.IsOrphan ?? false);
+            }
+        }
+
+        var model = _content.CarModels.Get(car.ModelId);
+        return (model.Msrp, model.Popularity, false);
     }
 
     private int RepairCost(string defectId) =>

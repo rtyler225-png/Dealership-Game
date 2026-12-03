@@ -34,7 +34,7 @@ public sealed partial class Simulation
         if (rng.Chance(0.35))
         {
             int year = Content.Scenarios.Get(State.ScenarioId).Year;
-            var tradeIn = CarFactory.Create(Content, rng, State.NewId(), year);
+            var tradeIn = CarFactory.Create(Content, State.Catalog, rng, State.NewId(), year);
             tradeIn.Condition = Math.Max(10, tradeIn.Condition - 10);
             foreach (var defect in tradeIn.Defects)
             {

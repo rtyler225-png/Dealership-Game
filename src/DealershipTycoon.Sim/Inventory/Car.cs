@@ -1,4 +1,6 @@
+using DealershipTycoon.Sim.Content;
 using DealershipTycoon.Sim.Grid;
+using DealershipTycoon.Sim.Vehicles;
 
 namespace DealershipTycoon.Sim.Inventory;
 
@@ -39,27 +41,40 @@ public sealed class CarDefect
 public sealed class Car
 {
     private readonly List<CarDefect> _defects;
+    private readonly PartState[] _parts;
+    private readonly List<OwnerArchetype> _ownerHistory = [];
 
     public Car(int id, string modelId, int year, int mileage, int condition, string paintId, IEnumerable<CarDefect> defects)
     {
         Id = id;
         ModelId = modelId;
         Year = year;
-        Mileage = mileage;
+        ActualMileage = mileage;
         Condition = condition;
         PaintId = paintId;
         _defects = defects.ToList();
+        _parts = CreateDefaultParts(condition, mileage);
     }
 
     public int Id { get; }
 
     public string ModelId { get; }
 
+    /// <summary>Procedural <see cref="Catalog.ModelYearSpec.Id"/>, or empty for legacy fixed-content cars.</summary>
+    public string ModelYearSpecId { get; internal set; } = string.Empty;
+
     public int Year { get; }
 
-    public int Mileage { get; }
+    /// <summary>True accumulated miles. Kept in sync with <see cref="Mileage"/> until Build 27 rollover UI.</summary>
+    public int ActualMileage { get; internal set; }
 
-    /// <summary>Visible wear, 0 to 100. Detailing raises it a little.</summary>
+    public bool HasFiveDigitOdometer => Year <= 1988;
+
+    public int DisplayedMileage => HasFiveDigitOdometer ? ActualMileage % 100_000 : ActualMileage;
+
+    public int Mileage => ActualMileage;
+
+    /// <summary>Visible wear, 0 to 100. Derived from the 7 vehicle systems (detaling raises it a little).</summary>
     public int Condition { get; internal set; }
 
     public string PaintId { get; }
@@ -67,6 +82,15 @@ public sealed class Car
     public IReadOnlyList<CarDefect> Defects => _defects;
 
     internal List<CarDefect> MutableDefects => _defects;
+
+    public IReadOnlyList<PartState> Parts => _parts;
+
+    public IReadOnlyList<OwnerArchetype> OwnerHistory => _ownerHistory;
+
+    internal List<OwnerArchetype> MutableOwnerHistory => _ownerHistory;
+
+    /// <summary>Number of failure cascades triggered during this car's simulated prior life (for realism audits).</summary>
+    public int PriorLifeCascadesCount { get; internal set; }
 
     public IEnumerable<CarDefect> KnownDefects => _defects.Where(d => d.Known);
 
@@ -102,8 +126,58 @@ public sealed class Car
 
     public double Heading { get; internal set; }
 
+    public PartState Part(PartId id) => _parts[(int)id];
+
+    public int SystemHealth(VehicleSystem system, ContentDatabase content)
+    {
+        double weighted = 0;
+        double weightSum = 0;
+        for (int i = 0; i < VehicleComponentCatalog.PartCount; i++)
+        {
+            var partId = (PartId)i;
+            if (VehicleComponentCatalog.SystemOf(partId) != system)
+            {
+                continue;
+            }
+
+            double w = content.VehicleParts[i].ValueWeight;
+            weighted += _parts[i].Health * w;
+            weightSum += w;
+        }
+
+        return weightSum > 0 ? (int)Math.Round(weighted / weightSum) : 100;
+    }
+
+    internal void RecalculateCondition(ContentDatabase content)
+    {
+        double total = 0;
+        for (int s = 0; s < VehicleComponentCatalog.SystemCount; s++)
+        {
+            double sysWeight = content.VehicleSystems[s].Weight;
+            total += SystemHealth((VehicleSystem)s, content) * sysWeight;
+        }
+
+        int severePenalty = _parts.Count(p => p.FaultState == PartFaultState.Failed) * 4
+                            + _parts.Count(p => p.FaultState == PartFaultState.Failing) * 2;
+        Condition = Math.Clamp((int)Math.Round(total - severePenalty), 8, 99);
+    }
+
     public int DaysInStock(int today) => Math.Max(0, today - AcquiredDay);
 
     /// <summary>Everything the car has cost so far: purchase, interest and recon.</summary>
     public long TotalInvested => PurchaseCost + InterestPaid + ReconSpent;
+
+    private static PartState[] CreateDefaultParts(int health, int mileage)
+    {
+        var parts = new PartState[VehicleComponentCatalog.PartCount];
+        for (int i = 0; i < parts.Length; i++)
+        {
+            parts[i] = new PartState((PartId)i, Math.Clamp(health, 10, 100))
+            {
+                LastServicedMileage = Math.Max(0, mileage - 10_000),
+            };
+        }
+
+        return parts;
+    }
 }

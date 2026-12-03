@@ -1,7 +1,9 @@
+using DealershipTycoon.Sim.Catalog;
 using DealershipTycoon.Sim.Content;
 using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.State;
+using DealershipTycoon.Sim.Vehicles;
 
 namespace DealershipTycoon.Sim.Save;
 
@@ -16,7 +18,19 @@ public sealed record GameplaySave
     public IReadOnlyList<StaffSave> Staff { get; init; } = [];
     public IReadOnlyList<StaffSave> Candidates { get; init; } = [];
     public IReadOnlyList<int> ReconQueue { get; init; } = [];
+    public IReadOnlyList<KnownIssueSave> KnownIssues { get; init; } = [];
 }
+
+public sealed record KnownIssueSave(string QuirkId, string Source, int DiscoveredDay, int ObservedCases);
+
+public sealed record PartStateSave(
+    int Health,
+    string FaultState,
+    string QualityTier,
+    int InstalledMileage,
+    int LastServicedMileage,
+    string Knowledge,
+    bool QuirkCured);
 
 public sealed record StaffSave
 {
@@ -41,11 +55,16 @@ public sealed record CarSave
 {
     public required int Id { get; init; }
     public required string ModelId { get; init; }
+    public string ModelYearSpecId { get; init; } = string.Empty;
     public required int Year { get; init; }
     public required int Mileage { get; init; }
+    public int ActualMileage { get; init; }
     public required int Condition { get; init; }
     public required string PaintId { get; init; }
     public required IReadOnlyList<CarDefectSave> Defects { get; init; }
+    public IReadOnlyList<PartStateSave> Parts { get; init; } = [];
+    public IReadOnlyList<string> OwnerHistory { get; init; } = [];
+    public int PriorLifeCascadesCount { get; init; }
     public long PurchaseCost { get; init; }
     public long FloorplanOwed { get; init; }
     public long InterestPaid { get; init; }
@@ -82,6 +101,10 @@ internal static partial class SaveMapper
         Staff = state.Staff.Select(SaveStaff).ToList(),
         Candidates = state.Candidates.Select(SaveStaff).ToList(),
         ReconQueue = state.ReconQueue.ToList(),
+        KnownIssues = state.Catalog.KnownIssues.Values
+            .OrderBy(k => k.QuirkId, StringComparer.Ordinal)
+            .Select(k => new KnownIssueSave(k.QuirkId, k.Source.ToString(), k.DiscoveredDay, k.ObservedCases))
+            .ToList(),
         AuctionLots = state.Auction.Lots
             .Select(l => new AuctionLotSave(l.Id, l.CarId, l.Grade, l.RivalTopBid, l.Status.ToString(), l.SoldFor)
             {
@@ -97,7 +120,7 @@ internal static partial class SaveMapper
     {
         foreach (var carSave in save.Cars)
         {
-            var car = LoadCar(content, carSave);
+            var car = LoadCar(content, state.Catalog, carSave);
             state.MutableCars.Add(car.Id, car);
 
             // People aren't saved, so anything a person was doing with a car is undone: the car goes back to its stall.
@@ -121,8 +144,19 @@ internal static partial class SaveMapper
 
         foreach (var carSave in save.AuctionCars)
         {
-            var car = LoadCar(content, carSave);
+            var car = LoadCar(content, state.Catalog, carSave);
             state.MutableAuctionCars.Add(car.Id, car);
+        }
+
+        foreach (var issue in save.KnownIssues)
+        {
+            var source = Enum.TryParse<IssueDiscoverySource>(issue.Source, out var parsedSource)
+                ? parsedSource
+                : IssueDiscoverySource.ShopExperience;
+            for (int i = 0; i < Math.Max(1, issue.ObservedCases); i++)
+            {
+                state.Catalog.RecordKnownIssue(issue.QuirkId, source, issue.DiscoveredDay);
+            }
         }
 
         // Stalls pointing at cars that no longer exist are freed.
@@ -209,11 +243,23 @@ internal static partial class SaveMapper
     {
         Id = car.Id,
         ModelId = car.ModelId,
+        ModelYearSpecId = car.ModelYearSpecId,
         Year = car.Year,
         Mileage = car.Mileage,
+        ActualMileage = car.ActualMileage,
         Condition = car.Condition,
         PaintId = car.PaintId,
         Defects = car.Defects.Select(d => new CarDefectSave(d.DefectId, d.Known)).ToList(),
+        Parts = car.Parts.Select(p => new PartStateSave(
+            p.Health,
+            p.FaultState.ToString(),
+            p.QualityTier.ToString(),
+            p.InstalledMileage,
+            p.LastServicedMileage,
+            p.Knowledge.ToString(),
+            p.QuirkCured)).ToList(),
+        OwnerHistory = car.OwnerHistory.Select(o => o.ToString()).ToList(),
+        PriorLifeCascadesCount = car.PriorLifeCascadesCount,
         PurchaseCost = car.PurchaseCost,
         FloorplanOwed = car.FloorplanOwed,
         InterestPaid = car.InterestPaid,
@@ -226,18 +272,21 @@ internal static partial class SaveMapper
         StallId = car.StallId,
     };
 
-    private static Car LoadCar(ContentDatabase content, CarSave save)
+    private static Car LoadCar(ContentDatabase content, WorldCatalog catalog, CarSave save)
     {
-        if (!content.CarModels.Contains(save.ModelId))
+        if (catalog.FindModel(save.ModelId) is null && !content.CarModels.Contains(save.ModelId))
         {
             throw new SaveLoadException($"The save has a car model '{save.ModelId}' this game doesn't have.");
         }
 
+        int miles = save.ActualMileage > 0 ? save.ActualMileage : save.Mileage;
         var defects = save.Defects
             .Where(d => content.Defects.Contains(d.Id))
             .Select(d => new CarDefect(d.Id, d.Known));
-        return new Car(save.Id, save.ModelId, save.Year, save.Mileage, save.Condition, save.PaintId, defects)
+        var car = new Car(save.Id, save.ModelId, save.Year, miles, save.Condition, save.PaintId, defects)
         {
+            ModelYearSpecId = save.ModelYearSpecId,
+            PriorLifeCascadesCount = save.PriorLifeCascadesCount,
             PurchaseCost = save.PurchaseCost,
             FloorplanOwed = save.FloorplanOwed,
             InterestPaid = save.InterestPaid,
@@ -249,5 +298,31 @@ internal static partial class SaveMapper
             Status = Enum.TryParse<CarStatus>(save.Status, out var status) ? status : CarStatus.AwaitingStall,
             StallId = save.StallId,
         };
+
+        if (save.Parts.Count == VehicleComponentCatalog.PartCount)
+        {
+            for (int i = 0; i < VehicleComponentCatalog.PartCount; i++)
+            {
+                var ps = save.Parts[i];
+                var part = car.Parts[i];
+                part.Health = Math.Clamp(ps.Health, 0, 100);
+                part.FaultState = Enum.TryParse<PartFaultState>(ps.FaultState, out var fs) ? fs : PartState.FaultForHealth(part.Health);
+                part.QualityTier = Enum.TryParse<PartQualityTier>(ps.QualityTier, out var qt) ? qt : PartQualityTier.Factory;
+                part.InstalledMileage = ps.InstalledMileage;
+                part.LastServicedMileage = ps.LastServicedMileage;
+                part.Knowledge = Enum.TryParse<PartKnowledge>(ps.Knowledge, out var kn) ? kn : PartKnowledge.Unknown;
+                part.QuirkCured = ps.QuirkCured;
+            }
+        }
+
+        foreach (string owner in save.OwnerHistory)
+        {
+            if (Enum.TryParse<OwnerArchetype>(owner, out var parsedOwner))
+            {
+                car.MutableOwnerHistory.Add(parsedOwner);
+            }
+        }
+
+        return car;
     }
 }

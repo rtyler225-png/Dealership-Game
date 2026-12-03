@@ -155,7 +155,7 @@ internal static class AuctionSystem
         house.ListDay = sim.Today;
         for (int i = 0; i < balance.Auction.LotsPerWeek; i++)
         {
-            var car = CarFactory.Create(sim.Content, rng, sim.State.NewId(), year);
+            var car = CarFactory.Create(sim.Content, sim.State.Catalog, rng, sim.State.NewId(), year);
 
             // The auction announces some problems; the rest stay hidden.
             foreach (var defect in car.Defects)

@@ -1,0 +1,50 @@
+// Physical dimensions, curb weight, drivetrain options, and MSRP envelopes per body class.
+{
+  "bodyArchetypes": [
+    {
+      "id": "sedan",
+      "name": "Sedan",
+      "lengthMinM": 4.35,
+      "lengthMaxM": 5.45,
+      "widthMinM": 1.68,
+      "widthMaxM": 1.96,
+      "curbWeightMinLbs": 2350,
+      "curbWeightMaxLbs": 3950,
+      "msrpMin": 6800,
+      "msrpMax": 15800,
+      "popularity": 0.72,
+      "displacementBias": 1.0,
+      "allowedDrivetrains": ["fwd", "rwd"]
+    },
+    {
+      "id": "pickup",
+      "name": "Pickup",
+      "lengthMinM": 4.45,
+      "lengthMaxM": 5.55,
+      "widthMinM": 1.65,
+      "widthMaxM": 2.04,
+      "curbWeightMinLbs": 2700,
+      "curbWeightMaxLbs": 4650,
+      "msrpMin": 6400,
+      "msrpMax": 12800,
+      "popularity": 0.68,
+      "displacementBias": 1.25,
+      "allowedDrivetrains": ["rwd", "fourWd"]
+    },
+    {
+      "id": "hatchback",
+      "name": "Hatchback",
+      "lengthMinM": 3.80,
+      "lengthMaxM": 4.30,
+      "widthMinM": 1.58,
+      "widthMaxM": 1.72,
+      "curbWeightMinLbs": 1850,
+      "curbWeightMaxLbs": 2550,
+      "msrpMin": 5200,
+      "msrpMax": 8600,
+      "popularity": 0.56,
+      "displacementBias": 0.75,
+      "allowedDrivetrains": ["fwd", "rwd"]
+    }
+  ]
+}

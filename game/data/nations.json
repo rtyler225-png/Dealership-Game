@@ -1,0 +1,203 @@
+// Era-indexed national engineering baselines. Values interpolate between era milestones so national
+// automotive characteristics evolve realistically across decades.
+{
+  "nations": [
+    {
+      "id": "usa",
+      "name": "United States",
+      "origin": "domestic",
+      "firstEntryYear": 1970,
+      "eraProfiles": [
+        {
+          "fromYear": 1970,
+          "powertrainQuality": 0.64,
+          "rustproofing": 0.44,
+          "complexity": 0.36,
+          "partsCostMultiplier": 0.92,
+          "avgDisplacementL": 4.4,
+          "efiShare": 0.04,
+          "overdriveShare": 0.12,
+          "turboShare": 0.02
+        },
+        {
+          "fromYear": 1980,
+          "powertrainQuality": 0.68,
+          "rustproofing": 0.54,
+          "complexity": 0.46,
+          "partsCostMultiplier": 0.96,
+          "avgDisplacementL": 3.8,
+          "efiShare": 0.25,
+          "overdriveShare": 0.42,
+          "turboShare": 0.06
+        },
+        {
+          "fromYear": 1990,
+          "powertrainQuality": 0.74,
+          "rustproofing": 0.70,
+          "complexity": 0.58,
+          "partsCostMultiplier": 1.00,
+          "avgDisplacementL": 3.5,
+          "efiShare": 0.85,
+          "overdriveShare": 0.78,
+          "turboShare": 0.06
+        },
+        {
+          "fromYear": 2000,
+          "powertrainQuality": 0.79,
+          "rustproofing": 0.80,
+          "complexity": 0.68,
+          "partsCostMultiplier": 1.04,
+          "avgDisplacementL": 3.4,
+          "efiShare": 1.00,
+          "overdriveShare": 0.92,
+          "turboShare": 0.08
+        }
+      ]
+    },
+    {
+      "id": "japan",
+      "name": "Japan",
+      "origin": "import",
+      "firstEntryYear": 1970,
+      "eraProfiles": [
+        {
+          "fromYear": 1970,
+          "powertrainQuality": 0.84,
+          "rustproofing": 0.34,
+          "complexity": 0.38,
+          "partsCostMultiplier": 1.28,
+          "avgDisplacementL": 1.6,
+          "efiShare": 0.05,
+          "overdriveShare": 0.08,
+          "turboShare": 0.02
+        },
+        {
+          "fromYear": 1980,
+          "powertrainQuality": 0.89,
+          "rustproofing": 0.42,
+          "complexity": 0.48,
+          "partsCostMultiplier": 1.22,
+          "avgDisplacementL": 1.8,
+          "efiShare": 0.35,
+          "overdriveShare": 0.38,
+          "turboShare": 0.08
+        },
+        {
+          "fromYear": 1990,
+          "powertrainQuality": 0.92,
+          "rustproofing": 0.68,
+          "complexity": 0.58,
+          "partsCostMultiplier": 1.12,
+          "avgDisplacementL": 2.1,
+          "efiShare": 0.92,
+          "overdriveShare": 0.75,
+          "turboShare": 0.10
+        },
+        {
+          "fromYear": 2000,
+          "powertrainQuality": 0.93,
+          "rustproofing": 0.80,
+          "complexity": 0.66,
+          "partsCostMultiplier": 1.08,
+          "avgDisplacementL": 2.3,
+          "efiShare": 1.00,
+          "overdriveShare": 0.90,
+          "turboShare": 0.12
+        }
+      ]
+    },
+    {
+      "id": "europe",
+      "name": "Europe",
+      "origin": "import",
+      "firstEntryYear": 1970,
+      "eraProfiles": [
+        {
+          "fromYear": 1970,
+          "powertrainQuality": 0.68,
+          "rustproofing": 0.48,
+          "complexity": 0.68,
+          "partsCostMultiplier": 1.45,
+          "avgDisplacementL": 2.1,
+          "efiShare": 0.25,
+          "overdriveShare": 0.12,
+          "turboShare": 0.05
+        },
+        {
+          "fromYear": 1980,
+          "powertrainQuality": 0.71,
+          "rustproofing": 0.58,
+          "complexity": 0.76,
+          "partsCostMultiplier": 1.42,
+          "avgDisplacementL": 2.2,
+          "efiShare": 0.60,
+          "overdriveShare": 0.35,
+          "turboShare": 0.16
+        },
+        {
+          "fromYear": 1990,
+          "powertrainQuality": 0.74,
+          "rustproofing": 0.74,
+          "complexity": 0.84,
+          "partsCostMultiplier": 1.38,
+          "avgDisplacementL": 2.4,
+          "efiShare": 0.95,
+          "overdriveShare": 0.72,
+          "turboShare": 0.22
+        },
+        {
+          "fromYear": 2000,
+          "powertrainQuality": 0.75,
+          "rustproofing": 0.82,
+          "complexity": 0.90,
+          "partsCostMultiplier": 1.40,
+          "avgDisplacementL": 2.5,
+          "efiShare": 1.00,
+          "overdriveShare": 0.88,
+          "turboShare": 0.34
+        }
+      ]
+    },
+    {
+      "id": "emerging",
+      "name": "Emerging",
+      "origin": "import",
+      "firstEntryYear": 1986,
+      "eraProfiles": [
+        {
+          "fromYear": 1980,
+          "powertrainQuality": 0.46,
+          "rustproofing": 0.36,
+          "complexity": 0.28,
+          "partsCostMultiplier": 0.95,
+          "avgDisplacementL": 1.5,
+          "efiShare": 0.10,
+          "overdriveShare": 0.10,
+          "turboShare": 0.00
+        },
+        {
+          "fromYear": 1990,
+          "powertrainQuality": 0.60,
+          "rustproofing": 0.54,
+          "complexity": 0.44,
+          "partsCostMultiplier": 0.98,
+          "avgDisplacementL": 1.8,
+          "efiShare": 0.80,
+          "overdriveShare": 0.55,
+          "turboShare": 0.03
+        },
+        {
+          "fromYear": 2000,
+          "powertrainQuality": 0.74,
+          "rustproofing": 0.72,
+          "complexity": 0.60,
+          "partsCostMultiplier": 1.02,
+          "avgDisplacementL": 2.0,
+          "efiShare": 1.00,
+          "overdriveShare": 0.85,
+          "turboShare": 0.08
+        }
+      ]
+    }
+  ]
+}

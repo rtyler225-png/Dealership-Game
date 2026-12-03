@@ -1,0 +1,51 @@
+// Two-tier component tree: 7 systems (weights sum to 1.00) -> 30 replaceable parts.
+// Order of parts matches VehicleComponents.PartId (0..29).
+{
+  "systems": [
+    { "id": "engine_core", "name": "Engine Core", "weight": 0.24 },
+    { "id": "fuel_ignition_exhaust", "name": "Fuel, Ignition & Exhaust", "weight": 0.14 },
+    { "id": "cooling", "name": "Cooling System", "weight": 0.08 },
+    { "id": "transmission_drivetrain", "name": "Transmission & Drivetrain", "weight": 0.16 },
+    { "id": "chassis_brakes_tires", "name": "Chassis, Brakes & Tires", "weight": 0.14 },
+    { "id": "electrical_hvac", "name": "Electrical & HVAC", "weight": 0.09 },
+    { "id": "body_frame_interior", "name": "Body, Frame & Interior", "weight": 0.15 }
+  ],
+  "parts": [
+    { "id": "block_pistons_rings", "name": "Block, Pistons & Rings", "systemId": "engine_core", "basePartsCost": 420, "baseLaborHours": 10.0, "baseWearPer10kMiles": 2.4, "serviceIntervalMiles": 0, "valueWeight": 0.08, "canRebuild": true, "canBulletproof": false, "canHackPatch": true, "legacyDefectId": "rough_engine" },
+    { "id": "rod_main_bearings", "name": "Rod & Main Bearings", "systemId": "engine_core", "basePartsCost": 280, "baseLaborHours": 9.0, "baseWearPer10kMiles": 2.5, "serviceIntervalMiles": 0, "valueWeight": 0.06, "canRebuild": true, "canBulletproof": true, "canHackPatch": true, "legacyDefectId": "rough_engine" },
+    { "id": "cylinder_head_gasket", "name": "Cylinder Head & Gasket", "systemId": "engine_core", "basePartsCost": 220, "baseLaborHours": 6.5, "baseWearPer10kMiles": 2.8, "serviceIntervalMiles": 0, "valueWeight": 0.06, "canRebuild": true, "canBulletproof": true, "canHackPatch": true, "legacyDefectId": "rough_engine" },
+    { "id": "valvetrain", "name": "Valvetrain & Cam", "systemId": "engine_core", "basePartsCost": 240, "baseLaborHours": 5.5, "baseWearPer10kMiles": 2.6, "serviceIntervalMiles": 0, "valueWeight": 0.04, "canRebuild": true, "canBulletproof": false, "canHackPatch": false, "legacyDefectId": "rough_engine" },
+    { "id": "timing_system", "name": "Timing Belt / Chain", "systemId": "engine_core", "basePartsCost": 135, "baseLaborHours": 4.0, "baseWearPer10kMiles": 5.5, "serviceIntervalMiles": 60000, "valueWeight": 0.04, "canRebuild": false, "canBulletproof": true, "canHackPatch": false, "legacyDefectId": "rough_engine" },
+    { "id": "oil_pump_seals", "name": "Oil Pump & Seals", "systemId": "engine_core", "basePartsCost": 115, "baseLaborHours": 3.5, "baseWearPer10kMiles": 5.0, "serviceIntervalMiles": 10000, "valueWeight": 0.03, "canRebuild": false, "canBulletproof": true, "canHackPatch": true, "legacyDefectId": "oil_leak" },
+    { "id": "engine_mounts", "name": "Engine Mounts", "systemId": "engine_core", "basePartsCost": 85, "baseLaborHours": 2.0, "baseWearPer10kMiles": 4.4, "serviceIntervalMiles": 0, "valueWeight": 0.02, "canRebuild": false, "canBulletproof": false, "canHackPatch": false, "legacyDefectId": null },
+
+    { "id": "carb_efi", "name": "Carburetor / EFI System", "systemId": "fuel_ignition_exhaust", "basePartsCost": 165, "baseLaborHours": 3.0, "baseWearPer10kMiles": 5.2, "serviceIntervalMiles": 30000, "valueWeight": 0.04, "canRebuild": true, "canBulletproof": true, "canHackPatch": true, "legacyDefectId": "rough_engine" },
+    { "id": "fuel_pump_tank", "name": "Fuel Pump & Tank", "systemId": "fuel_ignition_exhaust", "basePartsCost": 120, "baseLaborHours": 2.5, "baseWearPer10kMiles": 4.2, "serviceIntervalMiles": 0, "valueWeight": 0.03, "canRebuild": false, "canBulletproof": false, "canHackPatch": false, "legacyDefectId": null },
+    { "id": "distributor_ignition", "name": "Distributor & Ignition", "systemId": "fuel_ignition_exhaust", "basePartsCost": 95, "baseLaborHours": 1.5, "baseWearPer10kMiles": 6.6, "serviceIntervalMiles": 25000, "valueWeight": 0.03, "canRebuild": false, "canBulletproof": true, "canHackPatch": false, "legacyDefectId": "rough_engine" },
+    { "id": "starter_motor", "name": "Starter Motor", "systemId": "fuel_ignition_exhaust", "basePartsCost": 110, "baseLaborHours": 1.5, "baseWearPer10kMiles": 4.6, "serviceIntervalMiles": 0, "valueWeight": 0.02, "canRebuild": true, "canBulletproof": false, "canHackPatch": false, "legacyDefectId": null },
+    { "id": "exhaust_muffler_cat", "name": "Exhaust & Catalytic", "systemId": "fuel_ignition_exhaust", "basePartsCost": 150, "baseLaborHours": 2.0, "baseWearPer10kMiles": 6.2, "serviceIntervalMiles": 0, "valueWeight": 0.02, "canRebuild": false, "canBulletproof": false, "canHackPatch": true, "legacyDefectId": null },
+
+    { "id": "radiator", "name": "Radiator", "systemId": "cooling", "basePartsCost": 160, "baseLaborHours": 2.0, "baseWearPer10kMiles": 5.2, "serviceIntervalMiles": 0, "valueWeight": 0.03, "canRebuild": false, "canBulletproof": true, "canHackPatch": true, "legacyDefectId": null },
+    { "id": "water_pump", "name": "Water Pump", "systemId": "cooling", "basePartsCost": 105, "baseLaborHours": 2.5, "baseWearPer10kMiles": 5.6, "serviceIntervalMiles": 60000, "valueWeight": 0.02, "canRebuild": false, "canBulletproof": true, "canHackPatch": false, "legacyDefectId": null },
+    { "id": "thermostat_hoses", "name": "Thermostat & Hoses", "systemId": "cooling", "basePartsCost": 50, "baseLaborHours": 1.0, "baseWearPer10kMiles": 7.2, "serviceIntervalMiles": 30000, "valueWeight": 0.02, "canRebuild": false, "canBulletproof": false, "canHackPatch": false, "legacyDefectId": null },
+
+    { "id": "transmission_core", "name": "Transmission Core", "systemId": "transmission_drivetrain", "basePartsCost": 480, "baseLaborHours": 8.0, "baseWearPer10kMiles": 3.1, "serviceIntervalMiles": 0, "valueWeight": 0.09, "canRebuild": true, "canBulletproof": true, "canHackPatch": true, "legacyDefectId": "slipping_transmission" },
+    { "id": "clutch_torque_converter", "name": "Clutch / Torque Converter", "systemId": "transmission_drivetrain", "basePartsCost": 210, "baseLaborHours": 5.0, "baseWearPer10kMiles": 6.0, "serviceIntervalMiles": 0, "valueWeight": 0.04, "canRebuild": false, "canBulletproof": true, "canHackPatch": false, "legacyDefectId": "slipping_transmission" },
+    { "id": "trans_cooler_fluid", "name": "Trans Cooler & Fluid", "systemId": "transmission_drivetrain", "basePartsCost": 80, "baseLaborHours": 1.5, "baseWearPer10kMiles": 5.6, "serviceIntervalMiles": 35000, "valueWeight": 0.02, "canRebuild": false, "canBulletproof": true, "canHackPatch": false, "legacyDefectId": "slipping_transmission" },
+    { "id": "axle_diff_cv", "name": "Axles, Diff & CV Joints", "systemId": "transmission_drivetrain", "basePartsCost": 175, "baseLaborHours": 3.0, "baseWearPer10kMiles": 4.2, "serviceIntervalMiles": 0, "valueWeight": 0.03, "canRebuild": true, "canBulletproof": false, "canHackPatch": false, "legacyDefectId": null },
+
+    { "id": "brakes", "name": "Brakes (Pads, Rotors & Lines)", "systemId": "chassis_brakes_tires", "basePartsCost": 115, "baseLaborHours": 2.0, "baseWearPer10kMiles": 9.4, "serviceIntervalMiles": 30000, "valueWeight": 0.04, "canRebuild": false, "canBulletproof": true, "canHackPatch": false, "legacyDefectId": "worn_brakes" },
+    { "id": "tires", "name": "Tires", "systemId": "chassis_brakes_tires", "basePartsCost": 175, "baseLaborHours": 1.0, "baseWearPer10kMiles": 10.2, "serviceIntervalMiles": 40000, "valueWeight": 0.04, "canRebuild": false, "canBulletproof": false, "canHackPatch": false, "legacyDefectId": "worn_tires" },
+    { "id": "shocks_bushings", "name": "Shocks, Struts & Bushings", "systemId": "chassis_brakes_tires", "basePartsCost": 145, "baseLaborHours": 2.5, "baseWearPer10kMiles": 6.2, "serviceIntervalMiles": 0, "valueWeight": 0.03, "canRebuild": false, "canBulletproof": false, "canHackPatch": false, "legacyDefectId": null },
+    { "id": "steering_alignment", "name": "Steering & Alignment", "systemId": "chassis_brakes_tires", "basePartsCost": 120, "baseLaborHours": 2.0, "baseWearPer10kMiles": 4.6, "serviceIntervalMiles": 0, "valueWeight": 0.03, "canRebuild": false, "canBulletproof": false, "canHackPatch": false, "legacyDefectId": null },
+
+    { "id": "battery", "name": "Battery", "systemId": "electrical_hvac", "basePartsCost": 60, "baseLaborHours": 0.5, "baseWearPer10kMiles": 7.6, "serviceIntervalMiles": 40000, "valueWeight": 0.02, "canRebuild": false, "canBulletproof": false, "canHackPatch": false, "legacyDefectId": "electrical" },
+    { "id": "alternator", "name": "Alternator", "systemId": "electrical_hvac", "basePartsCost": 125, "baseLaborHours": 1.5, "baseWearPer10kMiles": 5.2, "serviceIntervalMiles": 0, "valueWeight": 0.02, "canRebuild": true, "canBulletproof": true, "canHackPatch": false, "legacyDefectId": "electrical" },
+    { "id": "wiring_hvac", "name": "Wiring Harness, Gauges & A/C", "systemId": "electrical_hvac", "basePartsCost": 195, "baseLaborHours": 3.5, "baseWearPer10kMiles": 4.2, "serviceIntervalMiles": 0, "valueWeight": 0.03, "canRebuild": false, "canBulletproof": true, "canHackPatch": true, "legacyDefectId": "dead_ac" },
+
+    { "id": "frame_subframe", "name": "Frame & Subframe", "systemId": "body_frame_interior", "basePartsCost": 320, "baseLaborHours": 6.0, "baseWearPer10kMiles": 3.2, "serviceIntervalMiles": 0, "valueWeight": 0.04, "canRebuild": false, "canBulletproof": true, "canHackPatch": true, "legacyDefectId": "rust" },
+    { "id": "body_panels_paint", "name": "Body Panels & Paint", "systemId": "body_frame_interior", "basePartsCost": 280, "baseLaborHours": 5.0, "baseWearPer10kMiles": 3.8, "serviceIntervalMiles": 0, "valueWeight": 0.04, "canRebuild": false, "canBulletproof": false, "canHackPatch": true, "legacyDefectId": "rust" },
+    { "id": "glass_windshield", "name": "Glass & Windshield", "systemId": "body_frame_interior", "basePartsCost": 130, "baseLaborHours": 1.0, "baseWearPer10kMiles": 1.8, "serviceIntervalMiles": 0, "valueWeight": 0.02, "canRebuild": false, "canBulletproof": false, "canHackPatch": false, "legacyDefectId": "cracked_windshield" },
+    { "id": "interior_trim", "name": "Interior Seats, Dash & Trim", "systemId": "body_frame_interior", "basePartsCost": 160, "baseLaborHours": 2.5, "baseWearPer10kMiles": 3.0, "serviceIntervalMiles": 0, "valueWeight": 0.02, "canRebuild": false, "canBulletproof": false, "canHackPatch": true, "legacyDefectId": null }
+  ]
+}

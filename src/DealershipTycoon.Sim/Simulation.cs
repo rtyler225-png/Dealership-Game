@@ -1,4 +1,5 @@
 using DealershipTycoon.Sim.Building;
+using DealershipTycoon.Sim.Catalog;
 using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Content;
@@ -28,7 +29,7 @@ public sealed partial class Simulation : ITickable
 
         // Order matters: later systems see what earlier ones did this tick. The clock runs last so every
         // system in a tick sees the same time.
-        Guide = new MarketGuide(content, content.Scenarios.Get(state.ScenarioId).Year);
+        Guide = new MarketGuide(content, content.Scenarios.Get(state.ScenarioId).Year, state.Catalog);
         _systems =
         [
             new CustomerSystem(),
@@ -79,7 +80,8 @@ public sealed partial class Simulation : ITickable
             scenario.Store.OpenDays);
 
         var ledger = new Ledger(scenario.StartingCash, scenario.FloorplanCreditLimit);
-        var state = new SimState(scenario.Id, clock, new SimRandom(seed), hours, world, ledger)
+        var catalog = WorldCatalogGenerator.Generate(content, seed, scenario.Year);
+        var state = new SimState(scenario.Id, seed, catalog, clock, new SimRandom(seed), hours, world, ledger)
         {
             Reputation = content.Balance.Customers.StartingReputation,
         };

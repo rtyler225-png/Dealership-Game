@@ -15,6 +15,10 @@ public class ContentTests
         Assert.Equal(4, content.Traits.Count);
         Assert.Equal(3, content.Roles.Count);
         Assert.Equal(5, content.Rooms.Count);
+        Assert.Equal(4, content.Nations.Count);
+        Assert.Equal(7, content.VehicleSystems.Count);
+        Assert.Equal(30, content.VehicleParts.Count);
+        Assert.True(content.QuirkTemplates.Count >= 12);
         Assert.True(content.Scenarios.Contains(TestContent.Scenario));
     }
 

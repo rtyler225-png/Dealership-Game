@@ -1,0 +1,175 @@
+// Hardware-gated procedural manufacturer flaw templates (Layer 1 of the realism guardrail).
+{
+  "quirks": [
+    {
+      "id": "weak_head_gasket",
+      "name": "Composition Head Gasket Failure",
+      "severity": "major",
+      "scope": "engine",
+      "targetPartId": "cylinder_head_gasket",
+      "wearMultiplier": 2.35,
+      "triggerMileageStart": 50000,
+      "triggerMileageEnd": 95000,
+      "incidenceRate": 0.45,
+      "headMaterial": "aluminum",
+      "minYear": 1974,
+      "maxYear": 2010
+    },
+    {
+      "id": "early_timing_belt_snap",
+      "name": "Short-Life Interference Timing Belt",
+      "severity": "major",
+      "scope": "engine",
+      "targetPartId": "timing_system",
+      "wearMultiplier": 2.20,
+      "triggerMileageStart": 45000,
+      "triggerMileageEnd": 75000,
+      "incidenceRate": 0.42,
+      "timingDrive": "belt",
+      "isInterference": true
+    },
+    {
+      "id": "overdrive_trans_cook",
+      "name": "Undersized Overdrive Trans Cooler",
+      "severity": "major",
+      "scope": "transmission",
+      "targetPartId": "trans_cooler_fluid",
+      "wearMultiplier": 2.30,
+      "triggerMileageStart": 55000,
+      "triggerMileageEnd": 95000,
+      "incidenceRate": 0.44,
+      "transmissionKind": "overdriveAuto",
+      "requiresNoExternalCooler": true
+    },
+    {
+      "id": "early_diesel_head_bolts",
+      "name": "Weak Converted-Block Diesel Head Bolts",
+      "severity": "major",
+      "scope": "engine",
+      "targetPartId": "cylinder_head_gasket",
+      "wearMultiplier": 2.60,
+      "triggerMileageStart": 40000,
+      "triggerMileageEnd": 85000,
+      "incidenceRate": 0.52,
+      "fuelDelivery": "diesel",
+      "minYear": 1978,
+      "maxYear": 1986
+    },
+    {
+      "id": "oil_sludge_passages",
+      "name": "Narrow Oil Return Passages",
+      "severity": "major",
+      "scope": "engine",
+      "targetPartId": "rod_main_bearings",
+      "wearMultiplier": 2.15,
+      "triggerMileageStart": 50000,
+      "triggerMileageEnd": 95000,
+      "incidenceRate": 0.40,
+      "aspiration": "turbo"
+    },
+    {
+      "id": "carb_vacuum_nightmare",
+      "name": "Feedback Carb & Vacuum Leak Maze",
+      "severity": "moderate",
+      "scope": "engine",
+      "targetPartId": "carb_efi",
+      "wearMultiplier": 1.95,
+      "triggerMileageStart": 35000,
+      "triggerMileageEnd": 85000,
+      "incidenceRate": 0.50,
+      "fuelDelivery": "carb",
+      "minYear": 1975,
+      "maxYear": 1987
+    },
+    {
+      "id": "thin_steel_rot",
+      "name": "Skipped Rocker & Subframe Rustproofing",
+      "severity": "moderate",
+      "scope": "chassis",
+      "targetPartId": "frame_subframe",
+      "wearMultiplier": 2.25,
+      "triggerMileageStart": 25000,
+      "triggerMileageEnd": 90000,
+      "incidenceRate": 0.52,
+      "maxRustproofing": 0.48
+    },
+    {
+      "id": "brittle_wiring_loom",
+      "name": "Brittle Harness & Fusebox Relays",
+      "severity": "moderate",
+      "scope": "chassis",
+      "targetPartId": "wiring_hvac",
+      "wearMultiplier": 2.05,
+      "triggerMileageStart": 35000,
+      "triggerMileageEnd": 95000,
+      "incidenceRate": 0.44,
+      "minComplexity": 0.62
+    },
+    {
+      "id": "fragile_water_pump",
+      "name": "Plastic-Impeller Water Pump Seepage",
+      "severity": "moderate",
+      "scope": "engine",
+      "targetPartId": "water_pump",
+      "wearMultiplier": 1.90,
+      "triggerMileageStart": 40000,
+      "triggerMileageEnd": 80000,
+      "incidenceRate": 0.46
+    },
+    {
+      "id": "weak_alternator_diode",
+      "name": "Heat-Soaked Alternator Regulator",
+      "severity": "minor",
+      "scope": "engine",
+      "targetPartId": "alternator",
+      "wearMultiplier": 1.75,
+      "triggerMileageStart": 35000,
+      "triggerMileageEnd": 85000,
+      "incidenceRate": 0.42
+    },
+    {
+      "id": "leaky_valve_cover",
+      "name": "Cork Valve Cover & Rear Main Seepage",
+      "severity": "minor",
+      "scope": "engine",
+      "targetPartId": "oil_pump_seals",
+      "wearMultiplier": 1.85,
+      "triggerMileageStart": 35000,
+      "triggerMileageEnd": 85000,
+      "incidenceRate": 0.48
+    },
+    {
+      "id": "noisy_ac_compressor",
+      "name": "Fragile A/C Clutch & Dash Switches",
+      "severity": "minor",
+      "scope": "chassis",
+      "targetPartId": "wiring_hvac",
+      "wearMultiplier": 1.70,
+      "triggerMileageStart": 30000,
+      "triggerMileageEnd": 85000,
+      "incidenceRate": 0.40
+    },
+    {
+      "id": "warping_brake_rotors",
+      "name": "Undersized Front Rotors",
+      "severity": "minor",
+      "scope": "chassis",
+      "targetPartId": "brakes",
+      "wearMultiplier": 1.65,
+      "triggerMileageStart": 25000,
+      "triggerMileageEnd": 70000,
+      "incidenceRate": 0.45
+    },
+    {
+      "id": "weak_engine_mounts",
+      "name": "Soft Rubber Engine Mounts",
+      "severity": "minor",
+      "scope": "engine",
+      "targetPartId": "engine_mounts",
+      "wearMultiplier": 1.80,
+      "triggerMileageStart": 35000,
+      "triggerMileageEnd": 85000,
+      "incidenceRate": 0.40
+    }
+  ]
+}

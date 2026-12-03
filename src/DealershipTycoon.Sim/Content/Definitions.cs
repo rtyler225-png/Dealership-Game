@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text.Json.Serialization;
+using DealershipTycoon.Sim.Catalog;
 using DealershipTycoon.Sim.Grid;
+using DealershipTycoon.Sim.Vehicles;
 
 namespace DealershipTycoon.Sim.Content;
 
@@ -483,4 +485,177 @@ public sealed record TraitsFile
 public sealed record RolesFile
 {
     public required IReadOnlyList<RoleDef> Roles { get; init; }
+}
+
+// ---------------------------------------------------------------- nations.json
+
+public sealed record NationEraProfileDef
+{
+    public required int FromYear { get; init; }
+    public required double PowertrainQuality { get; init; }
+    public required double Rustproofing { get; init; }
+    public required double Complexity { get; init; }
+    public required double PartsCostMultiplier { get; init; }
+    public required double AvgDisplacementL { get; init; }
+    public required double EfiShare { get; init; }
+    public required double OverdriveShare { get; init; }
+    public required double TurboShare { get; init; }
+}
+
+public sealed record NationDef : IContentDef
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public required string Origin { get; init; }
+    public required int FirstEntryYear { get; init; }
+    public required IReadOnlyList<NationEraProfileDef> EraProfiles { get; init; }
+}
+
+public sealed record NationsFile
+{
+    public required IReadOnlyList<NationDef> Nations { get; init; }
+}
+
+// ---------------------------------------------------------------- company_names.json
+
+public sealed record NationNamePoolDef : IContentDef
+{
+    public required string Id { get; init; }
+    public required IReadOnlyList<string> BrandNames { get; init; }
+    public required IReadOnlyList<string> EngineNames { get; init; }
+}
+
+public sealed record ModelNamePoolDef : IContentDef
+{
+    public required string Id { get; init; }
+    public required IReadOnlyList<string> Names { get; init; }
+}
+
+public sealed record CompanyNamesFile
+{
+    public required IReadOnlyList<NationNamePoolDef> Nations { get; init; }
+    public required IReadOnlyList<ModelNamePoolDef> ModelPools { get; init; }
+}
+
+// ---------------------------------------------------------------- body_archetypes.json
+
+public sealed record BodyArchetypeDef : IContentDef
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public required double LengthMinM { get; init; }
+    public required double LengthMaxM { get; init; }
+    public required double WidthMinM { get; init; }
+    public required double WidthMaxM { get; init; }
+    public required int CurbWeightMinLbs { get; init; }
+    public required int CurbWeightMaxLbs { get; init; }
+    public required int MsrpMin { get; init; }
+    public required int MsrpMax { get; init; }
+    public required double Popularity { get; init; }
+    public required double DisplacementBias { get; init; }
+    public required IReadOnlyList<DrivetrainKind> AllowedDrivetrains { get; init; }
+}
+
+public sealed record BodyArchetypesFile
+{
+    public required IReadOnlyList<BodyArchetypeDef> BodyArchetypes { get; init; }
+}
+
+// ---------------------------------------------------------------- parts.json
+
+public sealed record VehicleSystemDef : IContentDef
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public required double Weight { get; init; }
+}
+
+public sealed record PartDef : IContentDef
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public required string SystemId { get; init; }
+    public required int BasePartsCost { get; init; }
+    public required double BaseLaborHours { get; init; }
+    public required double BaseWearPer10kMiles { get; init; }
+    public required int ServiceIntervalMiles { get; init; }
+    public required double ValueWeight { get; init; }
+    public bool CanRebuild { get; init; }
+    public bool CanBulletproof { get; init; }
+    public bool CanHackPatch { get; init; }
+    public string? LegacyDefectId { get; init; }
+}
+
+public sealed record PartsFile
+{
+    public required IReadOnlyList<VehicleSystemDef> Systems { get; init; }
+    public required IReadOnlyList<PartDef> Parts { get; init; }
+}
+
+// ---------------------------------------------------------------- quirk_templates.json
+
+public sealed record QuirkTemplateDef : IContentDef
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public required QuirkSeverity Severity { get; init; }
+    public required QuirkScope Scope { get; init; }
+    public required string TargetPartId { get; init; }
+    public required double WearMultiplier { get; init; }
+    public required int TriggerMileageStart { get; init; }
+    public required int TriggerMileageEnd { get; init; }
+    public required double IncidenceRate { get; init; }
+    public EngineMaterial? HeadMaterial { get; init; }
+    public EngineMaterial? BlockMaterial { get; init; }
+    public TimingDriveKind? TimingDrive { get; init; }
+    public bool? IsInterference { get; init; }
+    public TransmissionKind? TransmissionKind { get; init; }
+    public bool? RequiresNoExternalCooler { get; init; }
+    public FuelDeliveryKind? FuelDelivery { get; init; }
+    public AspirationKind? Aspiration { get; init; }
+    public int? MinYear { get; init; }
+    public int? MaxYear { get; init; }
+    public double? MaxRustproofing { get; init; }
+    public double? MinComplexity { get; init; }
+}
+
+public sealed record QuirkTemplatesFile
+{
+    public required IReadOnlyList<QuirkTemplateDef> Quirks { get; init; }
+}
+
+// ---------------------------------------------------------------- engineering_rules.json
+
+public sealed record OwnerArchetypeDef
+{
+    public required OwnerArchetype Archetype { get; init; }
+    public required int AnnualMilesMin { get; init; }
+    public required int AnnualMilesMax { get; init; }
+    public required double MaintenanceCompliance { get; init; }
+    public required double WearMultiplier { get; init; }
+    public required double RustExposure { get; init; }
+}
+
+public sealed record EngineeringRulesDef
+{
+    public required double HpPerLiterBase { get; init; }
+    public required double TorquePerLiterBase { get; init; }
+    public required double IronAluGasketMultiplier { get; init; }
+    public required double IronAluOverheatMultiplier { get; init; }
+    public required double TransTorqueOverloadThreshold { get; init; }
+    public required double TransTorqueOverloadMultiplier { get; init; }
+    public required double LowPowerToWeightThreshold { get; init; }
+    public required double LowPowerToWeightMultiplier { get; init; }
+    public required double HighSpecificOutputThreshold { get; init; }
+    public required double HighSpecificOutputMultiplier { get; init; }
+    public required double HeavyBrakeStressThreshold { get; init; }
+    public required double HeavyBrakeStressMultiplier { get; init; }
+    public required double CarbEmissionsWearMultiplier { get; init; }
+    public required double CascadeCoolingToGasketChance { get; init; }
+    public required double CascadeGasketToBearingsChance { get; init; }
+    public required double CascadeTimingSnapChance { get; init; }
+    public required double CascadeOilToBearingsChance { get; init; }
+    public required double CascadeTransFluidToTransChance { get; init; }
+    public required double CascadeSuspensionToTiresMultiplier { get; init; }
+    public required IReadOnlyList<OwnerArchetypeDef> OwnerArchetypes { get; init; }
 }

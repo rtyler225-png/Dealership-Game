@@ -1,0 +1,30 @@
+// Physics coefficients, stress thresholds, cascade odds, and prior-life owner archetypes.
+{
+  "hpPerLiterBase": 36.0,
+  "torquePerLiterBase": 46.0,
+  "ironAluGasketMultiplier": 1.45,
+  "ironAluOverheatMultiplier": 3.5,
+  "transTorqueOverloadThreshold": 0.88,
+  "transTorqueOverloadMultiplier": 2.1,
+  "lowPowerToWeightThreshold": 38.0,
+  "lowPowerToWeightMultiplier": 1.55,
+  "highSpecificOutputThreshold": 64.0,
+  "highSpecificOutputMultiplier": 1.65,
+  "heavyBrakeStressThreshold": 0.92,
+  "heavyBrakeStressMultiplier": 1.50,
+  "carbEmissionsWearMultiplier": 1.45,
+  "cascadeCoolingToGasketChance": 0.55,
+  "cascadeGasketToBearingsChance": 0.48,
+  "cascadeTimingSnapChance": 0.75,
+  "cascadeOilToBearingsChance": 0.45,
+  "cascadeTransFluidToTransChance": 0.50,
+  "cascadeSuspensionToTiresMultiplier": 2.2,
+  "ownerArchetypes": [
+    { "archetype": "meticulousRetiree", "annualMilesMin": 4500, "annualMilesMax": 8500, "maintenanceCompliance": 0.96, "wearMultiplier": 0.72, "rustExposure": 0.45 },
+    { "archetype": "highwaySalesman", "annualMilesMin": 16000, "annualMilesMax": 24000, "maintenanceCompliance": 0.85, "wearMultiplier": 0.82, "rustExposure": 0.85 },
+    { "archetype": "averageCommuter", "annualMilesMin": 9500, "annualMilesMax": 14500, "maintenanceCompliance": 0.65, "wearMultiplier": 1.00, "rustExposure": 1.00 },
+    { "archetype": "neglectfulOwner", "annualMilesMin": 10000, "annualMilesMax": 16500, "maintenanceCompliance": 0.22, "wearMultiplier": 1.42, "rustExposure": 1.15 },
+    { "archetype": "workFleet", "annualMilesMin": 14000, "annualMilesMax": 22000, "maintenanceCompliance": 0.72, "wearMultiplier": 1.28, "rustExposure": 1.10 },
+    { "archetype": "rustBeltStreetParker", "annualMilesMin": 8000, "annualMilesMax": 13000, "maintenanceCompliance": 0.58, "wearMultiplier": 1.05, "rustExposure": 1.85 }
+  ]
+}

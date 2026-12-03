@@ -305,3 +305,27 @@ Each Build is one committed step. Newest last.
   aisle fallback in `NavGrid.FindPath(..., NavMode.Drive)`.
 - Added `ArchitectureTests.cs` enforcing no `System.Random` in sim, no public mutators/mutable collections, IDs-only
   cross-entity links, deterministic populated save/load round-trip, and occupied-stall avoidance. All 136 tests pass.
+
+## Build 26 — Procedural industry, engineering physics & 30-part car core
+
+- **Industry & vehicle JSON data (`game/data/`):** Added `nations.json` (4 era-indexed national engineering profiles:
+  `usa`, `japan`, `europe`, `emerging` entering 1986+), `company_names.json`, `body_archetypes.json`, `parts.json`
+  (7 weighted vehicle systems and 30 replaceable parts matching `PartId` with `legacyDefectId` bridges),
+  `quirk_templates.json` (14 hardware-gated procedural flaw templates), and `engineering_rules.json` (physics formulas,
+  stress multipliers, cascade probabilities, and 6 prior-owner archetypes), all loaded and validated in
+  `ContentDatabase` / `ContentValidator`.
+- **Procedural `WorldCatalog` & physics (`src/DealershipTycoon.Sim/Catalog/`):** Added `WorldCatalog`,
+  `WorldCatalogGenerator`, `EngineeringPhysics`, and `CatalogTypes`. Every new career simulates 1970–1985 industry
+  history (Company DNA, shifting national profiles, shared engine/transmission/chassis families, 10 active makers +
+  1 orphan maker at 1985, emerging entrants at 1986+, and 3-layer hardware-gated quirks with no stacked major
+  powertrain flaws).
+- **30-part `Car` & prior-life `CarFactory` (`Vehicles/`, `Inventory/`):** Added `PartState[30]` on `Car`, 7 system
+  health rollups, derived `Car.Condition`, `ActualMileage` vs. `DisplayedMileage` (5-digit rollover tracking), and
+  1–3 owner 10k-mile prior-life stepping with physical stress multipliers, quirks, failure cascades, preventive
+  maintenance, and synchronized bridge `CarDefect`s.
+- **Valuation, save v4 & tests:** Added orphan-brand parts-scarcity discount in `MarketGuide`, bumped `SaveData` to
+  `v4` (`CareerSeed`, `CatalogYear`, `KnownIssues`, 30 `PartStateSave` entries, regenerated deterministic `WorldCatalog`),
+  updated Godot UI lookups via `Simulation.GetModelInfo`, expanded `ArchitectureTests` / `ContentTests`, added
+  `VehicleSimTests`, and verified the 10,000-car `BalanceReport.Vehicle_realism_audit_ten_thousand_cars` (Japan 80.3 >
+  Europe 78.4 > USA 77.3 powertrain health, 3–5yr failing parts 0.46–0.79, recon/retail 5.7%–10.8%, cascade rate
+  1.95%; 141/141 tests + headless Godot demo pass).

@@ -297,7 +297,7 @@ internal sealed class CustomerSystem : ISimSystem
         var car = CarFactory.PickWeighted(rng, candidates, c =>
         {
             double visibility = sim.World.FindStall(c.StallId) is { } stall ? sim.StallVisibility(stall) : 0.2;
-            double match = mind.WantedBody is null || sim.Content.CarModels.Get(c.ModelId).BodyType == mind.WantedBody ? 1.6 : 1.0;
+            double match = mind.WantedBody is null || sim.GetModelInfo(c.ModelId).BodyType == mind.WantedBody ? 1.6 : 1.0;
             return (0.15 + visibility) * (0.15 + visibility) * match;
         });
 
@@ -319,16 +319,16 @@ internal sealed class CustomerSystem : ISimSystem
     {
         var rng = sim.State.Random;
         var content = sim.Content;
-        var model = content.CarModels.Get(car.ModelId);
+        var modelInfo = sim.GetModelInfo(car.ModelId);
         long guide = sim.Guide.Retail(car);
         long now = sim.Clock.Tick;
-        bool bodyMatch = mind.WantedBody is null || model.BodyType == mind.WantedBody;
+        bool bodyMatch = mind.WantedBody is null || modelInfo.BodyType == mind.WantedBody;
 
-        double appeal = CarFactory.Normal(rng, 1.0, 0.07) + (model.Popularity - 0.5) * 0.1;
+        double appeal = CarFactory.Normal(rng, 1.0, 0.07) + (modelInfo.Popularity - 0.5) * 0.1;
         appeal += mind.WantedBody is null ? 0 : bodyMatch ? 0.05 : -0.3;
         long maxPay = (long)(guide * appeal);
 
-        string body = content.BodyTypes.TryGet(model.BodyType, out var b) ? b.Name.ToLowerInvariant() : "car";
+        string body = content.BodyTypes.TryGet(modelInfo.BodyType, out var b) ? b.Name.ToLowerInvariant() : "car";
         string paint = content.PaintColors.TryGet(car.PaintId, out var p) ? p.Name.Split(' ')[^1].ToLowerInvariant() : string.Empty;
 
         if (!bodyMatch)
@@ -358,7 +358,7 @@ internal sealed class CustomerSystem : ISimSystem
 
         double score = (maxPay - car.StickerPrice) / (double)Math.Max(1, guide) + appeal;
         mind.MutableShortlist.Add(new ShortlistEntry(car.Id, Math.Min(maxPay, (long)(mind.Budget * 1.1)), score));
-        person.Think(car.StickerPrice <= maxPay * 0.95 ? $"Love that {paint} {body}!" : $"That {model.Name} looks nice", now + ThoughtTicks, true);
+        person.Think(car.StickerPrice <= maxPay * 0.95 ? $"Love that {paint} {body}!" : $"That {modelInfo.Name} looks nice", now + ThoughtTicks, true);
     }
 
     private static void Decide(Simulation sim, Person person, CustomerMind mind)

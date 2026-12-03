@@ -40,6 +40,12 @@ public sealed class ContentDatabase
     public const string BalanceFileName = "balance.json";
     public const string DefectsFileName = "defects.json";
     public const string NamesFileName = "names.json";
+    public const string NationsFileName = "nations.json";
+    public const string CompanyNamesFileName = "company_names.json";
+    public const string BodyArchetypesFileName = "body_archetypes.json";
+    public const string PartsFileName = "parts.json";
+    public const string QuirkTemplatesFileName = "quirk_templates.json";
+    public const string EngineeringRulesFileName = "engineering_rules.json";
     public const string ScenariosDirectory = "scenarios";
 
     /// <summary>JSON settings for content files: camelCase names, comments and trailing commas allowed, unknown fields rejected.</summary>
@@ -55,6 +61,12 @@ public sealed class ContentDatabase
         BalanceDef balance,
         DefectsFile defects,
         NamesFile names,
+        NationsFile nations,
+        CompanyNamesFile companyNames,
+        BodyArchetypesFile bodyArchetypes,
+        PartsFile parts,
+        QuirkTemplatesFile quirkTemplates,
+        EngineeringRulesDef engineeringRules,
         IReadOnlyList<ScenarioDef> scenarios)
     {
         Names = names;
@@ -69,6 +81,14 @@ public sealed class ContentDatabase
         Traits = new Registry<TraitDef>(traits.Traits);
         Roles = new Registry<RoleDef>(roles.Roles);
         Balance = balance;
+        Nations = new Registry<NationDef>(nations.Nations);
+        NationNamePools = new Registry<NationNamePoolDef>(companyNames.Nations);
+        ModelNamePools = new Registry<ModelNamePoolDef>(companyNames.ModelPools);
+        BodyArchetypes = new Registry<BodyArchetypeDef>(bodyArchetypes.BodyArchetypes);
+        VehicleSystems = new Registry<VehicleSystemDef>(parts.Systems);
+        VehicleParts = new Registry<PartDef>(parts.Parts);
+        QuirkTemplates = new Registry<QuirkTemplateDef>(quirkTemplates.Quirks);
+        EngineeringRules = engineeringRules;
         Scenarios = new Registry<ScenarioDef>(scenarios);
     }
 
@@ -84,6 +104,14 @@ public sealed class ContentDatabase
     public BalanceDef Balance { get; }
     public Registry<DefectDef> Defects { get; }
     public NamesFile Names { get; }
+    public Registry<NationDef> Nations { get; }
+    public Registry<NationNamePoolDef> NationNamePools { get; }
+    public Registry<ModelNamePoolDef> ModelNamePools { get; }
+    public Registry<BodyArchetypeDef> BodyArchetypes { get; }
+    public Registry<VehicleSystemDef> VehicleSystems { get; }
+    public Registry<PartDef> VehicleParts { get; }
+    public Registry<QuirkTemplateDef> QuirkTemplates { get; }
+    public EngineeringRulesDef EngineeringRules { get; }
     public Registry<ScenarioDef> Scenarios { get; }
 
     public FloorTypeHandle FloorHandle(string floorTypeId)
@@ -114,6 +142,12 @@ public sealed class ContentDatabase
         var balance = ReadFile<BalanceDef>(source, BalanceFileName, errors);
         var defects = ReadFile<DefectsFile>(source, DefectsFileName, errors);
         var names = ReadFile<NamesFile>(source, NamesFileName, errors);
+        var nations = ReadFile<NationsFile>(source, NationsFileName, errors);
+        var companyNames = ReadFile<CompanyNamesFile>(source, CompanyNamesFileName, errors);
+        var bodyArchetypes = ReadFile<BodyArchetypesFile>(source, BodyArchetypesFileName, errors);
+        var parts = ReadFile<PartsFile>(source, PartsFileName, errors);
+        var quirkTemplates = ReadFile<QuirkTemplatesFile>(source, QuirkTemplatesFileName, errors);
+        var engineeringRules = ReadFile<EngineeringRulesDef>(source, EngineeringRulesFileName, errors);
 
         var scenarios = new List<(string File, ScenarioDef Def)>();
         foreach (string file in source.ListFiles(ScenariosDirectory).Where(f => f.EndsWith(".json", StringComparison.OrdinalIgnoreCase)))
@@ -130,7 +164,22 @@ public sealed class ContentDatabase
             throw new ContentLoadException(source.Description, errors);
         }
 
-        var validator = new ContentValidator(floors!, objects!, rooms!, cars!, traits!, roles!, balance!, defects!, scenarios);
+        var validator = new ContentValidator(
+            floors!,
+            objects!,
+            rooms!,
+            cars!,
+            traits!,
+            roles!,
+            balance!,
+            defects!,
+            nations!,
+            companyNames!,
+            bodyArchetypes!,
+            parts!,
+            quirkTemplates!,
+            engineeringRules!,
+            scenarios);
         try
         {
             validator.Validate(errors);
@@ -145,7 +194,23 @@ public sealed class ContentDatabase
             throw new ContentLoadException(source.Description, errors);
         }
 
-        return new ContentDatabase(floors!, objects!, rooms!, cars!, traits!, roles!, balance!, defects!, names!, scenarios.Select(s => s.Def).ToList());
+        return new ContentDatabase(
+            floors!,
+            objects!,
+            rooms!,
+            cars!,
+            traits!,
+            roles!,
+            balance!,
+            defects!,
+            names!,
+            nations!,
+            companyNames!,
+            bodyArchetypes!,
+            parts!,
+            quirkTemplates!,
+            engineeringRules!,
+            scenarios.Select(s => s.Def).ToList());
     }
 
     private static T? ReadFile<T>(IContentSource source, string file, List<ContentError> errors)

@@ -110,8 +110,8 @@ public partial class GameRoot : Node
 
         var scenario = content.Scenarios.Get(ScenarioId);
         GD.Print(
-            $"Dealership Tycoon: started '{scenario.Name}' (seed {seed}). Content: {content.CarModels.Count} car models, "
-            + $"{content.Objects.Count} objects, {content.FloorTypes.Count} floor types, {content.Rooms.Count} room types.");
+            $"Dealership Tycoon: started '{scenario.Name}' (seed {seed}). Catalog: {sim.State.Catalog.Manufacturers.Count} makers, "
+            + $"{sim.State.Catalog.Models.Count} models; content: {content.Objects.Count} objects, {content.FloorTypes.Count} floor types, {content.Rooms.Count} room types.");
     }
 
     public override void _Process(double delta)

@@ -24,9 +24,26 @@ public sealed partial class Simulation
 
     public string Describe(Car car)
     {
+        if (State.Catalog.FindModel(car.ModelId) is { } procModel)
+        {
+            string maker = State.Catalog.FindManufacturer(procModel.ManufacturerId)?.Name ?? procModel.ManufacturerId;
+            return $"{car.Year} {maker} {procModel.Name}";
+        }
+
         var model = Content.CarModels.Get(car.ModelId);
         string brand = Content.Brands.TryGet(model.BrandId, out var b) ? b.Name : model.BrandId;
         return $"{car.Year} {brand} {model.Name}";
+    }
+
+    public (string Name, string BodyType, double LengthM, double WidthM, double Popularity) GetModelInfo(string modelId)
+    {
+        if (State.Catalog.FindModel(modelId) is { } procModel)
+        {
+            return (procModel.Name, procModel.BodyType, procModel.LengthM, procModel.WidthM, procModel.Popularity);
+        }
+
+        var model = Content.CarModels.Get(modelId);
+        return (model.Name, model.BodyType, model.LengthM, model.WidthM, model.Popularity);
     }
 
     /// <summary>Takes ownership of a car bought for <paramref name="cost"/>, financed on the floorplan, and parks it.</summary>

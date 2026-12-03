@@ -7,10 +7,10 @@ namespace DealershipTycoon.Sim.Save;
 public sealed record SaveData
 {
     public const string FormatId = "dealership-tycoon-save";
-    public const int CurrentVersion = 3;
+    public const int CurrentVersion = 4;
 
     /// <summary>Saves older than this can't be migrated (prototype builds changed the format freely).</summary>
-    public const int OldestSupportedVersion = 3;
+    public const int OldestSupportedVersion = 4;
 
     public required string Format { get; init; }
     public required int Version { get; init; }
@@ -19,6 +19,8 @@ public sealed record SaveData
     public required DateTime SavedAtUtc { get; init; }
 
     public required string ScenarioId { get; init; }
+    public ulong CareerSeed { get; init; }
+    public int CatalogYear { get; init; }
     public required ClockSave Clock { get; init; }
 
     /// <summary>xoshiro256** state, 4 values.</summary>

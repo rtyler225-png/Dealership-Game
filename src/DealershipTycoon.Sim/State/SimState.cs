@@ -1,3 +1,4 @@
+using DealershipTycoon.Sim.Catalog;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Grid;
@@ -34,9 +35,11 @@ public sealed class SimState
     private readonly List<StaffMember> _candidates = [];
     private readonly List<int> _reconQueue = [];
 
-    public SimState(string scenarioId, GameClock clock, SimRandom random, StoreHours storeHours, World world, Ledger ledger)
+    public SimState(string scenarioId, ulong careerSeed, WorldCatalog catalog, GameClock clock, SimRandom random, StoreHours storeHours, World world, Ledger ledger)
     {
         ScenarioId = scenarioId;
+        CareerSeed = careerSeed;
+        Catalog = catalog;
         Clock = clock;
         Random = random;
         StoreHours = storeHours;
@@ -45,6 +48,10 @@ public sealed class SimState
     }
 
     public string ScenarioId { get; }
+
+    public ulong CareerSeed { get; }
+
+    public WorldCatalog Catalog { get; }
 
     public GameClock Clock { get; }
 

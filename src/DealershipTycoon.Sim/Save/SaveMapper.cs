@@ -1,4 +1,5 @@
 using System.Globalization;
+using DealershipTycoon.Sim.Catalog;
 using DealershipTycoon.Sim.Content;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Economy;
@@ -20,6 +21,8 @@ internal static partial class SaveMapper
             Version = SaveData.CurrentVersion,
             SavedAtUtc = DateTime.UtcNow,
             ScenarioId = state.ScenarioId,
+            CareerSeed = state.CareerSeed,
+            CatalogYear = state.Catalog.CurrentIndustryYear,
             Clock = new ClockSave
             {
                 StartDate = state.Clock.StartDate.ToString(ScenarioDef.DateFormat, CultureInfo.InvariantCulture),
@@ -128,7 +131,10 @@ internal static partial class SaveMapper
                 d.Invested,
                 d.DaysInStock)));
 
-            var state = new SimState(save.ScenarioId, clock, random, hours, world, ledger)
+            int catalogYear = save.CatalogYear > 0 ? save.CatalogYear : content.Scenarios.Get(save.ScenarioId).Year;
+            var catalog = WorldCatalogGenerator.Generate(content, save.CareerSeed, catalogYear);
+
+            var state = new SimState(save.ScenarioId, save.CareerSeed, catalog, clock, random, hours, world, ledger)
             {
                 NextId = save.NextId,
             };

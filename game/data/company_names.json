@@ -1,0 +1,70 @@
+// Curated fictional manufacturer and model name pools per nation and body class.
+{
+  "nations": [
+    {
+      "id": "usa",
+      "brandNames": [
+        "Union Motors", "Halden", "Bramwell", "Caldwell", "Rutherford",
+        "Sterling Coach", "Wolverine Auto", "Chesapeake", "Monroe", "Keystone",
+        "Heartland", "Liberty Works", "Taggart", "Prescott"
+      ],
+      "engineNames": ["IronDuke", "Vanguard", "Starfire", "Thunderhead", "Workhorse", "Liberty", "TorqueMaster", "FleetSix"]
+    },
+    {
+      "id": "japan",
+      "brandNames": [
+        "Kaito", "Takeda", "Fujiwara", "Hoshino", "Sakura Motors",
+        "Mizuno", "Aoki", "Kuroda", "Shinano", "Ohashi",
+        "Nisshin", "Yamato"
+      ],
+      "engineNames": ["Sora-Tech", "Kaze", "Kamui", "TwinSpark", "Hikari", "Shogun", "EcoMill", "Breeze"]
+    },
+    {
+      "id": "europe",
+      "brandNames": [
+        "Varga", "Bauerwagen", "Rheinwerk", "Montclair", "Alpen",
+        "Bellini", "Solberg", "Nordlund", "Kessler", "Valois",
+        "Corsetti", "Stahlberg"
+      ],
+      "engineNames": ["Autobahn", "AlpenDrive", "TwinCam", "Turbomatik", "EuroSix", "Strada", "Valvetronic", "Komet"]
+    },
+    {
+      "id": "emerging",
+      "brandNames": [
+        "Daehan", "Hanbit", "Taeyang", "Koryo", "Silla Motors",
+        "Pusan Auto", "Vektor", "Zora"
+      ],
+      "engineNames": ["Alpha-4", "Delta-Four", "Orion", "Mira", "Sigma", "Beta"]
+    }
+  ],
+  "modelPools": [
+    {
+      "id": "sedan",
+      "names": [
+        "Meridian", "Calloway", "Countess", "Matsu", "Corso",
+        "Diplomat", "Regent", "Sovereign", "Belmont", "Fairmont",
+        "Cavalier", "Concord", "Century", "Riviera", "Monarch",
+        "Corona", "Accordant", "Solace", "Vento", "Stanza",
+        "Berlinetta", "Verona", "Ambassador", "Horizon", "Senator"
+      ]
+    },
+    {
+      "id": "pickup",
+      "names": [
+        "Trailhand", "Workmaster", "Hauler", "Frontier", "Ranchero",
+        "Timberline", "Ironclad", "Outrider", "Prairie", "Ridgeback",
+        "Brawn", "Stevedore", "Yukon", "Bison", "Sierra",
+        "Pathfinder", "Longbed", "Roughneck", "Badlands", "Freighter"
+      ]
+    },
+    {
+      "id": "hatchback",
+      "names": [
+        "Sprite", "Breeze", "Sora", "Piccolo", "Spark",
+        "Zephyr", "Swift", "Sprint", "Zip", "Metro",
+        "Civic-Star", "Pebble", "Dart", "Kestrel", "Brio",
+        "Chariot", "Pippin", "Skylark", "Wren", "Jolt"
+      ]
+    }
+  ]
+}

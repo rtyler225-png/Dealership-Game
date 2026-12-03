@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.State;
+using DealershipTycoon.Sim.Vehicles;
 
 namespace DealershipTycoon.Sim.Content;
 
@@ -18,6 +19,12 @@ internal sealed partial class ContentValidator
     private readonly RolesFile _roles;
     private readonly BalanceDef _balance;
     private readonly DefectsFile _defects;
+    private readonly NationsFile _nations;
+    private readonly CompanyNamesFile _companyNames;
+    private readonly BodyArchetypesFile _bodyArchetypes;
+    private readonly PartsFile _parts;
+    private readonly QuirkTemplatesFile _quirkTemplates;
+    private readonly EngineeringRulesDef _engineeringRules;
     private readonly IReadOnlyList<(string File, ScenarioDef Def)> _scenarios;
     private List<ContentError> _errors = [];
 
@@ -30,6 +37,12 @@ internal sealed partial class ContentValidator
         RolesFile roles,
         BalanceDef balance,
         DefectsFile defects,
+        NationsFile nations,
+        CompanyNamesFile companyNames,
+        BodyArchetypesFile bodyArchetypes,
+        PartsFile parts,
+        QuirkTemplatesFile quirkTemplates,
+        EngineeringRulesDef engineeringRules,
         IReadOnlyList<(string File, ScenarioDef Def)> scenarios)
     {
         _defects = defects;
@@ -40,6 +53,12 @@ internal sealed partial class ContentValidator
         _traits = traits;
         _roles = roles;
         _balance = balance;
+        _nations = nations;
+        _companyNames = companyNames;
+        _bodyArchetypes = bodyArchetypes;
+        _parts = parts;
+        _quirkTemplates = quirkTemplates;
+        _engineeringRules = engineeringRules;
         _scenarios = scenarios;
     }
 
@@ -60,6 +79,12 @@ internal sealed partial class ContentValidator
         ValidateRoles();
         ValidateBalance();
         ValidateDefects();
+        ValidateNations();
+        ValidateBodyArchetypes();
+        ValidateCompanyNames();
+        ValidateParts();
+        ValidateQuirkTemplates();
+        ValidateEngineeringRules();
         ValidateScenarios();
     }
 
@@ -464,6 +489,208 @@ internal sealed partial class ContentValidator
         if (double.IsNaN(value) || value < min || value > max)
         {
             Error(file, $"'{id}' {field} is {value}; expected {min} to {max}.");
+        }
+    }
+
+    private void ValidateNations()
+    {
+        const string file = ContentDatabase.NationsFileName;
+        CheckIds(file, "nation", _nations.Nations);
+        if (_nations.Nations.Count == 0)
+        {
+            Error(file, "At least one nation is needed.");
+        }
+
+        foreach (var nation in _nations.Nations)
+        {
+            CheckName(file, nation.Id, nation.Name);
+            CheckId(file, nation.Id, "origin", nation.Origin);
+            CheckRange(file, nation.Id, "firstEntryYear", nation.FirstEntryYear, 1900, 2100);
+            if (nation.EraProfiles.Count == 0)
+            {
+                Error(file, $"'{nation.Id}' needs at least one era profile.");
+                continue;
+            }
+
+            foreach (var era in nation.EraProfiles)
+            {
+                CheckRange(file, nation.Id, "fromYear", era.FromYear, 1900, 2100);
+                CheckRange(file, nation.Id, "powertrainQuality", era.PowertrainQuality, 0, 1);
+                CheckRange(file, nation.Id, "rustproofing", era.Rustproofing, 0, 1);
+                CheckRange(file, nation.Id, "complexity", era.Complexity, 0, 1);
+                CheckRange(file, nation.Id, "partsCostMultiplier", era.PartsCostMultiplier, 0.2, 5);
+                CheckRange(file, nation.Id, "avgDisplacementL", era.AvgDisplacementL, 0.5, 10);
+                CheckRange(file, nation.Id, "efiShare", era.EfiShare, 0, 1);
+                CheckRange(file, nation.Id, "overdriveShare", era.OverdriveShare, 0, 1);
+                CheckRange(file, nation.Id, "turboShare", era.TurboShare, 0, 1);
+            }
+        }
+    }
+
+    private void ValidateBodyArchetypes()
+    {
+        const string file = ContentDatabase.BodyArchetypesFileName;
+        CheckIds(file, "body archetype", _bodyArchetypes.BodyArchetypes);
+        foreach (var arch in _bodyArchetypes.BodyArchetypes)
+        {
+            CheckName(file, arch.Id, arch.Name);
+            CheckRange(file, arch.Id, "lengthMinM", arch.LengthMinM, 2.0, 6.0);
+            CheckRange(file, arch.Id, "lengthMaxM", arch.LengthMaxM, arch.LengthMinM, 6.0);
+            CheckRange(file, arch.Id, "widthMinM", arch.WidthMinM, 1.2, 2.6);
+            CheckRange(file, arch.Id, "widthMaxM", arch.WidthMaxM, arch.WidthMinM, 2.6);
+            CheckRange(file, arch.Id, "curbWeightMinLbs", arch.CurbWeightMinLbs, 1000, 10_000);
+            CheckRange(file, arch.Id, "curbWeightMaxLbs", arch.CurbWeightMaxLbs, arch.CurbWeightMinLbs, 12_000);
+            CheckRange(file, arch.Id, "msrpMin", arch.MsrpMin, 1000, 1_000_000);
+            CheckRange(file, arch.Id, "msrpMax", arch.MsrpMax, arch.MsrpMin, 1_000_000);
+            CheckRange(file, arch.Id, "popularity", arch.Popularity, 0, 1);
+            CheckRange(file, arch.Id, "displacementBias", arch.DisplacementBias, 0.3, 3.0);
+            if (arch.AllowedDrivetrains.Count == 0)
+            {
+                Error(file, $"'{arch.Id}' needs at least one allowed drivetrain.");
+            }
+        }
+    }
+
+    private void ValidateCompanyNames()
+    {
+        const string file = ContentDatabase.CompanyNamesFileName;
+        CheckIds(file, "nation name pool", _companyNames.Nations);
+        CheckIds(file, "model name pool", _companyNames.ModelPools);
+
+        var nationPools = _companyNames.Nations.ToDictionary(n => n.Id, StringComparer.Ordinal);
+        foreach (var nation in _nations.Nations)
+        {
+            if (!nationPools.TryGetValue(nation.Id, out var pool) || pool.BrandNames.Count == 0 || pool.EngineNames.Count == 0)
+            {
+                Error(file, $"Nation '{nation.Id}' needs non-empty brandNames and engineNames pools.");
+            }
+        }
+
+        var modelPools = _companyNames.ModelPools.ToDictionary(p => p.Id, StringComparer.Ordinal);
+        foreach (var arch in _bodyArchetypes.BodyArchetypes)
+        {
+            if (!modelPools.TryGetValue(arch.Id, out var pool) || pool.Names.Count == 0)
+            {
+                Error(file, $"Body archetype '{arch.Id}' needs a non-empty model name pool.");
+            }
+        }
+    }
+
+    private void ValidateParts()
+    {
+        const string file = ContentDatabase.PartsFileName;
+        CheckIds(file, "vehicle system", _parts.Systems);
+        CheckIds(file, "vehicle part", _parts.Parts);
+
+        if (_parts.Systems.Count != VehicleComponentCatalog.SystemCount)
+        {
+            Error(file, $"Expected {VehicleComponentCatalog.SystemCount} vehicle systems, got {_parts.Systems.Count}.");
+        }
+        else
+        {
+            for (int i = 0; i < VehicleComponentCatalog.SystemCount; i++)
+            {
+                string expected = VehicleComponentCatalog.SystemId((VehicleSystem)i);
+                if (_parts.Systems[i].Id != expected)
+                {
+                    Error(file, $"System[{i}] id '{_parts.Systems[i].Id}' must be '{expected}'.");
+                }
+            }
+        }
+
+        double weightSum = _parts.Systems.Sum(s => s.Weight);
+        if (Math.Abs(weightSum - 1.0) > 0.005)
+        {
+            Error(file, $"Vehicle system weights must sum to 1.0 (got {weightSum:0.###}).");
+        }
+
+        if (_parts.Parts.Count != VehicleComponentCatalog.PartCount)
+        {
+            Error(file, $"Expected {VehicleComponentCatalog.PartCount} parts, got {_parts.Parts.Count}.");
+        }
+        else
+        {
+            for (int i = 0; i < VehicleComponentCatalog.PartCount; i++)
+            {
+                string expected = VehicleComponentCatalog.ToContentId((PartId)i);
+                if (_parts.Parts[i].Id != expected)
+                {
+                    Error(file, $"Part[{i}] id '{_parts.Parts[i].Id}' must be '{expected}'.");
+                }
+            }
+        }
+
+        var systems = _parts.Systems.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
+        var defects = _defects.Defects.Select(d => d.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var part in _parts.Parts)
+        {
+            CheckName(file, part.Id, part.Name);
+            if (!systems.Contains(part.SystemId))
+            {
+                Error(file, $"Part '{part.Id}' references unknown systemId '{part.SystemId}'.");
+            }
+
+            CheckNotNegative(file, part.Id, "basePartsCost", part.BasePartsCost);
+            CheckRange(file, part.Id, "baseLaborHours", part.BaseLaborHours, 0.1, 40);
+            CheckRange(file, part.Id, "baseWearPer10kMiles", part.BaseWearPer10kMiles, 0.1, 30);
+            CheckNotNegative(file, part.Id, "serviceIntervalMiles", part.ServiceIntervalMiles);
+            CheckRange(file, part.Id, "valueWeight", part.ValueWeight, 0, 1);
+            if (part.LegacyDefectId is not null && !defects.Contains(part.LegacyDefectId))
+            {
+                Error(file, $"Part '{part.Id}' references unknown legacyDefectId '{part.LegacyDefectId}'.");
+            }
+        }
+    }
+
+    private void ValidateQuirkTemplates()
+    {
+        const string file = ContentDatabase.QuirkTemplatesFileName;
+        CheckIds(file, "quirk template", _quirkTemplates.Quirks);
+        var parts = _parts.Parts.Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var q in _quirkTemplates.Quirks)
+        {
+            CheckName(file, q.Id, q.Name);
+            if (!parts.Contains(q.TargetPartId))
+            {
+                Error(file, $"Quirk '{q.Id}' references unknown targetPartId '{q.TargetPartId}'.");
+            }
+
+            CheckRange(file, q.Id, "wearMultiplier", q.WearMultiplier, 1.0, 5.0);
+            CheckRange(file, q.Id, "triggerMileageStart", q.TriggerMileageStart, 0, 300_000);
+            CheckRange(file, q.Id, "triggerMileageEnd", q.TriggerMileageEnd, q.TriggerMileageStart, 500_000);
+            CheckRange(file, q.Id, "incidenceRate", q.IncidenceRate, 0.01, 1.0);
+        }
+    }
+
+    private void ValidateEngineeringRules()
+    {
+        const string file = ContentDatabase.EngineeringRulesFileName;
+        CheckRange(file, "rules", "hpPerLiterBase", _engineeringRules.HpPerLiterBase, 10, 200);
+        CheckRange(file, "rules", "torquePerLiterBase", _engineeringRules.TorquePerLiterBase, 10, 200);
+        CheckRange(file, "rules", "cascadeCoolingToGasketChance", _engineeringRules.CascadeCoolingToGasketChance, 0, 1);
+        CheckRange(file, "rules", "cascadeGasketToBearingsChance", _engineeringRules.CascadeGasketToBearingsChance, 0, 1);
+        CheckRange(file, "rules", "cascadeTimingSnapChance", _engineeringRules.CascadeTimingSnapChance, 0, 1);
+        CheckRange(file, "rules", "cascadeOilToBearingsChance", _engineeringRules.CascadeOilToBearingsChance, 0, 1);
+        CheckRange(file, "rules", "cascadeTransFluidToTransChance", _engineeringRules.CascadeTransFluidToTransChance, 0, 1);
+
+        var seen = new HashSet<OwnerArchetype>();
+        foreach (var o in _engineeringRules.OwnerArchetypes)
+        {
+            if (!seen.Add(o.Archetype))
+            {
+                Error(file, $"Duplicate owner archetype '{o.Archetype}'.");
+            }
+
+            CheckRange(file, o.Archetype.ToString(), "annualMilesMin", o.AnnualMilesMin, 500, 100_000);
+            CheckRange(file, o.Archetype.ToString(), "annualMilesMax", o.AnnualMilesMax, o.AnnualMilesMin, 100_000);
+            CheckRange(file, o.Archetype.ToString(), "maintenanceCompliance", o.MaintenanceCompliance, 0, 1);
+            CheckRange(file, o.Archetype.ToString(), "wearMultiplier", o.WearMultiplier, 0.1, 5);
+            CheckRange(file, o.Archetype.ToString(), "rustExposure", o.RustExposure, 0.1, 5);
+        }
+
+        if (seen.Count != Enum.GetValues<OwnerArchetype>().Length)
+        {
+            Error(file, "ownerArchetypes must define every OwnerArchetype enum value.");
         }
     }
 

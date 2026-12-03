@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
+using DealershipTycoon.Sim.Catalog;
 using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Deals;
 using DealershipTycoon.Sim.Dev;
@@ -10,6 +11,7 @@ using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.People;
 using DealershipTycoon.Sim.Save;
 using DealershipTycoon.Sim.State;
+using DealershipTycoon.Sim.Vehicles;
 
 namespace DealershipTycoon.Sim.Tests;
 
@@ -74,6 +76,16 @@ public partial class ArchitectureTests
             typeof(AuctionRun.Bidder),
             typeof(Deal),
             typeof(Vehicle),
+            typeof(WorldCatalog),
+            typeof(Manufacturer),
+            typeof(EngineFamily),
+            typeof(TransmissionFamily),
+            typeof(ChassisPlatform),
+            typeof(VehicleModel),
+            typeof(ModelYearSpec),
+            typeof(CatalogQuirk),
+            typeof(KnownIssueRecord),
+            typeof(PartState),
         ];
 
         Type[] mutableCollectionDefs =
@@ -126,6 +138,13 @@ public partial class ArchitectureTests
             typeof(Vehicle),
             typeof(StaffMind),
             typeof(CustomerMind),
+            typeof(Manufacturer),
+            typeof(EngineFamily),
+            typeof(TransmissionFamily),
+            typeof(ChassisPlatform),
+            typeof(VehicleModel),
+            typeof(ModelYearSpec),
+            typeof(CatalogQuirk),
         ];
 
         HashSet<Type> forbiddenTargetEntities =
@@ -137,6 +156,13 @@ public partial class ArchitectureTests
             typeof(Person),
             typeof(AuctionLot),
             typeof(Deal),
+            typeof(Manufacturer),
+            typeof(EngineFamily),
+            typeof(TransmissionFamily),
+            typeof(ChassisPlatform),
+            typeof(VehicleModel),
+            typeof(ModelYearSpec),
+            typeof(CatalogQuirk),
         ];
 
         var violations = new List<string>();
@@ -198,6 +224,8 @@ public partial class ArchitectureTests
         var loadedA = Simulation.FromSave(TestContent.Database, SaveSerializer.Deserialize(json));
         var loadedB = Simulation.FromSave(TestContent.Database, SaveSerializer.Deserialize(json));
 
+        Assert.Equal(sim.State.CareerSeed, loadedA.State.CareerSeed);
+        Assert.Equal(sim.State.Catalog.Manufacturers.Count, loadedA.State.Catalog.Manufacturers.Count);
         Assert.Equal(sim.Clock.Tick, loadedA.Clock.Tick);
         Assert.Equal(sim.Ledger.Cash, loadedA.Ledger.Cash);
         Assert.Equal(sim.Ledger.FloorplanBalance, loadedA.Ledger.FloorplanBalance);
@@ -205,6 +233,13 @@ public partial class ArchitectureTests
         Assert.Equal(sim.World.VehicleEntry, loadedA.World.VehicleEntry);
         Assert.Equal(sim.World.VehicleExit, loadedA.World.VehicleExit);
         Assert.Equal(sim.Cars.Keys.Order(), loadedA.Cars.Keys.Order());
+        foreach (var car in sim.Cars.Values)
+        {
+            var restored = loadedA.FindCar(car.Id)!;
+            Assert.Equal(car.ModelYearSpecId, restored.ModelYearSpecId);
+            Assert.Equal(car.Parts.Select(p => (p.Health, p.FaultState, p.QualityTier)),
+                         restored.Parts.Select(p => (p.Health, p.FaultState, p.QualityTier)));
+        }
         Assert.Equal(sim.State.AuctionCars.Keys.Order(), loadedA.State.AuctionCars.Keys.Order());
         Assert.Equal(sim.State.Auction.Lots.Select(l => (l.Id, l.CarId, l.Status)), loadedA.State.Auction.Lots.Select(l => (l.Id, l.CarId, l.Status)));
         Assert.Equal(sim.Staff.Select(s => s.Id), loadedA.Staff.Select(s => s.Id));

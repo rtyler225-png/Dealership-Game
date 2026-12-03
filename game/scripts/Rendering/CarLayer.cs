@@ -164,13 +164,13 @@ public partial class CarLayer : Node2D, ISessionView
 
     private void DrawCarVisual(string modelId, string paintId, WorldPos position, double heading, ContentDatabase content, bool selected)
     {
-        var model = content.CarModels.Get(modelId);
+        var info = _session!.Sim.GetModelInfo(modelId);
         float ppm = WorldProjection.PixelsPerMeter;
-        float length = (float)model.LengthM * ppm;
-        float width = (float)model.WidthM * ppm;
-        var center = _session!.Projection.ToCanvas(position);
+        float length = (float)info.LengthM * ppm;
+        float width = (float)info.WidthM * ppm;
+        var center = _session.Projection.ToCanvas(position);
         var paint = _paint.GetValueOrDefault(paintId, Colors.Gray);
-        CarArt.Draw(this, center, (float)heading, length, width, paint, model.BodyType, selected);
+        CarArt.Draw(this, center, (float)heading, length, width, paint, info.BodyType, selected);
     }
 
     private void DrawDragPreview()
