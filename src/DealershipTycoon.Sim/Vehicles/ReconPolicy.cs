@@ -1,6 +1,7 @@
 using DealershipTycoon.Sim.Catalog;
 using DealershipTycoon.Sim.Content;
 using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.Parts;
 
 namespace DealershipTycoon.Sim.Vehicles;
 
@@ -108,7 +109,12 @@ public sealed class ReconPlan
     public int DiagnosedCount { get; internal set; }
     public int MisdiagnosedCount { get; internal set; }
 
-    internal void RecalculateTotals(ContentDatabase content, WorldCatalog catalog, Car car)
+    internal void RecalculateTotals(
+        ContentDatabase content,
+        WorldCatalog catalog,
+        Car car,
+        PartsMarketState? partsMarket = null,
+        IReadOnlySet<string>? bayToolTags = null)
     {
         long cost = 0;
         long gain = 0;
@@ -122,7 +128,7 @@ public sealed class ReconPlan
                 continue;
             }
 
-            var (c, hrs, rg) = DiagnosticEngine.EstimateItem(content, catalog, car, item.PartId, item.Tier);
+            var (c, hrs, rg) = DiagnosticEngine.EstimateItem(content, catalog, car, item.PartId, item.Tier, partsMarket, bayToolTags);
             item.EstimatedCost = c;
             item.LaborHours = hrs;
             item.ProjectedRetailGain = rg;

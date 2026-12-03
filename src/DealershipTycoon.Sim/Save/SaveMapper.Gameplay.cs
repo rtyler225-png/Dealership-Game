@@ -4,6 +4,7 @@ using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.Market;
+using DealershipTycoon.Sim.Parts;
 using DealershipTycoon.Sim.State;
 using DealershipTycoon.Sim.Vehicles;
 
@@ -23,7 +24,15 @@ public sealed record GameplaySave
     public IReadOnlyList<KnownIssueSave> KnownIssues { get; init; } = [];
     public IReadOnlyList<ReconPolicySave> ReconPolicies { get; init; } = [];
     public MarketSave? Market { get; init; }
+    public PartsMarketSave? PartsMarket { get; init; }
 }
+
+public sealed record PartCategorySave(string CategoryId, double PriceIndex, int LeadDays, double NoiseState, string? ActiveShockHeadline, int ShockEndsDay);
+
+public sealed record PartsMarketSave(
+    IReadOnlyList<ulong> Random,
+    IReadOnlyList<PartCategorySave> Categories,
+    IReadOnlyDictionary<string, int> StockUnits);
 
 public sealed record SegmentMarketSave(
     string SegmentId,
@@ -98,6 +107,7 @@ public sealed record StaffSave
     public int BadDays { get; init; }
     public int CarsSold { get; init; }
     public long GrossProfit { get; init; }
+    public string Specialty { get; init; } = nameof(People.StaffSpecialty.None);
 }
 
 public sealed record CarDefectSave(string Id, bool Known);
@@ -129,6 +139,9 @@ public sealed record CarSave
     public bool CurtailmentPaid { get; init; }
     public bool ReconInspected { get; init; }
     public bool DeepTeardownRequested { get; init; }
+    public int WaitingForPartsUntilDay { get; init; }
+    public string? SubletShopType { get; init; }
+    public int SubletReturnDay { get; init; }
     public ReconPlanSave? ActiveReconPlan { get; init; }
     public int AcquiredDay { get; init; }
     public long StickerPrice { get; init; }
@@ -190,6 +203,15 @@ internal static partial class SaveMapper
                 .Select(n => new MarketNewsSave(n.DayIndex, n.Year, n.Month, n.Headline, n.Summary, n.Category))
                 .ToList(),
         },
+        PartsMarket = new PartsMarketSave(
+            state.PartsMarket.PartsRandom.GetState(),
+            state.PartsMarket.Categories.Values
+                .OrderBy(c => c.CategoryId, StringComparer.Ordinal)
+                .Select(c => new PartCategorySave(c.CategoryId, c.PriceIndex, c.LeadDays, c.NoiseState, c.ActiveShockHeadline, c.ShockEndsDay))
+                .ToList(),
+            state.PartsMarket.StockUnits
+                .OrderBy(kv => kv.Key, StringComparer.Ordinal)
+                .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal)),
         AuctionLots = state.Auction.Lots
             .Select(l => new AuctionLotSave(l.Id, l.CarId, l.Grade, l.RivalTopBid, l.Status.ToString(), l.SoldFor)
             {
@@ -285,6 +307,28 @@ internal static partial class SaveMapper
             state.Market.MutableNews.AddRange(mSave.News.Select(n => new MarketNewsItem(n.DayIndex, n.Year, n.Month, n.Headline, n.Summary, n.Category)));
         }
 
+        if (save.PartsMarket is { } pmSave)
+        {
+            state.PartsMarket.MutableCategories.Clear();
+            foreach (var cs in pmSave.Categories)
+            {
+                state.PartsMarket.MutableCategories[cs.CategoryId] = new PartCategoryState(cs.CategoryId)
+                {
+                    PriceIndex = cs.PriceIndex,
+                    LeadDays = cs.LeadDays,
+                    NoiseState = cs.NoiseState,
+                    ActiveShockHeadline = cs.ActiveShockHeadline,
+                    ShockEndsDay = cs.ShockEndsDay,
+                };
+            }
+
+            state.PartsMarket.MutableStockUnits.Clear();
+            foreach (var kv in pmSave.StockUnits)
+            {
+                state.PartsMarket.MutableStockUnits[kv.Key] = Math.Max(0, kv.Value);
+            }
+        }
+
         // Stalls pointing at cars that no longer exist are freed.
         foreach (var stall in state.World.Floors.SelectMany(f => f.Stalls))
         {
@@ -352,6 +396,7 @@ internal static partial class SaveMapper
         BadDays = s.BadDays,
         CarsSold = s.CarsSold,
         GrossProfit = s.GrossProfit,
+        Specialty = s.Specialty.ToString(),
     };
 
     private static People.StaffMember LoadStaff(StaffSave s) => new(s.Id, s.Name, s.Role, s.Skill, s.Traits, s.DailyWage)
@@ -363,6 +408,7 @@ internal static partial class SaveMapper
         BadDays = s.BadDays,
         CarsSold = s.CarsSold,
         GrossProfit = s.GrossProfit,
+        Specialty = Enum.TryParse<People.StaffSpecialty>(s.Specialty, out var spec) ? spec : People.StaffSpecialty.None,
     };
 
     private static CarSave SaveCar(Car car) => new()
@@ -402,6 +448,9 @@ internal static partial class SaveMapper
         CurtailmentPaid = car.CurtailmentPaid,
         ReconInspected = car.ReconInspected,
         DeepTeardownRequested = car.DeepTeardownRequested,
+        WaitingForPartsUntilDay = car.WaitingForPartsUntilDay,
+        SubletShopType = car.SubletShopType,
+        SubletReturnDay = car.SubletReturnDay,
         ActiveReconPlan = car.ActiveReconPlan is { } plan
             ? new ReconPlanSave(
                 plan.Items.Select(i => new ReconPlanItemSave(
@@ -452,6 +501,9 @@ internal static partial class SaveMapper
             CurtailmentPaid = save.CurtailmentPaid,
             ReconInspected = save.ReconInspected,
             DeepTeardownRequested = save.DeepTeardownRequested,
+            WaitingForPartsUntilDay = save.WaitingForPartsUntilDay,
+            SubletShopType = save.SubletShopType,
+            SubletReturnDay = save.SubletReturnDay,
             AcquiredDay = save.AcquiredDay,
             StickerPrice = save.StickerPrice,
             Status = Enum.TryParse<CarStatus>(save.Status, out var status) ? status : CarStatus.AwaitingStall,

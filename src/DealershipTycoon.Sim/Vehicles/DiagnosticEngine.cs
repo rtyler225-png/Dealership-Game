@@ -3,6 +3,7 @@ using DealershipTycoon.Sim.Content;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.Parts;
 using DealershipTycoon.Sim.People;
 
 namespace DealershipTycoon.Sim.Vehicles;
@@ -46,7 +47,7 @@ public static class DiagnosticEngine
             {
                 foreach (string tag in def.Tags)
                 {
-                    if (tag.StartsWith("diag_", StringComparison.Ordinal))
+                    if (tag.StartsWith("diag_", StringComparison.Ordinal) || tag.StartsWith("equip_", StringComparison.Ordinal))
                     {
                         tags.Add(tag);
                     }
@@ -101,7 +102,8 @@ public static class DiagnosticEngine
         ReconPolicyRule policy,
         bool deepTeardown,
         long currentRetailValue,
-        SimRandom rng)
+        SimRandom rng,
+        PartsMarketState? partsMarket = null)
     {
         // Tech on the lift visually catches active symptoms (better than walkaround preview).
         SymptomEngine.ObserveOnAuctionPreview(content, car, rng, inspectorSkill: deepTeardown ? 0.98 : Math.Clamp(0.60 + 0.35 * tech.Skill, 0.55, 0.95));
@@ -125,7 +127,7 @@ public static class DiagnosticEngine
 
             double accuracy = symptom.BaseClarity
                               + 0.35 * tech.Skill
-                              + SpecialtyBonus(tech, trueRoot)
+                              + SpecialtyBonus(catalog, tech, car, trueRoot)
                               + EquipmentAccuracyBonus(symptom, bayToolTags)
                               + (knownIssueBoost ? KnownIssueAccuracyBonus : 0.0)
                               + (deepTeardown ? 0.35 : 0.0);
@@ -137,7 +139,7 @@ public static class DiagnosticEngine
                 if (queuedParts.Add(trueRoot))
                 {
                     var tier = ChooseTierForPolicy(content, catalog, car, trueRoot, policy.Preset, isKnownIssue: knownIssueBoost);
-                    plan.MutableItems.Add(BuildItem(content, catalog, car, trueRoot, tier, isMisdiagnosis: false, actualRoot: null));
+                    plan.MutableItems.Add(BuildItem(content, catalog, car, trueRoot, tier, isMisdiagnosis: false, actualRoot: null, partsMarket, bayToolTags));
                     plan.DiagnosedCount++;
                 }
             }
@@ -162,7 +164,7 @@ public static class DiagnosticEngine
                             tier = RepairTier.BudgetAftermarket;
                         }
 
-                        plan.MutableItems.Add(BuildItem(content, catalog, car, wrongPartId, tier, isMisdiagnosis: true, actualRoot: trueRoot));
+                        plan.MutableItems.Add(BuildItem(content, catalog, car, wrongPartId, tier, isMisdiagnosis: true, actualRoot: trueRoot, partsMarket, bayToolTags));
                         plan.MisdiagnosedCount++;
                     }
                 }
@@ -189,7 +191,7 @@ public static class DiagnosticEngine
             queuedParts.Add(pid);
             bool knownIssue = activeQuirksByPart.TryGetValue(pid, out var q) && q.Any(catalog.IsKnownIssue);
             var tier = ChooseTierForPolicy(content, catalog, car, pid, policy.Preset, knownIssue);
-            plan.MutableItems.Add(BuildItem(content, catalog, car, pid, tier, isMisdiagnosis: false, actualRoot: null));
+            plan.MutableItems.Add(BuildItem(content, catalog, car, pid, tier, isMisdiagnosis: false, actualRoot: null, partsMarket, bayToolTags));
             plan.DiagnosedCount++;
         }
 
@@ -206,12 +208,12 @@ public static class DiagnosticEngine
                     && car.ActualMileage - p.LastServicedMileage >= serviceInterval)
                 {
                     queuedParts.Add(preventive);
-                    plan.MutableItems.Add(BuildItem(content, catalog, car, preventive, RepairTier.Oem, isMisdiagnosis: false, actualRoot: null));
+                    plan.MutableItems.Add(BuildItem(content, catalog, car, preventive, RepairTier.Oem, isMisdiagnosis: false, actualRoot: null, partsMarket, bayToolTags));
                 }
             }
         }
 
-        plan.RecalculateTotals(content, catalog, car);
+        plan.RecalculateTotals(content, catalog, car, partsMarket, bayToolTags);
         plan.AwaitingApproval = policy.EnableAutoCutoff
                                 && currentRetailValue > 0
                                 && plan.EstimatedTotalCost > currentRetailValue * policy.AutoCutoffMaxPctOfRetail;
@@ -225,7 +227,9 @@ public static class DiagnosticEngine
         WorldCatalog catalog,
         Car car,
         PartId partId,
-        RepairTier tier)
+        RepairTier tier,
+        PartsMarketState? partsMarket = null,
+        IReadOnlySet<string>? bayToolTags = null)
     {
         if (tier == RepairTier.Skip)
         {
@@ -259,14 +263,68 @@ public static class DiagnosticEngine
             nationPartsMult = era.PartsCostMultiplier * (maker.IsOrphan ? 1.25 : 1.0);
         }
 
-        double hours = Math.Round(def.BaseLaborHours * laborMult, 1);
-        long cost = Math.Max(20, (long)Math.Round(def.BasePartsCost * partsMult * nationPartsMult + hours * InternalShopLaborRatePerHour));
+        double marketPartsMult = partsMarket?.PriceMultiplierFor(partId) ?? 1.0;
+        bool hasEquip = HasMatchingShopEquipment(partId, bayToolTags);
+        double equipCostMult = hasEquip ? 0.85 : 1.0;
+        double equipLaborMult = hasEquip ? 0.75 : 1.0;
+
+        double hours = Math.Round(def.BaseLaborHours * laborMult * equipLaborMult, 1);
+        long cost = Math.Max(20, (long)Math.Round((def.BasePartsCost * partsMult * nationPartsMult * marketPartsMult + hours * InternalShopLaborRatePerHour) * equipCostMult));
 
         long gain = tier == RepairTier.HackPatch
             ? (long)Math.Round(def.BasePartsCost * 0.45)
             : (long)Math.Round(def.BasePartsCost * 1.15 + hours * InternalShopLaborRatePerHour * 1.05 + (tier == RepairTier.Upgraded && def.CanBulletproof ? 140 : 0));
 
         return (cost, hours, gain);
+    }
+
+    public static bool HasMatchingShopEquipment(PartId partId, IReadOnlySet<string>? bayToolTags)
+    {
+        if (bayToolTags is null || bayToolTags.Count == 0)
+        {
+            return false;
+        }
+
+        return partId switch
+        {
+            PartId.ShocksBushings or PartId.SteeringAlignment => bayToolTags.Contains("equip_alignment"),
+            PartId.Tires => bayToolTags.Contains("equip_tires"),
+            PartId.BodyPanelsPaint or PartId.FrameSubframe or PartId.GlassWindshield => bayToolTags.Contains("equip_paint"),
+            _ => false,
+        };
+    }
+
+    public static int ComputeLeadDays(
+        ContentDatabase content,
+        WorldCatalog catalog,
+        PartsMarketState partsMarket,
+        Car car,
+        PartId partId,
+        RepairTier tier)
+    {
+        if (tier is RepairTier.Skip or RepairTier.HackPatch)
+        {
+            return 0;
+        }
+
+        string catId = PartCategoryCatalog.CategoryOf(partId);
+        var catState = partsMarket.FindCategory(catId);
+        bool shocked = catState?.ActiveShockHeadline is not null;
+        if (!shocked && tier is RepairTier.BudgetAftermarket or RepairTier.Salvage)
+        {
+            return 0;
+        }
+
+        int baseDays = catState?.LeadDays ?? (content.PartCategories.TryGet(catId, out var def) ? def.BaseLeadDays : 0);
+        int days = baseDays + (tier == RepairTier.Upgraded ? 1 : 0);
+        if (!string.IsNullOrEmpty(car.ModelYearSpecId)
+            && catalog.FindSpec(car.ModelYearSpecId) is { } spec
+            && catalog.FindManufacturer(spec.ManufacturerId) is { IsOrphan: true })
+        {
+            days++;
+        }
+
+        return Math.Clamp(days, 0, 4);
     }
 
     /// <summary>
@@ -414,9 +472,11 @@ public static class DiagnosticEngine
         PartId partId,
         RepairTier tier,
         bool isMisdiagnosis,
-        PartId? actualRoot)
+        PartId? actualRoot,
+        PartsMarketState? partsMarket = null,
+        IReadOnlySet<string>? bayToolTags = null)
     {
-        var (cost, hours, gain) = EstimateItem(content, catalog, car, partId, tier);
+        var (cost, hours, gain) = EstimateItem(content, catalog, car, partId, tier, partsMarket, bayToolTags);
         return new ReconPlanItem(partId, tier, cost, hours, gain, isMisdiagnosis, actualRoot);
     }
 
@@ -455,11 +515,36 @@ public static class DiagnosticEngine
         return map;
     }
 
-    private static double SpecialtyBonus(StaffMember tech, PartId partId)
+    public static bool MatchesSpecialty(WorldCatalog catalog, StaffMember tech, Car car, PartId partId)
     {
-        // Existing traits ("careful", etc.) boost careful troubleshooting; specialty tags extend cleanly later.
-        return tech.Traits.Contains("careful") ? 0.08 : 0.0;
+        string cat = PartCategoryCatalog.CategoryOf(partId);
+        return tech.Specialty switch
+        {
+            StaffSpecialty.Engine => cat is "engine" or "cooling",
+            StaffSpecialty.Transmission => cat is "transmission",
+            StaffSpecialty.Electrical => cat is "electrical" or "fuel_ignition",
+            StaffSpecialty.BodyPaint => cat is "body_paint" or "interior_glass" or "suspension_steering" or "brakes",
+            StaffSpecialty.Import => !string.IsNullOrEmpty(car.ModelYearSpecId)
+                                     && catalog.FindSpec(car.ModelYearSpecId) is { } spec
+                                     && catalog.FindManufacturer(spec.ManufacturerId) is { } maker
+                                     && !string.Equals(maker.Origin, "domestic", StringComparison.OrdinalIgnoreCase),
+            _ => false,
+        };
     }
+
+    internal static double SpecialtyBonus(WorldCatalog catalog, StaffMember tech, Car car, PartId partId)
+    {
+        double bonus = tech.Traits.Contains("careful") ? 0.08 : 0.0;
+        if (MatchesSpecialty(catalog, tech, car, partId))
+        {
+            bonus += 0.12;
+        }
+
+        return bonus;
+    }
+
+    internal static double SpecialtyLaborMultiplier(WorldCatalog catalog, StaffMember tech, Car car, PartId partId) =>
+        MatchesSpecialty(catalog, tech, car, partId) ? 0.80 : 1.0;
 
     private static SymptomCandidateDef PickCandidate(List<SymptomCandidateDef> list, SimRandom rng)
     {

@@ -5,6 +5,7 @@ using DealershipTycoon.Sim.Events;
 using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.Market;
+using DealershipTycoon.Sim.Parts;
 using DealershipTycoon.Sim.Vehicles;
 
 namespace DealershipTycoon.Sim.Systems;
@@ -35,12 +36,15 @@ internal sealed class DailySystem : ISimSystem
         }
 
         MarketSystem.TickDaily(sim);
+        PartsMarketSystem.TickDaily(sim);
 
         if (sim.Calendar.IsMonthStart(sim.Today) && sim.Today > 0)
         {
             var prevMonth = sim.Calendar.MonthDate(clock.MonthIndex - 1);
             sim.Publish(new MonthStarted(clock.Tick, prevMonth.Year, prevMonth.Month, currentDate.Year, currentDate.Month));
         }
+
+        TickSubletsAndPartsArrivals(sim);
 
         long interest = ChargeFloorplan(sim, out long curtailments);
         long upkeep = ChargeUpkeep(sim);
@@ -172,6 +176,58 @@ internal sealed class DailySystem : ISimSystem
                 car.Part(PartId.BodyPanelsPaint).ApplyWear(0.05);
                 car.Part(PartId.FrameSubframe).ApplyWear(0.03);
                 car.RecalculateCondition(sim.Content);
+            }
+        }
+    }
+
+    private static void TickSubletsAndPartsArrivals(Simulation sim)
+    {
+        foreach (var car in sim.State.Cars.Values.OrderBy(c => c.Id).ToList())
+        {
+            if (car.Status == CarStatus.Sublet && sim.Today >= car.SubletReturnDay)
+            {
+                string shop = car.SubletShopType ?? "body_shop";
+                int fixedCount = 0;
+                for (int i = 0; i < VehicleComponentCatalog.PartCount; i++)
+                {
+                    var pid = (PartId)i;
+                    var part = car.Parts[i];
+                    if (PartCategoryCatalog.MatchesSubletShop(pid, shop)
+                        && part.FaultState is PartFaultState.Failing or PartFaultState.Failed)
+                    {
+                        part.ReplaceWith(PartQualityTier.Oem, 100, car.ActualMileage, curesQuirk: false);
+                        part.Knowledge = PartKnowledge.Verified;
+                        if (sim.Content.VehicleParts[i].LegacyDefectId is { } legacyId)
+                        {
+                            car.MutableDefects.RemoveAll(d => d.DefectId == legacyId);
+                        }
+
+                        fixedCount++;
+                    }
+                }
+
+                car.SubletShopType = null;
+                car.SubletReturnDay = 0;
+                car.RecalculateCondition(sim.Content);
+                SymptomEngine.PruneResolvedSymptoms(sim.Content, car);
+                car.Status = CarStatus.AwaitingStall;
+                if (sim.BestFreeStall() is { } freeStall)
+                {
+                    sim.ParkCar(car, freeStall);
+                }
+
+                sim.Publish(new CarSubletReturned(sim.Clock.Tick, car.Id, shop, fixedCount));
+            }
+            else if (car.WaitingForPartsUntilDay > 0 && sim.Today >= car.WaitingForPartsUntilDay && car.ActiveReconPlan is not null)
+            {
+                car.WaitingForPartsUntilDay = -1;
+                if (car.Status is CarStatus.OnStall or CarStatus.AwaitingStall && sim.CanRecon && !sim.State.ReconQueue.Contains(car.Id))
+                {
+                    car.Status = CarStatus.InRecon;
+                    sim.State.MutableReconQueue.Add(car.Id);
+                }
+
+                sim.Publish(new CarPartsArrived(sim.Clock.Tick, car.Id));
             }
         }
     }

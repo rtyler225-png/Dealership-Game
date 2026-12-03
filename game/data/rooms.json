@@ -12,6 +12,10 @@
       "requires": [ { "tag": "lift" }, { "tag": "toolbox" } ]
     },
     {
+      "id": "parts_room", "name": "Parts Room", "priority": 12, "description": "Stores replacement parts (+10 stock slots per Parts Shelf) so repairs skip shipping delays.",
+      "requires": [ { "tag": "parts_shelf" } ]
+    },
+    {
       "id": "sales_office", "name": "Sales Office", "priority": 10, "description": "Salespeople sign deals at the desk. Without one they close at the car, and lose more deals.",
       "requires": [ { "tag": "desk" }, { "tag": "chair", "count": 2 } ]
     },

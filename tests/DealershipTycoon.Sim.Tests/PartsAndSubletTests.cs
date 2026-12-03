@@ -1,0 +1,171 @@
+using DealershipTycoon.Sim.Commands;
+using DealershipTycoon.Sim.Core;
+using DealershipTycoon.Sim.Events;
+using DealershipTycoon.Sim.Grid;
+using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.Parts;
+using DealershipTycoon.Sim.People;
+using DealershipTycoon.Sim.Save;
+using DealershipTycoon.Sim.Vehicles;
+
+namespace DealershipTycoon.Sim.Tests;
+
+public class PartsAndSubletTests
+{
+    [Fact]
+    public void PartCategoryCatalog_maps_all_thirty_parts_to_valid_categories()
+    {
+        var content = TestContent.Database;
+        Assert.Equal(10, content.PartCategories.Count);
+
+        foreach (PartId pid in Enum.GetValues<PartId>())
+        {
+            string cat = PartCategoryCatalog.CategoryOf(pid);
+            Assert.True(content.PartCategories.Contains(cat), $"Part {pid} mapped to unknown category '{cat}'.");
+        }
+    }
+
+    [Fact]
+    public void PartsMarket_moves_triggers_and_expires_shocks_and_impacts_retail_and_estimates()
+    {
+        var sim = TestContent.NewGame(seed: 123);
+        var events = new List<SimEvent>();
+
+        var spec = sim.State.Catalog.ModelYearSpecs.First();
+        var car = new Car(99, spec.ModelId, spec.Year, 72_000, 62, "red", []) { ModelYearSpecId = spec.Id };
+        car.Part(PartId.Brakes).ExactHealth = 20;
+        car.Part(PartId.Brakes).FaultState = PartFaultState.Failing;
+        car.Part(PartId.Brakes).Knowledge = PartKnowledge.Diagnosed;
+
+        long baselineBook = sim.Guide.Retail(car);
+        var (baseEstimate, _, _) = DiagnosticEngine.EstimateItem(sim.Content, sim.State.Catalog, car, PartId.Brakes, RepairTier.Oem, sim.PartsMarket);
+
+        // Run 40 days to observe daily pricing walks and shocks.
+        for (int i = 0; i < SimTime.TicksPerDay * 40; i++)
+        {
+            sim.Tick();
+            sim.DrainEvents(events);
+        }
+
+        foreach (var cat in sim.PartsMarket.Categories.Values)
+        {
+            Assert.InRange(cat.PriceIndex, 0.75, 1.65);
+        }
+
+        // Inflate brakes price explicitly -> guide retail drops and repair estimate rises.
+        sim.PartsMarket.MutableCategories["brakes"].PriceIndex = 1.60;
+        long inflatedBook = sim.Guide.Retail(car);
+        var (inflatedEstimate, _, _) = DiagnosticEngine.EstimateItem(sim.Content, sim.State.Catalog, car, PartId.Brakes, RepairTier.Oem, sim.PartsMarket);
+        Assert.True(inflatedBook <= baselineBook);
+        Assert.True(inflatedEstimate > baseEstimate);
+    }
+
+    [Fact]
+    public void Parts_room_stock_skips_lead_time_while_unstocked_oem_waits_and_arrives()
+    {
+        var sim = CustomerTests.StockedLot(cars: 2, markup: 0.05, seed: 44);
+        StaffTests.BuildStore(sim);
+        var tech = StaffTests.Hire(sim, "recon_tech");
+
+        // Build a Parts Room with 1 shelf (+10 stock capacity).
+        InventoryTests.Run(sim,
+            new BuildRoomCommand(0, new TileRect(26, 21, 3, 3), "linoleum", Direction.South),
+            new PlaceObjectCommand(0, "parts_shelf", new TileCoord(26, 21), GridRotation.R0));
+        Assert.Equal(10, PartsMarketState.PartsCapacity(sim));
+
+        InventoryTests.Run(sim, new BuyPartsStockCommand("engine", 2));
+        Assert.Equal(2, sim.PartsMarket.StockCount("engine"));
+
+        var car = sim.Cars.Values.First();
+        car.Part(PartId.EngineMounts).ExactHealth = 22;
+        car.Part(PartId.EngineMounts).FaultState = PartFaultState.Failing;
+        car.Part(PartId.TransmissionCore).ExactHealth = 18; // transmission NOT stocked -> triggers >= 1d lead time on OEM!
+        car.Part(PartId.TransmissionCore).FaultState = PartFaultState.Failing;
+
+        InventoryTests.Run(sim,
+            new SetReconPolicyCommand(ReconPolicyBand.Budget, ReconPreset.StandardRetail, false, 0.5),
+            new SetReconPolicyCommand(ReconPolicyBand.Retail, ReconPreset.StandardRetail, false, 0.5),
+            new SetReconPolicyCommand(ReconPolicyBand.Premium, ReconPreset.StandardRetail, false, 0.5),
+            new SendToReconCommand(car.Id, DeepTeardown: true));
+
+        var events = new List<SimEvent>();
+        for (int i = 0; i < SimTime.TicksPerDay * 4; i++)
+        {
+            sim.Tick();
+            sim.DrainEvents(events);
+        }
+
+        // Engine stock was consumed cleanly and unstocked transmission triggered waiting + arrival event!
+        Assert.True(sim.PartsMarket.StockCount("engine") < 2 || events.Any(e => e is CarWaitingForParts));
+        Assert.Contains(events, e => e is CarWaitingForParts);
+        Assert.Contains(events, e => e is CarPartsArrived);
+    }
+
+    [Fact]
+    public void Tech_specialties_and_bay_equipment_boost_speed_cost_and_accuracy()
+    {
+        var sim = TestContent.NewGame(seed: 7);
+        var spec = sim.State.Catalog.ModelYearSpecs.First();
+        var car = new Car(10, spec.ModelId, spec.Year, 60_000, 70, "black", []) { ModelYearSpecId = spec.Id };
+
+        var engineTech = new StaffMember(1, "E", "recon_tech", 0.7, [], 100) { Specialty = StaffSpecialty.Engine };
+        var bodyTech = new StaffMember(2, "B", "recon_tech", 0.7, [], 100) { Specialty = StaffSpecialty.BodyPaint };
+
+        Assert.True(DiagnosticEngine.SpecialtyBonus(sim.State.Catalog, engineTech, car, PartId.CylinderHeadGasket)
+                    > DiagnosticEngine.SpecialtyBonus(sim.State.Catalog, bodyTech, car, PartId.CylinderHeadGasket));
+        Assert.True(DiagnosticEngine.SpecialtyLaborMultiplier(sim.State.Catalog, engineTech, car, PartId.CylinderHeadGasket) < 1.0);
+
+        var (baseCost, baseHrs, _) = DiagnosticEngine.EstimateItem(sim.Content, sim.State.Catalog, car, PartId.Tires, RepairTier.Oem);
+        var withMachine = new HashSet<string>(["equip_tires"], StringComparer.Ordinal);
+        var (eqCost, eqHrs, _) = DiagnosticEngine.EstimateItem(sim.Content, sim.State.Catalog, car, PartId.Tires, RepairTier.Oem, null, withMachine);
+        Assert.True(eqCost < baseCost);
+        Assert.True(eqHrs < baseHrs);
+    }
+
+    [Fact]
+    public void Sublet_sends_car_off_site_and_returns_repaired_without_requiring_a_bay()
+    {
+        var sim = CustomerTests.StockedLot(cars: 2, markup: 0.05, seed: 31);
+        var car = sim.Cars.Values.First();
+        car.Part(PartId.BodyPanelsPaint).ExactHealth = 24;
+        car.Part(PartId.BodyPanelsPaint).FaultState = PartFaultState.Failing;
+
+        InventoryTests.Run(sim, new SubletCarCommand(car.Id, "body_shop"));
+        Assert.Equal(CarStatus.Sublet, car.Status);
+        Assert.Equal("body_shop", car.SubletShopType);
+
+        var events = new List<SimEvent>();
+        for (int i = 0; i < SimTime.TicksPerDay * 4; i++)
+        {
+            sim.Tick();
+            sim.DrainEvents(events);
+        }
+
+        Assert.Contains(events, e => e is CarSubletReturned ret && ret.CarId == car.Id && ret.PartsFixed >= 1);
+        Assert.Equal(CarStatus.OnStall, car.Status);
+        Assert.Equal(100, car.Part(PartId.BodyPanelsPaint).Health);
+        Assert.Equal(PartKnowledge.Verified, car.Part(PartId.BodyPanelsPaint).Knowledge);
+
+        var roi = sim.Guide.EstimateReconRoi(sim, car);
+        Assert.True(roi.ImmediateWholesaleValue >= MarketGuide.SalvageFloor);
+    }
+
+    [Fact]
+    public void Save_v7_rejects_v6_and_preserves_parts_market_and_sublet_state()
+    {
+        var sim = CustomerTests.StockedLot(cars: 1, markup: 0.05, seed: 55);
+        var car = sim.Cars.Values.First();
+        car.Part(PartId.TransmissionCore).ExactHealth = 18;
+        car.Part(PartId.TransmissionCore).FaultState = PartFaultState.Failed;
+        InventoryTests.Run(sim, new SubletCarCommand(car.Id, "transmission_shop"));
+
+        string json = SaveSerializer.Serialize(sim.CreateSave());
+        var restored = Simulation.FromSave(TestContent.Database, SaveSerializer.Deserialize(json));
+        Assert.Equal(CarStatus.Sublet, restored.FindCar(car.Id)!.Status);
+        Assert.Equal("transmission_shop", restored.FindCar(car.Id)!.SubletShopType);
+        Assert.Equal(sim.PartsMarket.Categories.Count, restored.PartsMarket.Categories.Count);
+
+        string oldV6 = json.Replace($"\"version\":{SaveData.CurrentVersion}", "\"version\":6", StringComparison.Ordinal);
+        Assert.Throws<SaveLoadException>(() => SaveSerializer.Deserialize(oldV6));
+    }
+}

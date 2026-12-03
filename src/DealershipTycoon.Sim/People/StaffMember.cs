@@ -2,6 +2,16 @@ using DealershipTycoon.Sim.Content;
 
 namespace DealershipTycoon.Sim.People;
 
+public enum StaffSpecialty
+{
+    None = 0,
+    Engine = 1,
+    Transmission = 2,
+    Electrical = 3,
+    Import = 4,
+    BodyPaint = 5,
+}
+
 /// <summary>Someone on the payroll (or a candidate for it). Saved. Their body on the map is a <see cref="Person"/>.</summary>
 public sealed class StaffMember
 {
@@ -30,6 +40,8 @@ public sealed class StaffMember
     public IReadOnlyList<string> Traits => _traits;
 
     public long DailyWage { get; }
+
+    public StaffSpecialty Specialty { get; internal set; }
 
     public int HiredDay { get; internal set; }
 

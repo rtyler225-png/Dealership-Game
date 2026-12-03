@@ -736,3 +736,21 @@ public sealed record TimelineFile
 {
     public required IReadOnlyList<MacroKeyframeDef> Keyframes { get; init; }
 }
+
+// ---------------------------------------------------------------- part_categories.json
+
+public sealed record PartCategoryDef : IContentDef
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public int BaseLeadDays { get; init; }
+    public double OilSensitivity { get; init; }
+    public double TariffSensitivity { get; init; }
+    public required int StockUnitCost { get; init; }
+    public IReadOnlyList<string> ShockTemplates { get; init; } = [];
+}
+
+public sealed record PartCategoriesFile
+{
+    public required IReadOnlyList<PartCategoryDef> Categories { get; init; }
+}

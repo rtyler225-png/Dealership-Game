@@ -137,8 +137,11 @@ internal static partial class SaveMapper
             Market.MarketState? market = save.Extra.Market is { } mSave
                 ? new Market.MarketState(SimRandom.FromState(mSave.Random))
                 : null;
+            Parts.PartsMarketState? partsMarket = save.Extra.PartsMarket is { } pmSave
+                ? new Parts.PartsMarketState(SimRandom.FromState(pmSave.Random))
+                : null;
 
-            var state = new SimState(save.ScenarioId, save.CareerSeed, catalog, clock, random, hours, world, ledger, market)
+            var state = new SimState(save.ScenarioId, save.CareerSeed, catalog, clock, random, hours, world, ledger, market, partsMarket)
             {
                 NextId = save.NextId,
             };

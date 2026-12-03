@@ -448,6 +448,12 @@ internal static class StaffPayroll
         // Better people cost more; lazy ones a little less.
         double wageShare = Math.Clamp(0.2 + skill * 0.8 + CarFactory.Normal(rng, 0, 0.08) - (traits.Contains("lazy") ? 0.1 : 0), 0, 1);
         long wage = (long)Math.Round(role.DailyWageMin + (role.DailyWageMax - role.DailyWageMin) * wageShare);
-        return new StaffMember(sim.State.NewId(), name, role.Id, skill, traits, wage);
+        var specialty = role.Id == "recon_tech"
+            ? (StaffSpecialty)rng.Range(1, 6)
+            : StaffSpecialty.None;
+        return new StaffMember(sim.State.NewId(), name, role.Id, skill, traits, wage)
+        {
+            Specialty = specialty,
+        };
     }
 }

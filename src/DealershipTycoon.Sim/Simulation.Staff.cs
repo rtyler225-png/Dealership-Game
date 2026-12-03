@@ -117,6 +117,7 @@ public sealed partial class Simulation
 
         car.DeepTeardownRequested = deepTeardown;
         car.ReconInspected = false;
+        car.WaitingForPartsUntilDay = 0;
         car.ActiveReconPlan = null;
         car.Status = CarStatus.InRecon;
         State.MutableReconQueue.Add(car.Id);
@@ -169,7 +170,7 @@ public sealed partial class Simulation
             item.Tier = tier;
         }
 
-        plan.RecalculateTotals(Content, State.Catalog, car);
+        plan.RecalculateTotals(Content, State.Catalog, car, State.PartsMarket, DiagnosticEngine.CollectBayToolTags(this));
         return CommandResult.Ok;
     }
 

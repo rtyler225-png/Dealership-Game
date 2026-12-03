@@ -8,6 +8,7 @@ using DealershipTycoon.Sim.Events;
 using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.Market;
+using DealershipTycoon.Sim.Parts;
 using DealershipTycoon.Sim.Save;
 using DealershipTycoon.Sim.State;
 using DealershipTycoon.Sim.Systems;
@@ -30,7 +31,7 @@ public sealed partial class Simulation : ITickable
 
         // Order matters: later systems see what earlier ones did this tick. The clock runs last so every
         // system in a tick sees the same time.
-        Guide = new MarketGuide(content, () => State.Clock.DayIndex, state.Clock.Calendar, state.Catalog, state.Market);
+        Guide = new MarketGuide(content, () => State.Clock.DayIndex, state.Clock.Calendar, state.Catalog, state.Market, state.PartsMarket);
         _systems =
         [
             new CustomerSystem(),
@@ -50,6 +51,8 @@ public sealed partial class Simulation : ITickable
     public SimCalendar Calendar => State.Clock.Calendar;
 
     public MarketState Market => State.Market;
+
+    public PartsMarketState PartsMarket => State.PartsMarket;
 
     public World World => State.World;
 
@@ -93,6 +96,7 @@ public sealed partial class Simulation : ITickable
         };
         var sim = new Simulation(content, state);
         MarketSystem.Initialize(sim);
+        PartsMarketSystem.Initialize(sim);
         AuctionSystem.PostList(sim);
         StaffPayroll.PostCandidates(sim);
         return sim;

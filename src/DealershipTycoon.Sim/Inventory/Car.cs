@@ -21,6 +21,9 @@ public enum CarStatus
 
     /// <summary>Off the map with a customer and a salesperson.</summary>
     OnTestDrive,
+
+    /// <summary>Off-site at a specialist sublet shop (body, transmission, machine, or tire/alignment).</summary>
+    Sublet,
 }
 
 /// <summary>A problem with a car. Unknown defects are real but nobody at the store knows about them yet.</summary>
@@ -153,6 +156,15 @@ public sealed class Car
 
     /// <summary>Current per-car diagnostic findings & repair tier plan, or null before lift inspection.</summary>
     public ReconPlan? ActiveReconPlan { get; internal set; }
+
+    /// <summary>DayIndex when backordered recon parts arrive (&gt;0 while waiting, -1 when arrived for active plan, 0 when clear).</summary>
+    public int WaitingForPartsUntilDay { get; internal set; }
+
+    /// <summary>Specialist sublet shop id while <see cref="Status"/> is <see cref="CarStatus.Sublet"/>, or null.</summary>
+    public string? SubletShopType { get; internal set; }
+
+    /// <summary>DayIndex when sublet shop work completes and the car returns to the lot.</summary>
+    public int SubletReturnDay { get; internal set; }
 
     /// <summary>The day (scenario day index) the store got the car.</summary>
     public int AcquiredDay { get; internal set; }

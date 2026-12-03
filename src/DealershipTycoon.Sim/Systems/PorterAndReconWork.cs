@@ -3,6 +3,7 @@ using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Events;
 using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.Parts;
 using DealershipTycoon.Sim.People;
 using DealershipTycoon.Sim.Vehicles;
 
@@ -201,7 +202,10 @@ internal static class ReconWork
                     }
 
                     person.Think("Back to it", now + SimTime.TicksPerMinute * 10);
-                    NextRepair(sim, mind, car, now, skillTime);
+                    if (!TryPauseForOrderedParts(sim, person, mind, car, now))
+                    {
+                        NextRepair(sim, staff, mind, car, now, skillTime);
+                    }
                 }
                 else
                 {
@@ -234,7 +238,8 @@ internal static class ReconWork
                         policy,
                         car.DeepTeardownRequested,
                         baseRetail,
-                        sim.State.Random);
+                        sim.State.Random,
+                        sim.State.PartsMarket);
 
                     mind.DefectsFound = plan.DiagnosedCount + plan.MisdiagnosedCount;
                     car.ReconInspected = true;
@@ -254,7 +259,10 @@ internal static class ReconWork
                         mind.MutableRepairsLeft.Enqueue(VehicleComponentCatalog.ToContentId(item.PartId));
                     }
 
-                    NextRepair(sim, mind, car, now, skillTime);
+                    if (!TryPauseForOrderedParts(sim, person, mind, car, now))
+                    {
+                        NextRepair(sim, staff, mind, car, now, skillTime);
+                    }
                     break;
                 }
 
@@ -275,7 +283,7 @@ internal static class ReconWork
                     mind.MutableRepairsLeft.Enqueue(defect.DefectId);
                 }
 
-                NextRepair(sim, mind, car, now, skillTime);
+                NextRepair(sim, staff, mind, car, now, skillTime);
                 break;
 
             case StaffTask.Repairing:
@@ -323,7 +331,7 @@ internal static class ReconWork
                     mind.DefectsFixed++;
                 }
 
-                NextRepair(sim, mind, car, now, skillTime);
+                NextRepair(sim, staff, mind, car, now, skillTime);
                 break;
 
             case StaffTask.Detailing:
@@ -343,6 +351,7 @@ internal static class ReconWork
                 sim.FreeLift(mind.LiftObjectId);
                 car.ReconInspected = false;
                 car.DeepTeardownRequested = false;
+                car.WaitingForPartsUntilDay = 0;
                 car.ActiveReconPlan = null;
                 sim.ReturnFromRecon(car);
                 sim.Publish(new ReconFinished(now, car.Id, mind.DefectsFound, mind.DefectsFixed, car.ReconSpent));
@@ -352,14 +361,70 @@ internal static class ReconWork
         }
     }
 
-    private static void NextRepair(Simulation sim, StaffMind mind, Car car, long now, double skillTime)
+    private static bool TryPauseForOrderedParts(Simulation sim, Person person, StaffMind mind, Car car, long now)
+    {
+        if (car.ActiveReconPlan is not { } plan || car.WaitingForPartsUntilDay < 0)
+        {
+            return false;
+        }
+
+        if (car.WaitingForPartsUntilDay > sim.Today)
+        {
+            sim.FreeLift(mind.LiftObjectId);
+            sim.ReturnFromRecon(car);
+            StaffSystem.BackToPost(sim, person, mind);
+            return true;
+        }
+
+        int maxLead = 0;
+        string? slowestPart = null;
+        foreach (var item in plan.Items.Where(i => !i.Completed && i.Tier != RepairTier.Skip))
+        {
+            int lead = DiagnosticEngine.ComputeLeadDays(sim.Content, sim.State.Catalog, sim.State.PartsMarket, car, item.PartId, item.Tier);
+            if (lead <= 0)
+            {
+                continue;
+            }
+
+            string catId = PartCategoryCatalog.CategoryOf(item.PartId);
+            int stocked = sim.State.PartsMarket.StockCount(catId);
+            if (stocked > 0)
+            {
+                sim.State.PartsMarket.MutableStockUnits[catId] = stocked - 1;
+                continue;
+            }
+
+            if (lead > maxLead)
+            {
+                maxLead = lead;
+                slowestPart = sim.Content.VehicleParts[(int)item.PartId].Name;
+            }
+        }
+
+        if (maxLead <= 0)
+        {
+            car.WaitingForPartsUntilDay = -1;
+            return false;
+        }
+
+        car.WaitingForPartsUntilDay = sim.Today + maxLead;
+        sim.FreeLift(mind.LiftObjectId);
+        sim.ReturnFromRecon(car);
+        sim.Publish(new CarWaitingForParts(now, car.Id, slowestPart ?? "parts", car.WaitingForPartsUntilDay));
+        person.Think($"Waiting {maxLead}d for {slowestPart ?? "parts"}", now + SimTime.TicksPerMinute * 12, false);
+        StaffSystem.BackToPost(sim, person, mind);
+        return true;
+    }
+
+    private static void NextRepair(Simulation sim, StaffMember staff, StaffMind mind, Car car, long now, double skillTime)
     {
         if (mind.MutableRepairsLeft.TryPeek(out string? next))
         {
             double hours = 0;
             if (car.ActiveReconPlan?.Items.FirstOrDefault(i => VehicleComponentCatalog.ToContentId(i.PartId) == next) is { } planItem)
             {
-                hours = Math.Max(0.25, planItem.LaborHours);
+                double specMult = DiagnosticEngine.SpecialtyLaborMultiplier(sim.State.Catalog, staff, car, planItem.PartId);
+                hours = Math.Max(0.25, planItem.LaborHours * specMult);
             }
             else if (sim.Content.Defects.TryGet(next, out var def))
             {

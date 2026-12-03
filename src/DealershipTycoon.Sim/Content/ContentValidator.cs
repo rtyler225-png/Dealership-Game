@@ -28,6 +28,7 @@ internal sealed partial class ContentValidator
     private readonly SymptomsFile _symptoms;
     private readonly SegmentsFile _segments;
     private readonly TimelineFile _timeline;
+    private readonly PartCategoriesFile _partCategories;
     private readonly IReadOnlyList<(string File, ScenarioDef Def)> _scenarios;
     private List<ContentError> _errors = [];
 
@@ -49,6 +50,7 @@ internal sealed partial class ContentValidator
         SymptomsFile symptoms,
         SegmentsFile segments,
         TimelineFile timeline,
+        PartCategoriesFile partCategories,
         IReadOnlyList<(string File, ScenarioDef Def)> scenarios)
     {
         _defects = defects;
@@ -68,6 +70,7 @@ internal sealed partial class ContentValidator
         _symptoms = symptoms;
         _segments = segments;
         _timeline = timeline;
+        _partCategories = partCategories;
         _scenarios = scenarios;
     }
 
@@ -97,6 +100,7 @@ internal sealed partial class ContentValidator
         ValidateSymptoms();
         ValidateSegments();
         ValidateTimeline();
+        ValidatePartCategories();
         ValidateScenarios();
     }
 
@@ -812,6 +816,25 @@ internal sealed partial class ContentValidator
             CheckRange(file, k.Id, "gasPriceIndex", k.GasPriceIndex, 0.4, 3.0);
             CheckRange(file, k.Id, "consumerConfidence", k.ConsumerConfidence, 0.4, 2.0);
             CheckRange(file, k.Id, "importTariffIndex", k.ImportTariffIndex, 0.5, 2.5);
+        }
+    }
+
+    private void ValidatePartCategories()
+    {
+        const string file = ContentDatabase.PartCategoriesFileName;
+        CheckIds(file, "part category", _partCategories.Categories);
+        if (_partCategories.Categories.Count == 0)
+        {
+            Error(file, "At least one part category is needed.");
+        }
+
+        foreach (var cat in _partCategories.Categories)
+        {
+            CheckName(file, cat.Id, cat.Name);
+            CheckRange(file, cat.Id, "baseLeadDays", cat.BaseLeadDays, 0, 14);
+            CheckRange(file, cat.Id, "oilSensitivity", cat.OilSensitivity, -2.0, 2.0);
+            CheckRange(file, cat.Id, "tariffSensitivity", cat.TariffSensitivity, -2.0, 2.0);
+            CheckRange(file, cat.Id, "stockUnitCost", cat.StockUnitCost, 10, 10_000);
         }
     }
 

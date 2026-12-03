@@ -4,6 +4,7 @@ using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.Market;
+using DealershipTycoon.Sim.Parts;
 using DealershipTycoon.Sim.People;
 using DealershipTycoon.Sim.Vehicles;
 
@@ -49,7 +50,8 @@ public sealed class SimState
         StoreHours storeHours,
         World world,
         Ledger ledger,
-        MarketState? market = null)
+        MarketState? market = null,
+        PartsMarketState? partsMarket = null)
     {
         ScenarioId = scenarioId;
         CareerSeed = careerSeed;
@@ -60,6 +62,7 @@ public sealed class SimState
         World = world;
         Ledger = ledger;
         Market = market ?? new MarketState(careerSeed);
+        PartsMarket = partsMarket ?? new PartsMarketState(careerSeed);
     }
 
     public string ScenarioId { get; }
@@ -69,6 +72,8 @@ public sealed class SimState
     public WorldCatalog Catalog { get; }
 
     public MarketState Market { get; }
+
+    public PartsMarketState PartsMarket { get; }
 
     public GameClock Clock { get; }
 

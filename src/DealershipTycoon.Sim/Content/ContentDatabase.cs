@@ -49,6 +49,7 @@ public sealed class ContentDatabase
     public const string SymptomsFileName = "symptoms.json";
     public const string SegmentsFileName = "segments.json";
     public const string TimelineFileName = "timeline_1985.json";
+    public const string PartCategoriesFileName = "part_categories.json";
     public const string ScenariosDirectory = "scenarios";
 
     /// <summary>JSON settings for content files: camelCase names, comments and trailing commas allowed, unknown fields rejected.</summary>
@@ -73,6 +74,7 @@ public sealed class ContentDatabase
         SymptomsFile symptoms,
         SegmentsFile segments,
         TimelineFile timeline,
+        PartCategoriesFile partCategories,
         IReadOnlyList<ScenarioDef> scenarios)
     {
         Names = names;
@@ -98,6 +100,7 @@ public sealed class ContentDatabase
         Symptoms = new Registry<SymptomDef>(symptoms.Symptoms);
         Segments = new Registry<MarketSegmentDef>(segments.Segments);
         MacroTimeline = timeline.Keyframes.OrderBy(k => k.Year * 12 + k.Month).ToList();
+        PartCategories = new Registry<PartCategoryDef>(partCategories.Categories);
         Scenarios = new Registry<ScenarioDef>(scenarios);
     }
 
@@ -124,6 +127,7 @@ public sealed class ContentDatabase
     public Registry<SymptomDef> Symptoms { get; }
     public Registry<MarketSegmentDef> Segments { get; }
     public IReadOnlyList<MacroKeyframeDef> MacroTimeline { get; }
+    public Registry<PartCategoryDef> PartCategories { get; }
     public Registry<ScenarioDef> Scenarios { get; }
 
     public FloorTypeHandle FloorHandle(string floorTypeId)
@@ -163,6 +167,7 @@ public sealed class ContentDatabase
         var symptoms = ReadFile<SymptomsFile>(source, SymptomsFileName, errors);
         var segments = ReadFile<SegmentsFile>(source, SegmentsFileName, errors);
         var timeline = ReadFile<TimelineFile>(source, TimelineFileName, errors);
+        var partCategories = ReadFile<PartCategoriesFile>(source, PartCategoriesFileName, errors);
 
         var scenarios = new List<(string File, ScenarioDef Def)>();
         foreach (string file in source.ListFiles(ScenariosDirectory).Where(f => f.EndsWith(".json", StringComparison.OrdinalIgnoreCase)))
@@ -197,6 +202,7 @@ public sealed class ContentDatabase
             symptoms!,
             segments!,
             timeline!,
+            partCategories!,
             scenarios);
         try
         {
@@ -231,6 +237,7 @@ public sealed class ContentDatabase
             symptoms!,
             segments!,
             timeline!,
+            partCategories!,
             scenarios.Select(s => s.Def).ToList());
     }
 

@@ -2,9 +2,20 @@ using DealershipTycoon.Sim.Catalog;
 using DealershipTycoon.Sim.Content;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Market;
+using DealershipTycoon.Sim.Parts;
 using DealershipTycoon.Sim.Vehicles;
 
 namespace DealershipTycoon.Sim.Inventory;
+
+public sealed record ReconRoiEstimate(
+    long EstReconCost,
+    int EstLeadDays,
+    long EstCarryInterest,
+    long ProjectedRetailValue,
+    long ProjectedRetailProfit,
+    long ImmediateWholesaleValue,
+    long ImmediateWholesaleProfit,
+    bool RecommendRecon);
 
 /// <summary>
 /// What the market guide thinks a car is worth: Printed monthly Book (retail), Live Retail (what buyers pay today),
@@ -27,6 +38,7 @@ public sealed class MarketGuide
     private readonly SimCalendar _calendar;
     private readonly WorldCatalog? _catalog;
     private readonly MarketState? _market;
+    private readonly PartsMarketState? _partsMarket;
 
     public MarketGuide(ContentDatabase content, int currentYear, WorldCatalog? catalog = null)
         : this(
@@ -34,6 +46,7 @@ public sealed class MarketGuide
             () => 0,
             new SimCalendar(new DateOnly(currentYear, 3, 4), SimCalendar.DefaultDaysPerMonth),
             catalog,
+            null,
             null)
     {
     }
@@ -44,6 +57,7 @@ public sealed class MarketGuide
             () => (yearProvider() - 1985) * 12 * SimCalendar.DefaultDaysPerMonth,
             new SimCalendar(new DateOnly(1985, 3, 4), SimCalendar.DefaultDaysPerMonth),
             catalog,
+            null,
             null)
     {
     }
@@ -53,13 +67,15 @@ public sealed class MarketGuide
         Func<int> dayIndexProvider,
         SimCalendar calendar,
         WorldCatalog? catalog = null,
-        MarketState? market = null)
+        MarketState? market = null,
+        PartsMarketState? partsMarket = null)
     {
         _content = content;
         _dayIndexProvider = dayIndexProvider;
         _calendar = calendar;
         _catalog = catalog;
         _market = market;
+        _partsMarket = partsMarket;
     }
 
     private MarketBalanceDef Balance => _content.Balance.Market;
@@ -129,13 +145,53 @@ public sealed class MarketGuide
                 continue;
             }
 
-            extraParts += def.BasePartsCost + (long)Math.Round(def.BaseLaborHours * 25.0);
+            double partMult = _partsMarket?.PriceMultiplierFor((PartId)i) ?? 1.0;
+            extraParts += (long)Math.Round(def.BasePartsCost * partMult) + (long)Math.Round(def.BaseLaborHours * 25.0);
         }
 
-        return bridgeKnown + extraParts;
+        double bridgeMult = _partsMarket is { Categories.Count: > 0 } ? _partsMarket.Categories.Values.Average(c => c.PriceIndex) : 1.0;
+        return (long)Math.Round(bridgeKnown * bridgeMult) + extraParts;
     }
 
-    private long TrueRepairCost(Car car) => car.Defects.Sum(d => (long)RepairCost(d.DefectId));
+    private long TrueRepairCost(Car car)
+    {
+        double bridgeMult = _partsMarket is { Categories.Count: > 0 } ? _partsMarket.Categories.Values.Average(c => c.PriceIndex) : 1.0;
+        return (long)Math.Round(car.Defects.Sum(d => (long)RepairCost(d.DefectId)) * bridgeMult);
+    }
+
+    /// <summary>Fix-vs-wholesale ROI projection factoring estimated recon cost, order lead time, and daily floorplan carry.</summary>
+    public ReconRoiEstimate EstimateReconRoi(Simulation sim, Car car)
+    {
+        long immediateWholesale = Wholesale(car);
+        long wholesaleProfit = immediateWholesale - car.TotalInvested;
+
+        long estReconCost;
+        int leadDays = 0;
+        long projectedGain;
+        if (car.ActiveReconPlan is { } plan)
+        {
+            estReconCost = plan.EstimatedTotalCost;
+            projectedGain = plan.ProjectedRetailGain;
+            foreach (var item in plan.Items.Where(i => !i.Completed && i.Tier != RepairTier.Skip))
+            {
+                leadDays = Math.Max(leadDays, DiagnosticEngine.ComputeLeadDays(sim.Content, sim.State.Catalog, sim.State.PartsMarket, car, item.PartId, item.Tier));
+            }
+        }
+        else
+        {
+            estReconCost = Math.Max(40, KnownRepairCost(car) + (long)sim.Content.Balance.Staff.DetailCost);
+            projectedGain = (long)Math.Round(KnownRepairCost(car) * 1.35 + 180);
+        }
+
+        double baselinePrime = Math.Max(0.01, sim.Content.Balance.Market.BaselinePrimeRate);
+        double rateMult = sim.State.Rules.FreezeMarket ? 1.0 : Math.Clamp(sim.Market.PrimeRate / baselinePrime, 0.4, 2.2);
+        long dailyCarry = (long)Math.Round(car.FloorplanOwed * sim.Content.Balance.Floorplan.DailyInterestRate * rateMult);
+        long estInterest = dailyCarry * (leadDays + 2);
+
+        long projectedRetail = RoundTo(Math.Max(SalvageFloor, Retail(car) + projectedGain), 25);
+        long retailProfit = projectedRetail - car.TotalInvested - estReconCost - estInterest;
+        return new ReconRoiEstimate(estReconCost, leadDays, estInterest, projectedRetail, retailProfit, immediateWholesale, wholesaleProfit, retailProfit > wholesaleProfit);
+    }
 
     private double RetailBeforeDefects(Car car, bool useActualMileage, bool includeHiddenState, ValuationBasis basis)
     {

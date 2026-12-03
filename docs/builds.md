@@ -457,3 +457,20 @@ Each Build is one committed step. Newest last.
   group monthly cash flows/disposals by `SimCalendar.MonthIndexOf`, and hooked `CatalogWindow` to dynamic
   `OrphanDiscountFor`. Verified with `159/159` tests, `7/7` `BalanceReport`, headless Godot demo, and `--write-movie`
   visual inspection (`b32mkt`, `b32fin`, `b32car`).
+
+## Build 33 — Phase 3 Sim Core (Parts Market, Lead Times, Parts Room, Tech Specialties, Sublet Shops & Save v7)
+
+- **Parts market content & state (`part_categories.json`, `objects.json`, `rooms.json`, `Parts/`):** Added 10 part
+  categories mapped 1:1 from all 30 `PartId`s (`PartCategoryCatalog`), 3 new shop equipment items (`alignment_rack`,
+  `tire_machine`, `paint_booth`), and `parts_room` (`+10` stock capacity per `parts_shelf`). Added `PartsMarketState`
+  (`PartsRandom`) and `PartsMarketSystem` computing category price indexes (`[0.75, 1.65]`) from macro oil/tariffs
+  plus bounded 6–10 day regional supply shocks (`PartsShockStarted`/`PartsShockEnded`) that dynamically raise both
+  `MarketGuide` repair deductions and `DiagnosticEngine.EstimateItem` quotes.
+- **Parts room stock, lead times, tech specialties & sublet shops (`PartsCommands`, `PorterAndReconWork`, `DailySystem`):**
+  Added `BuyPartsStockCommand` to stock category kits and bypass OEM/Upgraded/shock lead times; unstocked backordered
+  orders pause recon on-lot (`WaitingForPartsUntilDay`, `CarWaitingForParts` -> `CarPartsArrived`) while floorplan
+  interest still accrues. Added `StaffSpecialty` (`Engine`, `Transmission`, `Electrical`, `Import`, `BodyPaint`) giving
+  `+12%` diagnostic accuracy and `20%` faster repairs, plus matching shop equipment bonuses (`-15%` cost, `-25%` labor).
+  Added `SubletCarCommand` (`CarStatus.Sublet`, `1.35x` live cost, off-lot `2–3` days, returns verified/OEM in `DailySystem`)
+  and `MarketGuide.EstimateReconRoi`. Bumped Save format cleanly to `v7` (`OldestSupportedVersion = 7`) and verified
+  `165/165` tests, `7/7` `BalanceReport`, and headless Godot demo (`22 objects`, `6 room types`).

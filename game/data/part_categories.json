@@ -1,0 +1,124 @@
+{
+  "categories": [
+    {
+      "id": "engine",
+      "name": "Engine & Internal Hardware",
+      "baseLeadDays": 1,
+      "oilSensitivity": 0.10,
+      "tariffSensitivity": 0.35,
+      "stockUnitCost": 280,
+      "shockTemplates": [
+        "Foundry strike delays cylinder head castings",
+        "Piston & gasket supplier backlog pushes engine waits"
+      ]
+    },
+    {
+      "id": "transmission",
+      "name": "Transmission & Drivetrain",
+      "baseLeadDays": 1,
+      "oilSensitivity": 0.12,
+      "tariffSensitivity": 0.38,
+      "stockUnitCost": 320,
+      "shockTemplates": [
+        "Torque-converter & clutch plant shutdown pinches trans parts",
+        "Import transaxle seals backordered at regional distributors"
+      ]
+    },
+    {
+      "id": "cooling",
+      "name": "Cooling & Radiators",
+      "baseLeadDays": 0,
+      "oilSensitivity": 0.18,
+      "tariffSensitivity": 0.20,
+      "stockUnitCost": 135,
+      "shockTemplates": [
+        "Mid-summer heat wave drains regional radiator core stock",
+        "Copper shortage nudges radiator prices higher"
+      ]
+    },
+    {
+      "id": "fuel_ignition",
+      "name": "Fuel, Carb & Exhaust",
+      "baseLeadDays": 0,
+      "oilSensitivity": 0.15,
+      "tariffSensitivity": 0.30,
+      "stockUnitCost": 150,
+      "shockTemplates": [
+        "Carburetor rebuild kit backlog slows tune-up bays",
+        "Catalytic converter core surcharge spikes locally"
+      ]
+    },
+    {
+      "id": "brakes",
+      "name": "Brakes & Hydraulics",
+      "baseLeadDays": 0,
+      "oilSensitivity": 0.10,
+      "tariffSensitivity": 0.18,
+      "stockUnitCost": 110,
+      "shockTemplates": [
+        "Rotor & caliper warehouse fire tightens brake supply",
+        "DOT fluid & master cylinder delivery delayed across metro"
+      ]
+    },
+    {
+      "id": "tires",
+      "name": "Tires & Rubber",
+      "baseLeadDays": 0,
+      "oilSensitivity": 0.55,
+      "tariffSensitivity": 0.20,
+      "stockUnitCost": 140,
+      "shockTemplates": [
+        "Petrochemical spike lifts radial tire casing costs",
+        "Winter tire rush clears popular 14-inch & 15-inch sizes"
+      ]
+    },
+    {
+      "id": "suspension_steering",
+      "name": "Suspension & Steering",
+      "baseLeadDays": 0,
+      "oilSensitivity": 0.08,
+      "tariffSensitivity": 0.24,
+      "stockUnitCost": 145,
+      "shockTemplates": [
+        "Spring thaw pothole surge exhausts ball-joint & shock supply",
+        "Steering rack remanufacturer backlogged"
+      ]
+    },
+    {
+      "id": "electrical",
+      "name": "Electrical & Batteries",
+      "baseLeadDays": 0,
+      "oilSensitivity": 0.12,
+      "tariffSensitivity": 0.25,
+      "stockUnitCost": 125,
+      "shockTemplates": [
+        "Cold snap triggers battery & alternator shortage",
+        "Copper wiring harness supply pinch delays electrical repairs"
+      ]
+    },
+    {
+      "id": "body_paint",
+      "name": "Body Panels & Paint",
+      "baseLeadDays": 1,
+      "oilSensitivity": 0.35,
+      "tariffSensitivity": 0.22,
+      "stockUnitCost": 260,
+      "shockTemplates": [
+        "Regional hailstorm empties fenders & urethane primer",
+        "Sheet-metal stamping bottleneck delays replacement panels"
+      ]
+    },
+    {
+      "id": "interior_glass",
+      "name": "Interior & Auto Glass",
+      "baseLeadDays": 1,
+      "oilSensitivity": 0.22,
+      "tariffSensitivity": 0.25,
+      "stockUnitCost": 190,
+      "shockTemplates": [
+        "Windshield glass kiln outage leaves trims & glass backordered",
+        "Vinyl & seat-foam mill slowdown lifts upholstery cost"
+      ]
+    }
+  ]
+}
