@@ -17,10 +17,11 @@ public static class BulkAction
     public const string PriceAtGuide = "price_at_guide";
     public const string Wholesale = "wholesale";
     public const string Auction = "auction";
+    public const string Bid = "bid";
 
-    internal static CommandResult Run(Simulation sim, string action, IReadOnlyList<int> carIds, Func<int, CommandResult> each)
+    internal static CommandResult Run(Simulation sim, string action, IReadOnlyList<int> ids, Func<int, CommandResult> each)
     {
-        var ids = carIds.Distinct().ToList();
+        ids = ids.Distinct().ToList();
         if (ids.Count == 0)
         {
             return CommandResult.Fail("Pick some cars first.");
@@ -102,3 +103,27 @@ public sealed record ConsignCarsCommand(IReadOnlyList<int> CarIds, bool NoMinimu
             ? sim.ConsignCar(id, NoMinimum ? 0 : sim.Guide.AuctionWholesale(car))
             : CommandResult.Fail("That car isn't in stock."));
 }
+
+/// <summary>
+/// Leaves an absentee max bid on several auction lots, each at <see cref="PctOfDealerPrice"/> of what dealers usually
+/// pay for that car (1.0 = 100%), rounded to $25. Lots resolve one after another in the order given, so the car loan
+/// can run out partway (those lots are skipped with the reason).
+/// </summary>
+public sealed record PlaceBidsCommand(IReadOnlyList<int> LotIds, double PctOfDealerPrice) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        if (PctOfDealerPrice is < 0.3 or > 2)
+        {
+            return CommandResult.Fail("Pick a max bid between 30% and 200% of what dealers usually pay.");
+        }
+
+        return BulkAction.Run(sim, BulkAction.Bid, LotIds, id => sim.FindLot(id) is { } lot && sim.FindAnyCar(lot.CarId) is { } car
+            ? new PlaceBidCommand(id, MaxBidFor(sim.Guide.AuctionWholesale(car), PctOfDealerPrice)).Execute(sim)
+            : CommandResult.Fail("That lot isn't up for bidding anymore."));
+    }
+
+    /// <summary>The max bid left on a car dealers usually pay <paramref name="dealerPrice"/> for.</summary>
+    public static long MaxBidFor(long dealerPrice, double pct) => Math.Max(100, (long)Math.Round(dealerPrice * pct / 25.0) * 25);
+}
+

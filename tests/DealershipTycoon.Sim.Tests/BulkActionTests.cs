@@ -43,8 +43,8 @@ public class BulkActionTests
         Assert.Equal(BulkAction.Recon, finished.Action);
         Assert.Equal(2, finished.Done);
         Assert.Equal(2, finished.Skipped.Count);
-        Assert.Contains(finished.Skipped, s => s.CarId == cars[0].Id && s.Reason.Contains("already in recon"));
-        Assert.Contains(finished.Skipped, s => s.CarId == cars[1].Id && s.Reason.Contains("approve"));
+        Assert.Contains(finished.Skipped, s => s.Id == cars[0].Id && s.Reason.Contains("already in recon"));
+        Assert.Contains(finished.Skipped, s => s.Id == cars[1].Id && s.Reason.Contains("approve"));
         Assert.Equal(2, events.OfType<ReconQueued>().Count());
         Assert.DoesNotContain(events, e => e is CommandRejected);
         Assert.All(cars.Skip(2), c => Assert.Equal(CarStatus.InRecon, c.Status));
@@ -62,7 +62,7 @@ public class BulkActionTests
 
         var finished = Drain(sim).OfType<BulkActionFinished>().Single();
         Assert.Equal(2, finished.Done);
-        Assert.Equal(cars[2].Id, Assert.Single(finished.Skipped).CarId);
+        Assert.Equal(cars[2].Id, Assert.Single(finished.Skipped).Id);
         Assert.False(cars[0].ActiveReconPlan!.AwaitingApproval);
         Assert.Contains(cars[1].Id, sim.State.ReconQueue);
     }
@@ -99,7 +99,7 @@ public class BulkActionTests
         Assert.Equal(3, events.OfType<CarWholesaled>().Count());
         var finished = events.OfType<BulkActionFinished>().Single();
         Assert.Equal(3, finished.Done);
-        Assert.Equal(999_999, Assert.Single(finished.Skipped).CarId);
+        Assert.Equal(999_999, Assert.Single(finished.Skipped).Id);
     }
 
     [Fact]
@@ -122,5 +122,42 @@ public class BulkActionTests
         var sim = Demo();
         Assert.False(new SendCarsToReconCommand([]).Execute(sim).Succeeded);
         Assert.DoesNotContain(Drain(sim), e => e is BulkActionStarted);
+    }
+
+    [Fact]
+    public void Bulk_bids_leave_a_max_bid_on_each_lot_and_report_wins_and_losses()
+    {
+        var sim = TestContent.NewGame();
+        InventoryTests.AddStalls(sim, 6);
+        sim.DrainEvents([]);
+        var lots = sim.State.Auction.Lots.Where(l => l.Status == LotStatus.Open).Take(4).ToList();
+        Assert.Equal(4, lots.Count);
+
+        // 200% of what dealers pay should beat most rooms; a closed lot is skipped.
+        var closed = lots[3];
+        closed.Status = LotStatus.Lost;
+        Assert.True(new PlaceBidsCommand(lots.Select(l => l.Id).ToList(), 2.0).Execute(sim).Succeeded);
+
+        var events = Drain(sim);
+        var finished = events.OfType<BulkActionFinished>().Single();
+        Assert.Equal(BulkAction.Bid, finished.Action);
+        Assert.Equal(3, finished.Done);
+        Assert.Equal(closed.Id, Assert.Single(finished.Skipped).Id);
+        Assert.Equal(3, events.Count(e => e is AuctionWon or AuctionLost));
+        Assert.All(lots.Take(3), l => Assert.NotEqual(LotStatus.Open, l.Status));
+        foreach (var won in events.OfType<AuctionWon>())
+        {
+            long max = PlaceBidsCommand.MaxBidFor(sim.Guide.AuctionWholesale(sim.FindAnyCar(won.CarId)!), 2.0);
+            Assert.True(won.Price <= max);
+        }
+    }
+
+    [Fact]
+    public void Bulk_bid_max_is_rounded_to_25_dollars_and_never_under_100()
+    {
+        Assert.Equal(1_100, PlaceBidsCommand.MaxBidFor(1_000, 1.1));
+        Assert.Equal(1_025, PlaceBidsCommand.MaxBidFor(1_030, 1.0));
+        Assert.Equal(100, PlaceBidsCommand.MaxBidFor(50, 1.0));
+        Assert.False(new PlaceBidsCommand([1], 5).Execute(TestContent.NewGame()).Succeeded);
     }
 }

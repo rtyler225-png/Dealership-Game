@@ -60,6 +60,7 @@ public partial class Hud : Control, ISessionView
     /// <summary>Inside a bulk action: per-car alerts are folded into one summary (wholesale totals add up here).</summary>
     private bool _inBulk;
     private long _bulkPrice, _bulkProfit;
+    private int _bulkWon;
     private Label _debugLabel = null!;
     private Label _previewLabel = null!;
     private BuildCatalog _catalog = null!;
@@ -523,6 +524,7 @@ public partial class Hud : Control, ISessionView
             case BulkActionStarted:
                 _inBulk = true;
                 _bulkPrice = _bulkProfit = 0;
+                _bulkWon = 0;
                 return;
             case BulkActionFinished finished:
                 _inBulk = false;
@@ -531,6 +533,10 @@ public partial class Hud : Control, ISessionView
             case CarWholesaled sale when _inBulk:
                 _bulkPrice += sale.Price;
                 _bulkProfit += sale.Profit;
+                return;
+            case AuctionWon won when _inBulk:
+                _bulkWon++;
+                _bulkPrice += won.Price;
                 return;
             case not CommandRejected when _inBulk:
                 return;
@@ -605,6 +611,10 @@ public partial class Hud : Control, ISessionView
             DealershipTycoon.Sim.Commands.BulkAction.PriceAtGuide => $"Repriced {cars}.",
             DealershipTycoon.Sim.Commands.BulkAction.Wholesale => $"Sold {cars} to dealers for {Ui.Money(_bulkPrice)} ({Ui.SignedMoney(_bulkProfit)}).",
             DealershipTycoon.Sim.Commands.BulkAction.Auction => $"Sent {cars} to the next auction.",
+            DealershipTycoon.Sim.Commands.BulkAction.Bid => _bulkWon == 0
+                ? $"Left max bids on {cars}: other dealers outbid you on all of them."
+                : $"Left max bids on {cars}: you won {_bulkWon} for {Ui.Money(_bulkPrice)}"
+                  + (done.Done > _bulkWon ? $", other dealers outbid you on {done.Done - _bulkWon}." : "."),
             _ => $"Done for {cars}.",
         };
         if (done.Done > 0 && done.Action is DealershipTycoon.Sim.Commands.BulkAction.Recon or DealershipTycoon.Sim.Commands.BulkAction.FullInspection

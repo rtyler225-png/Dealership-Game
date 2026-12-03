@@ -13,12 +13,21 @@ namespace DealershipTycoon.Game.UI;
 /// Bidding live swaps the right side for the block: the price, who's winning, the other dealers' moods, the
 /// auctioneer's calls, and the Bid / Jump / Drop out buttons. Keys while a car is on the block: Space or Enter bids,
 /// J jumps, X drops out (the buttons' tooltips say so). The game is paused while a car is on the block.
+/// Ticking several cars opens a panel that leaves a max bid on each of them at once.
 /// </summary>
 public partial class AuctionWindow : HudWindow
 {
     private const double BeatSeconds = 0.25;
     private const float Width = 380;
-    private static readonly string[] Columns = ["Car", "Problems", "Dealers pay", "Status"];
+    private static readonly string[] Columns = ["", "Car", "Problems", "Dealers pay", "Status"];
+
+    // Bulk bidding: the ticked lots and the panel that leaves a max bid on each.
+    private readonly HashSet<int> _picked = [];
+    private PanelContainer _bulk = null!;
+    private Label _bulkTitle = null!, _bulkTotal = null!;
+    private SpinBox _bulkPct = null!;
+    private Button _bulkBid = null!;
+    private bool _devPick;
 
     private GameSession _session = null!;
     private Tree _tree = null!;
@@ -85,7 +94,26 @@ public partial class AuctionWindow : HudWindow
         _consigned.MouseFilter = MouseFilterEnum.Pass;
         Body.AddChild(_consigned);
 
-        _tree = Ui.List(Columns, [210, 72, 92, 104], new Vector2(530, 380));
+        _tree = Ui.List(Columns, [26, 190, 72, 92, 104], new Vector2(530, 300));
+        _tree.SetColumnExpand(0, false);
+        _tree.SetColumnExpand(1, true);
+        _tree.SetColumnTitleTooltipText(0, "Tick or untick every car still for sale");
+        _tree.ColumnTitleClicked += (column, _) =>
+        {
+            if (column == 0)
+            {
+                PickWhere(_ => _picked.Count == 0);
+            }
+        };
+        _tree.ItemEdited += () =>
+        {
+            if (!_suppressSelect && _tree.GetEdited() is { } edited && _tree.GetEditedColumn() == 0)
+            {
+                int id = (int)edited.GetMetadata(0).AsInt64();
+                if (edited.IsChecked(0)) _picked.Add(id); else _picked.Remove(id);
+                _signature = string.Empty;
+            }
+        };
         _tree.ItemSelected += () =>
         {
             if (!_suppressSelect && _tree.GetSelected() is { } item)
@@ -98,7 +126,13 @@ public partial class AuctionWindow : HudWindow
         var rules = Ui.Section("How the auction works", false, out var rulesBody, "Fees, inspections, returns, and when new cars arrive");
         _rules = Ui.Text(string.Empty, 510, UiTheme.Muted, 13);
         rulesBody.AddChild(_rules);
-        var left = Ui.Column(6, _tree, rules);
+        var picks = Ui.Row(6,
+            Ui.Label("Tick cars to bid on several at once:", UiTheme.Muted, 13),
+            SmallGhost("All", () => PickWhere(_ => true), "Tick every car still for sale"),
+            SmallGhost("No known problems", () => PickWhere(c => !c.KnownDefects.Any() && c.ObservedSymptoms.Count == 0),
+                "Tick the cars with no announced or noticed problems"),
+            SmallGhost("None", () => PickWhere(_ => false), "Untick every car"));
+        var left = Ui.Column(6, picks, _tree, BuildBulk(), rules);
 
         BuildDetails();
         BuildBlock();
@@ -106,6 +140,86 @@ public partial class AuctionWindow : HudWindow
         var right = Ui.Column(0, _empty, _details, _block);
         Body.AddChild(Ui.ListAndDetails(left, right, Width + 22, 540));
         _autoStart = OS.GetCmdlineUserArgs().Contains("--live-auction");
+        _devPick = OS.GetCmdlineUserArgs().Contains("--pick-cars");
+        session.SimulationReplaced += () => _picked.Clear();
+    }
+
+    private static Button SmallGhost(string text, Action onPressed, string tooltip)
+    {
+        var button = UiTheme.Ghost(Ui.Button(text, onPressed, tooltip));
+        button.AddThemeFontSizeOverride("font_size", 13);
+        return button;
+    }
+
+    /// <summary>The panel under the list that leaves a max bid on every ticked car. Hidden until a car is ticked.</summary>
+    private Control BuildBulk()
+    {
+        _bulkTitle = Ui.Label(string.Empty, UiTheme.Accent, 14);
+        _bulkTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _bulkPct = new SpinBox { MinValue = 30, MaxValue = 200, Step = 5, Value = 100, Suffix = "%", CustomMinimumSize = new Vector2(90, 0) };
+        _bulkPct.ValueChanged += _ => Refresh();
+        _bulkTotal = Ui.Text(string.Empty, 500, UiTheme.Muted, 13);
+        _bulkBid = UiTheme.Primary(Ui.Button(string.Empty, () =>
+        {
+            var ids = PickedOpen().Select(l => l.Id).ToList();
+            _session.Issue(new PlaceBidsCommand(ids, _bulkPct.Value / 100.0));
+            _session.Sim.ProcessCommands();
+            _picked.Clear();
+            _signature = string.Empty;
+            Refresh();
+        }));
+        var column = Ui.Column(6,
+            Ui.Row(8, _bulkTitle, SmallGhost("Clear", () => PickWhere(_ => false), "Untick every car")),
+            Ui.Row(6, Ui.Label("Max bid on each:"), _bulkPct, Ui.Label("of what dealers usually pay")),
+            _bulkTotal,
+            _bulkBid);
+        _bulk = Ui.Callout(column, UiTheme.Accent);
+        _bulk.Visible = false;
+        return _bulk;
+    }
+
+    /// <summary>Ticks exactly the cars still for sale that match.</summary>
+    private void PickWhere(Func<Car, bool> match)
+    {
+        var sim = _session.Sim;
+        _picked.Clear();
+        foreach (var lot in sim.State.Auction.Lots.Where(l => l.Status == LotStatus.Open))
+        {
+            if (sim.FindAnyCar(lot.CarId) is { } car && match(car))
+            {
+                _picked.Add(lot.Id);
+            }
+        }
+
+        _signature = string.Empty;
+        Refresh();
+    }
+
+    private List<AuctionLot> PickedOpen() => _session.Sim.State.Auction.Lots
+        .Where(l => l.Status == LotStatus.Open && _picked.Contains(l.Id)).ToList();
+
+    private void RefreshBulk(DealershipTycoon.Sim.Simulation sim, bool liveRunning)
+    {
+        var lots = PickedOpen();
+        _picked.IntersectWith(lots.Select(l => l.Id));
+        _bulk.Visible = lots.Count > 0;
+        if (lots.Count == 0)
+        {
+            return;
+        }
+
+        double pct = _bulkPct.Value / 100.0;
+        long total = lots.Sum(l => sim.FindAnyCar(l.CarId) is { } car ? PlaceBidsCommand.MaxBidFor(sim.Guide.AuctionWholesale(car), pct) : 0);
+        long fees = lots.Sum(l => sim.FindAnyCar(l.CarId) is { } car ? sim.BuyerFeeFor(PlaceBidsCommand.MaxBidFor(sim.Guide.AuctionWholesale(car), pct)) : 0);
+        string count = $"{lots.Count} car{(lots.Count == 1 ? string.Empty : "s")}";
+        _bulkTitle.Text = $"{count} ticked";
+        _bulkTotal.Text = $"If you win every one at your max: {Ui.Money(total)} on the car loan plus about {Ui.Money(fees)} in auction fees. "
+                          + $"You can spend {Ui.Money(sim.Ledger.FloorplanAvailable)} on the car loan. You usually pay less: one step over the next-best dealer.";
+        _bulkBid.Text = $"Leave max bids on {count}";
+        Ui.Allow(_bulkBid,
+            liveRunning ? "Finish the car on the block first." : sim.State.Rules.Bankrupt ? "The bank has stopped lending you money for cars." : null,
+            "The auctioneer bids for you on each car, up to your max. You find out right away which ones you won. "
+            + "Cars after the car loan runs out are skipped.");
     }
 
     private void BuildDetails()
@@ -322,6 +436,13 @@ public partial class AuctionWindow : HudWindow
             return;
         }
 
+        if (_devPick && sim.State.Auction.Lots.Any(l => l.Status == LotStatus.Open))
+        {
+            _devPick = false; // dev: tick every car so the bulk bid panel shows
+            PickWhere(_ => true);
+            return;
+        }
+
         var house = sim.State.Auction;
         var balance = _session.Content.Balance.Auction;
         int daysToAuction = sim.DaysUntilNextAuction();
@@ -350,7 +471,7 @@ public partial class AuctionWindow : HudWindow
             return;
         }
 
-        string signature = $"{house.ListDay}|{_selectedLotId}|" + string.Join(';', house.Lots.Select(l => $"{l.Id}{l.Status}{l.Inspected}"));
+        string signature = $"{house.ListDay}|{_selectedLotId}|" + string.Join(';', house.Lots.Select(l => $"{l.Id}{l.Status}{l.Inspected}{_picked.Contains(l.Id)}"));
         if (signature != _signature)
         {
             _signature = signature;
@@ -358,6 +479,7 @@ public partial class AuctionWindow : HudWindow
         }
 
         var run = sim.LiveAuction;
+        RefreshBulk(sim, run is { Finished: false });
         bool showBlock = run is not null && (!run.Finished || _shownResultFor != run.LotId) && house.Lots.Any(l => l.Id == run.LotId);
         _block.Visible = showBlock;
         _tree.MouseFilter = run is { Finished: false } ? MouseFilterEnum.Ignore : MouseFilterEnum.Stop;
@@ -538,12 +660,20 @@ public partial class AuctionWindow : HudWindow
             }
 
             var item = _tree.CreateItem(root);
-            item.SetText(0, sim.Describe(car));
             item.SetMetadata(0, lot.Id);
+            if (lot.Status == LotStatus.Open)
+            {
+                item.SetCellMode(0, TreeItem.TreeCellMode.Check);
+                item.SetEditable(0, true);
+                item.SetChecked(0, _picked.Contains(lot.Id));
+                item.SetTooltipText(0, "Tick to leave a max bid on several cars at once");
+            }
+
+            item.SetText(1, sim.Describe(car));
             int known = car.KnownDefects.Count() + car.ObservedSymptoms.Count;
-            item.SetText(1, known == 0 ? "-" : $"{known} known");
-            item.SetCustomColor(1, known == 0 ? UiTheme.Muted : UiTheme.Accent);
-            item.SetText(2, Ui.Money(sim.Guide.AuctionWholesale(car)));
+            item.SetText(2, known == 0 ? "-" : $"{known} known");
+            item.SetCustomColor(2, known == 0 ? UiTheme.Muted : UiTheme.Accent);
+            item.SetText(3, Ui.Money(sim.Guide.AuctionWholesale(car)));
             (string status, Color color) = lot.Status switch
             {
                 LotStatus.Won => ($"Won {Ui.Money(lot.SoldFor)}", UiTheme.Positive),
@@ -551,11 +681,11 @@ public partial class AuctionWindow : HudWindow
                 _ when lot.Inspected => ("Inspected", UiTheme.TextPrimary),
                 _ => ("For sale", UiTheme.TextPrimary),
             };
-            item.SetText(3, status);
-            item.SetCustomColor(3, color);
+            item.SetText(4, status);
+            item.SetCustomColor(4, color);
             if (lot.Status != LotStatus.Open)
             {
-                item.SetCustomColor(0, UiTheme.Muted);
+                item.SetCustomColor(1, UiTheme.Muted);
             }
 
             if (lot.Id == _selectedLotId)

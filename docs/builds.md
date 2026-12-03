@@ -918,3 +918,19 @@ Owner request: act on several cars at once, starting with queuing them all for i
 - `BulkActionTests`: partial success with reasons, duplicates ignored, approve only waiting plans, reprice only the
   picked cars, wholesale and auction several, empty pick refused.
 
+## Build 53: Bulk bidding at the auction
+
+Owner request: bulk bidding at the auction too.
+
+- Sim: `PlaceBidsCommand(lotIds, pctOfDealerPrice)` leaves an absentee max bid on each lot at a percentage of what
+  dealers usually pay (`Guide.AuctionWholesale`), rounded to $25 and never under $100 (`MaxBidFor`). Lots resolve in
+  order through the single-lot `PlaceBidCommand`, so a car loan that runs out partway skips the rest with the reason.
+  Reports through the Build 52 bulk events; `BulkSkip.CarId` is now `Id` (a car or a lot).
+- Auction window: tick-box column on cars still for sale (header ticks all or none), quick picks All / No known
+  problems / None, and a panel under the list: max bid on each as a % of what dealers usually pay (default 100%), the
+  total if you won every one at your max plus fees, what the car loan has left, and Leave max bids on N. Disabled
+  while a car is on the block.
+- HUD summary: "Left max bids on 5 cars: you won 3 for $X, other dealers outbid you on 2."
+- `--pick-cars` also ticks every lot when the Auction window opens (`--window=auction`).
+- `BulkActionTests`: bids on several lots with a closed one skipped, wins never above the max; rounding and range.
+
