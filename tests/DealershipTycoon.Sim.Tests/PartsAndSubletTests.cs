@@ -95,10 +95,49 @@ public class PartsAndSubletTests
             sim.DrainEvents(events);
         }
 
-        // Engine stock was consumed cleanly and unstocked transmission triggered waiting + arrival event!
-        Assert.True(sim.PartsMarket.StockCount("engine") < 2 || events.Any(e => e is CarWaitingForParts));
-        Assert.Contains(events, e => e is CarWaitingForParts);
-        Assert.Contains(events, e => e is CarPartsArrived);
+        // The engine kit came off the shelf (no wait for it), the unstocked transmission waited and arrived, and the
+        // repair that used the kit was billed once: labor plus anything over the kit, not the full parts price again.
+        Assert.Equal(1, sim.PartsMarket.StockCount("engine"));
+        Assert.Contains(events, e => e is CarWaitingForParts w && w.CarId == car.Id);
+        Assert.Contains(events, e => e is CarPartsArrived a && a.CarId == car.Id);
+        // (StockedLot is a sandbox store, so the ledger stays empty; check the plan item instead.)
+        var engineItem = car.ActiveReconPlan!.Items.Single(i => i.PartId == PartId.EngineMounts);
+        Assert.True(engineItem.Completed);
+        Assert.Equal(sim.Content.PartCategories.Get("engine").StockUnitCost, engineItem.StockKitCredit);
+        Assert.Equal(0, car.ActiveReconPlan.Items.Single(i => i.PartId == PartId.TransmissionCore).StockKitCredit);
+        // The kit was paid for when it was shelved, so the car carries its estimate once, not estimate + kit.
+        long labor = (long)Math.Round(engineItem.LaborHours * DiagnosticEngine.InternalShopLaborRatePerHour);
+        Assert.Equal(Math.Max(labor, engineItem.EstimatedCost - engineItem.StockKitCredit) + engineItem.StockKitCredit, car.ReconSpent);
+    }
+
+    [Fact]
+    public void Known_repair_cost_counts_what_the_tech_diagnosed_and_never_hidden_faults()
+    {
+        var sim = CustomerTests.StockedLot(cars: 1, markup: 0.05, seed: 12);
+        var car = sim.Cars.Values.First();
+        var known = car.KnownDefects.Select(d => d.DefectId).ToHashSet(StringComparer.Ordinal);
+        int index = Enumerable.Range(0, VehicleComponentCatalog.PartCount).First(i =>
+            car.Parts[i].Knowledge == PartKnowledge.Unknown
+            && car.Parts[i].FaultState is PartFaultState.Healthy
+            && (sim.Content.VehicleParts[i].LegacyDefectId is not { } legacy || !known.Contains(legacy)));
+        var part = car.Parts[index];
+
+        long baseCost = sim.Guide.KnownRepairCost(car);
+        long baseRetail = sim.Guide.Retail(car);
+
+        // A fault nobody has found changes nothing the player can see.
+        part.FaultState = PartFaultState.Failing;
+        part.ExactHealth = 15;
+        Assert.Equal(baseCost, sim.Guide.KnownRepairCost(car));
+        Assert.Equal(baseRetail, sim.Guide.Retail(car));
+
+        // Once the tech calls it, the store prices the repair whether or not the call is right.
+        part.Knowledge = PartKnowledge.Diagnosed;
+        long diagnosedCost = sim.Guide.KnownRepairCost(car);
+        Assert.True(diagnosedCost > baseCost);
+        part.FaultState = PartFaultState.Healthy;
+        part.ExactHealth = 90;
+        Assert.Equal(diagnosedCost, sim.Guide.KnownRepairCost(car));
     }
 
     [Fact]

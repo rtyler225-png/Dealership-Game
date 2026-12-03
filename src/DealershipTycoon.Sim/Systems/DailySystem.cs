@@ -232,14 +232,19 @@ internal sealed class DailySystem : ISimSystem
             }
             else if (car.WaitingForPartsUntilDay > 0 && sim.Today >= car.WaitingForPartsUntilDay && car.ActiveReconPlan is not null)
             {
-                car.WaitingForPartsUntilDay = -1;
-                if (car.Status is CarStatus.OnStall or CarStatus.AwaitingStall && sim.CanRecon && !sim.State.ReconQueue.Contains(car.Id))
+                // Parts are in. Resume only when the car can go back to recon; otherwise keep the arrival pending and
+                // try again tomorrow (e.g. no tech right now, or the car is out on a test drive).
+                if (car.Status is CarStatus.OnStall or CarStatus.AwaitingStall && sim.CanRecon)
                 {
-                    car.Status = CarStatus.InRecon;
-                    sim.State.MutableReconQueue.Add(car.Id);
-                }
+                    car.WaitingForPartsUntilDay = -1;
+                    if (!sim.State.ReconQueue.Contains(car.Id))
+                    {
+                        car.Status = CarStatus.InRecon;
+                        sim.State.MutableReconQueue.Add(car.Id);
+                    }
 
-                sim.Publish(new CarPartsArrived(sim.Clock.Tick, car.Id));
+                    sim.Publish(new CarPartsArrived(sim.Clock.Tick, car.Id));
+                }
             }
         }
     }

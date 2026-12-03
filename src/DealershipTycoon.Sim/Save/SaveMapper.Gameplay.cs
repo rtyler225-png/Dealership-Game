@@ -67,7 +67,8 @@ public sealed record ReconPlanItemSave(
     long ProjectedRetailGain,
     bool IsMisdiagnosis,
     string? ActualRootPartId,
-    bool Completed);
+    bool Completed,
+    long StockKitCredit = 0);
 
 public sealed record ReconPlanSave(
     IReadOnlyList<ReconPlanItemSave> Items,
@@ -467,7 +468,8 @@ internal static partial class SaveMapper
                     i.ProjectedRetailGain,
                     i.IsMisdiagnosis,
                     i.ActualRootPartId is { } arp ? VehicleComponentCatalog.ToContentId(arp) : null,
-                    i.Completed)).ToList(),
+                    i.Completed,
+                    i.StockKitCredit)).ToList(),
                 plan.DeepTeardown,
                 plan.AwaitingApproval,
                 plan.EstimatedTotalCost,
@@ -572,7 +574,7 @@ internal static partial class SaveMapper
                     itemSave.ProjectedRetailGain,
                     itemSave.IsMisdiagnosis,
                     actualRoot,
-                    itemSave.Completed));
+                    itemSave.Completed) { StockKitCredit = itemSave.StockKitCredit });
             }
 
             car.ActiveReconPlan = plan;

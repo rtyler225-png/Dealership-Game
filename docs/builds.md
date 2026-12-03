@@ -536,3 +536,25 @@ Started by Antigravity, finished by Claude after Antigravity hit its quota.
 - **Save v8:** cars gained `AuctionReserve`, `ArbitrationUntilDay`, `AnnouncedAtSale`. v7 saves still load (defaults are right).
 - Verified: `173/173` tests (6 new in `AuctionSellingTests`), headless demo, `--write-movie` frames of the car card and
   auction window.
+
+## Build 37 — Fixes from Codex's audit of Builds 30-36 (AgentHub T022)
+
+- **Hidden-state leaks closed:** `MarketGuide.KnownRepairCost` used to read the true fault state of unknown parts, so
+  book prices quietly priced in faults nobody had found. It now counts known defects, parts a tech *diagnosed* (right
+  or wrong, since the store can't tell), and parts *verified* failing. `DiagnosticEngine` no longer offers a hack patch
+  on a part just because it is secretly failing; it has to be diagnosed or verified.
+- **True repair cost:** the hidden-value side (`TrueRepairCost`) only counted legacy defects. It now counts every
+  failing part too (deduped against the legacy list), so cars with procedural faults wholesale for what they're worth.
+- **Stocked parts billed once:** a Parts Room kit is paid for when it is shelved. Using it on a car used to bill the full
+  repair estimate again. The plan item now remembers the kit (`ReconPlanItem.StockKitCredit`, saved), and the repair
+  bills labor plus anything over the kit. The car's recon total still counts the kit.
+- **Parts arrival resumes cleanly:** arrival only re-queues a car that is still in recon, and retries the next day if
+  it isn't. A car that comes back to recon by hand after its parts arrived doesn't order them again.
+- **ROI:** the fix-vs-wholesale projection only counts plan items not yet done.
+- **Rollover suspicion is smooth:** buyers' doubt about a low odometer used to switch on at a hard line. It now rises
+  smoothly with age, low miles and poor condition.
+- **Tests that tested nothing:** the parts-room stock test passed whether or not stock was used. It now checks the kit
+  left the shelf, the repair used it and the car wasn't double-charged. New `Known_repair_cost_counts_what_the_tech_diagnosed_and_never_hidden_faults`.
+- **Not fixed yet (follow-up):** legacy-defect repair costs are scaled by the *average* parts price index, so a shock
+  in one category nudges unrelated repairs. Map each legacy defect to its part category instead.
+- Verified: `174/174` tests, BalanceReport (7/7), headless demo.

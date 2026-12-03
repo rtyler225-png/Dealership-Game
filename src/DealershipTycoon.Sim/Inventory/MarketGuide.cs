@@ -121,20 +121,29 @@ public sealed class MarketGuide
         return RoundTo(Math.Max(SalvageFloor, liveRetailAtDisplayed * Balance.WholesaleRate), 25);
     }
 
-    public long KnownRepairCost(Car car)
+    /// <summary>
+    /// What the store believes the car needs: known defects, plus parts a tech diagnosed (even if the diagnosis is
+    /// wrong, since the store can't tell) or verified as failing. Never reads hidden fault state for unverified parts.
+    /// </summary>
+    public long KnownRepairCost(Car car) => RepairCostOf(car, knownOnly: true);
+
+    /// <summary>What the car really needs: every defect and every failing part.</summary>
+    private long TrueRepairCost(Car car) => RepairCostOf(car, knownOnly: false);
+
+    private long RepairCostOf(Car car, bool knownOnly)
     {
-        long bridgeKnown = car.KnownDefects.Sum(d => (long)RepairCost(d.DefectId));
-        var covered = car.KnownDefects.Select(d => d.DefectId).ToHashSet(StringComparer.Ordinal);
+        var defects = knownOnly ? car.KnownDefects : car.Defects;
+        long bridge = defects.Sum(d => (long)RepairCost(d.DefectId));
+        var covered = defects.Select(d => d.DefectId).ToHashSet(StringComparer.Ordinal);
         long extraParts = 0;
         for (int i = 0; i < VehicleComponentCatalog.PartCount; i++)
         {
             var part = car.Parts[i];
-            if (part.FaultState is not (PartFaultState.Failing or PartFaultState.Failed))
-            {
-                continue;
-            }
-
-            if (part.Knowledge is not (PartKnowledge.Diagnosed or PartKnowledge.Verified))
+            bool failing = part.FaultState is PartFaultState.Failing or PartFaultState.Failed;
+            bool counts = knownOnly
+                ? part.Knowledge == PartKnowledge.Diagnosed || (part.Knowledge == PartKnowledge.Verified && failing)
+                : failing;
+            if (!counts)
             {
                 continue;
             }
@@ -150,13 +159,7 @@ public sealed class MarketGuide
         }
 
         double bridgeMult = _partsMarket is { Categories.Count: > 0 } ? _partsMarket.Categories.Values.Average(c => c.PriceIndex) : 1.0;
-        return (long)Math.Round(bridgeKnown * bridgeMult) + extraParts;
-    }
-
-    private long TrueRepairCost(Car car)
-    {
-        double bridgeMult = _partsMarket is { Categories.Count: > 0 } ? _partsMarket.Categories.Values.Average(c => c.PriceIndex) : 1.0;
-        return (long)Math.Round(car.Defects.Sum(d => (long)RepairCost(d.DefectId)) * bridgeMult);
+        return (long)Math.Round(bridge * bridgeMult) + extraParts;
     }
 
     /// <summary>Fix-vs-wholesale ROI projection factoring estimated recon cost, order lead time, and daily floorplan carry.</summary>
@@ -170,9 +173,11 @@ public sealed class MarketGuide
         long projectedGain;
         if (car.ActiveReconPlan is { } plan)
         {
-            estReconCost = plan.EstimatedTotalCost;
-            projectedGain = plan.ProjectedRetailGain;
-            foreach (var item in plan.Items.Where(i => !i.Completed && i.Tier != RepairTier.Skip))
+            // Only work still to do: finished items are already in TotalInvested (and in the car's value).
+            var remaining = plan.Items.Where(i => !i.Completed && i.Tier != RepairTier.Skip).ToList();
+            estReconCost = remaining.Sum(i => i.EstimatedCost);
+            projectedGain = remaining.Sum(i => i.ProjectedRetailGain);
+            foreach (var item in remaining)
             {
                 leadDays = Math.Max(leadDays, DiagnosticEngine.ComputeLeadDays(sim.Content, sim.State.Catalog, sim.State.PartsMarket, car, item.PartId, item.Tier));
             }
@@ -209,12 +214,20 @@ public sealed class MarketGuide
         // Mileage bands against expected miles for fractional age.
         double expectedMiles = Balance.MilesPerYear * Math.Max(0.5, age);
         double apparentMiles = useActualMileage ? car.ActualMileage : car.DisplayedMileage;
-        if (!useActualMileage && car.HasFiveDigitOdometer && (includeHiddenState ? car.ActualMileage >= 100_000 : age >= 6.0 && car.DisplayedMileage < 45_000) && car.Condition < 60)
+        if (!useActualMileage && car.HasFiveDigitOdometer)
         {
             // Sharp buyers notice worn pedals/paint on a "low-mile" old 5-digit car and suspect rollover (TMU).
-            double suspicion = Math.Clamp((60 - car.Condition) / 28.0, 0.15, 0.85);
-            double impliedMiles = includeHiddenState ? car.ActualMileage : Math.Max(100_000 + car.DisplayedMileage, expectedMiles);
-            apparentMiles = apparentMiles * (1 - suspicion) + impliedMiles * suspicion;
+            // Each cue ramps in smoothly (age over the sixth year, miles below 45k, wear below condition 60) so the
+            // book never jumps overnight when a car crosses a threshold.
+            double wearCue = Math.Clamp((60 - car.Condition) / 28.0, 0, 0.85);
+            double suspicion = includeHiddenState
+                ? (car.ActualMileage >= 100_000 ? wearCue : 0)
+                : Math.Clamp(age - 5.0, 0, 1) * Math.Clamp((45_000 - car.DisplayedMileage) / 15_000.0, 0, 1) * wearCue;
+            if (suspicion > 0)
+            {
+                double impliedMiles = includeHiddenState ? car.ActualMileage : Math.Max(100_000 + car.DisplayedMileage, expectedMiles);
+                apparentMiles = apparentMiles * (1 - suspicion) + impliedMiles * suspicion;
+            }
         }
 
         double mileageFactor = MileageBandFactor(apparentMiles, expectedMiles);

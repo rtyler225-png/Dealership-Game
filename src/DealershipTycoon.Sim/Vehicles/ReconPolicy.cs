@@ -92,6 +92,12 @@ public sealed class ReconPlanItem
     public bool IsMisdiagnosis { get; internal set; }
     public PartId? ActualRootPartId { get; internal set; }
     public bool Completed { get; internal set; }
+
+    /// <summary>
+    /// Cost basis of a Parts Room kit this item used to skip its order wait (0 if none). The kit was paid for when
+    /// it was stocked, so the repair bills only the rest, and the kit's cost moves into the car's recon spend.
+    /// </summary>
+    public long StockKitCredit { get; internal set; }
 }
 
 /// <summary>Per-car reconditioning plan produced after shop diagnosis, editable via commands before execution.</summary>

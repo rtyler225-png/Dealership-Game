@@ -297,11 +297,17 @@ internal static class ReconWork
                     .FirstOrDefault(i => !i.Completed && VehicleComponentCatalog.ToContentId(i.PartId) == id);
                 if (plannedItem is not null)
                 {
-                    if (sim.CanAfford(plannedItem.EstimatedCost))
+                    // A kit from the Parts Room was paid for when stocked: bill labor plus any parts cost above it.
+                    long laborOnly = (long)Math.Round(plannedItem.LaborHours * DiagnosticEngine.InternalShopLaborRatePerHour);
+                    long bill = plannedItem.StockKitCredit > 0
+                        ? Math.Max(laborOnly, plannedItem.EstimatedCost - plannedItem.StockKitCredit)
+                        : plannedItem.EstimatedCost;
+                    if (sim.CanAfford(bill))
                     {
                         string partName = sim.Content.VehicleParts[(int)plannedItem.PartId].Name;
-                        sim.Pay(LedgerCategory.Recon, plannedItem.EstimatedCost, $"Recon ({plannedItem.Tier}): {partName}, {sim.Describe(car)}");
-                        car.ReconSpent += plannedItem.EstimatedCost;
+                        string kitNote = plannedItem.StockKitCredit > 0 ? " (stocked kit)" : string.Empty;
+                        sim.Pay(LedgerCategory.Recon, bill, $"Recon ({plannedItem.Tier}){kitNote}: {partName}, {sim.Describe(car)}");
+                        car.ReconSpent += bill + plannedItem.StockKitCredit;
                         string? newQuirkId = DiagnosticEngine.ApplyPartRepair(sim.Content, sim.State.Catalog, car, plannedItem, sim.State.Random, sim.Today);
                         if (newQuirkId is not null && sim.State.Catalog.FindQuirk(newQuirkId) is { } quirk)
                         {
@@ -376,6 +382,13 @@ internal static class ReconWork
             return true;
         }
 
+        if (car.WaitingForPartsUntilDay > 0)
+        {
+            // The ordered parts already arrived (the car came back to recon by hand): don't order them again.
+            car.WaitingForPartsUntilDay = -1;
+            return false;
+        }
+
         int maxLead = 0;
         string? slowestPart = null;
         foreach (var item in plan.Items.Where(i => !i.Completed && i.Tier != RepairTier.Skip))
@@ -391,6 +404,11 @@ internal static class ReconWork
             if (stocked > 0)
             {
                 sim.State.PartsMarket.MutableStockUnits[catId] = stocked - 1;
+                if (sim.Content.PartCategories.TryGet(catId, out var catDef))
+                {
+                    item.StockKitCredit = catDef.StockUnitCost;
+                }
+
                 continue;
             }
 

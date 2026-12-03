@@ -15,7 +15,7 @@ namespace DealershipTycoon.Sim.Vehicles;
 public static class DiagnosticEngine
 {
     public const double KnownIssueAccuracyBonus = 0.15;
-    private const double InternalShopLaborRatePerHour = 20.0;
+    internal const double InternalShopLaborRatePerHour = 20.0;
 
     /// <summary>Single source of truth for whether a repair tier is allowed on a given car part.</summary>
     public static bool IsRepairTierAllowed(ContentDatabase content, Car car, PartId partId, RepairTier tier)
@@ -26,7 +26,10 @@ public static class DiagnosticEngine
         {
             RepairTier.Rebuild => def.CanRebuild,
             RepairTier.Upgraded => def.CanBulletproof,
-            RepairTier.HackPatch => def.CanHackPatch && part.FaultState is PartFaultState.Failing or PartFaultState.Failed,
+            // Offered whenever the shop believes the part is bad (a misdiagnosis included), so the menu never
+            // reveals whether the diagnosis was right.
+            RepairTier.HackPatch => def.CanHackPatch
+                                    && (part.Knowledge == PartKnowledge.Diagnosed || part.FaultState is PartFaultState.Failing or PartFaultState.Failed),
             _ => true,
         };
     }
