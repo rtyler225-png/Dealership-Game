@@ -253,9 +253,19 @@ public class StaffTests
         var sim = CustomerTests.StockedLot(cars: 2);
         var staff = Hire(sim, "porter");
 
-        var events = RunTicks(sim, SimTime.TicksPerDay * 4);
+        int days = sim.Content.Balance.Staff.BadDaysBeforeQuitting;
+        var events = RunTicks(sim, SimTime.TicksPerDay * (days - 1));
 
+        // Warned each night first, with the reason and how many days are left...
         Assert.Contains(events, e => e is StaffNeedUnmet);
+        var warnings = events.OfType<StaffHadBadDay>().ToList();
+        Assert.Equal(days - 1, warnings.Count);
+        Assert.All(warnings, w => Assert.Equal("no restroom", w.Why));
+        Assert.Equal(1, warnings[^1].DaysLeft);
+        Assert.NotNull(sim.FindStaff(staff.Id));
+
+        // ...then they quit.
+        events = RunTicks(sim, SimTime.TicksPerDay);
         Assert.Contains(events, e => e is StaffLeft { Quit: true });
         Assert.Null(sim.FindStaff(staff.Id));
     }

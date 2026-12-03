@@ -198,3 +198,22 @@ Each Build is one committed step. Newest last.
 - Soak test: a lot with 60 cars, 15 staff and 40 customers at 4x runs about 0.08 ms per tick (about 0.1 ms of a
   16.6 ms frame); the test fails above 2 ms per tick.
 - The merge with the Gemini Edition is complete: everything on the list in `merge-from-gemini.md` is ported.
+
+## Build 18 — Live auction
+
+- The one sealed bid is replaced by live bidding (playtest: "you just guess a number"). Pick a car and bid live:
+  two to four named rival dealers, each with a hidden limit (their own estimate of the car) and nerve. The price
+  climbs in steps ($25 to $250 by price), the auctioneer calls going once, going twice, sold.
+- Tells: each rival shows eager, thinking, hesitating or out. Near their limit they hesitate, sometimes long
+  enough to miss the hammer. A jump bid (three steps) can make low-nerve dealers fold below their limit.
+- Inspect a lot first ($60 cash): each problem the auction didn't announce is found 80% of the time, and the
+  other dealers don't know it, so you can avoid the winner's curse.
+- The old sealed bid stays as an absentee max bid. The game pauses while you're at the auction.
+- Keys at the auction: Space or Enter bids, J jumps, X drops out; Enter (or double-click) on a car bids live.
+- Sim: `Simulation.Auction.cs` (live sale, run in quarter-second beats by commands, so it replays exactly),
+  `AuctionRival`, `AuctionRun`, `InspectLotCommand`; lots save their rivals (older saves get one rival).
+- Balance: staff quit after 5 bad days (was 3) with a nightly warning naming the missing room; the starter trailer
+  has a washroom; hunger drops 8/h (was 9). Balance reports for auction strategies and a new career's first weeks:
+  bidding live up to book wins 43% of cars vs 32% absentee; inspecting first avoids most lemons; a sensible new
+  player is $5k to $17k up after three weeks.
+- Developer flag: `--live-auction` opens the auction with the first car on the block.

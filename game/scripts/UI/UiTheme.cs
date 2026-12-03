@@ -9,7 +9,7 @@ namespace DealershipTycoon.Game.UI;
 /// </summary>
 public static class UiTheme
 {
-    public static readonly Color PanelColor = Color.FromHtml("#151B23F0");
+    public static readonly Color PanelColor = Color.FromHtml("#151B23FA");
     public static readonly Color PanelBorder = Color.FromHtml("#334155");
     public static readonly Color ButtonNormal = Color.FromHtml("#222B38");
     public static readonly Color ButtonHover = Color.FromHtml("#2E3B4E");

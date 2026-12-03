@@ -147,7 +147,7 @@ public class RoomToolTests
     }
 
     [Fact]
-    public void A_new_career_starts_with_a_free_working_sales_office_and_three_stalls()
+    public void A_new_career_starts_with_a_free_sales_office_washroom_and_three_stalls()
     {
         var sim = TestContent.NewGame();
         long cash = sim.Ledger.Cash;
@@ -155,7 +155,7 @@ public class RoomToolTests
         StarterLot.Build(sim);
 
         Assert.Equal(cash, sim.Ledger.Cash);
-        Assert.Equal("sales_office", Assert.Single(sim.RoomsOn(0).Rooms).TypeId);
+        Assert.Equal(["restroom", "sales_office"], sim.RoomsOn(0).Rooms.Select(r => r.TypeId).Order());
         Assert.Equal(3, sim.World.Ground.Stalls.Count);
         Assert.Contains(sim.World.Ground.Objects, o => o.DefId == "light_pole");
 

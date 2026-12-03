@@ -66,7 +66,7 @@ public class InventoryTests
         var events = Run(sim, new PlaceBidCommand(lot.Id, lot.RivalTopBid + 1000));
 
         var won = Assert.Single(events.OfType<AuctionWon>());
-        Assert.Equal(lot.RivalTopBid + PlaceBidCommand.Increment, won.Price);
+        Assert.Equal(Math.Max(lot.OpeningBid, lot.RivalTopBid + AuctionHouse.Step(lot.RivalTopBid)), won.Price);
         Assert.Equal(won.Price, sim.Ledger.FloorplanBalance);
         Assert.Equal(cash - sim.Content.Balance.Auction.BuyerFee, sim.Ledger.Cash);
 

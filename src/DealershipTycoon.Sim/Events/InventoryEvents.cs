@@ -22,6 +22,9 @@ public sealed record AuctionWon(long Tick, int LotId, int CarId, long Price) : S
 
 public sealed record AuctionLost(long Tick, int LotId, long Price) : SimEvent(Tick);
 
+/// <summary>A pre-sale inspection finished; <paramref name="Found"/> problems the auction hadn't announced turned up.</summary>
+public sealed record LotInspected(long Tick, int LotId, int Found) : SimEvent(Tick);
+
 /// <summary>The midnight bill: floorplan interest and upkeep.</summary>
 public sealed record DailyCharges(long Tick, long Interest, long Upkeep, long Curtailments) : SimEvent(Tick);
 

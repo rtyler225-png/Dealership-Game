@@ -26,4 +26,7 @@ Answers to the design doc's open questions, and other choices made while buildin
 | 2026-12-02 | **Merge the Gemini Edition into this repo, this repo as the base.** Port its ideas as Builds. | It has the git history, tests and the owner's choices; the other has no history and different tuning. See `merge-from-gemini.md`. |
 | 2026-12-02 | **New careers start with a free office trailer, three stalls and a light pole** (from Gemini). | An empty field gave new players nothing to start from. Demolishing it refunds half its normal price; accepted as a small one-off. |
 
+| 2026-12-02 | **Live auction replaces the one sealed bid.** Two to four named rival dealers with hidden limits and nerve; tells show how close each is; jump bids can make them fold; hesitant ones can miss the hammer; inspections reveal what they don't know. The sealed bid stays as an optional absentee bid. | First playtest: "you just guess a number". Live bidding gives information and choices; the balance report shows live beats absentee and inspecting beats the winner's curse. |
+| 2026-12-02 | **Staff quit after 5 bad days (was 3), with a warning each night; the starter trailer has a washroom; hunger 8/h (was 9).** | A new hire quit on day 4 with no clear warning, before a new player could build anything. Now missing rooms nag first. |
+
 Still open: working title, target platforms beyond PC.

@@ -270,6 +270,17 @@ public sealed record AuctionBalanceDef
     public required int LotsPerWeek { get; init; }
     public required int BuyerFee { get; init; }
     public required double RivalBidSpread { get; init; }
+
+    /// <summary>How many other dealers want each car.</summary>
+    public required int MinRivals { get; init; }
+
+    public required int MaxRivals { get; init; }
+
+    /// <summary>Where the auctioneer opens, as a share of the book wholesale value.</summary>
+    public required double OpeningShare { get; init; }
+
+    /// <summary>Cost of a pre-sale inspection (cash).</summary>
+    public required int InspectionCost { get; init; }
 }
 
 public sealed record CustomerBalanceDef

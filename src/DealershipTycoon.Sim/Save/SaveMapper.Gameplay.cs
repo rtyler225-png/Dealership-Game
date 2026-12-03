@@ -56,7 +56,19 @@ public sealed record CarSave
     public int StallId { get; init; }
 }
 
-public sealed record AuctionLotSave(int Id, CarSave Car, double Grade, long RivalTopBid, string Status, long SoldFor);
+public sealed record AuctionLotSave(int Id, CarSave Car, double Grade, long RivalTopBid, string Status, long SoldFor)
+{
+    /// <summary>Missing in saves from before the live auction: then one rival at <see cref="RivalTopBid"/> is assumed.</summary>
+    public IReadOnlyList<AuctionRivalSave>? Rivals { get; init; }
+
+    public long OpeningBid { get; init; }
+
+    public bool Inspected { get; init; }
+
+    public string? SoldTo { get; init; }
+}
+
+public sealed record AuctionRivalSave(string Name, long MaxBid, double Nerve);
 
 internal static partial class SaveMapper
 {
@@ -69,7 +81,13 @@ internal static partial class SaveMapper
         Candidates = state.Candidates.Select(SaveStaff).ToList(),
         ReconQueue = state.ReconQueue.ToList(),
         AuctionLots = state.Auction.Lots
-            .Select(l => new AuctionLotSave(l.Id, SaveCar(l.Car), l.Grade, l.RivalTopBid, l.Status.ToString(), l.SoldFor))
+            .Select(l => new AuctionLotSave(l.Id, SaveCar(l.Car), l.Grade, l.RivalTopBid, l.Status.ToString(), l.SoldFor)
+            {
+                Rivals = l.Rivals.Select(r => new AuctionRivalSave(r.Name, r.MaxBid, r.Nerve)).ToList(),
+                OpeningBid = l.OpeningBid,
+                Inspected = l.Inspected,
+                SoldTo = l.SoldTo,
+            })
             .ToList(),
     };
 
@@ -131,10 +149,15 @@ internal static partial class SaveMapper
         }
         foreach (var lot in save.AuctionLots)
         {
-            state.Auction.Lots.Add(new AuctionLot(lot.Id, LoadCar(content, lot.Car), lot.Grade, lot.RivalTopBid)
+            var rivals = lot.Rivals?.Select(r => new AuctionRival(r.Name, r.MaxBid, r.Nerve)).ToList()
+                         ?? [new AuctionRival("Another dealer", lot.RivalTopBid, 0.6)];
+            long opening = lot.OpeningBid > 0 ? lot.OpeningBid : Math.Max(100, MarketGuide.RoundTo(lot.RivalTopBid * 0.55, 25));
+            state.Auction.Lots.Add(new AuctionLot(lot.Id, LoadCar(content, lot.Car), lot.Grade, rivals, opening)
             {
                 Status = Enum.TryParse<LotStatus>(lot.Status, out var status) ? status : LotStatus.Lost,
                 SoldFor = lot.SoldFor,
+                Inspected = lot.Inspected,
+                SoldTo = lot.SoldTo,
             });
         }
     }

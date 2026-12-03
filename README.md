@@ -27,7 +27,7 @@ developer flags below, e.g. `"Play Dealership Tycoon.bat" --demo --fast`.
 Developer launch flags go after `--`, for example
 `.tools/Godot_v4.7.2-stable_mono_win64/Godot_v4.7.2-stable_mono_win64.exe --path game -- --demo --fast`:
 `--demo` (ready-made store with stock and staff), `--fast` (start at 4x), `--debug` (F3 overlay on),
-`--build` / `--build=N` (start in Build mode, optionally on tab N), `--empty-lot` (no starter trailer), `--heatmap`, `--no-edge-pan`, `--window=inventory|auction|recon|staff|finances`, `--select-car`, `--take-first-deal`.
+`--build` / `--build=N` (start in Build mode, optionally on tab N), `--empty-lot` (no starter trailer), `--heatmap`, `--no-edge-pan`, `--window=inventory|auction|recon|staff|finances`, `--select-car`, `--take-first-deal`, `--live-auction`.
 
 ## How to play
 
@@ -39,7 +39,11 @@ A checklist on the left walks you through the first sale.
    room (floor, walls, door), then furnish it; rooms are named by what's in them:
    reception desk = showroom, desk + 2 chairs = sales office, table + coffee machine = break room,
    toilet + sink = restroom, lift + toolbox = recon bay.
-2. **Buy (U).** One sealed bid per car at the weekly auction. You see the grade and announced problems, not all of them.
+2. **Buy (U).** A new list of 12 cars every Monday. Pick one and **bid live**: the price climbs, two to four rival
+   dealers bid against you, and each shows how close they are to their limit (eager, thinking, hesitating, out).
+   Space or Enter bids, J jumps three steps at once (nervous dealers may fold), X drops out. Hesitant dealers can miss
+   the hammer. **Inspect** first ($60) to find problems nobody announced: the other dealers don't know them, so you
+   won't overpay for a lemon. Or leave an absentee max bid. The game pauses while you're at the auction.
    Cars are bought on the floorplan: every day a car sits, interest eats into its profit.
 3. **Price.** Click a car for its card, or use the inventory (I) to price everything at guide plus a markup.
    Cheaper sells faster; the margin is yours to choose.

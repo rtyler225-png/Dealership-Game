@@ -135,6 +135,14 @@ internal sealed class DailySystem : ISimSystem
 /// <summary>Posts the weekly auction list.</summary>
 internal static class AuctionSystem
 {
+    /// <summary>The other dealers who work the weekly auction.</summary>
+    private static readonly string[] RivalNames =
+    [
+        "Big Earl's Motors", "Discount Dan", "Sal's Auto Sales", "Westside Wholesale", "Honest Hank",
+        "Patty's Pre-Owned", "Route 9 Cars", "Midstate Motors", "Lucky Lou", "Fast Freddie",
+        "Bargain Barn Autos", "Dottie's Car Corral",
+    ];
+
     public static void PostList(Simulation sim)
     {
         var house = sim.State.Auction;
@@ -156,12 +164,28 @@ internal static class AuctionSystem
 
             double grade = Math.Clamp(Math.Round((car.Condition / 20.0 + CarFactory.Normal(rng, 0, 0.3)) * 2) / 2, 1, 5);
 
-            // Rival bidders half-see the hidden problems.
+            // Two to four other dealers want it. Each half-sees the hidden problems (some see more than others)
+            // and has their own limit and nerve.
             long announced = sim.Guide.AuctionWholesale(car);
             double truth = sim.Guide.TrueRetail(car) * balance.Market.WholesaleRate;
             double spread = balance.Auction.RivalBidSpread;
-            double rival = (announced * 0.5 + truth * 0.5) * (1 + (rng.NextDouble() * 2 - 1) * spread);
-            house.Lots.Add(new AuctionLot(sim.State.NewId(), car, grade, MarketGuide.RoundTo(rival, 25)));
+            int count = rng.Range(balance.Auction.MinRivals, balance.Auction.MaxRivals + 1);
+            var names = RivalNames.ToList();
+            var rivals = new List<AuctionRival>();
+            for (int r = 0; r < count && names.Count > 0; r++)
+            {
+                string name = names[rng.NextInt(names.Count)];
+                names.Remove(name);
+                double sharp = 0.3 + rng.NextDouble() * 0.4;
+                double estimate = announced * (1 - sharp) + truth * sharp;
+                long max = MarketGuide.RoundTo(estimate * (1 + (rng.NextDouble() * 2 - 1) * spread), 25);
+                rivals.Add(new AuctionRival(name, max, 0.2 + rng.NextDouble() * 0.75));
+            }
+
+            // Open where the room will take it: never above what the keenest-to-start dealer would pay.
+            double cap = rivals.Count == 0 ? announced : rivals.Min(r => r.MaxBid) * 0.85;
+            long opening = Math.Max(100, MarketGuide.RoundTo(Math.Min(announced * balance.Auction.OpeningShare, cap), 25));
+            house.Lots.Add(new AuctionLot(sim.State.NewId(), car, grade, rivals, opening));
         }
 
         sim.Publish(new AuctionListPosted(sim.Clock.Tick, house.Lots.Count));

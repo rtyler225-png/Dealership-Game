@@ -19,3 +19,6 @@ public sealed record ReconFinished(long Tick, int CarId, int DefectsFound, int D
 
 /// <summary>A staff member is struggling with a need the building can't meet (no restroom, no break room).</summary>
 public sealed record StaffNeedUnmet(long Tick, int StaffId, string Name, string What) : SimEvent(Tick);
+
+/// <summary>A staff member ended the day worn out; after <paramref name="DaysLeft"/> more like it they quit.</summary>
+public sealed record StaffHadBadDay(long Tick, int StaffId, string Name, string Why, int DaysLeft) : SimEvent(Tick);

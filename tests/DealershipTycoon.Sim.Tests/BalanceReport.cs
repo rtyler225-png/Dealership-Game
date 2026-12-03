@@ -48,6 +48,140 @@ public class BalanceReport
         Assert.True(true);
     }
 
+    /// <summary>Bids live on one lot: one step whenever outbid while the next bid is at most <paramref name="limit"/>.</summary>
+    internal static void BidLive(Simulation sim, Inventory.AuctionLot lot, long limit, bool jumpAtGoingOnce = false, List<SimEvent>? events = null)
+    {
+        sim.Commands.Enqueue(new Commands.StartAuctionCommand(lot.Id));
+        sim.ProcessCommands();
+        for (int i = 0; i < 3000 && sim.LiveAuction is { Finished: false } run; i++)
+        {
+            if (!run.PlayerLeads && run.NextBid <= limit)
+            {
+                bool jump = jumpAtGoingOnce && run.Calls >= 1 && run.HasBid && run.NextBid * 1.1 < limit;
+                sim.Commands.Enqueue(new Commands.AuctionBidCommand(jump ? Commands.AuctionBidCommand.JumpSteps : 1));
+            }
+
+            sim.Commands.Enqueue(new Commands.AuctionBeatCommand());
+            sim.ProcessCommands();
+            sim.DrainEvents(events ?? []);
+        }
+    }
+
+    [Fact]
+    public void Auction_strategies()
+    {
+        var strategies = new (string Name, Action<Simulation, Inventory.AuctionLot> Play)[]
+        {
+            ("absentee max = book", (sim, lot) => { sim.Commands.Enqueue(new Commands.PlaceBidCommand(lot.Id, sim.Guide.AuctionWholesale(lot.Car))); sim.ProcessCommands(); }),
+            ("live up to book", (sim, lot) => BidLive(sim, lot, sim.Guide.AuctionWholesale(lot.Car))),
+            ("live up to book, jumps", (sim, lot) => BidLive(sim, lot, sim.Guide.AuctionWholesale(lot.Car), jumpAtGoingOnce: true)),
+            ("inspect, live up to book", (sim, lot) =>
+            {
+                sim.Commands.Enqueue(new Commands.InspectLotCommand(lot.Id));
+                sim.ProcessCommands();
+                BidLive(sim, lot, sim.Guide.AuctionWholesale(lot.Car));
+            }),
+            ("live up to book +10%", (sim, lot) => BidLive(sim, lot, (long)(sim.Guide.AuctionWholesale(lot.Car) * 1.1))),
+        };
+
+        foreach (var (name, play) in strategies)
+        {
+            int lots = 0, won = 0;
+            double paidVsRetail = 0, lemonsBought = 0;
+            for (ulong seed = 1; seed <= 8; seed++)
+            {
+                var sim = TestContent.NewGame(seed);
+                sim.State.Rules.Sandbox = true;
+                foreach (var lot in sim.State.Auction.Lots.ToList())
+                {
+                    lots++;
+                    play(sim, lot);
+                    if (lot.Status == Inventory.LotStatus.Won)
+                    {
+                        won++;
+                        // What the car is really worth once every problem is known, at retail.
+                        paidVsRetail += (double)lot.SoldFor / Math.Max(1, sim.Guide.TrueRetail(lot.Car));
+                        lemonsBought += lot.Car.Defects.Any(d => !d.Known) ? 1 : 0;
+                    }
+                }
+            }
+
+            _output.WriteLine($"{name,-26}: won {won,3}/{lots} ({(double)won / lots,4:P0}), paid {(won == 0 ? 0 : paidVsRetail / won),5:P0} of true retail, "
+                              + $"{(won == 0 ? 0 : lemonsBought / won),4:P0} still had hidden problems");
+        }
+
+        Assert.True(true);
+    }
+
+    /// <summary>
+    /// A sensible new player from the starter lot: adds six stalls and a break room, hires a salesperson on day one,
+    /// buys live at the auction up to book value + 5% each Monday to fill empty stalls, prices at the default markup.
+    /// </summary>
+    [Fact]
+    public void New_career_first_three_weeks()
+    {
+        for (ulong seed = 1; seed <= 3; seed++)
+        {
+            var sim = TestContent.NewGame(seed);
+            Building.StarterLot.Build(sim);
+            long startCash = sim.Ledger.Cash;
+            for (int i = 0; i < 6; i++)
+            {
+                sim.Commands.Enqueue(new Commands.PlaceStallCommand(0, new Grid.TileCoord(29 + i * 3, 28), Grid.GridRotation.R180));
+            }
+
+            // A break room beside the washroom, as the warnings ask.
+            var breakRoom = new Grid.TileRect(20, 21, 4, 3);
+            sim.Commands.Enqueue(new Commands.BuildRoomCommand(0, breakRoom, "linoleum", Grid.Direction.South));
+            sim.Commands.Enqueue(new Commands.PlaceObjectCommand(0, "break_table", new Grid.TileCoord(20, 21), Grid.GridRotation.R0));
+            sim.Commands.Enqueue(new Commands.PlaceObjectCommand(0, "coffee_machine", new Grid.TileCoord(23, 21), Grid.GridRotation.R0));
+
+            if (sim.State.Candidates.FirstOrDefault(c => c.Role == "salesperson") is { } seller)
+            {
+                sim.Commands.Enqueue(new Commands.HireCommand(seller.Id));
+            }
+
+            sim.ProcessCommands();
+            var events = new List<SimEvent>();
+            for (int day = 0; day < 21; day++)
+            {
+                if (sim.Clock.DayOfWeek == DayOfWeek.Monday)
+                {
+                    foreach (var lot in sim.State.Auction.Lots.Where(l => l.Status == Inventory.LotStatus.Open).ToList())
+                    {
+                        if (sim.World.Ground.Stalls.Count(s => s.IsFree) <= sim.Cars.Values.Count(c => c.Status == Inventory.CarStatus.AwaitingStall))
+                        {
+                            break;
+                        }
+
+                        BidLive(sim, lot, (long)(sim.Guide.AuctionWholesale(lot.Car) * 1.05), events: events);
+                    }
+                }
+
+                for (int i = 0; i < SimTime.TicksPerDay; i++)
+                {
+                    sim.Tick();
+                    sim.DrainEvents(events);
+                }
+
+                if (day is 6 or 13 or 20)
+                {
+                    var sales = events.OfType<CarSold>().ToList();
+                    _output.WriteLine($"seed {seed} week {day / 7 + 1}: cash {sim.Ledger.Cash - startCash,8:N0} vs start, floorplan {sim.Ledger.FloorplanBalance,7:N0}, "
+                                      + $"{events.OfType<AuctionWon>().Count()} bought, {sales.Count} sold (avg profit {(sales.Count == 0 ? 0 : sales.Average(s => s.Profit)),5:N0}), "
+                                      + $"{sim.Cars.Count} in stock, rep {sim.State.Reputation:P0}, staff left: "
+                                      + string.Join(", ", events.OfType<StaffLeft>().Select(e => $"{e.Reason} (day {e.Tick / SimTime.TicksPerDay})")));
+                    foreach (var s in sim.Staff)
+                    {
+                        _output.WriteLine($"    {s.Role}: energy {s.Energy:0} hunger {s.Hunger:0} bladder {s.Bladder:0} bad days {s.BadDays}");
+                    }
+                }
+            }
+        }
+
+        Assert.True(true);
+    }
+
     [Fact]
     public void Sales_by_markup_over_five_days()
     {

@@ -396,11 +396,18 @@ internal static class StaffPayroll
         var balance = sim.Content.Balance.Staff;
         foreach (var staff in sim.State.Staff.ToList())
         {
-            staff.BadDays = staff.LowestNeed < 10 ? staff.BadDays + 1 : Math.Max(0, staff.BadDays - 1);
+            bool bad = staff.LowestNeed < 10;
+            staff.BadDays = bad ? staff.BadDays + 1 : Math.Max(0, staff.BadDays - 1);
             if (staff.BadDays >= balance.BadDaysBeforeQuitting)
             {
                 sim.State.Staff.Remove(staff);
                 sim.Publish(new StaffLeft(sim.Clock.Tick, staff.Id, staff.Name, true, "Fed up with working conditions"));
+            }
+            else if (bad)
+            {
+                string why = staff.Bladder <= staff.Hunger && staff.Bladder <= staff.Energy ? "no restroom"
+                    : staff.Hunger <= staff.Energy ? "no break room" : "no coffee in a break room";
+                sim.Publish(new StaffHadBadDay(sim.Clock.Tick, staff.Id, staff.Name, why, balance.BadDaysBeforeQuitting - staff.BadDays));
             }
         }
     }

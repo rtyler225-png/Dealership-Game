@@ -5,20 +5,24 @@ using DealershipTycoon.Sim.Inventory;
 namespace DealershipTycoon.Sim.Commands;
 
 /// <summary>
-/// Bids on an auction lot, once. If <see cref="MaxBid"/> beats the other bidders the car is bought for one
-/// increment over their top bid (never more than the max), financed on the floorplan; the buyer fee is
-/// paid in cash. Otherwise the lot goes to someone else.
+/// An absentee bid: leave a top bid with the auctioneer instead of bidding live. If <see cref="MaxBid"/> beats every
+/// other dealer's limit, the car is bought for one step over the highest of them (never more than the max),
+/// financed on the floorplan; the buyer fee is paid in cash. Otherwise the lot goes to that dealer. Live bidding
+/// can do better: rivals can miss the hammer or fold to a jump bid.
 /// </summary>
 public sealed record PlaceBidCommand(int LotId, long MaxBid) : ISimCommand
 {
-    public const int Increment = 50;
-
     public CommandResult Execute(Simulation sim)
     {
-        var lot = sim.State.Auction.Lots.FirstOrDefault(l => l.Id == LotId);
+        var lot = sim.FindLot(LotId);
         if (lot is null || lot.Status != LotStatus.Open)
         {
             return CommandResult.Fail("That lot isn't up for bidding anymore.");
+        }
+
+        if (sim.LiveAuction is { Finished: false } live && live.Lot == lot)
+        {
+            return CommandResult.Fail("That car is on the block right now.");
         }
 
         if (MaxBid < 100)
@@ -33,8 +37,9 @@ public sealed record PlaceBidCommand(int LotId, long MaxBid) : ISimCommand
 
         long fee = sim.Content.Balance.Auction.BuyerFee;
         // Ties go to the rival, who bid first.
+        var top = lot.Rivals.MaxBy(r => r.MaxBid);
         bool wins = MaxBid > lot.RivalTopBid;
-        long price = Math.Min(MaxBid, lot.RivalTopBid + Increment);
+        long price = Math.Max(lot.OpeningBid, Math.Min(MaxBid, lot.RivalTopBid + AuctionHouse.Step(lot.RivalTopBid)));
 
         if (wins)
         {
@@ -53,7 +58,8 @@ public sealed record PlaceBidCommand(int LotId, long MaxBid) : ISimCommand
         if (!wins)
         {
             lot.Status = LotStatus.Lost;
-            lot.SoldFor = MaxBid + Increment;
+            lot.SoldFor = Math.Min(lot.RivalTopBid, Math.Max(lot.OpeningBid, MaxBid + AuctionHouse.Step(MaxBid)));
+            lot.SoldTo = top?.Name;
             sim.Publish(new AuctionLost(sim.Clock.Tick, lot.Id, lot.SoldFor));
             return CommandResult.Ok;
         }
