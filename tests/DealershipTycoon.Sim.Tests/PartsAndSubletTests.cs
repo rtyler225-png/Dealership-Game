@@ -1,5 +1,7 @@
+using DealershipTycoon.Sim.Building;
 using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Core;
+using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Events;
 using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Inventory;
@@ -12,6 +14,71 @@ namespace DealershipTycoon.Sim.Tests;
 
 public class PartsAndSubletTests
 {
+    [Fact]
+    public void Mixed_stock_order_buys_every_line_and_records_one_purchase()
+    {
+        var sim = PlayableScenarios.Create(TestContent.Database, "route9_early", 44);
+        Dictionary<string, int> quantities = new() { ["engine"] = 2, ["brakes"] = 3 };
+        var quote = OrderPartsStockCommand.Quote(sim, quantities);
+        long cash = sim.Ledger.Cash;
+        int entries = sim.Ledger.Entries.Count;
+
+        // A lower live price should still go through, at the lower amount.
+        sim.PartsMarket.MutableCategories["brakes"].PriceIndex = 0.75;
+        var current = OrderPartsStockCommand.Quote(sim, quantities);
+        Assert.True(current.Cost < quote.Cost);
+        var events = InventoryTests.Run(sim, new OrderPartsStockCommand(quantities, quote.Cost));
+
+        Assert.Equal(2, sim.PartsMarket.StockCount("engine"));
+        Assert.Equal(3, sim.PartsMarket.StockCount("brakes"));
+        Assert.Equal(cash - current.Cost, sim.Ledger.Cash);
+        Assert.Single(sim.Ledger.Entries.Skip(entries));
+        var order = Assert.Single(events.OfType<PartsStockOrderPlaced>());
+        Assert.Equal((5L, 2, current.Cost), (order.Units, order.Categories, order.Cost));
+        var loaded = Simulation.FromSave(sim.Content, sim.CreateSave());
+        Assert.Equal(5, loaded.PartsMarket.TotalStockUnits);
+    }
+
+    [Theory]
+    [InlineData("category", "Unknown part category")]
+    [InlineData("quantity", "invalid quantity")]
+    [InlineData("space", "free storage spaces")]
+    [InlineData("cash", "cash to buy")]
+    [InlineData("price", "prices rose")]
+    public void Mixed_stock_order_leaves_cash_and_stock_intact_if_any_line_cannot_clear(string change, string reason)
+    {
+        var sim = PlayableScenarios.Create(TestContent.Database, "route9_early", 44);
+        Dictionary<string, int> quantities = new() { ["engine"] = 2, ["brakes"] = 3 };
+        long maxCost = OrderPartsStockCommand.Quote(sim, quantities).Cost;
+        switch (change)
+        {
+            case "category": quantities["missing"] = 1; break;
+            case "quantity": quantities["brakes"] = 0; break;
+            case "space":
+                int free = PartsMarketState.PartsCapacity(sim);
+                InventoryTests.Run(sim, new BuyPartsStockCommand("brakes", free - 4));
+                Assert.Equal(free - 4, sim.PartsMarket.TotalStockUnits);
+                break;
+            case "cash": sim.Pay(LedgerCategory.Recon, sim.Ledger.Cash, "Test expense"); break;
+            case "price": sim.PartsMarket.MutableCategories["engine"].PriceIndex = 1.65; break;
+        }
+
+        long cash = sim.Ledger.Cash;
+        int stock = sim.PartsMarket.TotalStockUnits;
+        int entries = sim.Ledger.Entries.Count;
+        sim.Commands.Enqueue(new OrderPartsStockCommand(quantities, maxCost));
+        sim.ProcessCommands();
+        var events = new List<SimEvent>();
+        sim.DrainEvents(events);
+
+        Assert.Contains(reason, Assert.Single(events.OfType<CommandRejected>()).Reason);
+        Assert.DoesNotContain(events, e => e is PartsStockOrderPlaced);
+        Assert.Equal(cash, sim.Ledger.Cash);
+        Assert.Equal(stock, sim.PartsMarket.TotalStockUnits);
+        Assert.Equal(0, sim.PartsMarket.StockCount("engine"));
+        Assert.Equal(entries, sim.Ledger.Entries.Count);
+    }
+
     [Fact]
     public void PartCategoryCatalog_maps_all_thirty_parts_to_valid_categories()
     {

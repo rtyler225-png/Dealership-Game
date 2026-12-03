@@ -594,6 +594,7 @@ public partial class Hud : Control, ISessionView
             MarketBookUpdated updated => ($"New price guide for {new GameDate(updated.Year, updated.Month, 1).FormatMonthYear()}: guide prices changed (M)", null),
             PartsShockStarted shock => ($"Parts shortage: {shock.Headline}. Repairs cost more for a while (M)", false),
             PartsShockEnded ended => ($"Parts shortage over: {ended.Headline}", true),
+            PartsStockOrderPlaced order => ($"Stocked {order.Units} part kit{(order.Units == 1 ? "" : "s")} for {Ui.Money(order.Cost)}.", true),
             CarWaitingForParts wait => ($"Waiting on a part for {Describe(wait.CarId)} ({wait.PartName}), arrives day {wait.ReadyDay + 1}", null),
             CarPartsArrived arrived => ($"Parts arrived for {Describe(arrived.CarId)}: back to the shop", true),
             CarSubletStarted sub => ($"{Describe(sub.CarId)} sent to the {sub.ShopType.Replace('_', ' ')} ({Ui.Money(sub.Cost)})", null),

@@ -1136,3 +1136,13 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - Save v17 records the naming revision. Existing careers continue on their original name lists and keep their
   rival and auction history. Catalog IDs and specs stay deterministic. Future pool edits require a new naming
   revision so saved careers can keep rebuilding their original names.
+
+## Build 63: Mixed parts orders
+
+- In Market > Parts and stock, select a part type and set Units to order. The list shows each quantity under
+  To buy, and the checkout button shows the total. Buy 1 and Buy 5 still work for quick purchases.
+- A mixed order checks cash, shelf space and the displayed price again at checkout. If the purchase cannot
+  go through, cash and stock stay intact, and the draft remains available to edit. A successful order places
+  all kits on the shelves, posts one Shop expense, and clears the draft. No save migration is needed.
+- Tested mixed orders, cheaper live prices, rejected orders with insufficient space or cash, invalid lines,
+  price increases and saved stock. The Market checkout also passed a headless UI check.

@@ -9,6 +9,7 @@ public sealed record MarketBookUpdated(long Tick, int Year, int Month) : SimEven
 public sealed record MarketNewsPublished(long Tick, string Headline, string Summary, string Category) : SimEvent(Tick);
 
 public sealed record PartsShockStarted(long Tick, string CategoryId, string Headline, int EndsDay) : SimEvent(Tick);
+public sealed record PartsStockOrderPlaced(long Tick, long Units, int Categories, long Cost) : SimEvent(Tick);
 
 public sealed record PartsShockEnded(long Tick, string CategoryId, string Headline) : SimEvent(Tick);
 

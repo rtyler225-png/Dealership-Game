@@ -1,4 +1,5 @@
 using DealershipTycoon.Sim.Core;
+using DealershipTycoon.Sim.Content;
 using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Events;
 using DealershipTycoon.Sim.Inventory;
@@ -12,33 +13,65 @@ public sealed record BuyPartsStockCommand(string CategoryId, int Units) : ISimCo
 {
     public CommandResult Execute(Simulation sim)
     {
-        if (Units <= 0 || !sim.Content.PartCategories.TryGet(CategoryId, out var def))
-        {
-            return CommandResult.Fail("Unknown part category or invalid quantity.");
-        }
+        var quantities = new Dictionary<string, int> { [CategoryId] = Units };
+        var quote = OrderPartsStockCommand.Quote(sim, quantities);
+        if (quote.BlockedReason is { } reason) return CommandResult.Fail(reason);
 
-        int capacity = PartsMarketState.PartsCapacity(sim);
-        if (capacity <= 0)
-        {
-            return CommandResult.Fail("Build a Parts Room (enclosed room with a Parts Shelf) first.");
-        }
-
-        int currentTotal = sim.State.PartsMarket.TotalStockUnits;
-        if (currentTotal + Units > capacity)
-        {
-            return CommandResult.Fail($"Parts Room full ({currentTotal}/{capacity} slots). Add another Parts Shelf.");
-        }
-
-        double priceMult = sim.State.PartsMarket.FindCategory(CategoryId)?.PriceIndex ?? 1.0;
-        long totalCost = (long)Math.Round(def.StockUnitCost * priceMult) * Units;
-        if (!sim.CanAfford(totalCost))
-        {
-            return CommandResult.Fail($"Need {totalCost:C0} cash to stock {Units} {def.Name} kit(s).");
-        }
-
-        sim.Pay(LedgerCategory.Recon, totalCost, $"Parts for stock: {Units}x {def.Name}");
-        sim.State.PartsMarket.MutableStockUnits[CategoryId] = sim.State.PartsMarket.StockCount(CategoryId) + Units;
+        OrderPartsStockCommand.Buy(sim, quantities, quote.Cost);
         return CommandResult.Ok;
+    }
+}
+
+public sealed record PartsStockQuote(long Units, long Cost, int FreeSpaces, string? BlockedReason);
+
+/// <summary>Buys a mixed stock order in one transaction at or below the total shown at checkout.</summary>
+public sealed record OrderPartsStockCommand(IReadOnlyDictionary<string, int> Quantities, long MaxCost) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        var quote = Quote(sim, Quantities);
+        if (quote.BlockedReason is { } reason) return CommandResult.Fail(reason);
+        if (quote.Cost > MaxCost) return CommandResult.Fail("Parts prices rose. Check the new order total and try again.");
+
+        Buy(sim, Quantities, quote.Cost);
+        sim.Publish(new PartsStockOrderPlaced(sim.Clock.Tick, quote.Units, Quantities.Count, quote.Cost));
+        return CommandResult.Ok;
+    }
+
+    public static PartsStockQuote Quote(Simulation sim, IReadOnlyDictionary<string, int> quantities)
+    {
+        int capacity = PartsMarketState.PartsCapacity(sim);
+        int free = Math.Max(0, capacity - sim.PartsMarket.TotalStockUnits);
+        long units = 0, cost = 0;
+        foreach (var (id, quantity) in quantities)
+        {
+            if (quantity <= 0 || !sim.Content.PartCategories.TryGet(id, out var def))
+                return new(0, 0, free, "Unknown part category or invalid quantity.");
+
+            units += quantity;
+            cost += UnitPrice(sim, def) * quantity;
+        }
+
+        string? blockedReason = units switch
+        {
+            0 => "Add some parts to the order first.",
+            _ when capacity == 0 => "Build a parts room with a Parts Shelf first.",
+            _ when units > free => $"Need {units} free storage spaces. You have {free}.",
+            _ when !sim.CanAfford(cost) => $"Need {cost:C0} cash to buy these parts.",
+            _ => null,
+        };
+        return new(units, cost, free, blockedReason);
+    }
+
+    public static long UnitPrice(Simulation sim, PartCategoryDef category) =>
+        (long)Math.Round(category.StockUnitCost * (sim.PartsMarket.FindCategory(category.Id)?.PriceIndex ?? 1));
+
+    internal static void Buy(Simulation sim, IReadOnlyDictionary<string, int> quantities, long cost)
+    {
+        string details = string.Join(", ", quantities.Select(line => $"{line.Value}x {sim.Content.PartCategories.Get(line.Key).Name}"));
+        sim.Pay(LedgerCategory.Recon, cost, $"Parts for stock: {details}");
+        foreach (var (id, quantity) in quantities)
+            sim.PartsMarket.MutableStockUnits[id] = sim.PartsMarket.StockCount(id) + quantity;
     }
 }
 

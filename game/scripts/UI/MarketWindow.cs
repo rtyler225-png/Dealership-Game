@@ -1,11 +1,12 @@
 using DealershipTycoon.Game.Core;
 using DealershipTycoon.Sim.Commands;
+using DealershipTycoon.Sim.Events;
 using DealershipTycoon.Sim.Parts;
 using Godot;
 
 namespace DealershipTycoon.Game.UI;
 
-/// <summary>One car type or part category at a time, with supply and buying actions beside it.</summary>
+/// <summary>Car and part prices, with stock purchases and a mixed parts order.</summary>
 public partial class MarketWindow : HudWindow
 {
     private GameSession _session = null!;
@@ -13,17 +14,24 @@ public partial class MarketWindow : HudWindow
     private Label _summary = null!, _title = null!, _advice = null!, _description = null!, _macro = null!, _buyReason = null!;
     private Button _buyOne = null!, _buyFive = null!, _carsTab = null!, _partsTab = null!;
     private OptionButton _filter = null!;
+    private SpinBox _orderUnits = null!;
+    private Control _orderQuantity = null!, _orderPanel = null!;
+    private Label _orderStatus = null!;
+    private Button _buyOrder = null!, _clearOrder = null!;
     private VBoxContainer _news = null!;
     private Dictionary<string, Label> _facts = null!;
     private readonly Dictionary<string, TreeItem> _items = [];
+    private readonly Dictionary<string, int> _order = [];
     private readonly string[] _filters = ["all", "sedan", "pickup", "hatchback", "domestic", "import"];
-    private bool _parts;
+    private bool _parts, _orderPending;
+    private long _displayedOrderCost;
     private string _selected = "", _key = "", _newsKey = "";
     private DealershipTycoon.Sim.Simulation? _lastSim;
 
     public void Bind(GameSession session)
     {
         _session = session;
+        session.SimEventRaised += OnOrderEvent;
         _parts = OS.GetCmdlineUserArgs().Contains("--parts-tab");
         BuildFrame("Market", new Vector2(1010, 0));
         _summary = Ui.Text("", 970, UiTheme.Muted, 14); Body.AddChild(_summary);
@@ -34,20 +42,33 @@ public partial class MarketWindow : HudWindow
         foreach (string name in new[] { "All car types", "Sedans", "Pickups", "Hatchbacks", "Domestic cars", "Imported cars" }) _filter.AddItem(name);
         _filter.ItemSelected += _ => { _key = ""; Refresh(); };
         _list = Ui.List(["Car type", "Guide change", "Dealers pay"], [235, 95, 95], new Vector2(440, 430));
-        _list.ItemSelected += () => { if (_list.GetSelected() is { } item) { _selected = item.GetMetadata(0).AsString(); RefreshDetails(); } };
+        _list.ItemSelected += () =>
+        {
+            if (_list.GetSelected() is not { } item) return;
+            _selected = item.GetMetadata(0).AsString();
+            SyncOrderQuantity();
+            RefreshDetails();
+        };
         _title = Ui.Text("", 480, UiTheme.Accent, 20);
         _advice = Ui.Text("", 450, null, 14);
         _description = Ui.Text("", 480, UiTheme.Muted, 14);
         _buyReason = Ui.Text("", 480, UiTheme.Muted, 13);
         _buyOne = Ui.Button("Buy 1", () => _session.Issue(new BuyPartsStockCommand(_selected, 1)));
         _buyFive = Ui.Button("Buy 5", () => _session.Issue(new BuyPartsStockCommand(_selected, 5)));
+        _orderUnits = new SpinBox { MinValue = 0, MaxValue = 10, Step = 1, SelectAllOnFocus = true };
+        _orderUnits.ValueChanged += SetOrderQuantity;
+        _orderQuantity = Ui.Row(8, Ui.Label("Units to order"), _orderUnits);
+        _orderStatus = Ui.Text("", 420, UiTheme.Muted, 13);
+        _buyOrder = Ui.Button("Buy order", SubmitOrder);
+        _clearOrder = Ui.Button("Clear order", ClearOrder);
+        _orderPanel = Ui.Column(6, Ui.Row(8, _buyOrder, _clearOrder), _orderStatus);
         var details = Ui.Column(8, _title, Ui.Callout(_advice, UiTheme.Accent), _description,
             Ui.Facts(out _facts, "Current price", "Price guide", "Wait for an order", "In your stock"),
-            _buyOne, _buyFive, _buyReason);
+            _orderQuantity, Ui.Row(8, _buyOne, _buyFive), _buyReason);
         details.AddChild(Ui.Section("Economy and price guide", false, out var economy));
         _macro = Ui.Text("", 480, UiTheme.Muted, 13); economy.AddChild(_macro);
         details.AddChild(Ui.Section("News", false, out _news));
-        Body.AddChild(Ui.ListAndDetails(Ui.Column(8, _filter, _list), details, 520, 470));
+        Body.AddChild(Ui.ListAndDetails(Ui.Column(8, _filter, _list, _orderPanel), details, 520, 470));
     }
 
     private void Switch(bool parts)
@@ -58,8 +79,14 @@ public partial class MarketWindow : HudWindow
     protected override void Refresh()
     {
         var sim = _session.Sim;
-        if (!ReferenceEquals(sim, _lastSim)) { _lastSim = sim; _key = ""; _newsKey = ""; _selected = ""; }
+        if (!ReferenceEquals(sim, _lastSim))
+        {
+            _lastSim = sim; _key = ""; _newsKey = ""; _selected = "";
+            _order.Clear();
+            _orderPending = false;
+        }
         _filter.Visible = !_parts;
+        _orderPanel.Visible = _parts;
         _carsTab.Modulate = !_parts ? UiTheme.Accent : Colors.White;
         _partsTab.Modulate = _parts ? UiTheme.Accent : Colors.White;
         int cap = PartsMarketState.PartsCapacity(sim);
@@ -75,7 +102,20 @@ public partial class MarketWindow : HudWindow
         string key = $"{_parts}|{filter}|" + string.Join(',', ids);
         if (key != _key)
         {
-            _key = key; _list.Clear(); _items.Clear(); var root = _list.CreateItem();
+            _key = key; _list.Clear(); _items.Clear();
+            _list.Columns = _parts ? 4 : 3;
+            _list.SetColumnCustomMinimumWidth(0, _parts ? 155 : 235);
+            _list.SetColumnCustomMinimumWidth(1, _parts ? 80 : 95);
+            _list.SetColumnCustomMinimumWidth(2, _parts ? 66 : 95);
+            if (_parts)
+            {
+                _list.SetColumnTitle(3, "To buy");
+                _list.SetColumnCustomMinimumWidth(3, 60);
+                _list.SetColumnClipContent(3, true);
+                _list.SetColumnExpand(3, false);
+                _list.SetColumnTitleAlignment(3, HorizontalAlignment.Left);
+            }
+            var root = _list.CreateItem();
             _list.SetColumnTitle(0, _parts ? "Part type" : "Car type");
             _list.SetColumnTitle(1, _parts ? "Order wait" : "Guide change");
             _list.SetColumnTitle(2, _parts ? "In stock" : "Dealers pay");
@@ -85,6 +125,7 @@ public partial class MarketWindow : HudWindow
                 var item = _list.CreateItem(root); item.SetMetadata(0, id); _items[id] = item;
                 if (id == _selected) item.Select(0);
             }
+            SyncOrderQuantity();
         }
         foreach (string id in ids)
         {
@@ -105,6 +146,7 @@ public partial class MarketWindow : HudWindow
                 item.SetText(2, $"{state?.WholesaleIndex ?? 1:0.00}x");
             }
         }
+        if (_parts) RefreshOrder();
         RefreshDetails();
         _macro.Text = $"Interest rate: {sim.Market.PrimeRate:P1}.\nGas prices: {sim.Market.GasPriceIndex:0.00} times normal.\nBuyer confidence: {sim.Market.ConsumerConfidence:0.00} times normal.\nImport taxes: {sim.Market.ImportTariffIndex:0.00} times normal.\nNew guide in {sim.Calendar.DaysUntilNextBook(sim.Today)} days." + (sim.State.Rules.FreezeMarket ? " Market changes are frozen." : "");
         string newsKey = string.Join('|', sim.Market.News.Select(n => $"{n.DayIndex}:{n.Headline}"));
@@ -118,10 +160,84 @@ public partial class MarketWindow : HudWindow
         }
     }
 
+    private void SyncOrderQuantity()
+    {
+        int units = _order.GetValueOrDefault(_selected);
+        _orderUnits.SetValueNoSignal(0);
+        _orderUnits.MaxValue = Math.Max(units, PartsMarketState.PartsCapacity(_session.Sim));
+        _orderUnits.SetValueNoSignal(units);
+    }
+
+    private void SetOrderQuantity(double value)
+    {
+        if (!_parts || _orderPending || _selected.Length == 0) return;
+        int units = (int)value;
+        if (units > 0) _order[_selected] = units;
+        else _order.Remove(_selected);
+        RefreshOrder();
+    }
+
+    private void RefreshOrder()
+    {
+        var quote = OrderPartsStockCommand.Quote(_session.Sim, _order);
+        _displayedOrderCost = quote.Cost;
+        foreach (var (id, item) in _items)
+            item.SetText(3, _order.TryGetValue(id, out int units) ? units.ToString() : "");
+
+        _buyOrder.Text = quote.Units == 0 ? "Buy order" : $"Buy {quote.Units} for {Ui.Money(quote.Cost)}";
+        _orderStatus.Text = _orderPending ? "Placing order…" : quote.BlockedReason ?? $"{quote.FreeSpaces - quote.Units} storage spaces free after purchase.";
+        Ui.Allow(_buyOrder, _orderPending ? "Order in progress." : quote.BlockedReason, "Buy all parts in this order.");
+        _clearOrder.Disabled = _orderPending || _order.Count == 0;
+        _orderUnits.Editable = !_orderPending;
+    }
+
+    private void SubmitOrder()
+    {
+        if (_orderPending) return;
+
+        long maxCost = _displayedOrderCost;
+        if (_orderUnits.GetLineEdit().HasFocus())
+        {
+            double previousValue = _orderUnits.Value;
+            _orderUnits.Apply();
+            // Show the revised total before charging for a quantity the player was still typing.
+            if (_orderUnits.Value != previousValue) return;
+        }
+        var quote = OrderPartsStockCommand.Quote(_session.Sim, _order);
+        if (quote.BlockedReason is not null) return;
+
+        _orderPending = true;
+        _session.Issue(new OrderPartsStockCommand(new Dictionary<string, int>(_order), maxCost));
+        RefreshOrder();
+    }
+
+    private void ClearOrder()
+    {
+        _order.Clear();
+        SyncOrderQuantity();
+        if (_parts) RefreshOrder();
+    }
+
+    private void OnOrderEvent(SimEvent simEvent)
+    {
+        if (!_orderPending) return;
+        if (simEvent is PartsStockOrderPlaced)
+        {
+            _orderPending = false;
+            ClearOrder();
+            Refresh();
+        }
+        else if (simEvent is CommandRejected { Command: nameof(OrderPartsStockCommand) })
+        {
+            _orderPending = false;
+            Refresh();
+        }
+    }
+
     private void RefreshDetails()
     {
         var sim = _session.Sim;
-        _buyOne.Visible = _buyFive.Visible = _buyReason.Visible = _parts && _selected.Length > 0;
+        _orderQuantity.Visible = _buyOne.Visible = _buyFive.Visible = _buyReason.Visible = _parts && _selected.Length > 0;
         if (_selected.Length == 0) { _title.Text = "No matching items"; _advice.Text = "Choose another filter."; _description.Text = ""; foreach (var label in _facts.Values) label.Text = "-"; return; }
         foreach (string name in new[] { "Price guide", "Wait for an order" })
         {
@@ -133,8 +249,9 @@ public partial class MarketWindow : HudWindow
         {
             var def = _session.Content.PartCategories.Get(_selected); var state = sim.PartsMarket.FindCategory(_selected);
             double index = state?.PriceIndex ?? 1; int days = state?.LeadDays ?? def.BaseLeadDays;
-            long price = (long)Math.Round(def.StockUnitCost * index);
+            long price = OrderPartsStockCommand.UnitPrice(sim, def);
             int cap = PartsMarketState.PartsCapacity(sim), used = sim.PartsMarket.TotalStockUnits;
+            _orderUnits.MaxValue = Math.Max(cap, _order.GetValueOrDefault(_selected));
             _title.Text = def.Name;
             _advice.Text = cap == 0 ? "Build a parts room with Parts Shelves before buying stock."
                 : state?.ActiveShockHeadline is { } shock ? $"Supply shortage: {shock}. About {Math.Max(1, state.ShockEndsDay - sim.Today)} days left."
