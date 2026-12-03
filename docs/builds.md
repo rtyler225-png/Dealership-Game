@@ -442,3 +442,18 @@ Each Build is one committed step. Newest last.
   book-vs-live trade-in arbitrage). Added `Car.BookValueAtPurchase` and bumped Save format cleanly to `v6`
   (`OldestSupportedVersion = 6`, documented in `docs/decisions.md`). Verified `159/159` tests, `7/7` `BalanceReport`
   (including 96-day 1985→1986 sweep with `1.07%` max daily book step), and headless Godot demo pass.
+
+## Build 32 — Phase 2 UI (Market screen, news ticker, short-month calendar HUD & CarCard trend)
+
+- **`MarketWindow` (`M` dock tab & hotkey, `MarketWindow.cs`, `Hud.cs`, `WindowManager.cs`, `InputActions.cs`, `ControlsWindow.cs`):**
+  Added `"Market"` (`M`) management window displaying macro conditions (Prime rate, Gas index, Confidence, Tariffs,
+  days to next printed book), body/origin filters (`All`, `Sedans`, `Pickups`, `Hatchbacks`, `Domestic`, `Import`),
+  a scrollable 18-segment table showing live `Wholesale` vs monthly printed `Book`, MoM delta, and 1-line demand
+  driver, plus the chronological Market Wire & Macro News feed.
+- **Short-month HUD clock, news ticker & `CarCard` / `FinancesWindow` / `CatalogWindow` updates:**
+  Updated top-right dock clock to `Weekday · Mon YYYY · Day X/N` (`8` days/month), added a slim clickable
+  `[Market M]` live prime + headline ticker inside the top-left panel and `MarketNewsPublished` / `MarketBookUpdated`
+  event toasts, added fixed `Segment` and `Book at purchase` trend delta to `CarCard`, updated `FinancesWindow` to
+  group monthly cash flows/disposals by `SimCalendar.MonthIndexOf`, and hooked `CatalogWindow` to dynamic
+  `OrphanDiscountFor`. Verified with `159/159` tests, `7/7` `BalanceReport`, headless Godot demo, and `--write-movie`
+  visual inspection (`b32mkt`, `b32fin`, `b32car`).

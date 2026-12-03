@@ -36,6 +36,7 @@ public static class InputActions
     public const string OpenRecon = "open_recon";
     public const string OpenFinances = "open_finances";
     public const string OpenCatalog = "open_catalog";
+    public const string OpenMarket = "open_market";
     public const string OpenControls = "open_controls";
 
     public const string QuickSave = "quick_save";
@@ -71,6 +72,7 @@ public static class InputActions
         AddKeys(OpenRecon, Key.K);
         AddKeys(OpenFinances, Key.F);
         AddKeys(OpenCatalog, Key.C);
+        AddKeys(OpenMarket, Key.M);
         AddKeys(OpenControls, Key.F1);
 
         AddKeys(QuickSave, Key.F5);

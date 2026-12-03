@@ -295,6 +295,7 @@ public partial class WindowManager : Control
         (InputActions.OpenStaff, "staff"),
         (InputActions.OpenFinances, "finances"),
         (InputActions.OpenCatalog, "catalog"),
+        (InputActions.OpenMarket, "market"),
         (InputActions.OpenControls, "controls"),
     ];
 }

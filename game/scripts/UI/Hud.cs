@@ -35,6 +35,7 @@ public partial class Hud : Control, ISessionView
         ("recon", "Recon", "K", "Cars being inspected, fixed and detailed"),
         ("finances", "Finances", "F", "Money in and out, store policies"),
         ("catalog", "Makers", "C", "Automaker encyclopedia and Known Issues"),
+        ("market", "Market", "M", "Segment demand indexes, macro rates, and news"),
     ];
 
     private readonly Dictionary<GameSpeed, Button> _speedButtons = [];
@@ -52,6 +53,8 @@ public partial class Hud : Control, ISessionView
     private Label _cashLabel = null!;
     private Label _floorplanLabel = null!;
     private Label _repLabel = null!;
+    private Button _tickerButton = null!;
+    private string _shownHeadline = string.Empty;
     private VBoxContainer _toasts = null!;
     private Label _debugLabel = null!;
     private Label _previewLabel = null!;
@@ -243,7 +246,13 @@ public partial class Hud : Control, ISessionView
         _repLabel = Ui.Label(string.Empty, UiTheme.Muted, 13);
         _repLabel.TooltipText = "Reputation: more walk-ins, and more browsers turn into buyers";
         _repLabel.MouseFilter = MouseFilterEnum.Pass;
-        panel.AddChild(Ui.Column(0, _cashLabel, _floorplanLabel, _repLabel));
+        _tickerButton = UiTheme.Ghost(Ui.Button("Market steady", () => _session?.RequestWindow("market"), "Open Market & Economy (M)"));
+        _tickerButton.Alignment = HorizontalAlignment.Left;
+        _tickerButton.AddThemeFontSizeOverride("font_size", 12);
+        _tickerButton.CustomMinimumSize = new Vector2(260, 0);
+        _tickerButton.ClipText = true;
+        _tickerButton.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        panel.AddChild(Ui.Column(0, _cashLabel, _floorplanLabel, _repLabel, _tickerButton));
     }
 
     /// <summary>Menu and help, top right.</summary>
@@ -283,6 +292,10 @@ public partial class Hud : Control, ISessionView
         var catalog = new CatalogWindow();
         catalog.Bind(session);
         yield return ("catalog", catalog);
+
+        var market = new MarketWindow();
+        market.Bind(session);
+        yield return ("market", market);
 
         var finances = new FinancesWindow();
         finances.Bind(session);
@@ -404,6 +417,13 @@ public partial class Hud : Control, ISessionView
         }
 
         _repLabel.Text = $"Reputation {sim.State.Reputation * 100:0}";
+        string latestNews = sim.Market.News.Count > 0 ? sim.Market.News[0].Headline : "Market calm";
+        string tickerText = $"[Market M] {sim.Market.PrimeRate:P1} prime · {latestNews}";
+        if (tickerText != _shownHeadline)
+        {
+            _shownHeadline = tickerText;
+            _tickerButton.Text = tickerText;
+        }
     }
 
     private void RefreshSpeed()
@@ -508,6 +528,8 @@ public partial class Hud : Control, ISessionView
             CashNegative negative => ($"Cash is negative! Day {negative.Days} of {negative.DaysAllowed} before the bank pulls the plug", false),
             WentBankrupt => ("BANKRUPT. The bank has closed your floorplan line. (Sandbox in Finances lets you keep playing.)", false),
             MonthStarted month => ($"{new GameDate(month.PreviousYear, month.PreviousMonth, 1).FullMonthName} is over. Finances (F) has the results", null),
+            MarketNewsPublished news => ($"Market News: {news.Headline} (M)", null),
+            MarketBookUpdated updated => ($"{new GameDate(updated.Year, updated.Month, 1).FormatMonthYear()} printed guide updated (M)", null),
             _ => null,
         };
 

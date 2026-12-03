@@ -146,7 +146,7 @@ public partial class CatalogWindow : HudWindow
         }
 
         string status = selected.IsOrphan
-            ? $"Bankrupt in {selected.DefunctYear} — Orphan Brand (scarcer parts, {DealershipTycoon.Sim.Inventory.MarketGuide.DefaultOrphanDiscount:P0} lower book value)"
+            ? $"Bankrupt in {selected.DefunctYear} — Orphan Brand (scarcer parts, {_session.Sim.Guide.OrphanDiscountFor(selected):P0} lower book value)"
             : $"Founded {selected.FoundedYear} — Active ({selected.Origin})";
         _makerDetailBox.AddChild(Ui.Label(selected.Name, Colors.White, 18));
         _makerDetailBox.AddChild(Ui.Label(status, selected.IsOrphan ? UiTheme.Accent : UiTheme.Muted, 13));

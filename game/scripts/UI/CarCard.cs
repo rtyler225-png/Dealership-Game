@@ -88,7 +88,7 @@ public partial class CarCard : HudWindow
         _lotStatus.Visible = false;
         content.AddChild(_lotStatus);
 
-        content.AddChild(Ui.Facts(out _facts, "Mileage", "Condition", "In stock", "Where"));
+        content.AddChild(Ui.Facts(out _facts, "Segment", "Mileage", "Condition", "In stock", "Where"));
         content.AddChild(new HSeparator());
 
         // Tier 1: 7 systems.
@@ -149,7 +149,7 @@ public partial class CarCard : HudWindow
         content.AddChild(_partsScroll);
         content.AddChild(new HSeparator());
 
-        content.AddChild(Ui.Facts(out _money, "Paid", "Interest so far", "Recon", "Total invested", "Floorplan owed", "Guide (retail)", "Wholesale offer"));
+        content.AddChild(Ui.Facts(out _money, "Paid", "Interest so far", "Recon", "Total invested", "Floorplan owed", "Book at purchase", "Guide (retail)", "Wholesale offer"));
         content.AddChild(new HSeparator());
 
         content.AddChild(Ui.Label("Symptoms & known issues", UiTheme.Muted, 13));
@@ -281,6 +281,9 @@ public partial class CarCard : HudWindow
             milesText += " (5-digit rollover?)";
         }
 
+        string segId = sim.Guide.SegmentIdFor(car);
+        string segName = content.Segments.TryGet(segId, out var segDef) ? segDef.Name : segId;
+        _facts["Segment"].Text = segName;
         _facts["Mileage"].Text = milesText;
         _facts["Condition"].Text = $"{car.Condition}/100  ({ConditionWord(car.Condition)})";
         _facts["In stock"].Text = days == 1 ? "1 day" : $"{days} days";
@@ -358,11 +361,21 @@ public partial class CarCard : HudWindow
 
         long guide = sim.Guide.Retail(car);
         long wholesale = sim.Guide.Wholesale(car);
+        long atPurchase = car.BookValueAtPurchase > 0 ? car.BookValueAtPurchase : guide;
+        long bookDelta = guide - atPurchase;
+        string bookTrend = bookDelta switch
+        {
+            > 0 => $"{Ui.Money(atPurchase)}  (▲ +{Ui.Money(bookDelta)})",
+            < 0 => $"{Ui.Money(atPurchase)}  (▼ {Ui.SignedMoney(bookDelta)})",
+            _ => Ui.Money(atPurchase),
+        };
         _money["Paid"].Text = Ui.Money(car.PurchaseCost);
         _money["Interest so far"].Text = Ui.Money(car.InterestPaid);
         _money["Recon"].Text = Ui.Money(car.ReconSpent);
         _money["Total invested"].Text = Ui.Money(car.TotalInvested);
         _money["Floorplan owed"].Text = Ui.Money(car.FloorplanOwed);
+        _money["Book at purchase"].Text = bookTrend;
+        _money["Book at purchase"].Modulate = bookDelta >= 0 ? Colors.White : UiTheme.Negative;
         _money["Guide (retail)"].Text = Ui.Money(guide);
         _money["Wholesale offer"].Text = Ui.Money(wholesale);
 
