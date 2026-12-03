@@ -53,12 +53,12 @@ public partial class GettingStarted : PanelContainer
         // In the order a new dealer meets them: stock, help, prices, staff comfort, the first sale, growth.
         var steps = new (bool Done, string Text)[]
         {
-            (sim.Cars.Count > 0 || sold, "Buy a car: press U for the auction, pick one, Bid live"),
-            (sim.Staff.Any(s => s.Role == "salesperson"), "Hire a salesperson: press H"),
-            (_carClicked, "Click one of your cars to check its price"),
-            (rooms.Contains("break_room"), "Build a break room: Tab, Rooms, drag a Back Room, add a table and coffee machine"),
-            (sold, "Sell a car: speed up with 2 or 3 while the store is open"),
-            (sim.World.Ground.Stalls.Count >= 8 || rooms.Contains("showroom"), "Grow: more parking spaces (Lot tab) or a showroom"),
+            (sim.Cars.Count > 0 || sold, "Buy a car: click Auction at the bottom, pick a car, then Bid live"),
+            (sim.Staff.Any(s => s.Role == "salesperson"), "Hire a salesperson: click Staff at the bottom"),
+            (_carClicked, "Click one of your cars on the lot to see its price and what to do with it"),
+            (rooms.Contains("break_room"), "Your staff need a break room: click Build, then Rooms, drag out a Back Room, add a table and coffee machine"),
+            (sold, "Sell a car: speed up time with the arrows at the bottom right while the store is open"),
+            (sim.World.Ground.Stalls.Count >= 8 || rooms.Contains("showroom"), "Grow: click Build to add parking spaces (Lot) or a showroom"),
         };
 
         int done = steps.Count(s => s.Done);
@@ -77,7 +77,7 @@ public partial class GettingStarted : PanelContainer
 
         _shown = key;
         Visible = true;
-        _progress.Text = $"TIP {done + 1}/{steps.Length}";
+        _progress.Text = $"Step {done + 1} of {steps.Length}";
         _step.Text = next;
     }
 }

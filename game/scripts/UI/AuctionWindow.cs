@@ -171,6 +171,14 @@ public partial class AuctionWindow : HudWindow
     private void SelectLot(int lotId)
     {
         _selectedLotId = lotId;
+
+        // Picking another car after a sale has finished means "back to the list": otherwise the finished sale stays
+        // on screen and hides the new car's details (and its Inspect button).
+        if (_session.Sim.LiveAuction is { Finished: true } finished)
+        {
+            _shownResultFor = finished.LotId;
+        }
+
         if (FindLot(lotId) is { } lot && _session.Sim.FindAnyCar(lot.CarId) is { } car)
         {
             _absentee.Value = _session.Sim.Guide.AuctionWholesale(car);

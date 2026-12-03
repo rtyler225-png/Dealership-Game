@@ -621,3 +621,13 @@ only what's on screen; the sim, its names in code, and saves are untouched.
 - **Dev flag:** `--card-more` opens the car card's More section for screenshots.
 - Verified: `176/176` tests (4 message assertions updated), headless demo, `--write-movie` frames of the car card
   (summary and More), HUD, Money and Repair shop windows.
+
+## Build 40 — Auction inspect fix; tips point at buttons
+
+- **Bug (owner playtest):** after buying a car in a live sale, you couldn't inspect other cars. The finished sale stayed on
+  screen until "Back to the list" was pressed, and clicking another car in the list didn't close it, so the details panel
+  with the Inspect button stayed hidden. Picking another car now closes the finished sale (`AuctionWindow.SelectLot`).
+- **Tips:** the getting-started steps point at buttons on screen ("click Auction at the bottom") instead of keys
+  ("press U"), and read "Step 2 of 6".
+- Owner feedback for the next build: the windows look fine from outside, but what's inside them is hard to navigate.
+  A full rework of window contents is next (see `docs/approachability-plan.md`).
