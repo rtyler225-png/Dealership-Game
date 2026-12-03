@@ -1107,3 +1107,19 @@ sound part stayed "Not checked" for good, even after a Full inspection.
 - Save v16 adds `CheckedHealth`. Older saves keep their parts as they were; the next inspection fills them in.
 - `InspectionReadingTests`: no part left unchecked and readings close to the truth; a Full inspection is exact;
   missed and suspected parts; save round-trip.
+
+## Build 61: Generation labels
+
+Owner wanted vehicle generations separated like Wikipedia, without Roman numerals in the model name.
+
+- Models keep the plain name across generations. The Wiki subtitle reads, for example,
+  "Second generation (TH20; 1981–1987)", with "present" while the generation is current.
+- Each model page links every generation of that maker's nameplate and body style. Database model and
+  model-year rows, model links and model search results add "(2nd gen.)" when needed to tell generations apart.
+- Platforms use a chassis code: maker initial, name initial and generation times ten ("TH20 platform").
+  Nameplates sharing an initial use a second letter, extending further only if those still collide.
+- Display metadata is rebuilt after each model year. `VehicleModel.CatalogName` preserves the old unique name
+  for seeded name selection and IDs; random draws, model IDs and specs are unchanged. No save migration.
+- `GenerationLabelTests` compares model IDs and full specs against snapshots captured from Build 60 for three
+  seed/year pairs (including 2005), and checks generation order, incremental generation, chassis codes, ordinal
+  words, dates, Wiki links and database badges.

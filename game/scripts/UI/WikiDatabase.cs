@@ -51,6 +51,8 @@ public sealed class WikiDatabase(Simulation sim)
     public static bool HasYears(WikiCategory c) => c is not (WikiCategory.Staff or WikiCategory.Parts or WikiCategory.Markets);
     public bool IsCurrent(int lastYear, string makerId) => lastYear >= Year && !(Catalog.FindManufacturer(makerId)?.DefunctYear <= Year);
     private string Maker(string id) => Catalog.FindManufacturer(id)?.Name ?? "";
+    private string ModelName(VehicleModel model) => Catalog.GenerationsOf(model).Count(m => m.FirstYear <= Year) > 1
+        ? $"{model.Name} ({GenerationLabels.OrdinalNumber(model.Generation)} gen.)" : model.Name;
     private static string N(double value) => value.ToString("0.0", Culture);
     private WikiRow Row(string address, string[] cells, double?[] numbers, string maker = "", string body = "", int first = 0, int last = 9999, bool current = true, string terms = "") =>
         new(address, cells, numbers, maker, body, first, Math.Min(last, Year), current, terms);
@@ -87,7 +89,7 @@ public sealed class WikiDatabase(Simulation sim)
                     var specs = Catalog.ModelYearSpecs.Where(s => s.ModelId == model.Id && s.Year <= (category == WikiCategory.Models ? throughYear : Year)).OrderByDescending(s => s.Year).ThenBy(s => s.TrimLevel);
                     foreach (var s in category == WikiCategory.Models ? specs.Take(1) : specs)
                         yield return Row(category == WikiCategory.Models ? "model:" + model.Id : "spec:" + s.Id,
-                            [category == WikiCategory.Models ? model.Name : model.Name + " " + (s.TrimName.Length > 0 ? s.TrimName : "Base"), Maker(model.ManufacturerId), (category == WikiCategory.Models ? model.FirstYear : s.Year).ToString(), s.Horsepower.ToString(), N(s.CombinedMpg), Money(s.Msrp)],
+                            [category == WikiCategory.Models ? ModelName(model) : ModelName(model) + " " + (s.TrimName.Length > 0 ? s.TrimName : "Base"), Maker(model.ManufacturerId), (category == WikiCategory.Models ? model.FirstYear : s.Year).ToString(), s.Horsepower.ToString(), N(s.CombinedMpg), Money(s.Msrp)],
                             [null, null, category == WikiCategory.Models ? model.FirstYear : s.Year, s.Horsepower, s.CombinedMpg, s.Msrp], model.ManufacturerId, model.BodyType,
                             category == WikiCategory.Models ? model.FirstYear : s.Year, category == WikiCategory.Models ? model.LastYear : s.Year, IsCurrent(model.LastYear, model.ManufacturerId),
                             $"{Catalog.FindEngine(s.EngineId)?.Name} {Catalog.FindTransmission(s.TransmissionId)?.Name} {Catalog.FindChassis(s.ChassisId)?.Drivetrain}");
@@ -227,7 +229,7 @@ public sealed class WikiDatabase(Simulation sim)
         foreach (var t in Catalog.Transmissions.Values.Where(t => t.FirstYear <= Year))
             events.Add(new("trans:" + t.Id, Day(t.FirstYear), "Hardware launches", t.Name + " transmission introduced", $"{t.Gears} gears. {TransmissionName(t.Kind)}.", MakerId: t.ManufacturerId, RelatedAddress: "trans:" + t.Id, YearOnly: true));
         foreach (var c in Catalog.Chassis.Values.Where(c => c.FirstYear <= Year))
-            events.Add(new("chassis:" + c.Id, Day(c.FirstYear), "Hardware launches", c.Name + " platform introduced", $"{c.BodyType}. {DriveName(c.Drivetrain)} drive.", MakerId: c.ManufacturerId, RelatedAddress: "chassis:" + c.Id, YearOnly: true));
+            events.Add(new("chassis:" + c.Id, Day(c.FirstYear), "Hardware launches", c.Name + " introduced", $"{c.BodyType}. {DriveName(c.Drivetrain)} drive.", MakerId: c.ManufacturerId, RelatedAddress: "chassis:" + c.Id, YearOnly: true));
         for (int i = 0; i < sim.State.WorldHistory.Count; i++)
         {
             var e = sim.State.WorldHistory[i];

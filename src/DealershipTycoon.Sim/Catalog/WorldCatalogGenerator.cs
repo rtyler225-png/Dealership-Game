@@ -44,9 +44,10 @@ public static class WorldCatalogGenerator
     {
         var rng = new SimRandom(catalog.CareerSeed ^ CatalogSalt ^ ((ulong)year * 0x9E3779B97F4A7C15UL));
         var usedBrands = catalog.Manufacturers.Select(m => m.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var usedModels = catalog.Models.Select(m => m.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var usedModels = catalog.Models.Select(m => m.CatalogName).ToHashSet(StringComparer.OrdinalIgnoreCase);
         AdvanceModelYear(content, catalog, year, rng, usedBrands, usedModels);
         catalog.CurrentIndustryYear = year;
+        GenerationLabels.Refresh(catalog);
     }
 
     private static void AdvanceModelYear(
@@ -737,7 +738,7 @@ public static class WorldCatalogGenerator
         // Reuse the manufacturer's own retired nameplates for successor generations first.
         var retiredBaseNames = catalog.Models
             .Where(m => m.ManufacturerId == maker.Id && m.BodyType == bodyType)
-            .Select(m => StripGenerationSuffix(m.Name))
+            .Select(m => StripGenerationSuffix(m.CatalogName))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
         var fallbackBases = retiredBaseNames.Count > 0 ? retiredBaseNames : content.ModelNamePools.Get(bodyType).Names.ToList();

@@ -268,7 +268,7 @@ public sealed class ChassisPlatform
 
     public string Id { get; }
     public string ManufacturerId { get; }
-    public string Name { get; }
+    public string Name { get; internal set; }
     public string BodyType { get; }
     public int FirstYear { get; }
     public int LastYear { get; internal set; }
@@ -299,7 +299,8 @@ public sealed class VehicleModel
         Id = id;
         ManufacturerId = manufacturerId;
         ChassisId = chassisId;
-        Name = name;
+        CatalogName = name;
+        Name = WorldCatalogGenerator.StripGenerationSuffix(name);
         BodyType = bodyType;
         FirstYear = firstYear;
         LastYear = lastYear;
@@ -311,7 +312,11 @@ public sealed class VehicleModel
     public string Id { get; }
     public string ManufacturerId { get; }
     public string ChassisId { get; }
+    /// <summary>Legacy unique name used by the seeded generator and saved IDs.</summary>
+    public string CatalogName { get; }
     public string Name { get; }
+    public int Generation { get; internal set; } = 1;
+    public string ChassisCode { get; internal set; } = "";
     public string BodyType { get; }
     public int FirstYear { get; }
     public int LastYear { get; internal set; }

@@ -46,6 +46,10 @@ public sealed class WorldCatalog
     public ChassisPlatform? FindChassis(string id) => _chassis.GetValueOrDefault(id);
     public VehicleModel? FindModel(string id) => _models.GetValueOrDefault(id);
     public ModelYearSpec? FindSpec(string id) => _specs.GetValueOrDefault(id);
+    public IEnumerable<VehicleModel> GenerationsOf(VehicleModel model) => _modelList
+        .Where(m => m.ManufacturerId == model.ManufacturerId && m.BodyType == model.BodyType
+            && string.Equals(m.Name, model.Name, StringComparison.OrdinalIgnoreCase))
+        .OrderBy(m => m.FirstYear);
     /// <summary>The base trim of a model year.</summary>
     public ModelYearSpec? FindSpec(string modelId, int year) => _specsByModelYear.GetValueOrDefault((modelId, year));
 

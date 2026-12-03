@@ -21,7 +21,9 @@ public sealed partial class WikiPages(Simulation sim)
     private static string Title(string text) => $"[font_size=23][b]{Escape(text)}[/b][/font_size]\n\n";
     private static string Heading(string text) => $"\n[b]{Escape(text)}[/b]\n";
     private string MakerLink(string id) => Link("maker:" + id, Catalog.FindManufacturer(id)?.Name ?? id);
-    private string ModelLink(VehicleModel model) => Link("model:" + model.Id, model.Name);
+    private string ModelName(VehicleModel model) => Catalog.GenerationsOf(model).Count(m => m.FirstYear <= Year) > 1
+        ? $"{model.Name} ({GenerationLabels.OrdinalNumber(model.Generation)} gen.)" : model.Name;
+    private string ModelLink(VehicleModel model) => Link("model:" + model.Id, ModelName(model));
     private string Years(int first, int last, string makerId = "")
     {
         int? closed = Catalog.FindManufacturer(makerId)?.DefunctYear;
@@ -34,11 +36,11 @@ public sealed partial class WikiPages(Simulation sim)
         var entries = new List<(string Address, string Name)>();
         var published = Published.Select(n => n.QuirkId).ToHashSet(StringComparer.Ordinal);
         entries.AddRange(Catalog.Manufacturers.Where(m => m.FoundedYear <= Year).Select(m => ("maker:" + m.Id, m.Name)));
-        entries.AddRange(Catalog.Models.Where(m => m.FirstYear <= Year).Select(m => ("model:" + m.Id, $"{Catalog.FindManufacturer(m.ManufacturerId)?.Name} {m.Name}")));
+        entries.AddRange(Catalog.Models.Where(m => m.FirstYear <= Year).Select(m => ("model:" + m.Id, $"{Catalog.FindManufacturer(m.ManufacturerId)?.Name} {ModelName(m)}")));
         entries.AddRange(Catalog.Engines.Values.Where(e => e.FirstYear <= Year).Select(e => ("engine:" + e.Id, e.Name + " engine")));
         entries.AddRange(Catalog.Transmissions.Values.Where(t => t.FirstYear <= Year).Select(t => ("trans:" + t.Id, t.Name + " transmission")));
         entries.AddRange(sim.State.RivalDealers.Select(d => ("rival:" + d.Id, d.Name)));
-        entries.AddRange(Catalog.Chassis.Values.Where(c => c.FirstYear <= Year).Select(c => ("chassis:" + c.Id, c.Name + " platform")));
+        entries.AddRange(Catalog.Chassis.Values.Where(c => c.FirstYear <= Year).Select(c => ("chassis:" + c.Id, c.Name)));
         entries.AddRange(Catalog.ModelYearSpecs.Where(s => s.Year <= Year).Select(s => ("spec:" + s.Id, $"{s.Year} {Catalog.FindManufacturer(s.ManufacturerId)?.Name} {Catalog.FindModel(s.ModelId)?.Name} {TrimLabel(s)}")));
         entries.AddRange(sim.Cars.Values.Concat(sim.State.AuctionCars.Values).Select(c => ("car:" + c.Id, sim.Describe(c) + " (individual car)")));
         entries.AddRange(sim.Staff.Concat(sim.State.Candidates).Select(p => ("staff:" + p.Id, p.Name)));
@@ -128,7 +130,12 @@ public sealed partial class WikiPages(Simulation sim)
         if (m is null || m.FirstYear > Year) return Missing();
         var specs = Catalog.ModelYearSpecs.Where(s => s.ModelId == id && s.Year <= Year).OrderByDescending(s => s.Year).ToList();
         var b = new StringBuilder(Title(m.Name));
-        b.AppendLine($"{MakerLink(m.ManufacturerId)} • {Escape(m.BodyType)} • {Years(m.FirstYear, m.LastYear, m.ManufacturerId)}");
+        b.AppendLine(Escape(GenerationLabels.Label(m, Year, Catalog.FindManufacturer(m.ManufacturerId)?.DefunctYear)));
+        b.AppendLine($"{MakerLink(m.ManufacturerId)} • {Escape(m.BodyType)}");
+        b.Append(Heading("Generations"));
+        foreach (var generation in Catalog.GenerationsOf(m).Where(g => g.FirstYear <= Year))
+            b.AppendLine(Link("model:" + generation.Id, GenerationLabels.Label(generation, Year,
+                Catalog.FindManufacturer(generation.ManufacturerId)?.DefunctYear)));
         b.Append(Heading("Your history with this model"));
         var sold = sim.Ledger.Disposals.Where(d => d.ModelId == id && d.Kind is DisposalKind.Retail or DisposalKind.Wholesale or DisposalKind.Auction).ToList();
         b.AppendLine(sold.Count == 0 ? "You have not recorded any sales of this model." : $"{sold.Count} sold • Average profit {Money((long)sold.Average(d => d.Profit))} • Average days to sell {sold.Average(d => d.DaysInStock):0.0}");
