@@ -34,7 +34,7 @@ public partial class ControlsWindow : HudWindow
             ("Right click  /  Esc", "Cancel, then leave Build mode"),
         ]),
         ("Screens", [
-            ("I  U  K  H  F  C  M", "Cars, Auction, Shop, Staff, Money, Makers, Market"),
+            ("I  U  K  H  F  C  M", "Cars, Auction, Shop, Staff, Money, Wiki, Market"),
             ("Esc", "Close the front window, or open the Menu"),
             ("Ctrl+X", "Close every window"),
             ("Drag a title bar", "Move a window; – rolls it up, double-click too"),

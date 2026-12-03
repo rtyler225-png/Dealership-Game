@@ -127,7 +127,7 @@ public sealed partial class Simulation
             LedgerCategory.Wholesale => DisposalKind.Wholesale,
             _ => DisposalKind.Stolen,
         };
-        Ledger.MutableDisposals.Add(new CarDisposal(Today, kind, Describe(car), proceeds, car.TotalInvested, car.DaysInStock(Today)));
+        Ledger.MutableDisposals.Add(new CarDisposal(Today, kind, Describe(car), proceeds, car.TotalInvested, car.DaysInStock(Today), car.ModelId));
         Receive(category, proceeds, memo);
         if (car.FloorplanOwed > 0)
         {

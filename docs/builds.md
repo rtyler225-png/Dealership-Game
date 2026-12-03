@@ -678,3 +678,39 @@ shape for every list screen on the two windows used most. The owner plays them b
 - Dev flag fix: `--live-auction` lets the demo's queued bids land before it picks a car.
 - Verified: `176/176` tests, headless demo, `--write-movie` frames of the Cars window, the Auction window (details and
   the live block) and the floating card with all sections open.
+
+
+## Build 42 — World Wiki
+
+- Replaced Makers with **Wiki** (same C shortcut and `catalog` window key): Back/Home, search, a browse tree and
+  linked pages. Main sections stay visible until you expand makers or rivals.
+- Makers show current/past lineups and a timeline of launches, discontinued models, published industry notices
+  and closure. Models show yearly specifications, linked engines/transmissions, known problems, and your sales
+  count, average profit and days to sell. Engine/transmission pages link back to their models.
+- Deterministic recalls and trade bulletins derive from career seed and quirk ID without consuming any existing
+  random stream. Major faults have a 60% recall chance 1–3 years later while the maker is in business; otherwise
+  bulletin chances are 80%/50%/20% for major/moderate/minor faults, 2–5 years later.
+- Notices become public on the first day of their month. New games and loads catch up silently. Current-month
+  publications make news; public faults help diagnosis without inventing shop observations. **Recalls do not
+  repair cars yet.** Unknown, unpublished faults stay hidden on every page and in search.
+- The twelve existing auction dealers now have seed-derived profiles and saved records: purchases, spending,
+  wins against you, your wins against them, purchases from your store, and the latest eight buys. Live, max-bid,
+  consignment and unplayed-lot purchases are recorded. Unplayed lots settle when the next list posts, without
+  RNG or changes to bidding. A player win counts against every rival on that lot; rival wins against you count
+  on lots you enter. Profiles do not introduce bidding personalities or a simulated rival inventory.
+- Save v9 (still reads v7/v8): rival records and model IDs on disposals. Historical sales without model IDs stay
+  unattributed; zero-observation bulletin knowledge now restores exactly. Saved records use separate DTOs.
+- Page builders are plain C# and linked into the test project to check hidden-state behavior without Godot.
+  Coverage also checks deterministic notices, catalog/RNG stability, publication timing, all purchase paths,
+  capped history, save round-trip and v7/v8 migration. The existing shop-discovery test now selects an unpublished
+  fault, since some faults are already public at the start of a career.
+- Balance: all gameplay numbers from the seven pre-existing BalanceReport scenarios match the same-seed baseline.
+  Added a paired diagnosis sample (1,000 cars, 40 with published active faults): correct diagnoses 997 → 996,
+  misdiagnoses 227 → 227, planned repair costs $229,544 → $229,395 (−0.065%). Successful diagnoses change later
+  random draws, so individual paired totals are not monotonic despite the +15 percentage-point accuracy bonus.
+- Rendered and inspected Home, maker, model, engine, transmission, rival, notices, findings and search pages.
+  Reproduce with `--window=catalog --wiki-page=home|maker|model|engine|trans|rival|notices|findings`; a full page
+  address or `search:Halden` is accepted too. Screenshots are in ignored `build/wiki-*` folders.
+- Remaining window rework moves to Build 43; autopilot/unlocks to Build 44; first-week goals to Build 45.
+- Verified: `dev.ps1 check` passed (build with no warnings, **185/185** tests including ArchitectureTests, headless
+  demo). The existing two ambient-audio ObjectDB leak warnings remain at Godot shutdown.

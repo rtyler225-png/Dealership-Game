@@ -253,6 +253,7 @@ public sealed partial class Simulation
         {
             lot.Status = LotStatus.Lost;
             lot.SoldTo = run.LeaderName;
+            RecordRivalBuy(lot.SoldTo, State.AuctionCars[lot.CarId], run.Price, beatPlayer: true);
             run.MutableLog.Add($"SOLD to {lot.SoldTo} for ${run.Price:N0}.");
             Publish(new AuctionLost(Clock.Tick, lot.Id, run.Price));
         }

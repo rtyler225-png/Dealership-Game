@@ -90,6 +90,15 @@ public sealed class WorldCatalog
         _quirkList.Add(quirk);
     }
 
+    internal void MarkBulletin(string quirkId, int day)
+    {
+        if (_knownIssues.TryGetValue(quirkId, out var existing)) existing.Source = IssueDiscoverySource.TradeBulletin;
+        else _knownIssues[quirkId] = new KnownIssueRecord(quirkId, IssueDiscoverySource.TradeBulletin, day, 0);
+    }
+
+    internal void RestoreKnownIssue(string quirkId, IssueDiscoverySource source, int day, int cases) =>
+        _knownIssues[quirkId] = new KnownIssueRecord(quirkId, source, day, cases);
+
     internal void RecordKnownIssue(string quirkId, IssueDiscoverySource source, int day)
     {
         if (_knownIssues.TryGetValue(quirkId, out var existing))

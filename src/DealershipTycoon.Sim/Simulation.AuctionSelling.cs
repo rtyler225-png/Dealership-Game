@@ -33,6 +33,7 @@ public sealed partial class Simulation
     /// <summary>Takes a won lot onto the books: buyer's fee in cash, hammer price on the floorplan, arbitration window open.</summary>
     internal void CompleteAuctionPurchase(AuctionLot lot, Car car, long price)
     {
+        RecordPlayerAuctionWin(lot);
         State.MutableAuctionCars.Remove(car.Id);
         Pay(LedgerCategory.AuctionFees, BuyerFeeFor(price), $"Auction fee: {Describe(car)}");
         AcquireCar(car, price, "auction");
@@ -150,6 +151,7 @@ public sealed partial class Simulation
             long net = hammer - sellerFee;
             long profit = net - car.TotalInvested;
             string buyer = ordered[0].Name;
+            RecordRivalBuy(buyer, car, hammer, fromPlayer: true);
             car.AuctionReserve = 0;
 
             // The auction pays the store the hammer price less its seller's fee; the disposal records that net.

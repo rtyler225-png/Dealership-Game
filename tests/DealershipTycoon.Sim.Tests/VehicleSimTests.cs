@@ -362,7 +362,7 @@ public class VehicleSimTests
         var sim = TestContent.NewGame(seed: 33);
         var (spec, quirk) = sim.State.Catalog.ModelYearSpecs
             .SelectMany(s => sim.State.Catalog.QuirksForSpec(s).Select(q => (Spec: s, Quirk: q)))
-            .First(x => x.Quirk.Scope == QuirkScope.Engine);
+            .First(x => x.Quirk.Scope == QuirkScope.Engine && !sim.State.Catalog.IsKnownIssue(x.Quirk.Id));
 
         var car = new Car(50, spec.ModelId, spec.Year, 70_000, 65, "green", []) { ModelYearSpecId = spec.Id };
         car.MutableActiveQuirkIds.Add(quirk.Id);

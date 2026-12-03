@@ -35,6 +35,7 @@ internal sealed class DailySystem : ISimSystem
             WorldCatalogGenerator.AdvanceModelYear(sim.Content, sim.State.Catalog, sim.State.Catalog.CurrentIndustryYear + 1);
         }
 
+        IndustryNotices.CatchUp(sim, sim.Today > 0 && sim.Calendar.IsMonthStart(sim.Today));
         MarketSystem.TickDaily(sim);
         PartsMarketSystem.TickDaily(sim);
 
@@ -293,12 +294,7 @@ internal sealed class DailySystem : ISimSystem
 internal static class AuctionSystem
 {
     /// <summary>The other dealers who work the weekly auction.</summary>
-    private static readonly string[] RivalNames =
-    [
-        "Big Earl's Motors", "Discount Dan", "Sal's Auto Sales", "Westside Wholesale", "Honest Hank",
-        "Patty's Pre-Owned", "Route 9 Cars", "Midstate Motors", "Lucky Lou", "Fast Freddie",
-        "Bargain Barn Autos", "Dottie's Car Corral",
-    ];
+    private static readonly string[] RivalNames = RivalDealers.Names;
 
     public static void PostList(Simulation sim)
     {
@@ -310,6 +306,7 @@ internal static class AuctionSystem
         // The store's own consigned cars run first, in the sale that's starting today.
         sim.RunConsignmentSales();
 
+        sim.SettleUnplayedLots();
         house.MutableLots.Clear();
         sim.State.MutableAuctionCars.Clear();
         house.ListDay = sim.Today;

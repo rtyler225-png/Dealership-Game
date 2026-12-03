@@ -63,11 +63,18 @@ public sealed class SimState
         Ledger = ledger;
         Market = market ?? new MarketState(careerSeed);
         PartsMarket = partsMarket ?? new PartsMarketState(careerSeed);
+        RivalDealers = Inventory.RivalDealers.Generate(careerSeed);
+        _rivalRecords = RivalDealers.ToDictionary(d => d.Id, _ => new RivalTrackRecord(), StringComparer.Ordinal);
     }
 
     public string ScenarioId { get; }
 
     public ulong CareerSeed { get; }
+
+    private readonly Dictionary<string, RivalTrackRecord> _rivalRecords;
+    public IReadOnlyList<RivalDealer> RivalDealers { get; }
+    public IReadOnlyDictionary<string, RivalTrackRecord> RivalRecords => _rivalRecords;
+    internal Dictionary<string, RivalTrackRecord> MutableRivalRecords => _rivalRecords;
 
     public WorldCatalog Catalog { get; }
 

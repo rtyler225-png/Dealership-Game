@@ -60,6 +60,7 @@ public sealed record PlaceBidCommand(int LotId, long MaxBid) : ISimCommand
             lot.Status = LotStatus.Lost;
             lot.SoldFor = Math.Min(lot.RivalTopBid, Math.Max(lot.OpeningBid, MaxBid + AuctionHouse.Step(MaxBid)));
             lot.SoldTo = top?.Name;
+            sim.RecordRivalBuy(lot.SoldTo, sim.State.AuctionCars[lot.CarId], lot.SoldFor, beatPlayer: true);
             sim.Publish(new AuctionLost(sim.Clock.Tick, lot.Id, lot.SoldFor));
             return CommandResult.Ok;
         }

@@ -34,7 +34,7 @@ public partial class Hud : Control, ISessionView
         ("staff", "Staff", "H", "Hire and manage staff"),
         ("recon", "Shop", "K", "Your repair shop: cars being inspected, fixed and cleaned"),
         ("finances", "Money", "F", "Are you making money? Profit, costs and store rules"),
-        ("catalog", "Makers", "C", "Car makers, their models and their common problems"),
+        ("catalog", "Wiki", "C", "Explore makers, models, rival dealers and known problems"),
         ("market", "Market", "M", "Which kinds of cars are in demand, parts prices and the news"),
     ];
 
@@ -287,7 +287,7 @@ public partial class Hud : Control, ISessionView
         staff.Bind(session);
         yield return ("staff", staff);
 
-        var catalog = new CatalogWindow();
+        var catalog = new WikiWindow();
         catalog.Bind(session);
         yield return ("catalog", catalog);
 
@@ -526,6 +526,7 @@ public partial class Hud : Control, ISessionView
             CashNegative negative => ($"Cash is negative! Day {negative.Days} of {negative.DaysAllowed} before the bank pulls the plug", false),
             WentBankrupt => ("BANKRUPT. The bank has stopped lending you money for cars. (Sandbox in Money lets you keep playing.)", false),
             MonthStarted month => ($"{new GameDate(month.PreviousYear, month.PreviousMonth, 1).FullMonthName} is over. Money (F) has the results", null),
+            IndustryNoticePublished notice => ($"News: {notice.Headline} (C)", null),
             MarketNewsPublished news => ($"News: {news.Headline} (M)", null),
             MarketBookUpdated updated => ($"New price guide for {new GameDate(updated.Year, updated.Month, 1).FormatMonthYear()}: guide prices changed (M)", null),
             PartsShockStarted shock => ($"Parts shortage: {shock.Headline}. Repairs cost more for a while (M)", false),

@@ -88,13 +88,15 @@ The systems run underneath either way. Unlocking only decides when the screens a
   - Everything else in collapsible sections that start closed.
   - No key hints in button labels (they move to tooltips), and no "·"-crammed strips.
   - Buttons that can't apply are hidden. When one is greyed out, hovering says why.
-- **Build 42: the same shape for Staff, Shop, Market, Money, Makers and the Deal screen**, after the owner plays the
-  pilot.
-- **Build 43: staff on autopilot and the unlock system.**
+- **Build 42: World Wiki.** Linked maker and model histories, engine/transmission pages, rival dealer profiles and
+  auction records, published recalls/bulletins and shop findings. Replaces Makers; keeps the C shortcut.
+- **Build 43: the same shape for Staff, Shop, Market, Money and the Deal screen**, after the owner plays the pilot
+  and wiki. The wiki already has its own browse-and-page layout.
+- **Build 44: staff on autopilot and the unlock system.**
   - Safe defaults: auto parts ordering, standard repair policy, trade handling.
   - Unlock tracking with intro cards.
   - Bottom bar shows only unlocked screens.
-- **Build 44: first-week goals.**
+- **Build 45: first-week goals.**
   - A short list of goals that teaches the loop: buy 3 cars, sell one for a profit, fix one up, make $2,000 profit.
   - Each goal points at the button that does it.
   - Replaces the current tip ticker.

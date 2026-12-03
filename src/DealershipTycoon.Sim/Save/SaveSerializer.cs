@@ -51,6 +51,7 @@ public static class SaveSerializer
                         $"The save is from an older prototype build (save format {version}) and can't be loaded by this one.");
                 }
 
+                // v8 -> v9: rival records default to empty; old disposals have no model id.
                 // Versions between OldestSupportedVersion and CurrentVersion are migrated here, one step at a time.
                 // v7 -> v8: cars gained AuctionReserve, ArbitrationUntilDay and AnnouncedAtSale; their defaults
                 // (no reserve, not eligible, nothing announced) are right for v7 saves, so no rewrite is needed.

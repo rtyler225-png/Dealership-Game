@@ -18,6 +18,42 @@ public class BalanceReport
     }
 
     [Fact]
+    public void Published_notices_diagnosis_comparison_with_same_cars_and_random_seeds()
+    {
+        var content = TestContent.Database;
+        var tech = new People.StaffMember(1, "Mechanic", "recon_tech", .35, [], 80);
+        var policy = new Vehicles.ReconPolicyRule(Vehicles.ReconPolicyBand.Retail, Vehicles.ReconPreset.StandardRetail);
+        int[] correct = [0, 0], wrong = [0, 0];
+        long[] costs = [0, 0];
+        int affected = 0;
+        for (ulong seed = 1; seed <= 10; seed++)
+        {
+            var baseline = Catalog.WorldCatalogGenerator.Generate(content, seed, 1985);
+            var published = Catalog.WorldCatalogGenerator.Generate(content, seed, 1985);
+            foreach (var n in Catalog.IndustryNotices.Generate(published).Where(n => n.IsPublished(new GameDate(1985, 3, 1)))) published.MarkBulletin(n.QuirkId, 0);
+            for (int i = 0; i < 100; i++)
+            {
+                for (int run = 0; run < 2; run++)
+                {
+                    var catalog = run == 0 ? baseline : published;
+                    var car = Inventory.CarFactory.Create(content, catalog, new SimRandom(seed * 10000 + (ulong)i), i + 1, 1985);
+                    if (run == 1 && car.ActiveQuirkIds.Any(published.IsKnownIssue)) affected++;
+                    var plan = Vehicles.DiagnosticEngine.BuildReconPlan(content, catalog, car, tech, new HashSet<string>(), policy, false, 5000,
+                        new SimRandom(seed * 20000 + (ulong)i));
+                    correct[run] += plan.DiagnosedCount;
+                    wrong[run] += plan.MisdiagnosedCount;
+                    costs[run] += plan.EstimatedTotalCost;
+                }
+            }
+        }
+        _output.WriteLine($"Same-seed diagnosis, 1,000 cars ({affected} with published active faults): correct {correct[0]} -> {correct[1]}, wrong {wrong[0]} -> {wrong[1]}, planned repairs ${costs[0]:N0} -> ${costs[1]:N0}.");
+        Assert.True(affected > 0);
+        // Successful diagnosis changes later random draws; paired outcomes need not be monotonic.
+        Assert.InRange(correct[1] - correct[0], -50, 50);
+        Assert.InRange(wrong[1] - wrong[0], -50, 50);
+    }
+
+    [Fact]
     public void Demo_store_over_two_weeks_without_restocking()
     {
         int totalSales = 0;

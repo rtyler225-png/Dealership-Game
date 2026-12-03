@@ -28,6 +28,7 @@ public sealed partial class Simulation : ITickable
     {
         Content = content;
         State = state;
+        IndustryNotices.CatchUp(this);
 
         // Order matters: later systems see what earlier ones did this tick. The clock runs last so every
         // system in a tick sees the same time.

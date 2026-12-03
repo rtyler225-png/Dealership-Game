@@ -9,6 +9,13 @@ public static class Glossary
 {
     private static readonly Dictionary<string, string> Entries = new(StringComparer.OrdinalIgnoreCase)
     {
+        ["Recall"] = "A maker's public response to a serious recurring fault. Your shop can use it to diagnose; recall repairs are not available yet.",
+        ["Trade bulletin"] = "Repair advice shared with shops about a recurring fault. It helps your mechanics diagnose affected cars.",
+        ["Lineup"] = "The car models a maker offers in a given year.",
+        ["Model year"] = "The year a version of a car was sold as new. Its engine and equipment can change from one model year to the next.",
+        ["Transmission"] = "The gears that carry engine power to the wheels. Manuals need the driver to shift; automatics shift for you.",
+        ["hp"] = "Horsepower: how much power an engine makes. More power can make a car quicker.",
+        ["mpg"] = "Miles per gallon: how far a car goes on a gallon of fuel. Higher numbers mean less fuel used.",
         ["Cash"] = "Money in the bank. Run out and you can't pay staff or buy cars.",
         ["Car loan"] = "The bank pays for the cars you buy. You pay it back when each car sells, plus a little interest "
                        + "every day it sits. Selling cars quickly keeps the interest down.",

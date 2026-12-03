@@ -21,6 +21,7 @@ public sealed record GameplaySave
     public IReadOnlyList<StaffSave> Staff { get; init; } = [];
     public IReadOnlyList<StaffSave> Candidates { get; init; } = [];
     public IReadOnlyList<int> ReconQueue { get; init; } = [];
+    public IReadOnlyList<RivalRecordSave> RivalRecords { get; init; } = [];
     public IReadOnlyList<KnownIssueSave> KnownIssues { get; init; } = [];
     public IReadOnlyList<ReconPolicySave> ReconPolicies { get; init; } = [];
     public MarketSave? Market { get; init; }
@@ -78,6 +79,9 @@ public sealed record ReconPlanSave(
     long ProjectedRetailGain,
     int DiagnosedCount,
     int MisdiagnosedCount);
+
+public sealed record RivalPurchaseSave(int Day, string ModelId, string Description, long Price, bool FromPlayer);
+public sealed record RivalRecordSave(string DealerId, int CarsBought, long TotalSpent, int TimesBeatYou, int TimesYouBeatThem, int CarsBoughtFromYou, IReadOnlyList<RivalPurchaseSave> RecentBuys);
 
 public sealed record KnownIssueSave(string QuirkId, string Source, int DiscoveredDay, int ObservedCases);
 
@@ -177,6 +181,10 @@ internal static partial class SaveMapper
         Staff = state.Staff.Select(SaveStaff).ToList(),
         Candidates = state.Candidates.Select(SaveStaff).ToList(),
         ReconQueue = state.ReconQueue.ToList(),
+        RivalRecords = state.RivalRecords.OrderBy(p => p.Key, StringComparer.Ordinal)
+            .Select(p => new RivalRecordSave(p.Key, p.Value.CarsBought, p.Value.TotalSpent,
+                p.Value.TimesBeatYou, p.Value.TimesYouBeatThem, p.Value.CarsBoughtFromYou,
+                p.Value.RecentBuys.Select(b => new RivalPurchaseSave(b.Day, b.ModelId, b.Description, b.Price, b.FromPlayer)).ToList())).ToList(),
         KnownIssues = state.Catalog.KnownIssues.Values
             .OrderBy(k => k.QuirkId, StringComparer.Ordinal)
             .Select(k => new KnownIssueSave(k.QuirkId, k.Source.ToString(), k.DiscoveredDay, k.ObservedCases))
@@ -259,15 +267,24 @@ internal static partial class SaveMapper
             state.MutableAuctionCars.Add(car.Id, car);
         }
 
+        foreach (var saved in save.RivalRecords)
+        {
+            if (!state.MutableRivalRecords.TryGetValue(saved.DealerId, out var record)) continue;
+            record.CarsBought = saved.CarsBought;
+            record.TotalSpent = saved.TotalSpent;
+            record.TimesBeatYou = saved.TimesBeatYou;
+            record.TimesYouBeatThem = saved.TimesYouBeatThem;
+            record.CarsBoughtFromYou = saved.CarsBoughtFromYou;
+            record.MutableRecentBuys.AddRange(saved.RecentBuys.Take(8)
+                .Select(b => new RivalPurchase(b.Day, b.ModelId, b.Description, b.Price, b.FromPlayer)));
+        }
+
         foreach (var issue in save.KnownIssues)
         {
             var source = Enum.TryParse<IssueDiscoverySource>(issue.Source, out var parsedSource)
                 ? parsedSource
                 : IssueDiscoverySource.ShopExperience;
-            for (int i = 0; i < Math.Max(1, issue.ObservedCases); i++)
-            {
-                state.Catalog.RecordKnownIssue(issue.QuirkId, source, issue.DiscoveredDay);
-            }
+            state.Catalog.RestoreKnownIssue(issue.QuirkId, source, issue.DiscoveredDay, issue.ObservedCases);
         }
 
         foreach (var ruleSave in save.ReconPolicies)
