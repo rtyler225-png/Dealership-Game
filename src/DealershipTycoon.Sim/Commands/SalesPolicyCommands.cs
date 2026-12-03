@@ -48,3 +48,18 @@ public sealed record SetSalesPolicyCommand(BuyersGuide DefaultGuide, long AsIsGo
         return CommandResult.Ok;
     }
 }
+
+/// <summary>Tells buyers about a car's known problems, or keeps them quiet (with the risks in Systems.Comebacks).</summary>
+public sealed record SetDisclosureCommand(int CarId, bool Disclose) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        if (sim.FindCar(CarId) is not { } car)
+        {
+            return CommandResult.Fail("That car isn't in stock.");
+        }
+
+        car.DiscloseProblems = Disclose;
+        return CommandResult.Ok;
+    }
+}

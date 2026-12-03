@@ -142,6 +142,56 @@ public class BalanceReport
         }
     }
 
+    [Fact]
+    public void Disclosing_vs_hiding_known_problems_over_six_weeks()
+    {
+        const int Seeds = 6;
+        foreach (bool disclose in new[] { true, false })
+        {
+            int sold = 0, spotted = 0, came = 0, complaints = 0, suspensions = 0, withKnown = 0;
+            long revenue = 0, profit = 0, comebackCost = 0;
+            double rep = 0;
+            for (ulong seed = 1; seed <= Seeds; seed++)
+            {
+                var sim = TestContent.NewGame(seed);
+                Dev.DemoSetup.Build(sim);
+                sim.ProcessCommands();
+                withKnown += sim.Cars.Values.Count(c => sim.Guide.KnownRepairCost(c) > 0);
+                foreach (var car in sim.Cars.Values)
+                {
+                    sim.Commands.Enqueue(new Commands.SetDisclosureCommand(car.Id, disclose));
+                }
+
+                sim.ProcessCommands();
+                var events = new List<SimEvent>();
+                for (int day = 1; day <= 42; day++)
+                {
+                    for (int i = 0; i < SimTime.TicksPerDay; i++)
+                    {
+                        sim.Tick();
+                        sim.DrainEvents(events);
+                    }
+                }
+
+                var sales = events.OfType<CarSold>().ToList();
+                sold += sales.Count;
+                revenue += sales.Sum(e => e.Price);
+                profit += sales.Sum(e => e.Profit);
+                spotted += events.OfType<ConcealedProblemSpotted>().Count();
+                var backs = events.OfType<CarCameBack>().ToList();
+                came += backs.Count(b => b.Concealed);
+                comebackCost += backs.Where(b => b.StorePaid).Sum(b => b.Cost) + events.OfType<ComplaintFiled>().Sum(c => c.Fine);
+                complaints += events.OfType<ComplaintFiled>().Count();
+                suspensions += events.OfType<LicenceSuspended>().Count();
+                rep += sim.State.Reputation / Seeds;
+            }
+
+            _output.WriteLine($"{(disclose ? "tell buyers" : "keep quiet"),-11}: {withKnown} cars with known problems, {sold} sold, avg price {(sold == 0 ? 0 : revenue / sold),6:N0}, "
+                              + $"sale profit {profit / Seeds,7:N0}/run, comebacks+fines {comebackCost / Seeds,6:N0}/run; spotted on test drives {spotted}, "
+                              + $"concealed comebacks {came}, complaints {complaints}, suspensions {suspensions}, rep {rep:P0}");
+        }
+    }
+
     /// <summary>Bids live on one lot: one step whenever outbid while the next bid is at most <paramref name="limit"/>.</summary>
     internal static void BidLive(Simulation sim, Inventory.AuctionLot lot, long limit, bool jumpAtGoingOnce = false, List<SimEvent>? events = null)
     {

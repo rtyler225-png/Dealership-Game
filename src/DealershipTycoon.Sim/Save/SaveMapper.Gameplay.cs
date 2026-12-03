@@ -23,6 +23,11 @@ public sealed record GameplaySave
 
     /// <summary>Recent retail sales that can still come back (v14+).</summary>
     public IReadOnlyList<SoldCarSave> SoldCars { get; init; } = [];
+
+    /// <summary>Days consumer complaints were filed (v15+).</summary>
+    public IReadOnlyList<int> Complaints { get; init; } = [];
+
+    public int LicenceSuspendedUntilDay { get; init; }
     public IReadOnlyList<CarSave> Cars { get; init; } = [];
     public IReadOnlyList<CarSave> AuctionCars { get; init; } = [];
     public int AuctionListDay { get; init; } = -1;
@@ -38,7 +43,8 @@ public sealed record GameplaySave
     public PartsMarketSave? PartsMarket { get; init; }
 }
 
-public sealed record HiddenProblemSave(string Name, long RepairCost, double Chance = Systems.Comebacks.HiddenChance, bool WarrantyOnly = false);
+public sealed record HiddenProblemSave(string Name, long RepairCost, double Chance = Systems.Comebacks.HiddenChance, bool WarrantyOnly = false,
+    bool Concealed = false);
 
 public sealed record SoldCarSave(int CarId, string Description, int SoldDay, long Price, string Guide, IReadOnlyList<HiddenProblemSave> Problems);
 
@@ -139,6 +145,9 @@ public sealed record CarSave
 
     /// <summary>As Is or the store's warranty (v14+; older saves load As Is).</summary>
     public string BuyersGuide { get; init; } = "AsIs";
+
+    /// <summary>Tells buyers about known problems (v15+; older saves load true).</summary>
+    public bool DiscloseProblems { get; init; } = true;
     public required int Id { get; init; }
     public required string ModelId { get; init; }
     public string ModelYearSpecId { get; init; } = string.Empty;
@@ -198,7 +207,9 @@ internal static partial class SaveMapper
         Unlocked = state.Unlocked.Order(StringComparer.Ordinal).ToList(),
         CompletedGoals = state.CompletedGoals.Order(StringComparer.Ordinal).ToList(),
         SoldCars = state.SoldCars.Select(c => new SoldCarSave(c.CarId, c.Description, c.SoldDay, c.Price, c.Guide.ToString(),
-            c.Problems.Select(p => new HiddenProblemSave(p.Name, p.RepairCost, p.Chance, p.WarrantyOnly)).ToList())).ToList(),
+            c.Problems.Select(p => new HiddenProblemSave(p.Name, p.RepairCost, p.Chance, p.WarrantyOnly, p.Concealed)).ToList())).ToList(),
+        Complaints = state.Complaints.ToList(),
+        LicenceSuspendedUntilDay = state.LicenceSuspendedUntilDay,
         Cars = state.Cars.Values.OrderBy(c => c.Id).Select(SaveCar).ToList(),
         AuctionCars = state.AuctionCars.Values.OrderBy(c => c.Id).Select(SaveCar).ToList(),
         AuctionListDay = state.Auction.ListDay,
@@ -276,7 +287,9 @@ internal static partial class SaveMapper
 
         state.MutableSoldCars.AddRange(save.SoldCars.Select(c => new SoldCar(c.CarId, c.Description, c.SoldDay, c.Price,
             Enum.TryParse<BuyersGuide>(c.Guide, out var guide) ? guide : BuyersGuide.AsIs,
-            c.Problems.Select(p => new HiddenProblem(p.Name, p.RepairCost, p.Chance, p.WarrantyOnly)))));
+            c.Problems.Select(p => new HiddenProblem(p.Name, p.RepairCost, p.Chance, p.WarrantyOnly, p.Concealed)))));
+        state.MutableComplaints.AddRange(save.Complaints);
+        state.LicenceSuspendedUntilDay = save.LicenceSuspendedUntilDay;
 
         foreach (var carSave in save.Cars)
         {
@@ -477,6 +490,7 @@ internal static partial class SaveMapper
     {
         IsFactoryNew = car.IsFactoryNew,
         BuyersGuide = car.BuyersGuide.ToString(),
+        DiscloseProblems = car.DiscloseProblems,
         Id = car.Id,
         ModelId = car.ModelId,
         ModelYearSpecId = car.ModelYearSpecId,
@@ -558,6 +572,7 @@ internal static partial class SaveMapper
         {
             IsFactoryNew = save.IsFactoryNew,
             BuyersGuide = Enum.TryParse<BuyersGuide>(save.BuyersGuide, out var buyersGuide) ? buyersGuide : BuyersGuide.AsIs,
+            DiscloseProblems = save.DiscloseProblems,
             ModelYearSpecId = save.ModelYearSpecId,
             BatteryFlat = save.BatteryFlat,
             LotPuddleType = save.LotPuddleType,

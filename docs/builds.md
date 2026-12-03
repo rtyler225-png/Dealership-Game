@@ -989,3 +989,31 @@ known problems, odometers) waits for the owner's answer to open question 5.
 - `ComebackTests`: what a sale remembers, wear only under warranty, warranty pays, goodwill and refusal, window,
   defaults, save round-trip.
 
+## Build 57: Disclosure and its consequences
+
+Owner answer to open question 5 (hide known problems?): "Yes, with consequences".
+
+- Each used car has a disclosure choice in its details: Tell buyers (default) or Keep quiet (`Car.DiscloseProblems`,
+  `SetDisclosureCommand`). It shows when the store knows about a problem.
+- Customers value a car through `MarketGuide.BuyerValue`. When the store tells them, that is the normal guide price
+  with known repairs taken off. When it keeps quiet, buyers value the car as if it were clean.
+- On a test drive a customer can still find a known defect the store kept quiet about (the defect's normal
+  find-on-test-drive chance). They take 1.5 times the repair off their limit, reputation drops 0.01, and the HUD
+  says so (`ConcealedProblemSpotted`).
+- At the sale, known problems the store didn't mention join the comeback list as `Concealed` (60% chance within 30
+  days).
+- As Is doesn't cover a concealed problem that comes back: the store pays 1.5 times the repair for the repair and
+  the buyer's costs, and reputation drops 0.04.
+- 40% of those buyers complain to the state. The fine is $750 times the number of complaints in the last year, and
+  the third complaint suspends the dealer licence for 7 days, with no customers until it ends (`ComplaintFiled`,
+  `LicenceSuspended`, `Comebacks.Suspended`).
+- Money's summary line shows complaints this year or the suspension. There is a HUD toast for each consequence.
+- Save v15 adds car disclosure, complaint days and the suspension end day. Older saves load with every car told and
+  no complaints.
+- Balance (`BalanceReport.Disclosing_vs_hiding_known_problems_over_six_weeks`, 6 seeds, 42 days):
+  - Keeping quiet on every car earns about $430 more in sale profit per run.
+  - It costs about $940 per run in comebacks and fines, against $260 when the store tells buyers.
+  - It brings about 2 complaints per run, and reputation ends at 59% against 63%.
+  - So hiding loses money on average, and is a gamble on single cars.
+- `DisclosureTests`: buyer value, what a sale remembers, the 1.5× payout even As Is, fines of 750/1,500/2,250 then a
+  suspension, complaints expiring after a year, no customers while suspended, save round-trip.

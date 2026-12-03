@@ -566,6 +566,14 @@ public partial class Hud : Control, ISessionView
             LotInspected { Found: 0, SymptomsFound: 0 } => ("Inspection: nothing new turned up", true),
             LotInspected { Found: 0 } symOnly => ($"Inspection noted {symOnly.SymptomsFound} symptom{(symOnly.SymptomsFound == 1 ? string.Empty : "s")}", null),
             LotInspected found => ($"Inspection turned up {found.Found} problem{(found.Found == 1 ? string.Empty : "s")} nobody announced", false),
+            CarCameBack { Concealed: true } hid => ($"Comeback: the buyer of the {hid.Description} found the {hid.Problem.ToLowerInvariant()} "
+                + $"you kept quiet about. You paid {Ui.Money(hid.Cost)} for the repair and their costs, and word gets around.", false),
+            ConcealedProblemSpotted spotted => ($"A customer found the {spotted.Problem.ToLowerInvariant()} you didn't mention on the "
+                + $"{Describe(spotted.CarId)} during a test drive. They'll pay less, and your reputation took a small hit.", false),
+            ComplaintFiled complaint => ($"The buyer of the {complaint.Description} complained to the state: a {Ui.Money(complaint.Fine)} fine. "
+                + $"{complaint.ComplaintsThisYear} of {DealershipTycoon.Sim.Systems.Comebacks.ComplaintsForSuspension} complaints this year before a licence suspension.", false),
+            LicenceSuspended => ($"The state suspended your dealer licence for {DealershipTycoon.Sim.Systems.Comebacks.SuspensionDays} days: "
+                + "no customers until it ends. Tell buyers about known problems to stay clear of this.", false),
             CarCameBack back => ($"Comeback: the buyer of the {back.Description} is back with {back.Problem.ToLowerInvariant()}. "
                 + (back.Guide == DealershipTycoon.Sim.Inventory.BuyersGuide.Warranty30 ? $"Under warranty: you paid {Ui.Money(back.Cost)}."
                     : back.StorePaid ? $"Sold As Is; you paid {Ui.Money(back.Cost)} as goodwill."

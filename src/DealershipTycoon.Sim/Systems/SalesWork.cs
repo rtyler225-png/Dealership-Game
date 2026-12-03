@@ -301,6 +301,21 @@ internal static class SalesWork
             sim.Publish(new DefectFoundOnTestDrive(sim.Clock.Tick, car.Id, def.Name));
         }
 
+        // A problem the store kept quiet about can show up too, and the customer knows it was hidden.
+        if (!car.DiscloseProblems && found is null)
+        {
+            foreach (var defect in car.KnownDefects)
+            {
+                if (sim.Content.Defects.TryGet(defect.DefectId, out var def) && sim.State.Random.Chance(def.FoundOnTestDrive))
+                {
+                    cm.TargetMaxPay -= (long)(def.RepairCost * 1.5);
+                    sim.ChangeReputation(Comebacks.SpottedReputation);
+                    sim.Publish(new ConcealedProblemSpotted(sim.Clock.Tick, car.Id, def.Name));
+                    return $"you didn't mention the {def.Name.ToLowerInvariant()}";
+                }
+            }
+        }
+
         var observedSymptoms = SymptomEngine.ObserveOnTestDrive(sim.Content, car, sim.State.Random);
         CascadeEngine.RollTestDriveCascade(sim.Content, sim.State.Catalog, car, sim.State.Random);
         if (found is null && observedSymptoms.Count > 0)

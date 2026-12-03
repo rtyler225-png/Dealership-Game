@@ -59,6 +59,9 @@ public partial class CarDetails : VBoxContainer
     private HBoxContainer _guideRow = null!;
     private Button _asIs = null!, _warranty = null!;
     private Label _guideNote = null!;
+    private Button _tell = null!, _quiet = null!;
+    private Control _discloseRow = null!;
+    private Label _discloseNote = null!;
     private Dictionary<string, Label> _summary = null!;
     private Label _issues = null!;
 
@@ -144,6 +147,14 @@ public partial class CarDetails : VBoxContainer
         AddChild(Ui.Label("Known problems", UiTheme.Muted, 13));
         _issues = Ui.Text(string.Empty, Width, null, 13);
         AddChild(_issues);
+        _tell = Ui.Button("Tell buyers", () => _session.Issue(new SetDisclosureCommand(CarId, true)),
+            "Buyers hear about the known problems and pay less for them. Nothing comes back on you.");
+        _quiet = Ui.Button("Keep quiet", () => _session.Issue(new SetDisclosureCommand(CarId, false)),
+            "Buyers pay as if the car were clean, unless a test drive gives it away. If it comes back, it costs you.");
+        _discloseRow = Ui.Row(6, Ui.Label("Known problems:", UiTheme.Muted, 13), _tell, _quiet);
+        _discloseNote = Ui.Text(string.Empty, Width - 10, UiTheme.Negative, 13);
+        AddChild(_discloseRow);
+        AddChild(_discloseNote);
         AddChild(new HSeparator());
 
         // ---- The rest, for players who want it. ----
@@ -370,6 +381,21 @@ public partial class CarDetails : VBoxContainer
 
         _issues.Text = lines.Count > 0 ? string.Join("\n", lines)
             : car.ReconInspected ? "None found." : "None found yet. Nobody has inspected it.";
+
+        var sim = _session.Sim;
+        long knownCost = sim.Guide.KnownRepairCost(car);
+        _discloseRow.Visible = knownCost > 0 || !car.DiscloseProblems;
+        _tell.Modulate = car.DiscloseProblems ? UiTheme.Accent : Colors.White;
+        _quiet.Modulate = car.DiscloseProblems ? Colors.White : UiTheme.Accent;
+        _discloseNote.Visible = !car.DiscloseProblems;
+        if (!car.DiscloseProblems)
+        {
+            long extra = sim.Guide.BuyerValue(car) - sim.Guide.Retail(car);
+            _discloseNote.Text = $"Kept quiet: buyers think it's worth {Ui.Money(sim.Guide.BuyerValue(car))} ({Ui.SignedMoney(extra)}). "
+                + "A test drive can give it away. If it comes back after the sale you pay the repair and the buyer's costs, "
+                + "your reputation suffers, and the buyer may complain to the state: fines, and a week's licence suspension "
+                + $"at {DealershipTycoon.Sim.Systems.Comebacks.ComplaintsForSuspension} complaints in a year.";
+        }
     }
 
     private void RefreshActions(Simulation sim, Car car, long wholesale)

@@ -451,8 +451,11 @@ Deeper version:
   problems (frame damage, a branded title, rolled-back miles) can bring lawsuits, fines and in time a lost dealer
   licence. This is the "shady practices with consequences" pillar from the design doc.
 - **Built (Build 56):** Buyers Guide (As Is / 30-day warranty, per car with a store default), comebacks from
-  hidden, patched and (under warranty) worn parts, goodwill limit for As Is buyers. Still to do: the disclosure
-  choice and its consequences (needs open question 5), several warranty plans.
+  hidden, patched and (under warranty) worn parts, goodwill limit for As Is buyers.
+- **Built (Build 57):** Tell buyers or keep quiet, per car. Keeping quiet gets a clean-car price, but test drives can
+  give it away. A concealed problem that comes back costs 1.5× the repair even As Is, and can bring a state complaint
+  ($750 × complaints this year). Three complaints in a year suspend the licence for a week. Still to do: odometer
+  and title fraud, several warranty plans.
 - **Service contracts** (extended warranties sold through F&I) come with the F&I system later. Big profit, real risk
   if the provider goes bust.
 
@@ -814,7 +817,8 @@ manufacturers' finance arms.
 4. **Starting scenarios**: keep the used lot as the main start and add a franchise start in Phase 7, or both from
    Phase 6?
 5. **Ethics depth**: how far should shady practices go (hiding defects, odometer rollback, hidden fees, auction
-   shills)? The design doc says "possible, with consequences".
+   shills)? The design doc says "possible, with consequences". *Answered for hiding defects (Build 57): "Yes, with
+   consequences". Odometer rollback, hidden fees and shills are still to decide.*
 6. **Brands** *(Resolved)*: procedurally generated per career in `WorldCatalog` (~8–12 active + 0–2 bankrupt in 1985, with new emerging entrants arriving in later decades).
 7. **Collector cars**: a late-game niche (old cars appreciating), yes or no?
 8. **Real places**: a generated fictional region (recommended, no licensing worries), or loosely modelled on a real

@@ -114,6 +114,12 @@ public sealed class Car
     /// <summary>As Is or the store's warranty (the window sticker). Ignored for factory-new cars.</summary>
     public BuyersGuide BuyersGuide { get; internal set; }
 
+    /// <summary>
+    /// Does the store tell buyers about the problems it knows of? On by default. Off, buyers value the car as if
+    /// those problems weren't there, with the risks in <see cref="Systems.Comebacks"/>.
+    /// </summary>
+    public bool DiscloseProblems { get; internal set; } = true;
+
     /// <summary>Visible fluid puddle beneath a parked car on the lot ("oil", "coolant", "atf"), or null.</summary>
     public string? LotPuddleType { get; internal set; }
 

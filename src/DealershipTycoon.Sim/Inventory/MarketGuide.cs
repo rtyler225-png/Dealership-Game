@@ -102,6 +102,45 @@ public sealed class MarketGuide
     public long Retail(Car car) =>
         RoundTo(Math.Max(SalvageFloor, RetailBeforeDefects(car, useActualMileage: false, includeHiddenState: false, ValuationBasis.PrintedBook) - KnownRepairCost(car) * 1.2), 25);
 
+    /// <summary>What a buyer thinks the car is worth: the guide price, or with known problems kept quiet, the price as if it had none.</summary>
+    public long BuyerValue(Car car) => car.DiscloseProblems
+        ? Retail(car)
+        : RoundTo(Math.Max(SalvageFloor, RetailBeforeDefects(car, useActualMileage: false, includeHiddenState: false, ValuationBasis.PrintedBook)), 25);
+
+    /// <summary>
+    /// The problems the store knows of (known defects, diagnosed or verified failing parts), as concealed comeback
+    /// risks for a sale where they weren't disclosed.
+    /// </summary>
+    public IReadOnlyList<HiddenProblem> KnownProblems(Car car)
+    {
+        var problems = new List<HiddenProblem>();
+        double bridgeMult = _partsMarket is { Categories.Count: > 0 } ? _partsMarket.Categories.Values.Average(c => c.PriceIndex) : 1.0;
+        foreach (var defect in car.KnownDefects)
+        {
+            string name = _content.Defects.TryGet(defect.DefectId, out var def) ? def.Name : defect.DefectId;
+            problems.Add(new HiddenProblem(name, (long)Math.Round(RepairCost(defect.DefectId) * bridgeMult), Concealed: true));
+        }
+
+        var covered = car.Defects.Select(d => d.DefectId).ToHashSet(StringComparer.Ordinal);
+        for (int i = 0; i < VehicleComponentCatalog.PartCount; i++)
+        {
+            var part = car.Parts[i];
+            var def = _content.VehicleParts[i];
+            bool failing = part.FaultState is PartFaultState.Failing or PartFaultState.Failed;
+            bool known = part.Knowledge == PartKnowledge.Diagnosed || (part.Knowledge == PartKnowledge.Verified && failing);
+            if (!known || (def.LegacyDefectId is not null && covered.Contains(def.LegacyDefectId)))
+            {
+                continue;
+            }
+
+            double partMult = _partsMarket?.PriceMultiplierFor((PartId)i) ?? 1.0;
+            long cost = (long)Math.Round(def.BasePartsCost * partMult) + (long)Math.Round(def.BaseLaborHours * 25.0);
+            problems.Add(new HiddenProblem(def.Name, cost, Concealed: true));
+        }
+
+        return problems;
+    }
+
     /// <summary>What it's really worth if actual mileage, hidden health, live buyer index, and every defect were known.</summary>
     public long TrueRetail(Car car) =>
         RoundTo(Math.Max(SalvageFloor, RetailBeforeDefects(car, useActualMileage: true, includeHiddenState: true, ValuationBasis.LiveRetail) - TrueRepairCost(car) * 1.2), 25);

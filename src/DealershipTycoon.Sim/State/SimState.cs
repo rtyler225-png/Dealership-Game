@@ -51,6 +51,13 @@ public sealed class SimState
     /// <summary>Recent retail sales that can still come back (see <see cref="Systems.Comebacks"/>).</summary>
     public IReadOnlyList<SoldCar> SoldCars => _soldCars;
     internal List<SoldCar> MutableSoldCars => _soldCars;
+    private readonly List<int> _complaints = [];
+    /// <summary>Days consumer complaints were filed against the store (the last year's count toward a suspension).</summary>
+    public IReadOnlyList<int> Complaints => _complaints;
+    internal List<int> MutableComplaints => _complaints;
+
+    /// <summary>No customers come before this day (a licence suspension). 0 = never suspended.</summary>
+    public int LicenceSuspendedUntilDay { get; internal set; }
     private readonly HashSet<string> _unlocked = [];
     /// <summary>Systems that have introduced themselves (see <see cref="Systems.Unlocks"/>).</summary>
     public IReadOnlySet<string> Unlocked => _unlocked;

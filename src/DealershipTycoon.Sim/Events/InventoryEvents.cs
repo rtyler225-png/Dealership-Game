@@ -55,7 +55,17 @@ public sealed record CarReturnedByArbitration(long Tick, int CarId, string Descr
 /// A sold car's buyer came back with a problem nobody knew about. <paramref name="StorePaid"/>: the store paid for the
 /// repair (always under warranty; As Is only within the goodwill limit). Otherwise the store refused.
 /// </summary>
-public sealed record CarCameBack(long Tick, int CarId, string Description, string Problem, long Cost, Inventory.BuyersGuide Guide, bool StorePaid) : SimEvent(Tick);
+public sealed record CarCameBack(long Tick, int CarId, string Description, string Problem, long Cost, Inventory.BuyersGuide Guide, bool StorePaid,
+    bool Concealed = false) : SimEvent(Tick);
+
+/// <summary>On a test drive, a customer found a problem the store knew about and kept quiet.</summary>
+public sealed record ConcealedProblemSpotted(long Tick, int CarId, string Problem) : SimEvent(Tick);
+
+/// <summary>A buyer complained to the state about a hidden problem: a fine, and a strike toward a licence suspension.</summary>
+public sealed record ComplaintFiled(long Tick, string Description, string Problem, long Fine, int ComplaintsThisYear) : SimEvent(Tick);
+
+/// <summary>The state suspended the dealer licence: no customers until <paramref name="UntilDay"/>.</summary>
+public sealed record LicenceSuspended(long Tick, int UntilDay) : SimEvent(Tick);
 
 /// <summary>A bulk action on <paramref name="Count"/> cars (or auction lots) begins; its per-car events follow, then <see cref="BulkActionFinished"/>.</summary>
 public sealed record BulkActionStarted(long Tick, string Action, int Count) : SimEvent(Tick);

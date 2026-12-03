@@ -65,7 +65,7 @@ internal sealed class CustomerSystem : ISimSystem
     private static void TrySpawn(Simulation sim)
     {
         var balance = sim.Content.Balance.Customers;
-        if (!sim.IsStoreOpen || sim.State.Rules.Bankrupt || sim.CustomersOnLot >= balance.MaxOnLot)
+        if (!sim.IsStoreOpen || sim.State.Rules.Bankrupt || Comebacks.Suspended(sim) || sim.CustomersOnLot >= balance.MaxOnLot)
         {
             return;
         }
@@ -324,7 +324,7 @@ internal sealed class CustomerSystem : ISimSystem
         var rng = sim.State.Random;
         var content = sim.Content;
         var modelInfo = sim.GetModelInfo(car.ModelId);
-        long guide = sim.Guide.Retail(car);
+        long guide = sim.Guide.BuyerValue(car);
         long now = sim.Clock.Tick;
         bool bodyMatch = mind.WantedBody is null || modelInfo.BodyType == mind.WantedBody;
 

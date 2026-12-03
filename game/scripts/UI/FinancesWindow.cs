@@ -105,8 +105,12 @@ public partial class FinancesWindow : HudWindow
         string health = rules.Bankrupt
             ? "  ·  BANKRUPT"
             : ledger.DaysNegativeCash > 0 ? $"  ·  {ledger.DaysNegativeCash} days in the red" : string.Empty;
+        int complaints = DealershipTycoon.Sim.Systems.Comebacks.ComplaintsThisYear(sim);
+        string legal = DealershipTycoon.Sim.Systems.Comebacks.Suspended(sim)
+            ? $"  ·  LICENCE SUSPENDED, no customers for {sim.State.LicenceSuspendedUntilDay - sim.Today} more days"
+            : complaints > 0 ? $"  ·  {complaints} of {DealershipTycoon.Sim.Systems.Comebacks.ComplaintsForSuspension} complaints this year" : string.Empty;
         _summary.Text = $"Cash {Ui.Money(ledger.Cash)}. Car loan {Ui.Money(ledger.FloorplanBalance)}. Available to borrow: {Ui.Money(ledger.FloorplanAvailable)}. "
-                        + $"Reputation {sim.State.Reputation:P0}{health}{(rules.EverSandbox ? "  ·  sandbox game" : string.Empty)}";
+                        + $"Reputation {sim.State.Reputation:P0}{health}{legal}{(rules.EverSandbox ? "  ·  sandbox game" : string.Empty)}";
         _summary.Modulate = rules.Bankrupt || ledger.Cash < 0 ? UiTheme.Negative : Colors.White;
 
         int month = sim.Calendar.MonthIndexOf(sim.Today);

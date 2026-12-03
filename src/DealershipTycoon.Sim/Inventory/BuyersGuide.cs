@@ -13,9 +13,11 @@ public enum BuyersGuide
 /// <summary>
 /// Something on a sold car that can bring the buyer back, and what fixing it costs. <paramref name="Chance"/> is the
 /// chance it shows up within the comeback window. <paramref name="WarrantyOnly"/>: ordinary wear, which only a warranty
-/// buyer brings back (an As Is buyer fixes wear themselves).
+/// buyer brings back (an As Is buyer fixes wear themselves). <paramref name="Concealed"/>: the store knew and didn't tell
+/// the buyer, so As Is doesn't cover it.
 /// </summary>
-public sealed record HiddenProblem(string Name, long RepairCost, double Chance = Systems.Comebacks.HiddenChance, bool WarrantyOnly = false);
+public sealed record HiddenProblem(string Name, long RepairCost, double Chance = Systems.Comebacks.HiddenChance, bool WarrantyOnly = false,
+    bool Concealed = false);
 
 /// <summary>
 /// A car sold to a retail customer that still had hidden problems. For <see cref="Systems.Comebacks.WindowDays"/>
