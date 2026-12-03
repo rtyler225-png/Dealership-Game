@@ -714,3 +714,15 @@ shape for every list screen on the two windows used most. The owner plays them b
 - Remaining window rework moves to Build 43; autopilot/unlocks to Build 44; first-week goals to Build 45.
 - Verified: `dev.ps1 check` passed (build with no warnings, **185/185** tests including ArchitectureTests, headless
   demo). The existing two ambient-audio ObjectDB leak warnings remain at Godot shutdown.
+
+## Build 43: Clear specialist repair choices
+
+- Replaced the Body / Transmission / Engine / Tires button strip with separate repair options in the shared car
+  details panel (floating card and Cars window). Each shows its coverage, up-front quote and days away alongside
+  an explicit "Send for ... repairs" button.
+- Explain on screen that payment is immediate and the car leaves the lot and cannot be sold while away.
+  Unavailable options show the reason without hovering, including missing known problems or insufficient cash.
+- Quotes still use only known problems; specialist repair coverage, prices and turnaround are unchanged.
+- Verified: `dev.ps1 check` passed (185 tests and headless demo), final UI build had zero warnings/errors,
+  and rendered car-card frames were inspected. Dev flag `--card-specialists` opens the relevant section.
+- Remaining window rework moves to Build 44, autopilot/unlocks to Build 45, first-week goals to Build 46.

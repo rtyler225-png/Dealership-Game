@@ -32,6 +32,7 @@ public partial class CarDetails : VBoxContainer
 
     private sealed record SystemRow(ProgressBar Bar, Label Pct);
     private sealed record PartRow(Label Name, Label Health, Label Status);
+    private sealed record SpecialistRow(Button Send, Label Quote, Label Unavailable);
 
     private GameSession _session = null!;
     private Label _name = null!;
@@ -66,7 +67,7 @@ public partial class CarDetails : VBoxContainer
     private Dictionary<string, Label> _money = null!;
     private Label _roiSummary = null!;
     private Button _deepTeardown = null!;
-    private readonly Dictionary<string, Button> _subletButtons = [];
+    private readonly Dictionary<string, SpecialistRow> _specialists = [];
     private Button _auctionReserve = null!;
     private Button _auctionNoReserve = null!;
     private Label _specs = null!;
@@ -144,7 +145,7 @@ public partial class CarDetails : VBoxContainer
         _roiSummary = Ui.Text(string.Empty, Width - 10, UiTheme.Muted, 13);
         money.AddChild(_roiSummary);
 
-        AddChild(Ui.Section("Other ways to fix or sell it", allOpen, out var other,
+        AddChild(Ui.Section("Other ways to fix or sell it", allOpen || OS.GetCmdlineUserArgs().Contains("--card-specialists"), out var other,
             "A full inspection, outside specialists, and selling it at the auction"));
         BuildOther(other);
 
@@ -212,23 +213,27 @@ public partial class CarDetails : VBoxContainer
         _deepTeardown = Ui.Button("Full inspection", () => _session.Issue(new SendToReconCommand(CarId, true)));
         other.AddChild(Ui.Row(8, _deepTeardown));
 
-        var subletRow = Ui.Row(4, Ui.Term("Specialist", fontSize: 13));
-        foreach (var (shopId, label) in new[]
+        other.AddChild(Ui.Label("Send to an outside specialist", null, 14));
+        other.AddChild(Ui.Text("Pay up front. The car leaves your lot and cannot be sold while away. The specialist fixes problems they find in their repair area.", Width - 10, UiTheme.Muted, 13));
+        foreach (var (shopId, label, covers) in new[]
         {
-            ("body_shop", "Body"),
-            ("transmission_shop", "Transmission"),
-            ("machine_shop", "Engine"),
-            ("alignment_tire_shop", "Tires"),
+            ("body_shop", "Send for body repairs", "Body, paint, interior and glass."),
+            ("transmission_shop", "Send for transmission repairs", "Transmission repairs."),
+            ("machine_shop", "Send for engine repairs", "Engine, cooling, fuel and ignition repairs."),
+            ("alignment_tire_shop", "Send for tire & brake repairs", "Tires, suspension, steering and brakes."),
         })
         {
             string id = shopId;
             var btn = Ui.Button(label, () => _session.Issue(new SubletCarCommand(CarId, id)));
             btn.AddThemeFontSizeOverride("font_size", 13);
-            _subletButtons[shopId] = btn;
-            subletRow.AddChild(btn);
+            btn.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+            var quote = Ui.Text(string.Empty, Width - 10, null, 13);
+            var unavailable = Ui.Text(string.Empty, Width - 10, UiTheme.Muted, 12);
+            _specialists[shopId] = new SpecialistRow(btn, quote, unavailable);
+            other.AddChild(Ui.Column(3,
+                Ui.Text(covers, Width - 10, UiTheme.Muted, 13), quote, btn, unavailable));
+            other.AddChild(new HSeparator());
         }
-
-        other.AddChild(subletRow);
 
         _auctionReserve = Ui.Button("Auction it", () =>
             _session.Issue(new ConsignCarCommand(CarId, _session.Sim.FindCar(CarId) is { } c ? _session.Sim.Guide.AuctionWholesale(c) : 0)));
@@ -408,15 +413,21 @@ public partial class CarDetails : VBoxContainer
         Ui.Allow(_deepTeardown, notHere ?? noShop,
             "Like Fix it up, but the mechanic strips it down: 2 hours slower, and they almost never miss a problem");
 
-        foreach (var (shopId, btn) in _subletButtons)
+        foreach (var (shopId, row) in _specialists)
         {
             long est = SubletCarCommand.EstimateSubletCost(sim, car, shopId);
             bool canSend = car.Status is CarStatus.OnStall or CarStatus.AwaitingStall or CarStatus.InRecon;
-            Ui.Allow(btn,
-                !canSend ? "Only for a car on your lot or in your repair shop."
-                : est <= 0 ? "Nothing known to be wrong in this area. Fix the car up first so your mechanic can find problems."
-                : null,
-                $"Send it out (~{Ui.Money(est)}, {SubletCarCommand.SubletDays(shopId)} days). They fix whatever they find in their area.");
+            int days = SubletCarCommand.SubletDays(shopId);
+            string? whyNot = !canSend ? "Wait until the car is on your lot or in your repair shop."
+                : est <= 0 ? "No known problems in this area. Have your mechanic inspect the car first."
+                : !sim.CanAfford(est) ? $"You need {Ui.Money(est)} cash to pay up front."
+                : null;
+            row.Quote.Text = est > 0
+                ? $"Pay {Ui.Money(est)} now. Back in {days} days."
+                : $"No repair quote yet. Takes {days} days when sent.";
+            row.Unavailable.Text = whyNot ?? string.Empty;
+            row.Unavailable.Visible = whyNot is not null;
+            Ui.Allow(row.Send, whyNot, $"Send this car away for {days} days and pay {Ui.Money(est)} up front.");
         }
 
         long reserve = sim.Guide.AuctionWholesale(car);
