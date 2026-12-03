@@ -631,3 +631,50 @@ only what's on screen; the sim, its names in code, and saves are untouched.
   ("press U"), and read "Step 2 of 6".
 - Owner feedback for the next build: the windows look fine from outside, but what's inside them is hard to navigate.
   A full rework of window contents is next (see `docs/approachability-plan.md`).
+
+## Build 41 — Window rework pilot: Cars and Auction as list + details
+
+The owner said the windows look fine from outside, but the contents are a mess to navigate. This build pilots one
+shape for every list screen on the two windows used most. The owner plays them before the rest follow (Build 42).
+
+- **The shape (shared helpers in `Ui.cs`):**
+  - One plain sentence on top.
+  - A short list on the left (`Ui.List`: few columns, no sideways scrolling).
+  - The picked item's details on the right (`Ui.ListAndDetails`).
+  - One suggested next step in a highlighted box (`Ui.Callout`).
+  - The extras in collapsible sections that start closed (`Ui.Section`).
+  - `Ui.Allow(button, whyNot, whatItDoes)` puts the reason in the tooltip when a button is greyed out. Buttons that
+    can't apply to the item are hidden instead.
+- **Car details (`CarDetails.cs`, new):** the car card's content as a reusable panel, shared by the floating card and
+  the Cars window.
+  - Order: name and one-line description, picture, the next step (with its own buttons when it has some: Return it,
+    Approve repairs / Choose repairs), then Fix it up / Sell to a dealer / Jump-start / Bring it back.
+  - Then the asking price with nudges, Cost so far / Guide price / Profit at asking, and Known problems.
+  - Sections: Health and parts (with All 30 parts nested inside), Where the money went (with the fix-or-sell
+    sentence), Other ways to fix or sell it (full inspection, specialists, auction), and Details.
+  - `CarDetails.Advise` gives both the sentence and a short tag ("Fix it up", "Price too high", "Needs your OK",
+    "Ready to sell"...).
+- **Cars window:**
+  - The top line reads "8 cars. 3 need something from you. You owe $X on the car loan."
+  - The list has Car / Asking / Profit / Next step, and sorts the cars that need you to the top. Hovering the tag
+    shows the full advice.
+  - The details sit on the right. The bulk "guide +%" pricing moved into a closed "Price all your cars at once"
+    section.
+  - With the Cars window open, clicking a car on the lot shows it there instead of opening a second floating card
+    (`WindowManager`, `CarCard.HandOff`).
+- **Auction window:**
+  - The top line reads "N cars for sale this week. You can spend $X with your car loan. New cars in N days."
+  - The list has Car / Problems / Dealers pay / Status, and opens on the first car still for sale.
+  - The details show the picture, Dealers usually pay / Guide price / Bidding opens at, known problems and whether
+    it's been inspected, and a next step ("Nobody has inspected it. For $X your mechanic..."), then Bid live and
+    Inspect.
+  - Leaving a max bid and the fees/returns rules are closed sections. Your own cars in the sale are one line, with
+    the list in its tooltip.
+  - The live block now sits in the right-hand side: big price and call, who's winning, then Bid / Jump / Drop out,
+    then the room and the auctioneer.
+- **Key hints are gone from button labels** in both windows ("Bid live (Enter)" → "Bid live"); the tooltips name
+  the shortcut.
+- New glossary entries: Dealers usually pay, Bidding opens at, Grade.
+- Dev flag fix: `--live-auction` lets the demo's queued bids land before it picks a car.
+- Verified: `176/176` tests, headless demo, `--write-movie` frames of the Cars window, the Auction window (details and
+  the live block) and the floating card with all sections open.

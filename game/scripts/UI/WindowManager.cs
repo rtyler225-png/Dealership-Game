@@ -89,6 +89,12 @@ public partial class WindowManager : Control
             return;
         }
 
+        // Opening the Cars window takes over showing the selected car (before placing it, so it takes the card's spot).
+        if (_windows.GetValueOrDefault("inventory") == window)
+        {
+            _carCard.HandOff();
+        }
+
         if (!window.Detached)
         {
             PlaceAboveDock(window);
@@ -180,7 +186,13 @@ public partial class WindowManager : Control
 
     private void OnSelectionChanged()
     {
-        if (_session.SelectedCarId != 0)
+        // With the Cars window open, it shows the selected car itself: no second copy in a floating card.
+        bool carsOpen = _windows.TryGetValue("inventory", out var cars) && cars.Visible && !cars.Minimized;
+        if (_session.SelectedCarId != 0 && carsOpen)
+        {
+            _carCard.HandOff();
+        }
+        else if (_session.SelectedCarId != 0)
         {
             Show(_carCard);
         }

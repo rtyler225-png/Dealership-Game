@@ -47,6 +47,11 @@ public static class Glossary
         ["Their number"] = "What the customer thinks their car is worth. Usually more than it is.",
         ["Still owes"] = "The customer still has a loan on their car. You pay off their bank out of what you give "
                          + "them; if they owe more than that, they have to find the difference.",
+        ["Dealers usually pay"] = "What other dealers usually pay for a car like this at the auction. Buy near this and "
+                                  + "there's room to make money selling it to a customer at the guide price.",
+        ["Bidding opens at"] = "The first bid the auctioneer asks for.",
+        ["Grade"] = "The auction's quick 0 to 5 score for how the car looks and runs. It's a glance, not an inspection: "
+                    + "a good grade can still hide problems.",
         ["Demand"] = "How keen buyers are on this type of car right now. Above 1.00, prices are up.",
     };
 

@@ -107,6 +107,107 @@ public static class Ui
 
     public static Control Spacer(float height = 6) => new Control { CustomMinimumSize = new Vector2(0, height) };
 
+    /// <summary>A label that wraps at the given width (for sentences in a detail panel).</summary>
+    public static Label Text(string text, float width, Color? color = null, int? fontSize = null)
+    {
+        var label = Label(text, color, fontSize);
+        label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        label.CustomMinimumSize = new Vector2(width, 0);
+        return label;
+    }
+
+    /// <summary>
+    /// The list half of a list + details screen: a few plain columns, whole-row selection. <paramref name="widths"/>
+    /// gives each column's minimum width; the first column stretches.
+    /// </summary>
+    public static Tree List(string[] columns, int[] widths, Vector2 minSize)
+    {
+        var tree = new Tree
+        {
+            Columns = columns.Length,
+            ColumnTitlesVisible = true,
+            HideRoot = true,
+            SelectMode = Tree.SelectModeEnum.Row,
+            CustomMinimumSize = minSize,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+            FocusMode = Control.FocusModeEnum.Click,
+            ScrollHorizontalEnabled = false,
+        };
+        for (int i = 0; i < columns.Length; i++)
+        {
+            tree.SetColumnTitle(i, columns[i]);
+            tree.SetColumnClipContent(i, true);
+            tree.SetColumnExpand(i, i == 0);
+            tree.SetColumnCustomMinimumWidth(i, widths[i]);
+            tree.SetColumnTitleAlignment(i, HorizontalAlignment.Left);
+        }
+
+        return tree;
+    }
+
+    /// <summary>
+    /// The shape every list screen uses: the list on the left, the picked item's details on the right (scrolling if
+    /// they run long), with a hairline between them.
+    /// </summary>
+    public static HBoxContainer ListAndDetails(Control list, Control details, float detailsWidth, float height)
+    {
+        var scroll = new ScrollContainer
+        {
+            CustomMinimumSize = new Vector2(detailsWidth, height),
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+        };
+        details.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        scroll.AddChild(details);
+        list.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        var row = Row(12, list, new VSeparator(), scroll);
+        row.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
+        return row;
+    }
+
+    /// <summary>
+    /// A collapsible section: a header you click to open or close it ("▸ Title" / "▾ Title"), then its contents.
+    /// Used for everything past the essentials, so the first look stays short.
+    /// </summary>
+    public static VBoxContainer Section(string title, bool open, out VBoxContainer body, string? tooltip = null)
+    {
+        var content = Column(6);
+        content.Visible = open;
+        var header = UiTheme.Ghost(Button(string.Empty, () => { }, tooltip));
+        header.Alignment = HorizontalAlignment.Left;
+        header.AddThemeColorOverride("font_color", UiTheme.TextPrimary);
+        void Apply() => header.Text = (content.Visible ? "▾  " : "▸  ") + title;
+        header.Pressed += () =>
+        {
+            content.Visible = !content.Visible;
+            Apply();
+        };
+        Apply();
+        body = content;
+        return Column(2, header, content);
+    }
+
+    /// <summary>A highlighted box for the one thing that matters most right now (a suggested next step, a result).</summary>
+    public static PanelContainer Callout(Control content, Color border)
+    {
+        var panel = new PanelContainer();
+        var style = UiTheme.Box(UiTheme.Raised, 10, 8);
+        style.BorderColor = border;
+        style.BorderWidthLeft = 3;
+        panel.AddThemeStyleboxOverride("panel", style);
+        panel.AddChild(content);
+        return panel;
+    }
+
+    /// <summary>
+    /// Turns a button on or off, and says why: enabled, hovering shows what it does; disabled, hovering shows why
+    /// not (a greyed-out button with no reason is a dead end for a new player).
+    /// </summary>
+    public static void Allow(Button button, string? whyNot, string whatItDoes)
+    {
+        button.Disabled = whyNot is not null;
+        button.TooltipText = whyNot ?? whatItDoes;
+    }
+
     /// <summary>A spin box for dollar amounts that doesn't steal the game's keyboard shortcuts more than needed.</summary>
     public static SpinBox MoneyBox(double min, double max, double step, double value)
     {

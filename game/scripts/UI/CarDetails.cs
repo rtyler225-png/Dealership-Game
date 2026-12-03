@@ -1,0 +1,656 @@
+using DealershipTycoon.Game.Core;
+using DealershipTycoon.Sim;
+using DealershipTycoon.Sim.Catalog;
+using DealershipTycoon.Sim.Commands;
+using DealershipTycoon.Sim.Content;
+using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.Vehicles;
+using Godot;
+
+namespace DealershipTycoon.Game.UI;
+
+/// <summary>
+/// Everything about one of your cars, summary first, in the order a player needs it: what it is, the one thing to do
+/// with it now (with the buttons for it), the price and what you'd make, its known problems. The rest (health and
+/// parts, where the money went, other ways to fix or sell it, specs) sits in sections that start closed. Shown by the
+/// floating car card and by the Cars window's details side.
+/// </summary>
+public partial class CarDetails : VBoxContainer
+{
+    public const float Width = 360;
+
+    private static readonly (VehicleSystem System, string Label)[] SystemLabels =
+    [
+        (VehicleSystem.EngineCore, "Engine"),
+        (VehicleSystem.FuelIgnitionExhaust, "Fuel & Exhaust"),
+        (VehicleSystem.Cooling, "Cooling"),
+        (VehicleSystem.TransmissionDrivetrain, "Transmission"),
+        (VehicleSystem.ChassisBrakesTires, "Brakes & Tires"),
+        (VehicleSystem.ElectricalHvac, "Electrical & A/C"),
+        (VehicleSystem.BodyFrameInterior, "Body & Interior"),
+    ];
+
+    private sealed record SystemRow(ProgressBar Bar, Label Pct);
+    private sealed record PartRow(Label Name, Label Health, Label Status);
+
+    private GameSession _session = null!;
+    private Label _name = null!;
+    private Label _subtitle = null!;
+    private CarSideView _picture = null!;
+    private Label _lotStatus = null!;
+
+    // The next step and its buttons.
+    private PanelContainer _callout = null!;
+    private StyleBoxFlat _calloutStyle = null!;
+    private Label _nextStep = null!;
+    private Button _arbitrate = null!;
+    private Button _approve = null!;
+    private Button _openShop = null!;
+    private HBoxContainer _calloutButtons = null!;
+    private Button _recon = null!;
+    private Button _jumpStart = null!;
+    private Button _wholesale = null!;
+    private Button _withdraw = null!;
+
+    // Price.
+    private Label _sticker = null!;
+    private HBoxContainer _nudges = null!;
+    private Dictionary<string, Label> _summary = null!;
+    private Label _issues = null!;
+
+    // Sections.
+    private readonly Dictionary<VehicleSystem, SystemRow> _systemRows = [];
+    private Label _systemsNote = null!;
+    private VBoxContainer _partsBody = null!;
+    private readonly List<PartRow> _partRows = [];
+    private Dictionary<string, Label> _money = null!;
+    private Label _roiSummary = null!;
+    private Button _deepTeardown = null!;
+    private readonly Dictionary<string, Button> _subletButtons = [];
+    private Button _auctionReserve = null!;
+    private Button _auctionNoReserve = null!;
+    private Label _specs = null!;
+    private Label _orphanBadge = null!;
+    private Dictionary<string, Label> _facts = null!;
+
+    /// <summary>The car shown. Its buttons act on this car.</summary>
+    public int CarId { get; set; }
+
+    /// <summary>The car's name, for a window title.</summary>
+    public string Title { get; private set; } = string.Empty;
+
+    public void Bind(GameSession session, bool showName)
+    {
+        _session = session;
+        AddThemeConstantOverride("separation", 6);
+        bool allOpen = OS.GetCmdlineUserArgs().Contains("--card-more");
+
+        // ---- What it is. ----
+        _name = Ui.Label(string.Empty, UiTheme.Accent, 18);
+        _name.Visible = showName;
+        AddChild(_name);
+        _subtitle = Ui.Text(string.Empty, Width, UiTheme.Muted, 14);
+        AddChild(_subtitle);
+        _picture = new CarSideView { CustomMinimumSize = new Vector2(Width - 20, 84) };
+        AddChild(_picture);
+        _lotStatus = Ui.Text(string.Empty, Width, UiTheme.Negative, 13);
+        AddChild(_lotStatus);
+
+        // ---- What to do with it now. ----
+        _nextStep = Ui.Text(string.Empty, Width - 30, null, 14);
+        _arbitrate = UiTheme.Primary(Ui.Button("Return it", () => _session.Issue(new FileArbitrationCommand(CarId))));
+        _approve = UiTheme.Primary(Ui.Button("Approve repairs", () => _session.Issue(new ApproveReconPlanCommand(CarId)),
+            "Pay for the repairs and let the mechanic finish"));
+        _openShop = Ui.Button("Choose repairs", () => _session.RequestWindow("recon"),
+            "Open the Repair Shop and pick which repairs to do, part by part");
+        _calloutButtons = Ui.Row(6, _arbitrate, _approve, _openShop);
+        _callout = Ui.Callout(Ui.Column(6, _nextStep, _calloutButtons), UiTheme.Accent);
+        _calloutStyle = (StyleBoxFlat)_callout.GetThemeStylebox("panel");
+        AddChild(_callout);
+
+        _recon = UiTheme.Primary(Ui.Button("Fix it up", () => _session.Issue(new SendToReconCommand(CarId, false))));
+        _jumpStart = Ui.Button("Jump-start", () => _session.Issue(new JumpStartCarCommand(CarId)),
+            "Jump-start the dead battery so customers can test drive it");
+        _wholesale = Ui.Button("Sell to a dealer", () => _session.Issue(new WholesaleCarCommand(CarId)));
+        _withdraw = Ui.Button("Bring it back", () => _session.Issue(new WithdrawConsignmentCommand(CarId)),
+            "Take it out of the auction and put it back on your lot");
+        AddChild(Ui.Row(6, _recon, _jumpStart, _wholesale, _withdraw));
+        AddChild(new HSeparator());
+
+        // ---- Price and profit. ----
+        _sticker = Ui.Label(string.Empty, Colors.White, 22);
+        AddChild(Ui.Row(10, Ui.Term("Asking price"), _sticker));
+        _nudges = Ui.Row(4,
+            Ui.Button("-500", () => Nudge(-500), "Lower the asking price by $500"),
+            Ui.Button("-100", () => Nudge(-100), "Lower the asking price by $100"),
+            Ui.Button("+100", () => Nudge(100), "Raise the asking price by $100"),
+            Ui.Button("+500", () => Nudge(500), "Raise the asking price by $500"),
+            Ui.Button("Price at guide", SetToGuide, "Set the asking price to the guide price: a fair price most customers accept"));
+        AddChild(_nudges);
+        AddChild(Ui.Facts(out _summary, "Cost so far", "Guide price", "Profit at asking"));
+
+        AddChild(Ui.Label("Known problems", UiTheme.Muted, 13));
+        _issues = Ui.Text(string.Empty, Width, null, 13);
+        AddChild(_issues);
+        AddChild(new HSeparator());
+
+        // ---- The rest, for players who want it. ----
+        AddChild(Ui.Section("Health and parts", allOpen, out var health,
+            "What your mechanic has found, system by system and part by part"));
+        BuildHealth(health);
+
+        AddChild(Ui.Section("Where the money went", allOpen, out var money, "What this car has cost you, and fix-or-sell numbers"));
+        money.AddChild(Ui.Facts(out _money, "Paid", "Repairs", "Interest so far", "Car loan owed", "Guide when bought", "Dealer price"));
+        _roiSummary = Ui.Text(string.Empty, Width - 10, UiTheme.Muted, 13);
+        money.AddChild(_roiSummary);
+
+        AddChild(Ui.Section("Other ways to fix or sell it", allOpen, out var other,
+            "A full inspection, outside specialists, and selling it at the auction"));
+        BuildOther(other);
+
+        AddChild(Ui.Section("Details", allOpen, out var details, "Engine, car type, mileage, condition"));
+        _specs = Ui.Text(string.Empty, Width - 10, UiTheme.Muted, 13);
+        details.AddChild(_specs);
+        _orphanBadge = Ui.Explain(Ui.Label("Maker went out of business: parts are scarce", UiTheme.Accent, 13),
+            "Cars from defunct makers are worth less, and parts take longer to find.");
+        details.AddChild(_orphanBadge);
+        details.AddChild(Ui.Facts(out _facts, "Car type", "Mileage", "Condition", "Days on lot", "Where"));
+    }
+
+    private void BuildHealth(VBoxContainer health)
+    {
+        var sysGrid = new GridContainer { Columns = 3 };
+        sysGrid.AddThemeConstantOverride("h_separation", 8);
+        sysGrid.AddThemeConstantOverride("v_separation", 4);
+        foreach (var (sys, labelText) in SystemLabels)
+        {
+            var name = Ui.Label(labelText, null, 13);
+            name.CustomMinimumSize = new Vector2(120, 0);
+            var bar = new ProgressBar
+            {
+                MinValue = 0,
+                MaxValue = 100,
+                ShowPercentage = false,
+                CustomMinimumSize = new Vector2(150, 12),
+                SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            };
+            var pct = Ui.Label("100%", null, 13);
+            pct.CustomMinimumSize = new Vector2(56, 0);
+            pct.HorizontalAlignment = HorizontalAlignment.Right;
+            sysGrid.AddChild(name);
+            sysGrid.AddChild(bar);
+            sysGrid.AddChild(pct);
+            _systemRows[sys] = new SystemRow(bar, pct);
+        }
+
+        health.AddChild(sysGrid);
+        _systemsNote = Ui.Label(string.Empty, UiTheme.Muted, 12);
+        health.AddChild(_systemsNote);
+
+        health.AddChild(Ui.Section("All 30 parts", false, out _partsBody, "Every part your mechanic has looked at"));
+        var partGrid = new GridContainer { Columns = 3 };
+        partGrid.AddThemeConstantOverride("h_separation", 6);
+        partGrid.AddThemeConstantOverride("v_separation", 2);
+        for (int i = 0; i < VehicleComponentCatalog.PartCount; i++)
+        {
+            var n = Ui.Label(string.Empty, null, 12);
+            n.CustomMinimumSize = new Vector2(160, 0);
+            var h = Ui.Label(string.Empty, null, 12);
+            h.CustomMinimumSize = new Vector2(34, 0);
+            var s = Ui.Label(string.Empty, UiTheme.Muted, 12);
+            partGrid.AddChild(n);
+            partGrid.AddChild(h);
+            partGrid.AddChild(s);
+            _partRows.Add(new PartRow(n, h, s));
+        }
+
+        _partsBody.AddChild(partGrid);
+    }
+
+    private void BuildOther(VBoxContainer other)
+    {
+        _deepTeardown = Ui.Button("Full inspection", () => _session.Issue(new SendToReconCommand(CarId, true)));
+        other.AddChild(Ui.Row(8, _deepTeardown));
+
+        var subletRow = Ui.Row(4, Ui.Term("Specialist", fontSize: 13));
+        foreach (var (shopId, label) in new[]
+        {
+            ("body_shop", "Body"),
+            ("transmission_shop", "Transmission"),
+            ("machine_shop", "Engine"),
+            ("alignment_tire_shop", "Tires"),
+        })
+        {
+            string id = shopId;
+            var btn = Ui.Button(label, () => _session.Issue(new SubletCarCommand(CarId, id)));
+            btn.AddThemeFontSizeOverride("font_size", 13);
+            _subletButtons[shopId] = btn;
+            subletRow.AddChild(btn);
+        }
+
+        other.AddChild(subletRow);
+
+        _auctionReserve = Ui.Button("Auction it", () =>
+            _session.Issue(new ConsignCarCommand(CarId, _session.Sim.FindCar(CarId) is { } c ? _session.Sim.Guide.AuctionWholesale(c) : 0)));
+        _auctionNoReserve = Ui.Button("Auction, no minimum", () => _session.Issue(new ConsignCarCommand(CarId, 0)));
+        foreach (var b in new[] { _auctionReserve, _auctionNoReserve })
+        {
+            b.AddThemeFontSizeOverride("font_size", 13);
+        }
+
+        other.AddChild(Ui.Row(6, _auctionReserve, _auctionNoReserve));
+    }
+
+    private Car? ShownCar => _session.Sim.FindCar(CarId);
+
+    private void Nudge(long amount)
+    {
+        if (ShownCar is { } car)
+        {
+            _session.Issue(new SetStickerPriceCommand(car.Id, Math.Max(100, car.StickerPrice + amount)));
+        }
+    }
+
+    private void SetToGuide()
+    {
+        if (ShownCar is { } car)
+        {
+            _session.Issue(new SetStickerPriceCommand(car.Id, MarketGuide.StickerFor(_session.Sim.Guide.Retail(car), 0)));
+        }
+    }
+
+    /// <summary>Updates everything shown. False if the car is gone (sold, returned).</summary>
+    public bool Refresh()
+    {
+        if (ShownCar is not { } car)
+        {
+            Title = string.Empty;
+            return false;
+        }
+
+        var sim = _session.Sim;
+        var content = _session.Content;
+        var model = sim.GetModelInfo(car.ModelId);
+        string paint = content.PaintColors.TryGet(car.PaintId, out var p) ? p.Name : car.PaintId;
+        string body = content.BodyTypes.TryGet(model.BodyType, out var b) ? b.Name : model.BodyType;
+        int days = car.DaysInStock(sim.Today);
+        bool aged = days >= content.Balance.Inventory.AgedCarDays;
+
+        Title = sim.Describe(car);
+        _name.Text = Title;
+        _subtitle.Text = $"{paint} {body.ToLowerInvariant()}  ·  {Ui.Miles(car.DisplayedMileage)}  ·  {ConditionWord(car.Condition)} shape  ·  "
+                         + (days == 1 ? "1 day on the lot" : $"{days} days on the lot");
+        _picture.Show(model.BodyType, p is not null ? Color.FromHtml(p.Hex) : Colors.Gray);
+
+        var statusNotes = new List<string>();
+        if (car.BatteryFlat)
+        {
+            statusNotes.Add("Dead battery: it won't start for a test drive");
+        }
+
+        if (!string.IsNullOrEmpty(car.LotPuddleType))
+        {
+            statusNotes.Add($"Leaking {car.LotPuddleType} onto the lot");
+        }
+
+        _lotStatus.Visible = statusNotes.Count > 0;
+        _lotStatus.Text = string.Join(". ", statusNotes);
+
+        long guide = sim.Guide.Retail(car);
+        long wholesale = sim.Guide.Wholesale(car);
+        RefreshPrice(car, guide);
+        RefreshProblems(car, content);
+        RefreshActions(sim, car, wholesale);
+        RefreshHealth(car, content);
+        RefreshMoney(sim, car, guide, wholesale);
+        RefreshOther(sim, car);
+        RefreshDetails(sim, content, car, days, aged);
+        return true;
+    }
+
+    private void RefreshPrice(Car car, long guide)
+    {
+        _sticker.Text = Ui.Money(car.StickerPrice);
+        long margin = car.StickerPrice - car.TotalInvested;
+        double vsGuide = guide > 0 ? (car.StickerPrice - guide) * 100.0 / guide : 0;
+        _summary["Cost so far"].Text = Ui.Money(car.TotalInvested);
+        _summary["Guide price"].Text = Ui.Money(guide) + (Math.Abs(vsGuide) < 2 ? "  (you're at guide)"
+            : vsGuide > 0 ? $"  (you're {vsGuide:0}% above)" : $"  (you're {-vsGuide:0}% below)");
+        _summary["Guide price"].Modulate = vsGuide > 12 ? UiTheme.Accent : Colors.White;
+        _summary["Profit at asking"].Text = Ui.SignedMoney(margin);
+        _summary["Profit at asking"].Modulate = margin >= 0 ? UiTheme.Positive : UiTheme.Negative;
+    }
+
+    private void RefreshProblems(Car car, ContentDatabase content)
+    {
+        var lines = new List<string>();
+        foreach (string symId in car.ObservedSymptoms)
+        {
+            lines.Add($"• {(content.Symptoms.TryGet(symId, out var symDef) ? symDef.Name : symId)} (noticed, cause unknown)");
+        }
+
+        foreach (var d in car.KnownDefects)
+        {
+            lines.Add(content.Defects.TryGet(d.DefectId, out var def) ? $"• {def.Name} (about {Ui.Money(def.RepairCost)} to fix)" : $"• {d.DefectId}");
+        }
+
+        _issues.Text = lines.Count > 0 ? string.Join("\n", lines)
+            : car.ReconInspected ? "None found." : "None found yet. Nobody has inspected it.";
+    }
+
+    private void RefreshActions(Simulation sim, Car car, long wholesale)
+    {
+        var advice = Advise(sim, _session.Content, car);
+        _nextStep.Text = advice.Text;
+        _calloutStyle.BorderColor = advice.Color;
+
+        // Buttons that belong to the advice live inside the callout.
+        string? arbitrable = sim.ArbitrableDefect(car);
+        _arbitrate.Visible = arbitrable is not null;
+        if (arbitrable is not null)
+        {
+            _arbitrate.Text = "Return it to the auction";
+            _arbitrate.TooltipText = $"The auction has to take it back and refund the {Ui.Money(car.PurchaseCost)} you bid. "
+                + $"You pay a {Ui.Money(_session.Content.Balance.Auction.ArbitrationFee)} fee and don't get back the buyer's fee, "
+                + $"interest or repairs. Open until day {car.ArbitrationUntilDay + 1}.";
+        }
+
+        bool awaitingApproval = car.ActiveReconPlan is { AwaitingApproval: true };
+        _approve.Visible = awaitingApproval && arbitrable is null;
+        _openShop.Visible = awaitingApproval && arbitrable is null;
+        _calloutButtons.Visible = _arbitrate.Visible || _approve.Visible;
+
+        // The main buttons: only the ones that can apply to this car right now; the rest are hidden, not greyed.
+        bool consigned = car.Status == CarStatus.Consigned;
+        bool parked = car.Status is CarStatus.OnStall or CarStatus.AwaitingStall;
+        _recon.Visible = parked;
+        Ui.Allow(_recon, sim.CanRecon ? null : "You need a repair shop first: build a room with a lift and a toolbox, and hire a mechanic.",
+            Glossary.Explain("Fix it up")!);
+        _jumpStart.Visible = car.BatteryFlat && parked;
+        _wholesale.Visible = parked || car.Status == CarStatus.InRecon;
+        _wholesale.Text = $"Sell to a dealer: {Ui.Money(wholesale)}";
+        _wholesale.TooltipText = Glossary.Explain("Dealer price");
+        _withdraw.Visible = consigned;
+        _nudges.Visible = !consigned;
+    }
+
+    private void RefreshMoney(Simulation sim, Car car, long guide, long wholesale)
+    {
+        long atPurchase = car.BookValueAtPurchase > 0 ? car.BookValueAtPurchase : guide;
+        long bookDelta = guide - atPurchase;
+        _money["Paid"].Text = Ui.Money(car.PurchaseCost);
+        _money["Repairs"].Text = Ui.Money(car.ReconSpent);
+        _money["Interest so far"].Text = Ui.Money(car.InterestPaid);
+        _money["Car loan owed"].Text = Ui.Money(car.FloorplanOwed);
+        _money["Guide when bought"].Text = bookDelta switch
+        {
+            > 0 => $"{Ui.Money(atPurchase)}  (up {Ui.Money(bookDelta)} since)",
+            < 0 => $"{Ui.Money(atPurchase)}  (down {Ui.Money(-bookDelta)} since)",
+            _ => Ui.Money(atPurchase),
+        };
+        _money["Guide when bought"].Modulate = bookDelta >= 0 ? Colors.White : UiTheme.Negative;
+        _money["Dealer price"].Text = Ui.Money(wholesale);
+
+        var roi = sim.Guide.EstimateReconRoi(sim, car);
+        _roiSummary.Text = $"Fix or sell? Fixing costs about {Ui.Money(roi.EstReconCost)}"
+            + (roi.EstLeadDays > 0 ? $" and waits {roi.EstLeadDays} day{(roi.EstLeadDays == 1 ? string.Empty : "s")} for parts" : string.Empty)
+            + $". Fixed and sold to a customer: {Ui.SignedMoney(roi.ProjectedRetailProfit)}. "
+            + $"Sold to a dealer now: {Ui.SignedMoney(roi.ImmediateWholesaleProfit)}. "
+            + (roi.RecommendRecon ? "Fixing it looks better." : "Selling it now looks better.");
+        _roiSummary.Modulate = roi.RecommendRecon ? UiTheme.Positive : UiTheme.Accent;
+    }
+
+    private void RefreshOther(Simulation sim, Car car)
+    {
+        bool parked = car.Status is CarStatus.OnStall or CarStatus.AwaitingStall;
+        string? notHere = parked ? null : "Only for a car that's parked on your lot.";
+        string? noShop = sim.CanRecon ? null : "You need a repair shop and a mechanic first.";
+        Ui.Allow(_deepTeardown, notHere ?? noShop,
+            "Like Fix it up, but the mechanic strips it down: 2 hours slower, and they almost never miss a problem");
+
+        foreach (var (shopId, btn) in _subletButtons)
+        {
+            long est = SubletCarCommand.EstimateSubletCost(sim, car, shopId);
+            bool canSend = car.Status is CarStatus.OnStall or CarStatus.AwaitingStall or CarStatus.InRecon;
+            Ui.Allow(btn,
+                !canSend ? "Only for a car on your lot or in your repair shop."
+                : est <= 0 ? "Nothing known to be wrong in this area. Fix the car up first so your mechanic can find problems."
+                : null,
+                $"Send it out (~{Ui.Money(est)}, {SubletCarCommand.SubletDays(shopId)} days). They fix whatever they find in their area.");
+        }
+
+        long reserve = sim.Guide.AuctionWholesale(car);
+        int saleIn = Math.Max(1, sim.NextAuctionDay() - sim.Today);
+        bool consigned = car.Status == CarStatus.Consigned;
+        _auctionReserve.Text = $"Auction it (min {Ui.Money(reserve)})";
+        _auctionReserve.Visible = !consigned;
+        _auctionNoReserve.Visible = !consigned;
+        Ui.Allow(_auctionReserve, notHere,
+            $"Send it to the next auction (in {saleIn} day{(saleIn == 1 ? string.Empty : "s")}). Other dealers bid. "
+            + $"If nobody bids {Ui.Money(reserve)} it comes back and you pay a {Ui.Money(_session.Content.Balance.Auction.NoSaleFee)} fee. "
+            + $"If it sells, the auction keeps {Ui.Money(sim.SellerFeeFor(reserve))}.");
+        Ui.Allow(_auctionNoReserve, notHere, "Sell to the highest bidder at the next auction, whatever it brings");
+    }
+
+    private void RefreshDetails(Simulation sim, ContentDatabase content, Car car, int days, bool aged)
+    {
+        var spec = !string.IsNullOrEmpty(car.ModelYearSpecId) ? sim.State.Catalog.FindSpec(car.ModelYearSpecId) : null;
+        var maker = spec is not null ? sim.State.Catalog.FindManufacturer(spec.ManufacturerId) : null;
+        var engine = spec is not null ? sim.State.Catalog.FindEngine(spec.EngineId) : null;
+        var trans = spec is not null ? sim.State.Catalog.FindTransmission(spec.TransmissionId) : null;
+        var chassis = spec is not null ? sim.State.Catalog.FindChassis(spec.ChassisId) : null;
+        _specs.Visible = spec is not null && engine is not null && trans is not null && chassis is not null;
+        if (_specs.Visible)
+        {
+            _specs.Text = $"{engine!.DisplacementL:0.0}L {engine.Layout}, {spec!.Horsepower} HP, {spec.CombinedMpg:0.0} MPG, {chassis!.Drivetrain}, {trans!.Name}";
+        }
+
+        _orphanBadge.Visible = maker is { IsOrphan: true };
+
+        string milesText = Ui.Miles(car.DisplayedMileage);
+        if (car.ShowsRolloverCue(sim.Clock.CurrentDate.Year))
+        {
+            milesText += " (low for its age: wound back?)";
+        }
+
+        string segId = sim.Guide.SegmentIdFor(car);
+        _facts["Car type"].Text = content.Segments.TryGet(segId, out var segDef) ? segDef.Name : segId;
+        _facts["Mileage"].Text = milesText;
+        _facts["Condition"].Text = $"{car.Condition}/100  ({ConditionWord(car.Condition)})";
+        _facts["Days on lot"].Text = days == 1 ? "1 day" : $"{days} days";
+        _facts["Days on lot"].Modulate = aged ? UiTheme.Negative : Colors.White;
+        _facts["Where"].Text = WhereText(sim, car);
+    }
+
+    /// <summary>
+    /// The one thing worth doing with this car right now: a short tag for the Cars list ("Fix it up", "Ready") and
+    /// a plain sentence for the details.
+    /// </summary>
+    public static (string Tag, string Text, Color Color) Advise(Simulation sim, ContentDatabase content, Car car)
+    {
+        switch (car.Status)
+        {
+            case CarStatus.Consigned:
+                return ("At auction", $"At the auction. It sells in {Days(Math.Max(1, sim.NextAuctionDay() - sim.Today))}"
+                        + (car.AuctionReserve > 0 ? $" if someone bids at least {Ui.Money(car.AuctionReserve)}." : ", whatever it brings."), UiTheme.Muted);
+            case CarStatus.Sublet:
+                return ("At specialist", $"At a specialist shop. Back in {Days(Math.Max(1, car.SubletReturnDay - sim.Today))}.", UiTheme.Muted);
+            case CarStatus.InRecon when car.ActiveReconPlan is { AwaitingApproval: true }:
+                return ("Needs your OK", "Your mechanic needs your OK before spending more on repairs.", UiTheme.Accent);
+            case CarStatus.InRecon when car.WaitingForPartsUntilDay > sim.Today:
+                return ("Waiting for parts", $"In the repair shop, waiting {Days(car.WaitingForPartsUntilDay - sim.Today)} for parts.", UiTheme.Muted);
+            case CarStatus.InRecon:
+                return ("In the shop", "In the repair shop being fixed up.", UiTheme.Muted);
+            case CarStatus.OnTestDrive:
+                return ("Test drive", "A customer is out test driving it.", UiTheme.Positive);
+            case CarStatus.Moving:
+                return ("Moving", "Being moved.", UiTheme.Muted);
+        }
+
+        if (car.WaitingForPartsUntilDay > sim.Today)
+        {
+            return ("Waiting for parts", $"Waiting {Days(car.WaitingForPartsUntilDay - sim.Today)} for ordered parts, then it goes back to the shop.", UiTheme.Muted);
+        }
+
+        if (sim.ArbitrableDefect(car) is { } returnable)
+        {
+            string name = content.Defects.TryGet(returnable, out var def) ? def.Name : returnable;
+            return ("Can return it", $"The auction didn't mention its {name.ToLowerInvariant()}. You can still return it for a refund.", UiTheme.Accent);
+        }
+
+        if (car.ActiveReconPlan is { AwaitingApproval: true })
+        {
+            return ("Needs your OK", "Your mechanic needs your OK before spending more on repairs.", UiTheme.Accent);
+        }
+
+        if (car.Status == CarStatus.AwaitingStall)
+        {
+            return ("No space", "No free parking space on the lot, so customers can't see it. Build more spaces or sell a car.", UiTheme.Negative);
+        }
+
+        if (car.BatteryFlat)
+        {
+            return ("Dead battery", "The battery is dead. Jump-start it so customers can test drive it.", UiTheme.Negative);
+        }
+
+        if (!car.ReconInspected && sim.CanRecon)
+        {
+            return car.ObservedSymptoms.Count > 0 || car.KnownDefects.Any()
+                ? ("Fix it up", "Something's not right with it. Fix it up so your mechanic can find out what, and sell it for more.", UiTheme.Accent)
+                : ("Fix it up", "Not inspected yet. Fixing it up finds hidden problems and makes it nicer, so it sells for more.", UiTheme.Accent);
+        }
+
+        long guide = sim.Guide.Retail(car);
+        if (car.KnownDefects.Any() && !sim.Guide.EstimateReconRoi(sim, car).RecommendRecon)
+        {
+            return ("Sell to a dealer", $"Fixing it costs more than it adds. Selling it to a dealer ({Ui.Money(sim.Guide.Wholesale(car))}) is the safer bet.", UiTheme.Accent);
+        }
+
+        double vsGuide = guide > 0 ? (car.StickerPrice - guide) * 100.0 / guide : 0;
+        if (vsGuide > 12)
+        {
+            return ("Price too high", $"Priced well above the guide ({Ui.Money(guide)}). Most customers will walk. Try \"Price at guide\".", UiTheme.Accent);
+        }
+
+        int days = car.DaysInStock(sim.Today);
+        if (days >= content.Balance.Inventory.AgedCarDays)
+        {
+            return ("Sitting too long", $"It's sat {days} days, and every day costs loan interest. Drop the price, or sell it to a dealer.", UiTheme.Negative);
+        }
+
+        return ("Ready to sell", "Ready to sell. Customers will come and look at it.", UiTheme.Positive);
+    }
+
+    private static string Days(int days) => days == 1 ? "1 day" : $"{days} days";
+
+    private static string WhereText(Simulation sim, Car car) => car.Status switch
+    {
+        CarStatus.OnStall => "On the lot",
+        CarStatus.AwaitingStall => "Waiting for a parking space",
+        CarStatus.Moving => "Being moved",
+        CarStatus.InRecon => "In the repair shop",
+        CarStatus.OnTestDrive => "Out on a test drive",
+        CarStatus.Sublet => $"At a specialist (back in {Days(Math.Max(1, car.SubletReturnDay - sim.Today))})",
+        CarStatus.Consigned => $"At the auction (sells in {Days(Math.Max(1, sim.NextAuctionDay() - sim.Today))}"
+                               + (car.AuctionReserve > 0 ? $", min {Ui.Money(car.AuctionReserve)})" : ", no minimum)"),
+        _ => car.Status.ToString(),
+    };
+
+    private void RefreshHealth(Car car, ContentDatabase content)
+    {
+        int unknown = 0;
+        foreach (var (sys, _) in SystemLabels)
+        {
+            int? h = car.PerceivedSystemHealth(sys, content);
+            var row = _systemRows[sys];
+            if (h is { } knownHealth)
+            {
+                row.Bar.Value = knownHealth;
+                var color = knownHealth >= 70 ? UiTheme.Positive : knownHealth >= 40 ? UiTheme.Accent : UiTheme.Negative;
+                row.Bar.Modulate = color;
+                row.Pct.Text = $"{knownHealth}%";
+                row.Pct.Modulate = color;
+            }
+            else
+            {
+                unknown++;
+                bool suspected = car.HasSuspectedPartInSystem(sys, content);
+                row.Bar.Value = 0;
+                row.Bar.Modulate = suspected ? UiTheme.Accent : UiTheme.Muted;
+                row.Pct.Text = suspected ? "Suspect" : "?";
+                row.Pct.Modulate = suspected ? UiTheme.Accent : UiTheme.Muted;
+            }
+        }
+
+        _systemsNote.Text = unknown > 0 ? "? = not checked yet. Fixing it up checks everything." : string.Empty;
+        _systemsNote.Visible = unknown > 0;
+
+        if (!_partsBody.IsVisibleInTree())
+        {
+            return;
+        }
+
+        // Only what the shop knows: uninspected parts show "?", and a diagnosis shows the mechanic's belief.
+        for (int i = 0; i < VehicleComponentCatalog.PartCount; i++)
+        {
+            var part = car.Parts[i];
+            var row = _partRows[i];
+            row.Name.Text = content.VehicleParts[i].Name;
+            switch (part.Knowledge)
+            {
+                case PartKnowledge.Unknown:
+                    (row.Health.Text, row.Health.Modulate) = ("?", UiTheme.Muted);
+                    (row.Status.Text, row.Status.Modulate) = ("Not checked", UiTheme.Muted);
+                    break;
+                case PartKnowledge.Suspected:
+                    (row.Health.Text, row.Health.Modulate) = ("~?", UiTheme.Accent);
+                    (row.Status.Text, row.Status.Modulate) = ("Might be bad", UiTheme.Accent);
+                    break;
+                case PartKnowledge.Diagnosed:
+                    (row.Health.Text, row.Health.Modulate) = ("bad?", UiTheme.Negative);
+                    (row.Status.Text, row.Status.Modulate) = ("Mechanic says replace", UiTheme.Accent);
+                    break;
+                default:
+                    row.Health.Text = $"{part.Health}%";
+                    row.Health.Modulate = part.Health >= 65 ? UiTheme.Positive : part.Health >= 38 ? UiTheme.Accent : UiTheme.Negative;
+                    row.Status.Text = FormatPartBadge(part);
+                    row.Status.Modulate = part.FaultState switch
+                    {
+                        PartFaultState.Failed => UiTheme.Negative,
+                        PartFaultState.Failing or PartFaultState.Patched => UiTheme.Accent,
+                        _ => UiTheme.Muted,
+                    };
+                    break;
+            }
+        }
+    }
+
+    private static string FormatPartBadge(PartState part)
+    {
+        string fault = part.FaultState switch
+        {
+            PartFaultState.Failed => "Broken",
+            PartFaultState.Failing => "Failing",
+            PartFaultState.Worn => "Worn",
+            PartFaultState.Patched => "Patched",
+            _ => "OK",
+        };
+        string qual = part.QualityTier switch
+        {
+            PartQualityTier.Upgraded => "upgraded",
+            PartQualityTier.BudgetAftermarket => "cheap part",
+            PartQualityTier.Salvage => "used part",
+            _ => string.Empty,
+        };
+        return string.IsNullOrEmpty(qual) ? fault : $"{fault}, {qual}";
+    }
+
+    public static string ConditionWord(int condition) => condition switch
+    {
+        >= 85 => "excellent",
+        >= 70 => "good",
+        >= 50 => "fair",
+        >= 30 => "rough",
+        _ => "poor",
+    };
+}

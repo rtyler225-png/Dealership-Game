@@ -78,11 +78,23 @@ The systems run underneath either way. Unlocking only decides when the screens a
   - The car card leads with a summary block and a suggested next step; specs and parts move under "More ▸".
   - Finances opens with "This month: N sold, profit $X" and the full breakdown below it.
   - A glossary tooltip helper is used everywhere.
-- **Build 40: staff on autopilot and the unlock system.**
+- **Build 40: auction inspect fix; tips point at buttons** (owner playtest).
+- **Build 41: window rework pilot: Cars and Auction.** The owner found the window contents hard to navigate, so this
+  comes before autopilot. Every list screen gets the same shape:
+  - One plain sentence at the top saying where things stand.
+  - A short list on the left with 3 or 4 plain columns, one of them a status or next step.
+  - The picked item's details on the right: what it is, one suggested next step in a highlighted box, then the 1 to 3
+    buttons that matter.
+  - Everything else in collapsible sections that start closed.
+  - No key hints in button labels (they move to tooltips), and no "·"-crammed strips.
+  - Buttons that can't apply are hidden. When one is greyed out, hovering says why.
+- **Build 42: the same shape for Staff, Shop, Market, Money, Makers and the Deal screen**, after the owner plays the
+  pilot.
+- **Build 43: staff on autopilot and the unlock system.**
   - Safe defaults: auto parts ordering, standard repair policy, trade handling.
   - Unlock tracking with intro cards.
   - Bottom bar shows only unlocked screens.
-- **Build 41: first-week goals.**
+- **Build 44: first-week goals.**
   - A short list of goals that teaches the loop: buy 3 cars, sell one for a profit, fix one up, make $2,000 profit.
   - Each goal points at the button that does it.
   - Replaces the current tip ticker.

@@ -7,29 +7,42 @@ using Godot;
 namespace DealershipTycoon.Game.UI;
 
 /// <summary>
-/// This week's wholesale auction. Pick a car from the list, then inspect it, bid on it live, or leave an absentee
-/// max bid. Live bidding puts the car on the block: the price climbs, the other dealers show how they feel about
-/// it (eager, thinking, hesitating, out), and the auctioneer calls "going once, going twice, sold".
-/// Keys while a car is on the block: Space or Enter bids, J jumps the bid, X drops out. The game is paused while
-/// you're at the auction.
+/// This week's auction, as a list + details screen. The list on the left is every car up for sale; the right side
+/// is the picked car: what it is, what dealers usually pay, its known problems, a suggested next step, and the
+/// buttons (Bid live, Inspect). Leaving a max bid and the auction's rules sit in sections that start closed.
+/// Bidding live swaps the right side for the block: the price, who's winning, the other dealers' moods, the
+/// auctioneer's calls, and the Bid / Jump / Drop out buttons. Keys while a car is on the block: Space or Enter bids,
+/// J jumps, X drops out (the buttons' tooltips say so). The game is paused while a car is on the block.
 /// </summary>
 public partial class AuctionWindow : HudWindow
 {
     private const double BeatSeconds = 0.25;
-    private static readonly string[] Columns = ["Car", "Grade", "Miles", "Known problems", "Dealers pay", "Result"];
+    private const float Width = 380;
+    private static readonly string[] Columns = ["Car", "Problems", "Dealers pay", "Status"];
 
     private GameSession _session = null!;
     private Tree _tree = null!;
     private Label _info = null!;
+    private Label _consigned = null!;
+    private Label _rules = null!;
 
-    // Lot details (no sale running).
+    // The picked car (no sale running).
     private VBoxContainer _details = null!;
     private Label _lotTitle = null!;
-    private Label _lotFacts = null!;
+    private Label _lotSub = null!;
+    private CarSideView _picture = null!;
+    private Dictionary<string, Label> _lotFacts = null!;
+    private Label _problems = null!;
+    private PanelContainer _callout = null!;
+    private StyleBoxFlat _calloutStyle = null!;
+    private Label _advice = null!;
+    private HBoxContainer _actions = null!;
     private Button _inspectButton = null!;
     private Button _liveButton = null!;
+    private VBoxContainer _absenteeSection = null!;
     private SpinBox _absentee = null!;
     private Button _absenteeButton = null!;
+    private Label _empty = null!;
 
     // The block (a sale running or just finished).
     private VBoxContainer _block = null!;
@@ -51,35 +64,28 @@ public partial class AuctionWindow : HudWindow
     private double _beatClock;
     private GameSpeed? _speedBeforeAuction;
 
+    /// <summary>Developer flag <c>--live-auction</c>: put the first lot on the block when the window opens.</summary>
+    private bool _autoStart;
+
+    private readonly List<(Label Name, Label Mood)> _rivalRows = [];
+    private AuctionRun? _rivalRowsFor;
+
+    /// <summary>The lot whose finished sale the player already dismissed.</summary>
+    private int _shownResultFor;
+
     public void Bind(GameSession session)
     {
         _session = session;
-        BuildFrame("Auction", new Vector2(980, 0));
+        BuildFrame("Auction", new Vector2(960, 0));
         Closed += OnClosed;
 
         _info = Ui.Label(string.Empty, UiTheme.Muted);
         Body.AddChild(_info);
-        _consigned = Ui.Label(string.Empty, UiTheme.Accent, 13);
-        _consigned.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _consigned.CustomMinimumSize = new Vector2(940, 0);
+        _consigned = Ui.Label(string.Empty, UiTheme.Accent, 14);
+        _consigned.MouseFilter = MouseFilterEnum.Pass;
         Body.AddChild(_consigned);
 
-        _tree = new Tree
-        {
-            Columns = Columns.Length,
-            ColumnTitlesVisible = true,
-            HideRoot = true,
-            SelectMode = Tree.SelectModeEnum.Row,
-            CustomMinimumSize = new Vector2(940, 250),
-            FocusMode = FocusModeEnum.Click,
-        };
-        for (int i = 0; i < Columns.Length; i++)
-        {
-            _tree.SetColumnTitle(i, Columns[i]);
-            _tree.SetColumnExpand(i, i is 0 or 3);
-            _tree.SetColumnCustomMinimumWidth(i, i switch { 0 => 210, 3 => 200, 4 => 120, 5 => 190, _ => 60 });
-        }
-
+        _tree = Ui.List(Columns, [210, 72, 92, 104], new Vector2(530, 380));
         _tree.ItemSelected += () =>
         {
             if (!_suppressSelect && _tree.GetSelected() is { } item)
@@ -87,84 +93,93 @@ public partial class AuctionWindow : HudWindow
                 SelectLot((int)item.GetMetadata(0).AsInt64());
             }
         };
-        _tree.ItemActivated += StartLive; // double-click or Enter on a row
-        Body.AddChild(_tree);
-        Body.AddChild(new HSeparator());
+        _tree.ItemActivated += StartLive; // double-click a row
+
+        var rules = Ui.Section("How the auction works", false, out var rulesBody, "Fees, inspections, returns, and when new cars arrive");
+        _rules = Ui.Text(string.Empty, 510, UiTheme.Muted, 13);
+        rulesBody.AddChild(_rules);
+        var left = Ui.Column(6, _tree, rules);
 
         BuildDetails();
         BuildBlock();
+        _empty = Ui.Text("Pick a car from the list.", Width, UiTheme.Muted);
+        var right = Ui.Column(0, _empty, _details, _block);
+        Body.AddChild(Ui.ListAndDetails(left, right, Width + 22, 540));
         _autoStart = OS.GetCmdlineUserArgs().Contains("--live-auction");
     }
 
-    /// <summary>Developer flag <c>--live-auction</c>: put the first lot on the block when the window opens.</summary>
-    private bool _autoStart;
-
-    /// <summary>The store's own cars waiting to run in the next sale.</summary>
-    private Label _consigned = null!;
-
     private void BuildDetails()
     {
-        _lotTitle = Ui.Label("Pick a car from the list.", UiTheme.Accent, 17);
-        _lotFacts = Ui.Label(string.Empty, UiTheme.Muted);
-        _lotFacts.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _lotFacts.CustomMinimumSize = new Vector2(920, 0);
+        _lotTitle = Ui.Label(string.Empty, UiTheme.Accent, 18);
+        _lotSub = Ui.Text(string.Empty, Width, UiTheme.Muted, 14);
+        _picture = new CarSideView { CustomMinimumSize = new Vector2(Width - 20, 84) };
+        var facts = Ui.Facts(out _lotFacts, "Dealers usually pay", "Guide price", "Bidding opens at");
+        _problems = Ui.Text(string.Empty, Width, null, 13);
 
-        _inspectButton = Ui.Button("Inspect", () => _session.Issue(new InspectLotCommand(_selectedLotId)),
-            "A mechanic looks it over before the sale. Finds most problems the auction didn't announce. The other dealers don't get the report.");
-        _liveButton = UiTheme.Primary(Ui.Button("Bid live  (Enter)", StartLive, "Put the car on the block and bid against the room"));
+        _advice = Ui.Text(string.Empty, Width - 30, null, 14);
+        _callout = Ui.Callout(_advice, UiTheme.Accent);
+        _calloutStyle = (StyleBoxFlat)_callout.GetThemeStylebox("panel");
+
+        _liveButton = UiTheme.Primary(Ui.Button("Bid live", StartLive));
+        _inspectButton = Ui.Button("Inspect", () => _session.Issue(new InspectLotCommand(_selectedLotId)));
+        _actions = Ui.Row(8, _liveButton, _inspectButton);
+        foreach (var button in new[] { _liveButton, _inspectButton })
+        {
+            button.CustomMinimumSize = new Vector2(0, 36);
+        }
+
         _absentee = Ui.MoneyBox(100, 50_000, 25, 1000);
-        _absenteeButton = Ui.Button("Leave max bid", () => _session.Issue(new PlaceBidCommand(_selectedLotId, (long)_absentee.Value)),
-            "Skip the sale: the auctioneer bids for you up to this amount. You pay one step over the best other dealer, if your max beats them all.");
+        _absenteeButton = Ui.Button("Leave max bid", () => _session.Issue(new PlaceBidCommand(_selectedLotId, (long)_absentee.Value)));
+        var absenteeSection = Ui.Section("Can't stay for the sale? Leave a max bid", false, out var absenteeBody,
+            "The auctioneer bids for you, up to your limit");
+        absenteeBody.AddChild(Ui.Text("The auctioneer bids for you, up to your limit. If your limit beats every other dealer, "
+            + "you win it for one step over the next-best bid. You find out right away.", Width - 10, UiTheme.Muted, 13));
+        absenteeBody.AddChild(Ui.Row(8, Ui.Label("Up to"), _absentee, _absenteeButton));
+        _absenteeSection = Ui.Column(6, new HSeparator(), absenteeSection);
 
-        _details = Ui.Column(6, _lotTitle, _lotFacts,
-            Ui.Row(10, _inspectButton, _liveButton, new VSeparator(), Ui.Label("or", UiTheme.Muted), _absentee, _absenteeButton));
-        Body.AddChild(_details);
+        _details = Ui.Column(6,
+            _lotTitle, _lotSub, _picture, facts,
+            Ui.Label("Known problems", UiTheme.Muted, 13), _problems,
+            _callout, _actions, _absenteeSection);
     }
 
     private void BuildBlock()
     {
-        _blockTitle = Ui.Label(string.Empty, UiTheme.Accent, 17);
-        _price = Ui.Label(string.Empty, Colors.White, 30);
+        _blockTitle = Ui.Label(string.Empty, UiTheme.Accent, 18);
+        _price = Ui.Label(string.Empty, Colors.White, 32);
+        _calls = Ui.Label(string.Empty, UiTheme.Accent, 18);
+        _calls.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         _leader = Ui.Label(string.Empty, null, 17);
-        _calls = Ui.Label(string.Empty, UiTheme.Accent, 17);
-        var left = Ui.Column(4, _blockTitle, _price, _leader, _calls);
-        left.CustomMinimumSize = new Vector2(330, 0);
 
-        _rivals = Ui.Column(3);
-        var middle = Ui.Column(4, Ui.Label("In the room", UiTheme.Muted), _rivals);
-        middle.CustomMinimumSize = new Vector2(260, 0);
-
-        _log = Ui.Label(string.Empty, UiTheme.Muted);
-        _log.CustomMinimumSize = new Vector2(320, 120);
-        _log.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        var right = Ui.Column(4, Ui.Label("Auctioneer", UiTheme.Muted), _log);
-
-        _bidButton = UiTheme.Primary(Ui.Button("Bid", () => Bid(1), "Raise one step (Space or Enter)"));
-        _jumpButton = Ui.Button("Jump", () => Bid(AuctionBidCommand.JumpSteps), "Raise three steps at once (J). Nervous dealers may fold.");
-        _dropButton = Ui.Button("Drop out  (X)", Drop, "Stop bidding on this car; the room settles it");
-        _doneButton = Ui.Button("Back to the list", () =>
+        _bidButton = UiTheme.Primary(Ui.Button("Bid", () => Bid(1), "Raise the bid one step. Shortcut: Space"));
+        _jumpButton = Ui.Button("Jump", () => Bid(AuctionBidCommand.JumpSteps), "Raise three steps at once: nervous dealers may fold. Shortcut: J");
+        _dropButton = Ui.Button("Drop out", Drop, "Stop bidding on this car and let the room settle it. Shortcut: X");
+        _doneButton = UiTheme.Primary(Ui.Button("Done", () =>
         {
             _shownResultFor = _session.Sim.LiveAuction?.LotId ?? 0;
             Refresh();
-        }, "Pick another car");
-        _limit = Ui.Label(string.Empty, UiTheme.Muted);
+        }, "Back to the car's details"));
         foreach (var button in new[] { _bidButton, _jumpButton, _dropButton, _doneButton })
         {
-            button.CustomMinimumSize = new Vector2(0, 38);
+            button.CustomMinimumSize = new Vector2(0, 40);
         }
 
+        _limit = Ui.Text(string.Empty, Width, UiTheme.Muted, 13);
+        _rivals = Ui.Column(3);
+        _log = Ui.Text(string.Empty, Width, UiTheme.Muted, 13);
+
         _block = Ui.Column(8,
-            Ui.Row(18, left, new VSeparator(), middle, new VSeparator(), right),
-            Ui.Row(10, _bidButton, _jumpButton, _dropButton, _doneButton, _limit));
+            _blockTitle,
+            Ui.Row(16, _price, _calls),
+            _leader,
+            Ui.Row(8, _bidButton, _jumpButton, _dropButton, _doneButton),
+            _limit,
+            new HSeparator(),
+            Ui.Label("In the room", UiTheme.Muted, 13), _rivals,
+            new HSeparator(),
+            Ui.Label("Auctioneer", UiTheme.Muted, 13), _log);
         _block.Visible = false;
-        Body.AddChild(_block);
     }
-
-    private readonly List<(Label Name, Label Mood)> _rivalRows = [];
-    private AuctionRun? _rivalRowsFor;
-
-    /// <summary>The lot whose finished sale the player already dismissed.</summary>
-    private int _shownResultFor;
 
     private AuctionLot? FindLot(int id) => _session.Sim.FindLot(id);
 
@@ -294,6 +309,11 @@ public partial class AuctionWindow : HudWindow
     protected override void Refresh()
     {
         var sim = _session.Sim;
+        if (_autoStart)
+        {
+            sim.ProcessCommands(); // let the demo's queued bids land first, so we pick a car that's still for sale
+        }
+
         if (_autoStart && sim.State.Auction.Lots.FirstOrDefault(l => l.Status == LotStatus.Open) is { } first)
         {
             _autoStart = false;
@@ -305,16 +325,30 @@ public partial class AuctionWindow : HudWindow
         var house = sim.State.Auction;
         var balance = _session.Content.Balance.Auction;
         int daysToAuction = sim.DaysUntilNextAuction();
-        _info.Text = $"You can spend {Ui.Money(sim.Ledger.FloorplanAvailable)} (car loan)  ·  cash {Ui.Money(sim.Ledger.Cash)}  ·  "
-                     + $"auction fee {Ui.Money(sim.BuyerFeeFor(500))}-{Ui.Money(sim.BuyerFeeFor(50_000))} per car you win  ·  inspection {Ui.Money(balance.InspectionCost)}  ·  "
-                     + $"new list in {daysToAuction} day{(daysToAuction == 1 ? string.Empty : "s")}  ·  "
-                     + $"a serious problem they didn't mention? You can return it within {balance.ArbitrationDays} days";
+        int open = house.Lots.Count(l => l.Status == LotStatus.Open);
+        _info.Text = $"{open} car{(open == 1 ? string.Empty : "s")} for sale this week. "
+                     + $"You can spend {Ui.Money(sim.Ledger.FloorplanAvailable)} with your car loan. "
+                     + $"New cars in {daysToAuction} day{(daysToAuction == 1 ? string.Empty : "s")}.";
+        _rules.Text = $"You pay an auction fee on every car you win: {Ui.Money(sim.BuyerFeeFor(500))} on a cheap car, "
+                      + $"up to {Ui.Money(sim.BuyerFeeFor(50_000))} on an expensive one.\n"
+                      + $"An inspection costs {Ui.Money(balance.InspectionCost)}. The other dealers don't see your report.\n"
+                      + $"Bought a car with a serious problem the auction didn't mention? You can return it within {balance.ArbitrationDays} days "
+                      + "from its details in the Cars window.\n"
+                      + "A new list of cars comes every week. You can also sell your own cars here: open one in Cars, then "
+                      + "\"Other ways to fix or sell it\".";
 
         var mine = sim.Cars.Values.Where(c => c.Status == CarStatus.Consigned).OrderBy(c => c.Id).ToList();
         _consigned.Visible = mine.Count > 0;
-        _consigned.Text = "Your cars in the next sale: " + string.Join("  ·  ", mine.Select(c =>
-            $"{sim.Describe(c)} ({(c.AuctionReserve > 0 ? $"minimum {Ui.Money(c.AuctionReserve)}" : "no minimum")})"))
-            + "  (send cars from their car card; withdraw there too)";
+        _consigned.Text = mine.Count == 1 ? "1 of your cars is in the next sale." : $"{mine.Count} of your cars are in the next sale.";
+        _consigned.TooltipText = string.Join("\n", mine.Select(c =>
+            $"{sim.Describe(c)}: {(c.AuctionReserve > 0 ? $"minimum {Ui.Money(c.AuctionReserve)}" : "no minimum")}"))
+            + "\nTo take one back, open it in Cars.";
+
+        if (FindLot(_selectedLotId) is null && house.Lots.FirstOrDefault(l => l.Status == LotStatus.Open) is { } firstOpen)
+        {
+            SelectLot(firstOpen.Id);
+            return;
+        }
 
         string signature = $"{house.ListDay}|{_selectedLotId}|" + string.Join(';', house.Lots.Select(l => $"{l.Id}{l.Status}{l.Inspected}"));
         if (signature != _signature)
@@ -326,10 +360,11 @@ public partial class AuctionWindow : HudWindow
         var run = sim.LiveAuction;
         bool showBlock = run is not null && (!run.Finished || _shownResultFor != run.LotId) && house.Lots.Any(l => l.Id == run.LotId);
         _block.Visible = showBlock;
-        _details.Visible = !showBlock;
         _tree.MouseFilter = run is { Finished: false } ? MouseFilterEnum.Ignore : MouseFilterEnum.Stop;
         if (showBlock)
         {
+            _details.Visible = false;
+            _empty.Visible = false;
             RefreshBlock(run!);
         }
         else
@@ -341,44 +376,66 @@ public partial class AuctionWindow : HudWindow
     private void RefreshDetails()
     {
         var sim = _session.Sim;
-        if (FindLot(_selectedLotId) is not { } lot)
+        var lot = FindLot(_selectedLotId);
+        var car = lot is not null ? sim.FindAnyCar(lot.CarId) : null;
+        _details.Visible = car is not null;
+        _empty.Visible = car is null;
+        if (lot is null || car is null)
         {
-            _lotTitle.Text = "Pick a car from the list.";
-            _lotFacts.Text = "Bid live to read the room and outplay the other dealers, or leave a max bid and let the auctioneer handle it. Inspect first to find problems they don't know about.";
-            _inspectButton.Disabled = _liveButton.Disabled = _absenteeButton.Disabled = true;
-            return;
-        }
-
-        var car = sim.FindAnyCar(lot.CarId);
-        if (car is null)
-        {
-            _lotTitle.Text = "Pick a car from the list.";
-            _lotFacts.Text = string.Empty;
-            _inspectButton.Disabled = _liveButton.Disabled = _absenteeButton.Disabled = true;
+            _empty.Text = sim.State.Auction.Lots.Count == 0
+                ? "No cars for sale right now. A new list comes every week."
+                : "Pick a car from the list.";
             return;
         }
 
         var content = _session.Content;
-        var known = car.KnownDefects.Select(d => content.Defects.TryGet(d.DefectId, out var def) ? $"{def.Name} (~{Ui.Money(def.RepairCost)})" : d.DefectId).ToList();
-        var symptoms = car.ObservedSymptoms.Select(s => content.Symptoms.TryGet(s, out var sym) ? sym.Name : s).ToList();
-        _lotTitle.Text = $"{sim.Describe(car)}  ·  grade {lot.Grade.ToString("0.0", Ui.Culture)} of 5  ·  {Ui.Miles(car.DisplayedMileage)}";
-        string inspection = lot.Inspected ? "Inspected." : "Not inspected: there may be problems nobody has announced.";
-        string symNote = symptoms.Count == 0 ? string.Empty : $"  Noticed: {string.Join(", ", symptoms)}.";
-        _lotFacts.Text = $"Known problems: {(known.Count == 0 ? "none" : string.Join(", ", known))}.{symNote}  {inspection}\n"
-                         + $"Dealers usually pay about {Ui.Money(sim.Guide.AuctionWholesale(car))}; customers pay about {Ui.Money(sim.Guide.Retail(car))} (guide price).  "
-                         + $"{lot.Rivals.Count} other dealers are interested. Bidding opens at {Ui.Money(lot.OpeningBid)}.";
+        var model = sim.GetModelInfo(car.ModelId);
+        string paint = content.PaintColors.TryGet(car.PaintId, out var p) ? p.Name : car.PaintId;
+        string body = content.BodyTypes.TryGet(model.BodyType, out var b) ? b.Name : model.BodyType;
+        _lotTitle.Text = sim.Describe(car);
+        _lotSub.Text = $"{paint} {body.ToLowerInvariant()}  ·  {Ui.Miles(car.DisplayedMileage)}  ·  grade {lot.Grade.ToString("0.0", Ui.Culture)} of 5  ·  "
+                       + $"{lot.Rivals.Count} other dealer{(lot.Rivals.Count == 1 ? string.Empty : "s")} interested";
+        _lotSub.TooltipText = Glossary.Explain("Grade");
+        _lotSub.MouseFilter = MouseFilterEnum.Pass;
+        _picture.Show(model.BodyType, p is not null ? Color.FromHtml(p.Hex) : Colors.Gray);
 
-        bool open = lot.Status == LotStatus.Open;
-        _inspectButton.Text = lot.Inspected ? "Inspected" : $"Inspect ({Ui.Money(_session.Content.Balance.Auction.InspectionCost)})";
-        _inspectButton.Disabled = !open || lot.Inspected;
-        _liveButton.Disabled = !open;
-        _absenteeButton.Disabled = !open;
-        if (!open)
+        long wholesale = sim.Guide.AuctionWholesale(car);
+        long retail = sim.Guide.Retail(car);
+        _lotFacts["Dealers usually pay"].Text = Ui.Money(wholesale);
+        _lotFacts["Guide price"].Text = Ui.Money(retail);
+        _lotFacts["Bidding opens at"].Text = Ui.Money(lot.OpeningBid);
+
+        var lines = car.KnownDefects
+            .Select(d => content.Defects.TryGet(d.DefectId, out var def) ? $"• {def.Name} (about {Ui.Money(def.RepairCost)} to fix)" : $"• {d.DefectId}")
+            .Concat(car.ObservedSymptoms.Select(s => $"• {(content.Symptoms.TryGet(s, out var sym) ? sym.Name : s)} (noticed, cause unknown)"))
+            .ToList();
+        _problems.Text = (lines.Count == 0 ? "None announced." : string.Join("\n", lines))
+                         + (lot.Inspected ? "\nInspected by your mechanic." : "\nNot inspected: there may be problems nobody has announced.");
+
+        long inspectCost = content.Balance.Auction.InspectionCost;
+        (string advice, Color color) = lot.Status switch
         {
-            _lotFacts.Text += lot.Status == LotStatus.Won
-                ? $"\nYou bought it for {Ui.Money(lot.SoldFor)}."
-                : lot.SoldFor > 0 ? $"\nSold to {lot.SoldTo ?? "another dealer"} for {Ui.Money(lot.SoldFor)}." : "\nPulled from the sale: no bids.";
-        }
+            LotStatus.Won => ($"You bought it for {Ui.Money(lot.SoldFor)}. It's on its way to your lot: find it in Cars.", UiTheme.Positive),
+            LotStatus.Lost when lot.SoldFor > 0 => ($"Sold to {lot.SoldTo ?? "another dealer"} for {Ui.Money(lot.SoldFor)}.", UiTheme.Muted),
+            LotStatus.Lost => ("Nobody bid, so it was pulled from the sale.", UiTheme.Muted),
+            _ when !lot.Inspected => ($"Nobody has inspected it. For {Ui.Money(inspectCost)} your mechanic looks it over first "
+                                      + "and finds most problems the auction didn't announce.", UiTheme.Accent),
+            _ => ($"Dealers usually pay about {Ui.Money(wholesale)}. Win it near that and you can sell it for around the "
+                  + $"guide price ({Ui.Money(retail)}), less any repairs.", UiTheme.Positive),
+        };
+        _advice.Text = advice;
+        _calloutStyle.BorderColor = color;
+
+        bool isOpen = lot.Status == LotStatus.Open;
+        _actions.Visible = isOpen;
+        _absenteeSection.Visible = isOpen;
+        _inspectButton.Visible = !lot.Inspected;
+        _inspectButton.Text = $"Inspect: {Ui.Money(inspectCost)}";
+        _inspectButton.TooltipText = "A mechanic looks it over before the sale and finds most problems the auction didn't announce. "
+                                     + "The other dealers don't get the report.";
+        string? cantBid = sim.State.Rules.Bankrupt ? "The bank has stopped lending you money for cars." : null;
+        Ui.Allow(_liveButton, cantBid, "Put the car on the block and bid against the other dealers. Shortcut: Enter");
+        Ui.Allow(_absenteeButton, cantBid, "Skip the sale: the auctioneer bids for you up to this amount");
     }
 
     private void RefreshBlock(AuctionRun run)
@@ -386,8 +443,7 @@ public partial class AuctionWindow : HudWindow
         var sim = _session.Sim;
         var lot = sim.FindLot(run.LotId);
         var car = lot is not null ? sim.FindAnyCar(lot.CarId) : null;
-        string carTitle = car is not null ? sim.Describe(car) : "Car";
-        _blockTitle.Text = carTitle + (lot is { Inspected: true } ? "  (inspected)" : string.Empty);
+        _blockTitle.Text = (car is not null ? sim.Describe(car) : "Car") + (lot is { Inspected: true } ? "  (inspected)" : string.Empty);
         _price.Text = Ui.Money(run.Price);
         (_leader.Text, _leader.Modulate) = run switch
         {
@@ -395,8 +451,8 @@ public partial class AuctionWindow : HudWindow
             { Finished: true, HasBid: true } => ($"Sold to {run.LeaderName}", UiTheme.Muted),
             { Finished: true } => ("No sale", UiTheme.Muted),
             { PlayerLeads: true } => ("You have the high bid", UiTheme.Positive),
-            { HasBid: true } => ($"{run.LeaderName} has it", UiTheme.Negative),
-            _ => ("Asking price: nobody has bid yet", UiTheme.Muted),
+            { HasBid: true } => ($"{run.LeaderName} has the high bid", UiTheme.Negative),
+            _ => ("Nobody has bid yet", UiTheme.Muted),
         };
         _calls.Text = run.Finished ? "SOLD" : run.Calls switch
         {
@@ -416,7 +472,7 @@ public partial class AuctionWindow : HudWindow
             foreach (var bidder in run.Bidders)
             {
                 var nameLabel = Ui.Label(bidder.Rival.Name);
-                nameLabel.CustomMinimumSize = new Vector2(170, 0);
+                nameLabel.CustomMinimumSize = new Vector2(200, 0);
                 var moodLabel = Ui.Label();
                 _rivals.AddChild(Ui.Row(8, nameLabel, moodLabel));
                 _rivalRows.Add((nameLabel, moodLabel));
@@ -442,9 +498,8 @@ public partial class AuctionWindow : HudWindow
             moodLabel.Modulate = color;
         }
 
-        _log.Text = string.Join('\n', run.Log.TakeLast(6));
+        _log.Text = string.Join('\n', run.Log.TakeLast(5));
 
-        bool canBid = !run.Finished && !run.PlayerOut && !run.PlayerLeads;
         long next = run.NextBid;
         long jump = next;
         for (int i = 1; i < AuctionBidCommand.JumpSteps; i++)
@@ -452,21 +507,25 @@ public partial class AuctionWindow : HudWindow
             jump += AuctionHouse.Step(jump);
         }
 
-        _bidButton.Text = $"Bid {Ui.Money(next)}  (Space)";
-        _jumpButton.Text = $"Jump to {Ui.Money(jump)}  (J)";
-        _bidButton.Disabled = !canBid;
-        _jumpButton.Disabled = !canBid;
-        _dropButton.Disabled = run.Finished || run.PlayerOut;
+        _bidButton.Text = $"Bid {Ui.Money(next)}";
+        _jumpButton.Text = $"Jump to {Ui.Money(jump)}";
+        string? whyNot = run.Finished ? "The sale is over."
+            : run.PlayerOut ? "You dropped out of this one."
+            : run.PlayerLeads ? "You already have the high bid. Wait for someone to outbid you."
+            : null;
+        Ui.Allow(_bidButton, whyNot, "Raise the bid one step. Shortcut: Space");
+        Ui.Allow(_jumpButton, whyNot, "Raise three steps at once: nervous dealers may fold. Shortcut: J");
+        _bidButton.Visible = _jumpButton.Visible = !run.Finished;
         _dropButton.Visible = !run.Finished;
+        _dropButton.Disabled = run.PlayerOut;
         _doneButton.Visible = run.Finished;
         _limit.Text = run.Finished || car is null
             ? string.Empty
-            : $"Dealers usually pay about {Ui.Money(sim.Guide.AuctionWholesale(car))}  ·  you can spend {Ui.Money(sim.Ledger.FloorplanAvailable)}";
+            : $"Dealers usually pay about {Ui.Money(sim.Guide.AuctionWholesale(car))}. You can spend {Ui.Money(sim.Ledger.FloorplanAvailable)}.";
     }
 
     private void RebuildList(DealershipTycoon.Sim.Simulation sim, AuctionHouse house)
     {
-        var content = _session.Content;
         _suppressSelect = true;
         _tree.Clear();
         var root = _tree.CreateItem();
@@ -481,24 +540,22 @@ public partial class AuctionWindow : HudWindow
             var item = _tree.CreateItem(root);
             item.SetText(0, sim.Describe(car));
             item.SetMetadata(0, lot.Id);
-            item.SetText(1, lot.Grade.ToString("0.0", Ui.Culture));
-            item.SetText(2, car.DisplayedMileage.ToString("N0", Ui.Culture));
-            var known = car.KnownDefects.Select(d => content.Defects.TryGet(d.DefectId, out var def) ? def.Name : d.DefectId).ToList();
-            item.SetText(3, (known.Count == 0 ? "-" : string.Join(", ", known)) + (lot.Inspected ? "  (inspected)" : string.Empty));
-            item.SetText(4, Ui.Money(sim.Guide.AuctionWholesale(car)));
-            switch (lot.Status)
+            int known = car.KnownDefects.Count() + car.ObservedSymptoms.Count;
+            item.SetText(1, known == 0 ? "-" : $"{known} known");
+            item.SetCustomColor(1, known == 0 ? UiTheme.Muted : UiTheme.Accent);
+            item.SetText(2, Ui.Money(sim.Guide.AuctionWholesale(car)));
+            (string status, Color color) = lot.Status switch
             {
-                case LotStatus.Won:
-                    item.SetText(5, $"Yours: {Ui.Money(lot.SoldFor)}");
-                    item.SetCustomColor(5, UiTheme.Positive);
-                    break;
-                case LotStatus.Lost:
-                    item.SetText(5, lot.SoldFor > 0 ? $"Sold {Ui.Money(lot.SoldFor)}" : "No sale");
-                    item.SetCustomColor(5, UiTheme.Muted);
-                    break;
-                default:
-                    item.SetText(5, "Up for sale");
-                    break;
+                LotStatus.Won => ($"Won {Ui.Money(lot.SoldFor)}", UiTheme.Positive),
+                LotStatus.Lost => (lot.SoldFor > 0 ? $"Sold {Ui.Money(lot.SoldFor)}" : "No sale", UiTheme.Muted),
+                _ when lot.Inspected => ("Inspected", UiTheme.TextPrimary),
+                _ => ("For sale", UiTheme.TextPrimary),
+            };
+            item.SetText(3, status);
+            item.SetCustomColor(3, color);
+            if (lot.Status != LotStatus.Open)
+            {
+                item.SetCustomColor(0, UiTheme.Muted);
             }
 
             if (lot.Id == _selectedLotId)
