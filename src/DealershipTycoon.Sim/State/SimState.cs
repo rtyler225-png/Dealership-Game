@@ -1,4 +1,5 @@
 using DealershipTycoon.Sim.Catalog;
+using DealershipTycoon.Sim.Content;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Grid;
@@ -70,6 +71,7 @@ public sealed class SimState
     internal List<WorldHistoryEntry> MutableWorldHistory => _worldHistory;
 
     public SimState(
+        ContentDatabase content,
         string scenarioId,
         ulong careerSeed,
         WorldCatalog catalog,
@@ -91,7 +93,7 @@ public sealed class SimState
         Ledger = ledger;
         Market = market ?? new MarketState(careerSeed);
         PartsMarket = partsMarket ?? new PartsMarketState(careerSeed);
-        RivalDealers = Inventory.RivalDealers.Generate(careerSeed);
+        RivalDealers = Inventory.RivalDealers.Generate(content, catalog);
         _rivalRecords = RivalDealers.ToDictionary(d => d.Id, _ => new RivalTrackRecord(), StringComparer.Ordinal);
     }
 

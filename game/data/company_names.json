@@ -1,8 +1,55 @@
-// Curated fictional manufacturer and model name pools per nation and body class.
+// Fictional names for the automotive world. The legacy and expanded lists are save-versioned.
+// Keep existing lists and their order when introducing another naming revision.
 {
   "nations": [
     {
       "id": "usa",
+      "expandedBrands": {
+        "starts": [
+          "Ash", "Alder", "Arden", "Briar", "Brock", "Burl", "Carrow",
+          "Cedar", "Clear", "Clay", "Copper", "Crest", "Dale", "Dry",
+          "East", "Elder", "Elling", "Fair", "Fallow", "Fen", "Fern",
+          "Flint", "Fox", "Glen", "Graft", "Grand", "Grey", "Had",
+          "Hale", "Hart", "Hay", "Hazel", "Haw", "Hemlock", "High",
+          "Hollis", "Iron", "Kings", "Lake", "Lark", "Low", "Maple",
+          "Marsh", "Meadow", "Mill", "Moss", "North", "Oak", "Pine",
+          "Red", "Rock", "Rose", "Rowan", "Silver", "South", "Spring",
+          "Still", "Stone", "Tall", "Thorn", "Twin", "Vale", "West",
+          "White", "Whit", "Wild", "Willow", "Wind", "Wren"
+        ],
+        "ends": [
+          "beck", "boro", "bourne", "brook", "burn", "by", "cliff",
+          "croft", "dale", "field", "ford", "gate", "grove", "hall",
+          "haven", "hill", "hurst", "land", "ley", "mere", "mont",
+          "moor", "port", "ridge", "side", "stead", "stone", "ton",
+          "vale", "ward", "water", "well", "wick", "wood", "worth"
+        ]
+      },
+      "expandedEngines": {
+        "starts": [
+          "Alloy", "Amber", "Anvil", "Arrow", "Axial", "Blacktop", "Blue",
+          "Bolt", "Brass", "Bronze", "Buck", "Canyon", "Cedar", "Center",
+          "Chord", "Cinder", "Clear", "Copper", "Corner", "Cross", "Delta",
+          "Dune", "Eagle", "Edge", "Ember", "Fire", "Flint", "Force",
+          "Fox", "Gear", "Gold", "Granite", "Hard", "Hawk", "High",
+          "Iron", "Jack", "Jet", "King", "Long", "Main", "Oak",
+          "Onyx", "Orbit", "Pine", "Plain", "Prairie", "Quartz", "Quick",
+          "Red", "Ridge", "Road", "Rock", "Round", "Rush", "Saddle",
+          "Short", "Silver", "Slate", "Steel", "Stone", "Strong", "Sun",
+          "Thorn", "Timber", "Titan", "Trail", "True", "Twin", "Vapor",
+          "West", "Wide", "Wild", "Wind"
+        ],
+        "ends": [
+          "Arc", "Beam", "Bore", "Cast", "Charge", "Core", "Craft",
+          "Crown", "Current", "Drive", "Fire", "Flare", "Flow", "Forge",
+          "Frame", "Glide", "Grid", "Guard", "Jet", "Line", "Link",
+          "Lock", "Mark", "Master", "Mill", "Motion", "Path", "Peak",
+          "Phase", "Pilot", "Port", "Power", "Pulse", "Rail", "Reach",
+          "Run", "Shift", "Span", "Spin", "Spark", "Spring", "Star",
+          "Stride", "Stream", "Stroke", "Track", "Turn", "Valve", "Vector",
+          "Wave", "Wheel", "Wing", "Works"
+        ]
+      },
       "brandNames": [
         "Union Motors", "Halden", "Bramwell", "Caldwell", "Rutherford",
         "Sterling Coach", "Wolverine Auto", "Chesapeake", "Monroe", "Keystone",
@@ -12,6 +59,51 @@
     },
     {
       "id": "japan",
+      "expandedBrands": {
+        "starts": [
+          "Aka", "Aki", "Ama", "Ao", "Ara", "Asa", "Chi",
+          "Funa", "Furu", "Hama", "Hana", "Hara", "Haya", "Hira",
+          "Hisashi", "Hoshi", "Ina", "Ishi", "Iwa", "Kami", "Kana",
+          "Kawa", "Kita", "Kiyo", "Koba", "Koga", "Koma", "Kuro",
+          "Maki", "Masa", "Matsu", "Mina", "Miya", "Mori", "Naga",
+          "Naka", "Nami", "Natsu", "Nishi", "Ogi", "Oka", "Oki",
+          "Ono", "Osa", "Sada", "Saka", "Sawa", "Seki", "Shiba",
+          "Shima", "Shino", "Shira", "Sugi", "Taka", "Take", "Tani",
+          "Tera", "Toki", "Tomi", "Tsuki", "Ume", "Yama", "Yasu",
+          "Yoshi"
+        ],
+        "ends": [
+          "be", "da", "dera", "gawa", "hara", "hashi", "kawa",
+          "kita", "matsu", "mine", "mori", "moto", "mura", "naga",
+          "nishi", "no", "numa", "oka", "saka", "sawa", "se",
+          "shima", "ta", "tani", "zaki", "zawa"
+        ]
+      },
+      "expandedEngines": {
+        "separator": " ",
+        "starts": [
+          "Aero", "Aki", "Aoi", "Arashi", "Asa", "Aya", "Azuma",
+          "Fuji", "Fuyu", "Hayate", "Hikari", "Hoshi", "Ibuki", "Inazuma",
+          "Iori", "Isamu", "Izumi", "Kai", "Kaido", "Kairo", "Karin",
+          "Kazan", "Kiri", "Kumo", "Kuro", "Maki", "Michi", "Midori",
+          "Minato", "Mirai", "Mori", "Nagi", "Nagisa", "Nami", "Natsu",
+          "Niji", "Nori", "Rai", "Rei", "Ren", "Rin", "Riku",
+          "Sai", "Saki", "Sato", "Sei", "Sen", "Shio", "Shun",
+          "Sora", "Sumi", "Tai", "Taiga", "Takumi", "Tama", "Teru",
+          "Toki", "Tomo", "Tora", "Tsuki", "Umi", "Yasu", "Yuki",
+          "Yume", "Yuri", "Yuu", "Zen"
+        ],
+        "ends": [
+          "Arc", "Beam", "Bore", "Cast", "Charge", "Core", "Craft",
+          "Crown", "Current", "Drive", "Fire", "Flare", "Flow", "Forge",
+          "Frame", "Glide", "Grid", "Guard", "Jet", "Line", "Link",
+          "Lock", "Mark", "Master", "Mill", "Motion", "Path", "Peak",
+          "Phase", "Pilot", "Port", "Power", "Pulse", "Rail", "Reach",
+          "Run", "Shift", "Span", "Spin", "Spark", "Spring", "Star",
+          "Stride", "Stream", "Stroke", "Track", "Turn", "Valve", "Vector",
+          "Wave", "Wheel", "Wing", "Works"
+        ]
+      },
       "brandNames": [
         "Kaito", "Takeda", "Fujiwara", "Hoshino", "Sakura Motors",
         "Mizuno", "Aoki", "Kuroda", "Shinano", "Ohashi",
@@ -21,6 +113,51 @@
     },
     {
       "id": "europe",
+      "expandedBrands": {
+        "starts": [
+          "Alten", "Aren", "Berg", "Birken", "Blauen", "Boden", "Buchen",
+          "Dorn", "Eben", "Eichen", "Eisen", "Elben", "Erlen", "Falken",
+          "Felsen", "Finster", "Frei", "Graven", "Grenz", "Gr\u00fcn", "Hagen",
+          "Harten", "Hassel", "Heiden", "Hirsch", "Hohen", "Holm", "Kalten",
+          "Kappel", "Kessel", "Klein", "Kron", "Langen", "Linden", "Lohen",
+          "Losen", "Lund", "Marken", "Mittel", "Moos", "Nebel", "Nord",
+          "Ober", "Quell", "Raun", "Regen", "Rosen", "Roten", "Saar",
+          "Sand", "Schatten", "Schwan", "Sonnen", "Stahl", "Stein", "Stern",
+          "Tannen", "Uhlen", "Vogel", "Wald", "Weiden", "Weissen", "Wester",
+          "Wiesen", "Winter", "Wolfen"
+        ],
+        "ends": [
+          "au", "bach", "berg", "born", "burg", "dorf", "feld",
+          "fels", "furt", "garten", "grund", "hagen", "hain", "heim",
+          "hof", "holz", "ing", "kirch", "land", "mann", "mark",
+          "m\u00fchle", "rode", "roth", "see", "stadt", "stein", "tal",
+          "wald", "weiler", "werk", "will"
+        ]
+      },
+      "expandedEngines": {
+        "starts": [
+          "Aero", "Alder", "Alpen", "Alto", "Astra", "Atlas", "Auric",
+          "Boreal", "Calder", "Canto", "Carat", "Cavallo", "Cobalt", "Corsair",
+          "Doria", "Electra", "Etna", "Ferro", "Fjord", "Fortis", "Forte",
+          "Gallo", "Gran", "Hansa", "Helio", "Ibis", "Icar", "Iser",
+          "Koral", "Krona", "Linea", "Lupo", "Lux", "Maris", "Mistral",
+          "Monte", "Nero", "Nord", "Nova", "Opal", "Optima", "Orso",
+          "Pallas", "Piano", "Polar", "Porto", "Prisma", "Rally", "Riva",
+          "Rondo", "Rosso", "Sable", "Saxon", "Sierra", "Sol", "Sonar",
+          "Stahl", "Stella", "Tempo", "Terra", "Trio", "Ultra", "Valen",
+          "Vega", "Velo", "Vista", "Viva"
+        ],
+        "ends": [
+          "Arc", "Beam", "Bore", "Cast", "Charge", "Core", "Craft",
+          "Crown", "Current", "Drive", "Fire", "Flare", "Flow", "Forge",
+          "Frame", "Glide", "Grid", "Guard", "Jet", "Line", "Link",
+          "Lock", "Mark", "Master", "Mill", "Motion", "Path", "Peak",
+          "Phase", "Pilot", "Port", "Power", "Pulse", "Rail", "Reach",
+          "Run", "Shift", "Span", "Spin", "Spark", "Spring", "Star",
+          "Stride", "Stream", "Stroke", "Track", "Turn", "Valve", "Vector",
+          "Wave", "Wheel", "Wing", "Works"
+        ]
+      },
       "brandNames": [
         "Varga", "Bauerwagen", "Rheinwerk", "Montclair", "Alpen",
         "Bellini", "Solberg", "Nordlund", "Kessler", "Valois",
@@ -30,6 +167,51 @@
     },
     {
       "id": "emerging",
+      "expandedBrands": {
+        "starts": [
+          "Bae", "Baek", "Bok", "Cheon", "Cheong", "Chil", "Chin",
+          "Chun", "Da", "Dae", "Dan", "Deok", "Do", "Dong",
+          "Eun", "Gang", "Geum", "Gwang", "Han", "Hae", "Hak",
+          "Hwa", "Hwan", "Hye", "Ik", "In", "Il", "Jae",
+          "Jeong", "Jin", "Jo", "Jun", "Kang", "Kwang", "Kyong",
+          "Ma", "Man", "Min", "Mun", "Myeong", "Nam", "Nok",
+          "Pyeong", "Sa", "Sam", "San", "Se", "Seo", "Seong",
+          "Shin", "Si", "Sin", "So", "Song", "Suk", "Sung",
+          "Tae", "Ung", "Un", "Won", "Yang", "Yeong", "Yong",
+          "Yu"
+        ],
+        "ends": [
+          "am", "an", "cheon", "deok", "do", "gok", "gwan",
+          "gwang", "gyo", "ha", "han", "heung", "ho", "hwa",
+          "hyeon", "il", "in", "jeon", "jin", "ju", "mun",
+          "nam", "rim", "san", "seong", "sin", "son", "su",
+          "tae", "won", "yang", "yeon", "yong"
+        ]
+      },
+      "expandedEngines": {
+        "separator": " ",
+        "starts": [
+          "Bada", "Baek", "Bando", "Baram", "Bich", "Bora", "Da",
+          "Dae", "Dal", "Dara", "Dodam", "Dong", "Duri", "Eun",
+          "Gang", "Garam", "Gaya", "Geon", "Geum", "Gorae", "Gwang",
+          "Hae", "Han", "Haneul", "Haru", "Hima", "Horan", "Hwa",
+          "Ina", "Jin", "Jo", "Jun", "Kang", "Karu", "Koryo",
+          "Kwan", "Maru", "Mira", "Miru", "Moa", "Mun", "Nabi",
+          "Nam", "Nara", "Noe", "Nuri", "On", "Ora", "Rami",
+          "Sa", "San", "Se", "Seo", "Sori", "Suri", "Tae",
+          "Tan", "Tori", "Uri", "Won", "Yaru", "Yeon", "Yong"
+        ],
+        "ends": [
+          "Arc", "Beam", "Bore", "Cast", "Charge", "Core", "Craft",
+          "Crown", "Current", "Drive", "Fire", "Flare", "Flow", "Forge",
+          "Frame", "Glide", "Grid", "Guard", "Jet", "Line", "Link",
+          "Lock", "Mark", "Master", "Mill", "Motion", "Path", "Peak",
+          "Phase", "Pilot", "Port", "Power", "Pulse", "Rail", "Reach",
+          "Run", "Shift", "Span", "Spin", "Spark", "Spring", "Star",
+          "Stride", "Stream", "Stroke", "Track", "Turn", "Valve", "Vector",
+          "Wave", "Wheel", "Wing", "Works"
+        ]
+      },
       "brandNames": [
         "Daehan", "Hanbit", "Taeyang", "Koryo", "Silla Motors",
         "Pusan Auto", "Vektor", "Zora"
@@ -40,6 +222,31 @@
   "modelPools": [
     {
       "id": "sedan",
+      "expanded": {
+        "starts": [
+          "Alder", "Amber", "Arc", "Arden", "Ash", "Aster", "Auburn",
+          "Auro", "Avon", "Bay", "Bell", "Birch", "Briar", "Brook",
+          "Cala", "Calder", "Cedar", "Clear", "Coral", "Crown", "Dawn",
+          "Day", "Deer", "Dove", "Elm", "Elva", "Fair", "Fern",
+          "Frost", "Garden", "Glen", "Gold", "Grey", "Harbor", "Hazel",
+          "Heron", "Iris", "Lake", "Laurel", "Linden", "Luma", "Maple",
+          "Maris", "Meadow", "Mesa", "Milan", "Mira", "Moon", "Nova",
+          "Oak", "Opal", "Orchard", "Palma", "Pearl", "Pine", "Rain",
+          "Raven", "Reed", "River", "Rose", "Rowan", "Ruby", "Sable",
+          "Sage", "Silva", "Silver", "Sky", "Snow", "Solar", "Star",
+          "Sun", "Vale", "Vela", "West", "Willow", "Wind", "Winter",
+          "Wren"
+        ],
+        "ends": [
+          "bank", "bay", "bell", "bourne", "bridge", "brook", "clear",
+          "cliff", "coast", "crest", "dale", "dell", "faire", "field",
+          "ford", "gate", "glass", "gleam", "glade", "grove", "haven",
+          "hill", "hurst", "lane", "leaf", "light", "line", "mere",
+          "mont", "moor", "path", "point", "reach", "rest", "ridge",
+          "rise", "shore", "spring", "stead", "stone", "vale", "view",
+          "water", "way", "well", "wood", "wyn"
+        ]
+      },
       "names": [
         "Meridian", "Calloway", "Countess", "Matsu", "Corso",
         "Envoy", "Regent", "Pinnacle", "Belmont", "Oakridge",
@@ -50,6 +257,31 @@
     },
     {
       "id": "pickup",
+      "expanded": {
+        "starts": [
+          "Back", "Badger", "Basin", "Bear", "Bison", "Black", "Bluff",
+          "Boar", "Boulder", "Bramble", "Broad", "Brush", "Buck", "Cairn",
+          "Canyon", "Clay", "Coal", "Copper", "Coyote", "Crag", "Creek",
+          "Crow", "Dirt", "Dog", "Dry", "Dune", "Elk", "Far",
+          "Field", "Flint", "Forge", "Fox", "Goat", "Granite", "Grit",
+          "Gully", "Hard", "Hawk", "High", "Horn", "Iron", "Long",
+          "Moss", "Mud", "North", "Ox", "Peak", "Pine", "Plain",
+          "Range", "Rattler", "Red", "Ridge", "Rock", "Rough", "Rust",
+          "Sage", "Sand", "Scrub", "Slate", "Spar", "Steel", "Stag",
+          "Stone", "Storm", "Thor", "Thorn", "Timber", "Tread", "Twin",
+          "West", "Wide", "Wild", "Wolf", "Work"
+        ],
+        "ends": [
+          "back", "bank", "bend", "bluff", "break", "brook", "brush",
+          "camp", "cliff", "crest", "cross", "cut", "field", "ford",
+          "grade", "guard", "haul", "hill", "hold", "hook", "land",
+          "ledge", "line", "lock", "mill", "pass", "path", "peak",
+          "point", "post", "rail", "range", "reach", "ride", "ridge",
+          "road", "run", "scratch", "side", "span", "spur", "stack",
+          "stone", "track", "trail", "wall", "ward", "way", "wood",
+          "yard"
+        ]
+      },
       "names": [
         "Trailhand", "Workmaster", "Hauler", "Outpost", "Stockman",
         "Timberline", "Ironclad", "Outrider", "Prairie", "Ridgeback",
@@ -59,6 +291,31 @@
     },
     {
       "id": "hatchback",
+      "expanded": {
+        "starts": [
+          "Air", "Aqua", "Arrow", "Atom", "Avia", "Beryl", "Blue",
+          "Bolt", "Breeze", "Brisk", "Bubble", "Buzz", "Cloud", "Clover",
+          "Como", "Dart", "Dash", "Day", "Dew", "Drift", "Echo",
+          "Fairy", "Fawn", "Finch", "Fire", "Flash", "Fleet", "Flick",
+          "Flint", "Flit", "Folio", "Gale", "Glint", "Halo", "Hare",
+          "Hush", "Ibis", "Ion", "Jet", "Jolt", "Kite", "Lark",
+          "Leap", "Lime", "Linnet", "Lynx", "Mint", "Mite", "Moth",
+          "Nimble", "Nix", "Oriel", "Pace", "Pico", "Pip", "Pix",
+          "Quail", "Quick", "Rain", "Reef", "Reva", "Rey", "Rush",
+          "Scout", "Skate", "Skip", "Sky", "Snap", "Spark", "Sprint",
+          "Swift", "Teal", "Tempo", "Volt", "Wave", "Wisp", "Wren",
+          "Zest", "Zip"
+        ],
+        "ends": [
+          "bit", "blue", "cap", "curl", "dash", "dot", "drop",
+          "ette", "fin", "fire", "flare", "flash", "flit", "glow",
+          "go", "hop", "ie", "jay", "let", "light", "line",
+          "loop", "mark", "mate", "mint", "neo", "o", "pace",
+          "path", "pin", "pop", "ray", "ride", "ring", "rise",
+          "run", "rush", "shift", "side", "skip", "spark", "step",
+          "tail", "tip", "track", "way", "wing", "y", "za"
+        ]
+      },
       "names": [
         "Pixie", "Breeze", "Sora", "Piccolo", "Lark",
         "Zephyr", "Dartmouth", "Scamp", "Zip", "Comet",
@@ -66,5 +323,34 @@
         "Chariot", "Pippin", "Meadowlark", "Wren", "Jolt"
       ]
     }
+  ],
+  "rivalTowns": {
+    "separator": " ",
+    "starts": [
+      "Alder", "Ashby", "Baker", "Barton", "Beaver", "Birch", "Blue",
+      "Briar", "Broad", "Buffalo", "Cedar", "Clear", "Cold", "Copper",
+      "Cypress", "Deer", "East", "Elm", "Fair", "Fall", "Fern",
+      "Flint", "Fox", "Glen", "Golden", "Granite", "Green", "Hawthorn",
+      "Hemlock", "Hickory", "High", "Holly", "Iron", "Juniper", "Lake",
+      "Lark", "Little", "Long", "Maple", "Marsh", "Meadow", "Mill",
+      "Mineral", "Moss", "North", "Oak", "Otter", "Pine", "Prairie",
+      "Red", "River", "Rock", "Rose", "Sage", "Silver", "South",
+      "Spring", "Stone", "Summit", "Sycamore", "Tall", "Three", "Twin",
+      "Union", "Walnut", "West", "White", "Willow", "Wind"
+    ],
+    "ends": [
+      "Bend", "Bluffs", "Branch", "Bridge", "Brook", "Corners", "Creek",
+      "Crossing", "Dale", "Falls", "Field", "Flats", "Ford", "Fork",
+      "Glen", "Grove", "Harbor", "Haven", "Heights", "Hill", "Hollow",
+      "Landing", "Meadows", "Mills", "Park", "Pass", "Point", "Ridge",
+      "Run", "Shoals", "Springs", "Station", "Vale", "Valley", "View",
+      "Woods"
+    ]
+  },
+  "rivalBusinessTypes": [
+    "Auto Sales", "Auto Exchange", "Auto Mart", "Automotive", "Budget Autos", "Car Sales", "Car Center",
+    "Car Company", "Car Exchange", "Car Mart", "Car Outlet", "Car and Truck", "Family Motors", "Fleet Sales",
+    "Import Motors", "Motor Company", "Motor Sales", "Motor Works", "Motors", "Pre-Owned Cars", "Quality Motors",
+    "Trade Center", "Truck Sales", "Used Cars", "Value Motors", "Wholesale Autos"
   ]
 }

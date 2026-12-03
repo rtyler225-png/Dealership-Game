@@ -1,3 +1,5 @@
+using DealershipTycoon.Sim.Catalog;
+
 namespace DealershipTycoon.Sim.Save;
 
 // The on-disk save format. These records are plain data, separate from the live sim classes, so the
@@ -7,7 +9,7 @@ namespace DealershipTycoon.Sim.Save;
 public sealed record SaveData
 {
     public const string FormatId = "dealership-tycoon-save";
-    public const int CurrentVersion = 16;
+    public const int CurrentVersion = 17;
 
     /// <summary>Saves older than this can't be migrated (prototype builds changed the format freely).</summary>
     public const int OldestSupportedVersion = 7;
@@ -21,6 +23,7 @@ public sealed record SaveData
     public required string ScenarioId { get; init; }
     public ulong CareerSeed { get; init; }
     public int CatalogYear { get; init; }
+    public CareerNaming Naming { get; init; }
     public required ClockSave Clock { get; init; }
 
     /// <summary>xoshiro256** state, 4 values.</summary>

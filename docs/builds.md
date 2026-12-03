@@ -1123,3 +1123,16 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - `GenerationLabelTests` compares model IDs and full specs against snapshots captured from Build 60 for three
   seed/year pairs (including 2005), and checks generation order, incremental generation, chassis codes, ordinal
   words, dates, Wiki links and database badges.
+
+## Build 62: More names across careers
+
+- New careers draw fictional manufacturers and engine badges from regional word lists. Sedans, pickups and
+  hatchbacks have separate nameplate pools. Each nameplate carries through to its later generations.
+- Engine badges are unique within a career, and transmission families have individual codes alongside their
+  gear counts and type. Rival dealers get seeded businesses, owners and towns. Auction bidders come from the
+  career's rival roster. Hiring candidates also draw from a larger pool of first and last names.
+- Across 24 test careers, two careers shared an average of 0.62% of engine badges (with displacement removed),
+  0.45% of vehicle nameplates, 0.20% of manufacturer names and 0.15% of rival dealership names.
+- Save v17 records the naming revision. Existing careers continue on their original name lists and keep their
+  rival and auction history. Catalog IDs and specs stay deterministic. Future pool edits require a new naming
+  revision so saved careers can keep rebuilding their original names.

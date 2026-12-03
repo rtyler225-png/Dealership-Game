@@ -299,9 +299,6 @@ internal sealed class DailySystem : ISimSystem
 /// <summary>Posts the weekly auction list.</summary>
 internal static class AuctionSystem
 {
-    /// <summary>The other dealers who work the weekly auction.</summary>
-    private static readonly string[] RivalNames = RivalDealers.Names;
-
     public static void PostList(Simulation sim)
     {
         var house = sim.State.Auction;
@@ -361,7 +358,7 @@ internal static class AuctionSystem
         double truth = sim.Guide.TrueRetail(car) * balance.Market.WholesaleRate;
         double spread = balance.Auction.RivalBidSpread;
         int count = rng.Range(balance.Auction.MinRivals, balance.Auction.MaxRivals + 1);
-        var names = RivalNames.ToList();
+        var names = sim.State.RivalDealers.Select(d => d.Name).ToList();
         var rivals = new List<AuctionRival>();
         for (int r = 0; r < count && names.Count > 0; r++)
         {

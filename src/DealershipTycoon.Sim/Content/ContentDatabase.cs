@@ -96,6 +96,8 @@ public sealed class ContentDatabase
         Nations = new Registry<NationDef>(nations.Nations);
         NationNamePools = new Registry<NationNamePoolDef>(companyNames.Nations);
         ModelNamePools = new Registry<ModelNamePoolDef>(companyNames.ModelPools);
+        RivalTowns = companyNames.RivalTowns;
+        RivalBusinessTypes = companyNames.RivalBusinessTypes;
         BodyArchetypes = new Registry<BodyArchetypeDef>(bodyArchetypes.BodyArchetypes);
         VehicleSystems = new Registry<VehicleSystemDef>(parts.Systems);
         VehicleParts = new Registry<PartDef>(parts.Parts);
@@ -123,6 +125,8 @@ public sealed class ContentDatabase
     public Registry<NationDef> Nations { get; }
     public Registry<NationNamePoolDef> NationNamePools { get; }
     public Registry<ModelNamePoolDef> ModelNamePools { get; }
+    public NamePartsDef RivalTowns { get; }
+    public IReadOnlyList<string> RivalBusinessTypes { get; }
     public Registry<BodyArchetypeDef> BodyArchetypes { get; }
     public Registry<VehicleSystemDef> VehicleSystems { get; }
     public Registry<PartDef> VehicleParts { get; }
@@ -203,6 +207,7 @@ public sealed class ContentDatabase
             roles!,
             balance!,
             defects!,
+            names!,
             nations!,
             companyNames!,
             bodyArchetypes!,

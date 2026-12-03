@@ -94,10 +94,12 @@ public sealed class Manufacturer
         double costCuttingBias,
         double innovation,
         double reputation,
-        IEnumerable<string> segmentFocus)
+        IEnumerable<string> segmentFocus,
+        string? displayName = null)
     {
         Id = id;
-        Name = name;
+        CatalogName = name;
+        Name = displayName ?? name;
         NationId = nationId;
         Origin = origin;
         FoundedYear = foundedYear;
@@ -111,6 +113,7 @@ public sealed class Manufacturer
 
     public string Id { get; }
     public string Name { get; }
+    internal string CatalogName { get; }
     public string NationId { get; }
     public string Origin { get; }
     public int FoundedYear { get; }
@@ -294,13 +297,15 @@ public sealed class VehicleModel
         int lastYear,
         double lengthM,
         double widthM,
-        double popularity)
+        double popularity,
+        string? displayName = null)
     {
         Id = id;
         ManufacturerId = manufacturerId;
         ChassisId = chassisId;
         CatalogName = name;
-        Name = WorldCatalogGenerator.StripGenerationSuffix(name);
+        BaseCatalogName = WorldCatalogGenerator.StripGenerationSuffix(name);
+        Name = displayName ?? BaseCatalogName;
         BodyType = bodyType;
         FirstYear = firstYear;
         LastYear = lastYear;
@@ -314,6 +319,7 @@ public sealed class VehicleModel
     public string ChassisId { get; }
     /// <summary>Legacy unique name used by the seeded generator and saved IDs.</summary>
     public string CatalogName { get; }
+    internal string BaseCatalogName { get; }
     public string Name { get; }
     public int Generation { get; internal set; } = 1;
     public string ChassisCode { get; internal set; } = "";

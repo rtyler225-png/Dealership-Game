@@ -14,10 +14,11 @@ public static class WorldCatalogGenerator
     private const int StartHistoryYear = 1970;
     private const ulong CatalogSalt = 0x574F524C44434154UL;
 
-    public static WorldCatalog Generate(ContentDatabase content, ulong careerSeed, int targetYear)
+    public static WorldCatalog Generate(ContentDatabase content, ulong careerSeed, int targetYear,
+        CareerNaming naming = CareerNaming.Expanded)
     {
         var initRng = new SimRandom(careerSeed ^ CatalogSalt);
-        var catalog = new WorldCatalog(careerSeed, StartHistoryYear);
+        var catalog = new WorldCatalog(careerSeed, StartHistoryYear, naming);
 
         var usedBrandNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var usedModelNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -43,7 +44,7 @@ public static class WorldCatalogGenerator
     public static void AdvanceModelYear(ContentDatabase content, WorldCatalog catalog, int year)
     {
         var rng = new SimRandom(catalog.CareerSeed ^ CatalogSalt ^ ((ulong)year * 0x9E3779B97F4A7C15UL));
-        var usedBrands = catalog.Manufacturers.Select(m => m.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var usedBrands = catalog.Manufacturers.Select(m => m.CatalogName).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var usedModels = catalog.Models.Select(m => m.CatalogName).ToHashSet(StringComparer.OrdinalIgnoreCase);
         AdvanceModelYear(content, catalog, year, rng, usedBrands, usedModels);
         catalog.CurrentIndustryYear = year;
@@ -99,7 +100,8 @@ public static class WorldCatalogGenerator
     {
         var nation = content.Nations.Get(nationId);
         var era = EngineeringPhysics.InterpolateEra(nation, foundedYear);
-        var namePool = content.NationNamePools.Get(nationId).BrandNames
+        var names = content.NationNamePools.Get(nationId);
+        var namePool = names.BrandNames
             .Where(n => !usedBrandNames.Contains(n))
             .ToList();
 
@@ -147,7 +149,11 @@ public static class WorldCatalogGenerator
                 costCut,
                 innovation,
                 reputation,
-                focus.Distinct());
+                focus.Distinct(),
+                catalog.Naming == CareerNaming.Expanded
+                    ? CareerNames.Pick(catalog.CareerSeed, id, names.ExpandedBrands,
+                        n => catalog.Manufacturers.Any(m => string.Equals(m.Name, n, StringComparison.OrdinalIgnoreCase)))
+                    : null);
 
             catalog.AddManufacturer(maker);
             _ = usedModelNames;
@@ -209,8 +215,7 @@ public static class WorldCatalogGenerator
         SimRandom rng)
     {
         int seq = catalog.Engines.Values.Count(e => e.ManufacturerId == maker.Id) + 1;
-        var engineNames = content.NationNamePools.Get(nation.Id).EngineNames;
-        string baseName = engineNames[(seq - 1) % engineNames.Count];
+        var names = content.NationNamePools.Get(nation.Id);
 
         // Slot 0 = compact/economy, Slot 1 = midsize, Slot 2 = large/performance or diesel option.
         double dispScale = slotIndex switch
@@ -281,6 +286,10 @@ public static class WorldCatalogGenerator
         int lastYear = maker.DefunctYear is { } d ? Math.Min(d, year + span) : year + span;
 
         string id = $"{maker.Id}_eng_{seq}";
+        string baseName = catalog.Naming == CareerNaming.Expanded
+            ? CareerNames.Pick(catalog.CareerSeed, id, names.ExpandedEngines,
+                n => catalog.Engines.Values.Any(e => e.Name.AsSpan(e.Name.IndexOf(' ') + 1).Equals(n, StringComparison.OrdinalIgnoreCase)))
+            : names.EngineNames[(seq - 1) % names.EngineNames.Count];
         string name = $"{disp:0.0}L {baseName}";
         return new EngineFamily(
             id, maker.Id, name, year, lastYear, disp, layout, block, head, valvetrain,
@@ -339,6 +348,12 @@ public static class WorldCatalogGenerator
             TransmissionKind.OverdriveAuto => $"{gears}-Speed Overdrive Auto",
             _ => $"{gears}-Speed Automatic",
         };
+        if (catalog.Naming == CareerNaming.Expanded)
+        {
+            ulong code = IndustryNotices.Hash(catalog.CareerSeed, id);
+            char series = (char)('A' + code % 26);
+            name = $"{maker.Name[0]}{series}{catalog.Transmissions.Count + 1:D3} {name}";
+        }
         return new TransmissionFamily(id, maker.Id, name, year, lastYear, kind, gears, torqueCap, hasCooler, rel, slotIndex);
     }
 
@@ -413,7 +428,17 @@ public static class WorldCatalogGenerator
                 0.22,
                 0.95);
             string modelId = $"{maker.Id}_mod_{Sanitize(modelName)}";
-            var model = new VehicleModel(modelId, maker.Id, chassisId, modelName, bodyType, year, lastYear, lengthM, widthM, popularity);
+            string? displayName = null;
+            if (catalog.Naming == CareerNaming.Expanded)
+            {
+                string nameplate = StripGenerationSuffix(modelName);
+                var predecessor = catalog.Models.FirstOrDefault(m => m.ManufacturerId == maker.Id && m.BodyType == bodyType
+                    && string.Equals(m.BaseCatalogName, nameplate, StringComparison.OrdinalIgnoreCase));
+                displayName = predecessor?.Name ?? CareerNames.Pick(catalog.CareerSeed, modelId,
+                    content.ModelNamePools.Get(bodyType).Expanded,
+                    n => catalog.Models.Any(m => string.Equals(m.Name, n, StringComparison.OrdinalIgnoreCase)));
+            }
+            var model = new VehicleModel(modelId, maker.Id, chassisId, modelName, bodyType, year, lastYear, lengthM, widthM, popularity, displayName);
             catalog.AddModel(model);
             activeModels.Add(model);
         }
@@ -738,7 +763,7 @@ public static class WorldCatalogGenerator
         // Reuse the manufacturer's own retired nameplates for successor generations first.
         var retiredBaseNames = catalog.Models
             .Where(m => m.ManufacturerId == maker.Id && m.BodyType == bodyType)
-            .Select(m => StripGenerationSuffix(m.CatalogName))
+            .Select(m => m.BaseCatalogName)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
         var fallbackBases = retiredBaseNames.Count > 0 ? retiredBaseNames : content.ModelNamePools.Get(bodyType).Names.ToList();

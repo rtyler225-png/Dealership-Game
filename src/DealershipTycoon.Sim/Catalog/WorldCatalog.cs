@@ -21,13 +21,15 @@ public sealed class WorldCatalog
     private readonly List<ModelYearSpec> _specList = [];
     private readonly List<CatalogQuirk> _quirkList = [];
 
-    public WorldCatalog(ulong careerSeed, int currentIndustryYear)
+    public WorldCatalog(ulong careerSeed, int currentIndustryYear, CareerNaming naming = CareerNaming.Legacy)
     {
         CareerSeed = careerSeed;
         CurrentIndustryYear = currentIndustryYear;
+        Naming = naming;
     }
 
     public ulong CareerSeed { get; }
+    public CareerNaming Naming { get; }
 
     public int CurrentIndustryYear { get; internal set; }
 

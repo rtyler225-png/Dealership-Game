@@ -99,7 +99,7 @@ public sealed partial class Simulation : ITickable
 
         var ledger = new Ledger(scenario.StartingCash, scenario.FloorplanCreditLimit);
         var catalog = WorldCatalogGenerator.Generate(content, seed, scenario.Year);
-        var state = new SimState(scenario.Id, seed, catalog, clock, new SimRandom(seed), hours, world, ledger)
+        var state = new SimState(content, scenario.Id, seed, catalog, clock, new SimRandom(seed), hours, world, ledger)
         {
             Reputation = content.Balance.Customers.StartingReputation,
         };

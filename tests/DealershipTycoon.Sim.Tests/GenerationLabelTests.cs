@@ -13,7 +13,7 @@ public class GenerationLabelTests
     [InlineData(12UL, 2005, "FF056408A37E09143E311DAE65B545C4F2F3D680D165B6D10777004358462B06")]
     public void Catalog_ids_and_specs_match_build_60(ulong seed, int year, string expected)
     {
-        var c = WorldCatalogGenerator.Generate(TestContent.Database, seed, year);
+        var c = WorldCatalogGenerator.Generate(TestContent.Database, seed, year, CareerNaming.Legacy);
         // Include generated specs to catch a shifted RNG stream, not just renamed IDs.
         string snapshot = string.Join("\n", c.Models.Select(m => m.Id)) + "\n" +
             string.Join("\n", c.ModelYearSpecs.Select(s => System.Text.Json.JsonSerializer.Serialize(s)));
@@ -31,7 +31,7 @@ public class GenerationLabelTests
         Assert.Contains(c.Models, m => m.Generation > 1);
         Assert.All(c.Models, m =>
         {
-            Assert.Equal(WorldCatalogGenerator.StripGenerationSuffix(m.CatalogName), m.Name);
+            Assert.Equal(WorldCatalogGenerator.StripGenerationSuffix(m.CatalogName), m.BaseCatalogName);
             Assert.DoesNotMatch(@" (II|III|DL|GL|SE|LX|GT|Mk\d+)$", m.Name);
             Assert.Equal(m.ChassisCode + " platform", c.FindChassis(m.ChassisId)!.Name);
             Assert.EndsWith((m.Generation * 10).ToString(), m.ChassisCode);

@@ -385,6 +385,7 @@ public sealed record NamesFile
 {
     public required IReadOnlyList<string> FirstNames { get; init; }
     public required IReadOnlyList<string> LastNames { get; init; }
+    public required NamePartsDef Expanded { get; init; }
 }
 
 // ---------------------------------------------------------------- defects.json
@@ -559,18 +560,30 @@ public sealed record NationNamePoolDef : IContentDef
     public required string Id { get; init; }
     public required IReadOnlyList<string> BrandNames { get; init; }
     public required IReadOnlyList<string> EngineNames { get; init; }
+    public required NamePartsDef ExpandedBrands { get; init; }
+    public required NamePartsDef ExpandedEngines { get; init; }
 }
 
 public sealed record ModelNamePoolDef : IContentDef
 {
     public required string Id { get; init; }
     public required IReadOnlyList<string> Names { get; init; }
+    public required NamePartsDef Expanded { get; init; }
+}
+
+public sealed record NamePartsDef
+{
+    public required IReadOnlyList<string> Starts { get; init; }
+    public required IReadOnlyList<string> Ends { get; init; }
+    public string Separator { get; init; } = "";
 }
 
 public sealed record CompanyNamesFile
 {
     public required IReadOnlyList<NationNamePoolDef> Nations { get; init; }
     public required IReadOnlyList<ModelNamePoolDef> ModelPools { get; init; }
+    public required NamePartsDef RivalTowns { get; init; }
+    public required IReadOnlyList<string> RivalBusinessTypes { get; init; }
 }
 
 // ---------------------------------------------------------------- body_archetypes.json

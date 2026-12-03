@@ -1,4 +1,5 @@
 using DealershipTycoon.Sim.Content;
+using DealershipTycoon.Sim.Catalog;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Events;
@@ -595,7 +596,9 @@ internal static class StaffPayroll
     {
         var rng = sim.State.Random;
         var content = sim.Content;
-        string name = $"{content.Names.FirstNames[rng.NextInt(content.Names.FirstNames.Count)]} {content.Names.LastNames[rng.NextInt(content.Names.LastNames.Count)]}";
+        var firstNames = sim.State.Catalog.Naming == CareerNaming.Expanded ? content.Names.Expanded.Starts : content.Names.FirstNames;
+        var lastNames = sim.State.Catalog.Naming == CareerNaming.Expanded ? content.Names.Expanded.Ends : content.Names.LastNames;
+        string name = $"{firstNames[rng.NextInt(firstNames.Count)]} {lastNames[rng.NextInt(lastNames.Count)]}";
         double skill = Math.Round(Math.Clamp(CarFactory.Normal(rng, 0.5, 0.2), 0.1, 0.95), 2);
 
         var traits = new List<string>();

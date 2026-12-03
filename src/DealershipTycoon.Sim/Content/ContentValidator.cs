@@ -19,6 +19,7 @@ internal sealed partial class ContentValidator
     private readonly RolesFile _roles;
     private readonly BalanceDef _balance;
     private readonly DefectsFile _defects;
+    private readonly NamesFile _names;
     private readonly NationsFile _nations;
     private readonly CompanyNamesFile _companyNames;
     private readonly BodyArchetypesFile _bodyArchetypes;
@@ -42,6 +43,7 @@ internal sealed partial class ContentValidator
         RolesFile roles,
         BalanceDef balance,
         DefectsFile defects,
+        NamesFile names,
         NationsFile nations,
         CompanyNamesFile companyNames,
         BodyArchetypesFile bodyArchetypes,
@@ -57,6 +59,7 @@ internal sealed partial class ContentValidator
     {
         _trims = trims;
         _defects = defects;
+        _names = names;
         _floors = floors;
         _objects = objects;
         _rooms = rooms;
@@ -663,6 +666,17 @@ internal sealed partial class ContentValidator
         const string file = ContentDatabase.CompanyNamesFileName;
         CheckIds(file, "nation name pool", _companyNames.Nations);
         CheckIds(file, "model name pool", _companyNames.ModelPools);
+        CheckNameParts(file, "rival towns", _companyNames.RivalTowns);
+        CheckNameList(file, "rival business types", _companyNames.RivalBusinessTypes);
+        CheckNameParts(ContentDatabase.NamesFileName, "expanded personal names", _names.Expanded);
+
+        foreach (var pool in _companyNames.Nations)
+        {
+            CheckNameParts(file, $"{pool.Id} brands", pool.ExpandedBrands);
+            CheckNameParts(file, $"{pool.Id} engines", pool.ExpandedEngines);
+        }
+        foreach (var pool in _companyNames.ModelPools)
+            CheckNameParts(file, $"{pool.Id} models", pool.Expanded);
 
         var nationPools = _companyNames.Nations.ToDictionary(n => n.Id, StringComparer.Ordinal);
         foreach (var nation in _nations.Nations)
@@ -681,6 +695,19 @@ internal sealed partial class ContentValidator
                 Error(file, $"Body archetype '{arch.Id}' needs a non-empty model name pool.");
             }
         }
+    }
+
+    private void CheckNameParts(string file, string label, NamePartsDef parts)
+    {
+        CheckNameList(file, $"{label} starts", parts.Starts);
+        CheckNameList(file, $"{label} ends", parts.Ends);
+    }
+
+    private void CheckNameList(string file, string label, IReadOnlyList<string> names)
+    {
+        if (names.Count == 0 || names.Any(string.IsNullOrWhiteSpace)
+            || names.Distinct(StringComparer.OrdinalIgnoreCase).Count() != names.Count)
+            Error(file, $"The {label} list must contain distinct, non-blank names.");
     }
 
     private void ValidateParts()

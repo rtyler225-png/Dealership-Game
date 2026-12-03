@@ -24,6 +24,7 @@ internal static partial class SaveMapper
             ScenarioId = state.ScenarioId,
             CareerSeed = state.CareerSeed,
             CatalogYear = state.Catalog.CurrentIndustryYear,
+            Naming = state.Catalog.Naming,
             Clock = new ClockSave
             {
                 StartDate = state.Clock.StartDate.ToString(ScenarioDef.DateFormat, CultureInfo.InvariantCulture),
@@ -135,7 +136,7 @@ internal static partial class SaveMapper
                 d.DaysInStock, d.ModelId)));
 
             int catalogYear = save.CatalogYear > 0 ? save.CatalogYear : content.Scenarios.Get(save.ScenarioId).Year;
-            var catalog = WorldCatalogGenerator.Generate(content, save.CareerSeed, catalogYear);
+            var catalog = WorldCatalogGenerator.Generate(content, save.CareerSeed, catalogYear, save.Naming);
             Market.MarketState? market = save.Extra.Market is { } mSave
                 ? new Market.MarketState(SimRandom.FromState(mSave.Random))
                 : null;
@@ -143,7 +144,7 @@ internal static partial class SaveMapper
                 ? new Parts.PartsMarketState(SimRandom.FromState(pmSave.Random))
                 : null;
 
-            var state = new SimState(save.ScenarioId, save.CareerSeed, catalog, clock, random, hours, world, ledger, market, partsMarket)
+            var state = new SimState(content, save.ScenarioId, save.CareerSeed, catalog, clock, random, hours, world, ledger, market, partsMarket)
             {
                 NextId = save.NextId,
             };
