@@ -192,18 +192,30 @@ internal sealed class DailySystem : ISimSystem
                 {
                     var pid = (PartId)i;
                     var part = car.Parts[i];
-                    if (PartCategoryCatalog.MatchesSubletShop(pid, shop)
-                        && part.FaultState is PartFaultState.Failing or PartFaultState.Failed)
+                    if (!PartCategoryCatalog.MatchesSubletShop(pid, shop))
                     {
-                        part.ReplaceWith(PartQualityTier.Oem, 100, car.ActualMileage, curesQuirk: false);
-                        part.Knowledge = PartKnowledge.Verified;
-                        if (sim.Content.VehicleParts[i].LegacyDefectId is { } legacyId)
+                        continue;
+                    }
+
+                    // The specialist checks everything in its area: suspicions are confirmed or cleared.
+                    if (part.FaultState is not (PartFaultState.Failing or PartFaultState.Failed))
+                    {
+                        if (part.Knowledge is PartKnowledge.Suspected or PartKnowledge.Diagnosed)
                         {
-                            car.MutableDefects.RemoveAll(d => d.DefectId == legacyId);
+                            part.Knowledge = PartKnowledge.Verified;
                         }
 
-                        fixedCount++;
+                        continue;
                     }
+
+                    part.ReplaceWith(PartQualityTier.Oem, 100, car.ActualMileage, curesQuirk: false);
+                    part.Knowledge = PartKnowledge.Verified;
+                    if (sim.Content.VehicleParts[i].LegacyDefectId is { } legacyId)
+                    {
+                        car.MutableDefects.RemoveAll(d => d.DefectId == legacyId);
+                    }
+
+                    fixedCount++;
                 }
 
                 car.SubletShopType = null;

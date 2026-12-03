@@ -530,6 +530,12 @@ public partial class Hud : Control, ISessionView
             MonthStarted month => ($"{new GameDate(month.PreviousYear, month.PreviousMonth, 1).FullMonthName} is over. Finances (F) has the results", null),
             MarketNewsPublished news => ($"Market News: {news.Headline} (M)", null),
             MarketBookUpdated updated => ($"{new GameDate(updated.Year, updated.Month, 1).FormatMonthYear()} printed guide updated (M)", null),
+            PartsShockStarted shock => ($"Parts shock: {shock.Headline} (M)", false),
+            PartsShockEnded ended => ($"Parts supply eased: {ended.Headline}", true),
+            CarWaitingForParts wait => ($"Parts ordered for {Describe(wait.CarId)}: {wait.PartName} (ETA Day {wait.ReadyDay + 1})", null),
+            CarPartsArrived arrived => ($"Ordered parts arrived for {Describe(arrived.CarId)} (recon resumed)", true),
+            CarSubletStarted sub => ($"{Describe(sub.CarId)} sent to {sub.ShopType.Replace('_', ' ')} ({Ui.Money(sub.Cost)})", null),
+            CarSubletReturned ret => ($"{Describe(ret.CarId)} returned from sublet ({ret.PartsFixed} repaired)", true),
             _ => null,
         };
 

@@ -129,6 +129,7 @@ public class PartsAndSubletTests
         var car = sim.Cars.Values.First();
         car.Part(PartId.BodyPanelsPaint).ExactHealth = 24;
         car.Part(PartId.BodyPanelsPaint).FaultState = PartFaultState.Failing;
+        car.Part(PartId.BodyPanelsPaint).Knowledge = PartKnowledge.Diagnosed;
 
         InventoryTests.Run(sim, new SubletCarCommand(car.Id, "body_shop"));
         Assert.Equal(CarStatus.Sublet, car.Status);
@@ -151,12 +152,64 @@ public class PartsAndSubletTests
     }
 
     [Fact]
+    public void Sublet_quote_ignores_hidden_faults_the_dealership_has_not_found()
+    {
+        var sim = CustomerTests.StockedLot(cars: 1, markup: 0.05, seed: 47);
+        var car = sim.Cars.Values.First();
+        for (int i = 0; i < VehicleComponentCatalog.PartCount; i++)
+        {
+            car.Parts[i].Knowledge = PartKnowledge.Unknown;
+        }
+
+        var trans = car.Part(PartId.TransmissionCore);
+        trans.ExactHealth = 18;
+        trans.FaultState = PartFaultState.Failed;
+
+        Assert.Equal(0, SubletCarCommand.EstimateSubletCost(sim, car, "transmission_shop"));
+        Assert.False(new SubletCarCommand(car.Id, "transmission_shop").Execute(sim).Succeeded);
+
+        trans.Knowledge = PartKnowledge.Suspected;
+        Assert.True(SubletCarCommand.EstimateSubletCost(sim, car, "transmission_shop") > 0);
+
+        // A known defect on the legacy list (e.g. "Bald tires") also counts, even before per-part diagnosis.
+        string tiresLegacy = sim.Content.VehicleParts[(int)PartId.Tires].LegacyDefectId!;
+        car.Part(PartId.Tires).ExactHealth = 10;
+        car.Part(PartId.Tires).FaultState = PartFaultState.Failed;
+        Assert.Equal(0, SubletCarCommand.EstimateSubletCost(sim, car, "alignment_tire_shop"));
+        car.MutableDefects.RemoveAll(d => d.DefectId == tiresLegacy);
+        car.MutableDefects.Add(new CarDefect(tiresLegacy, known: true));
+        Assert.True(SubletCarCommand.EstimateSubletCost(sim, car, "alignment_tire_shop") > 0);
+    }
+
+    [Fact]
+    public void Recon_roi_never_projects_above_clean_retail_and_rejects_hopeless_cars()
+    {
+        var sim = CustomerTests.StockedLot(cars: 3, markup: 0.05, seed: 61);
+        var car = sim.Cars.Values.OrderBy(c => c.Year).ThenBy(c => c.Id).First();
+        long before = sim.Guide.EstimateReconRoi(sim, car).ProjectedRetailValue;
+
+        for (int i = 0; i < VehicleComponentCatalog.PartCount; i++)
+        {
+            car.Parts[i].ExactHealth = 5;
+            car.Parts[i].FaultState = PartFaultState.Failed;
+            car.Parts[i].Knowledge = PartKnowledge.Diagnosed;
+        }
+
+        var roi = sim.Guide.EstimateReconRoi(sim, car);
+        Assert.True(roi.ProjectedRetailValue <= Math.Max(before, MarketGuide.SalvageFloor) + 25,
+            $"Projected {roi.ProjectedRetailValue} should not exceed clean projection {before}");
+        Assert.True(roi.EstReconCost > roi.ProjectedRetailValue, $"Fixing all 30 parts ({roi.EstReconCost}) should cost more than the car lists for");
+        Assert.False(roi.RecommendRecon);
+    }
+
+    [Fact]
     public void Save_v7_rejects_v6_and_preserves_parts_market_and_sublet_state()
     {
         var sim = CustomerTests.StockedLot(cars: 1, markup: 0.05, seed: 55);
         var car = sim.Cars.Values.First();
         car.Part(PartId.TransmissionCore).ExactHealth = 18;
         car.Part(PartId.TransmissionCore).FaultState = PartFaultState.Failed;
+        car.Part(PartId.TransmissionCore).Knowledge = PartKnowledge.Diagnosed;
         InventoryTests.Run(sim, new SubletCarCommand(car.Id, "transmission_shop"));
 
         string json = SaveSerializer.Serialize(sim.CreateSave());

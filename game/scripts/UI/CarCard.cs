@@ -46,10 +46,14 @@ public partial class CarCard : HudWindow
     private Label _approvalLabel = null!;
     private Label _sticker = null!;
     private Label _margin = null!;
+    private Label _roiSummary = null!;
     private Button _jumpStart = null!;
     private Button _recon = null!;
     private Button _deepTeardown = null!;
     private Button _wholesale = null!;
+    private readonly Dictionary<string, Button> _subletButtons = [];
+    private ScrollContainer _scroll = null!;
+    private bool _scrollToBottom;
 
     public void Bind(GameSession session)
     {
@@ -62,6 +66,8 @@ public partial class CarCard : HudWindow
             CustomMinimumSize = new Vector2(356, 480),
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
         };
+        _scroll = scroll;
+        _scrollToBottom = OS.GetCmdlineUserArgs().Contains("--card-bottom");
         Body.AddChild(scroll);
 
         var content = Ui.Column(6);
@@ -194,7 +200,30 @@ public partial class CarCard : HudWindow
             "Slower +2h thorough lift teardown pushing diagnostic accuracy near 98%");
         _wholesale = Ui.Button("Wholesale", () => _session.Issue(new WholesaleCarCommand(_session.SelectedCarId)),
             "Sell to a wholesaler right now for cash");
+        _roiSummary = Ui.Label(string.Empty, UiTheme.Muted, 12);
+        _roiSummary.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _roiSummary.CustomMinimumSize = new Vector2(336, 0);
         content.AddChild(Ui.Row(6, _recon, _deepTeardown, _jumpStart));
+
+        var subletRow = Ui.Row(4);
+        subletRow.AddChild(Ui.Label("Sublet:", UiTheme.Muted, 12));
+        foreach (var (shopId, label) in new[]
+        {
+            ("body_shop", "Body"),
+            ("transmission_shop", "Trans"),
+            ("machine_shop", "Engine"),
+            ("alignment_tire_shop", "Tires"),
+        })
+        {
+            string id = shopId;
+            var btn = Ui.Button(label, () => _session.Issue(new SubletCarCommand(_session.SelectedCarId, id)));
+            btn.AddThemeFontSizeOverride("font_size", 12);
+            _subletButtons[shopId] = btn;
+            subletRow.AddChild(btn);
+        }
+
+        content.AddChild(subletRow);
+        content.AddChild(_roiSummary);
         content.AddChild(_wholesale);
     }
 
@@ -270,6 +299,17 @@ public partial class CarCard : HudWindow
             statusNotes.Add($"Visible drip under car ({car.LotPuddleType})");
         }
 
+        if (car.WaitingForPartsUntilDay > sim.Today)
+        {
+            statusNotes.Add($"Waiting on backordered parts ({car.WaitingForPartsUntilDay - sim.Today}d)");
+        }
+
+        if (car.Status == CarStatus.Sublet)
+        {
+            int eta = Math.Max(1, car.SubletReturnDay - sim.Today);
+            statusNotes.Add($"At sublet shop ({car.SubletShopType?.Replace('_', ' ')}, back in {eta}d)");
+        }
+
         _lotStatus.Visible = statusNotes.Count > 0;
         _lotStatus.Text = string.Join(" · ", statusNotes);
 
@@ -295,6 +335,7 @@ public partial class CarCard : HudWindow
             CarStatus.Moving => "Being moved",
             CarStatus.InRecon => "In recon",
             CarStatus.OnTestDrive => "Out on a test drive",
+            CarStatus.Sublet => $"At sublet shop (ETA {Math.Max(1, car.SubletReturnDay - sim.Today)}d)",
             _ => car.Status.ToString(),
         };
 
@@ -415,8 +456,30 @@ public partial class CarCard : HudWindow
         _jumpStart.Disabled = !canQueue;
         _recon.Disabled = !canQueue;
         _deepTeardown.Disabled = !canQueue;
+
+        var roi = sim.Guide.EstimateReconRoi(sim, car);
+        _roiSummary.Text =
+            $"ROI: Fix {Ui.Money(roi.EstReconCost)} ({roi.EstLeadDays}d lead, {Ui.Money(roi.EstCarryInterest)} carry) -> "
+            + $"{Ui.SignedMoney(roi.ProjectedRetailProfit)} retail vs {Ui.SignedMoney(roi.ImmediateWholesaleProfit)} wholesale "
+            + $"[{(roi.RecommendRecon ? "Recon" : "Wholesale")}]";
+        _roiSummary.Modulate = roi.RecommendRecon ? UiTheme.Positive : UiTheme.Accent;
+
+        foreach (var (shopId, btn) in _subletButtons)
+        {
+            long est = SubletCarCommand.EstimateSubletCost(sim, car, shopId);
+            btn.Disabled = !(car.Status is CarStatus.OnStall or CarStatus.AwaitingStall or CarStatus.InRecon) || est <= 0;
+            btn.TooltipText = est > 0
+                ? $"Send off-site (~{Ui.Money(est)}, {SubletCarCommand.SubletDays(shopId)} days). The shop fixes whatever it finds in its area."
+                : "Nothing known to be wrong in this shop's area. Inspect the car first.";
+        }
+
+        if (_scrollToBottom)
+        {
+            _scroll.ScrollVertical = (int)_scroll.GetVScrollBar().MaxValue;
+        }
+
         _wholesale.Text = $"Wholesale for {Ui.Money(wholesale)}";
-        _wholesale.Disabled = car.Status is CarStatus.OnTestDrive or CarStatus.Moving;
+        _wholesale.Disabled = car.Status is CarStatus.OnTestDrive or CarStatus.Moving or CarStatus.Sublet;
     }
 
     private static string FormatPartBadge(PartState part)

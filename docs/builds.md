@@ -474,3 +474,27 @@ Each Build is one committed step. Newest last.
   Added `SubletCarCommand` (`CarStatus.Sublet`, `1.35x` live cost, off-lot `2–3` days, returns verified/OEM in `DailySystem`)
   and `MarketGuide.EstimateReconRoi`. Bumped Save format cleanly to `v7` (`OldestSupportedVersion = 7`) and verified
   `165/165` tests, `7/7` `BalanceReport`, and headless Godot demo (`22 objects`, `6 room types`).
+
+## Build 34 — Phase 3 UI (Parts & Supply tab, sublet & ROI on the car card, parts toasts) + two Build 33 fixes
+
+Started by Antigravity, finished by Claude after Antigravity hit its quota.
+
+- **Market window Parts & Supply tab (`MarketWindow.cs`):** The `M` window now has two tabs. "Parts & Supply" lists the
+  10 part categories with price index, lead time, Parts Room stock, supply-shock status, and `+1`/`+5` buttons to
+  stock kits (disabled when there is no Parts Room or it's full). `--parts-tab` opens it directly for screenshots.
+- **Car card (`CarCard.cs`):** Fix-vs-wholesale ROI line, four sublet buttons (Body, Trans, Engine, Tires) with quote
+  and days in the tooltip, and lot notes for "waiting on backordered parts" and "at sublet shop, back in Nd".
+  Wholesale is disabled while the car is away. `--card-bottom` scrolls the card down for screenshots.
+- **HUD, staff and recon (`Hud.cs`, `StaffWindow.cs`, `ReconWindow.cs`):** Toasts for parts shocks starting/easing,
+  parts ordered/arrived, and sublet out/back. Staff and candidates show their specialty ("Recon Tech · Body & Paint").
+  The recon window lists the new shop equipment and Parts Room stock.
+- **Fix: sublet quotes leaked hidden faults (`PartsCommands.cs`, `DailySystem.cs`).** `EstimateSubletCost` read true
+  part fault state, so the enabled/disabled sublet buttons revealed hidden problems on uninspected cars. Quotes now
+  use only known problems (suspected/diagnosed/verified-failing parts, or a known defect on the car's defect list);
+  with nothing known the command refuses. The shop still fixes everything actually failing in its area on return and
+  marks the suspicions it checked as verified. `SubletDays` is shared with the UI instead of being hard-coded twice.
+- **Fix: ROI always said "Recon" (`MarketGuide.EstimateReconRoi`).** The projection added back 1.35× the repair bill
+  + $180 on top of a value already floored at salvage. It now undoes exactly the guide's 1.2× known-defect deduction
+  and caps the result at the car's clean guide value.
+- Verified: `167/167` tests (2 new in `PartsAndSubletTests`), `7/7` `BalanceReport`, headless demo, and
+  `--write-movie` frames of the parts tab, car card bottom, staff and recon windows.

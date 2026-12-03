@@ -69,7 +69,7 @@ public partial class StaffWindow : HudWindow
         foreach (var staff in sim.Staff)
         {
             _staffGrid.AddChild(Ui.Label(staff.Name));
-            _staffGrid.AddChild(Ui.Label(RoleName(staff.Role)));
+            _staffGrid.AddChild(Ui.Label(FormatRoleWithSpecialty(staff)));
             _staffGrid.AddChild(Ui.Label(Stars(staff.Skill)));
             _staffGrid.AddChild(Ui.Label(TraitNames(staff)));
             _staffGrid.AddChild(Ui.Label(Ui.Money(staff.DailyWage)));
@@ -93,7 +93,7 @@ public partial class StaffWindow : HudWindow
         foreach (var candidate in sim.State.Candidates)
         {
             _candidateGrid.AddChild(Ui.Label(candidate.Name));
-            _candidateGrid.AddChild(Ui.Label(RoleName(candidate.Role)));
+            _candidateGrid.AddChild(Ui.Label(FormatRoleWithSpecialty(candidate)));
             _candidateGrid.AddChild(Ui.Label(Stars(candidate.Skill)));
             var traits = Ui.Label(TraitNames(candidate));
             traits.TooltipText = string.Join("\n", candidate.Traits.Select(t => content.Traits.TryGet(t, out var def) ? $"{def.Name}: {def.Description}" : t));
@@ -115,6 +115,17 @@ public partial class StaffWindow : HudWindow
     }
 
     private string RoleName(string role) => _session.Content.Roles.TryGet(role, out var def) ? def.Name : role;
+
+    private string FormatRoleWithSpecialty(StaffMember staff) =>
+        staff.Specialty == StaffSpecialty.None
+            ? RoleName(staff.Role)
+            : $"{RoleName(staff.Role)} · {SpecialtyName(staff.Specialty)}";
+
+    private static string SpecialtyName(StaffSpecialty specialty) => specialty switch
+    {
+        StaffSpecialty.BodyPaint => "Body & Paint",
+        _ => specialty.ToString(),
+    };
 
     private string TraitNames(StaffMember staff) =>
         string.Join(", ", staff.Traits.Select(t => _session.Content.Traits.TryGet(t, out var def) ? def.Name : t));

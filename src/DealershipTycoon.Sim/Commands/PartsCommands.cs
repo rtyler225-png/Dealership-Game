@@ -67,7 +67,7 @@ public sealed record SubletCarCommand(int CarId, string ShopType) : ISimCommand
         long est = EstimateSubletCost(sim, car, ShopType);
         if (est <= 0)
         {
-            return CommandResult.Fail("No failing parts match that specialist shop.");
+            return CommandResult.Fail("Nothing known to be wrong in that shop's area. Inspect the car first.");
         }
 
         if (!sim.CanAfford(est))
@@ -75,7 +75,7 @@ public sealed record SubletCarCommand(int CarId, string ShopType) : ISimCommand
             return CommandResult.Fail($"Sublet requires {est:C0} cash.");
         }
 
-        int days = ShopType == "body_shop" ? 3 : 2;
+        int days = SubletDays(ShopType);
         sim.ReleaseCarFromWork(car);
         if (car.StallId != 0 && sim.World.FindStall(car.StallId) is { } stall)
         {
@@ -96,6 +96,11 @@ public sealed record SubletCarCommand(int CarId, string ShopType) : ISimCommand
         return CommandResult.Ok;
     }
 
+    /// <summary>
+    /// The shop's up-front quote, built only from what the dealership knows: parts in the shop's area that are
+    /// suspected or diagnosed, or verified as failing. Hidden faults never show up here (they would leak the
+    /// hidden inspection state); the shop still finds and fixes them when the car comes back.
+    /// </summary>
     public static long EstimateSubletCost(Simulation sim, Car car, string shopType)
     {
         long total = 0;
@@ -103,8 +108,7 @@ public sealed record SubletCarCommand(int CarId, string ShopType) : ISimCommand
         {
             var pid = (PartId)i;
             var part = car.Parts[i];
-            if (!PartCategoryCatalog.MatchesSubletShop(pid, shopType)
-                || part.FaultState is not (PartFaultState.Failing or PartFaultState.Failed))
+            if (!PartCategoryCatalog.MatchesSubletShop(pid, shopType) || !IsKnownProblem(sim, car, i, part))
             {
                 continue;
             }
@@ -120,5 +124,25 @@ public sealed record SubletCarCommand(int CarId, string ShopType) : ISimCommand
         }
 
         return total;
+    }
+
+    /// <summary>Days the car spends off the lot at the given shop.</summary>
+    public static int SubletDays(string shopType) => shopType == "body_shop" ? 3 : 2;
+
+    private static bool IsKnownProblem(Simulation sim, Car car, int partIndex, PartState part)
+    {
+        // A known defect on the car's legacy defect list (e.g. "Bald tires") counts as a known problem for its part.
+        if (sim.Content.VehicleParts[partIndex].LegacyDefectId is { } legacyId
+            && car.KnownDefects.Any(d => string.Equals(d.DefectId, legacyId, StringComparison.Ordinal)))
+        {
+            return true;
+        }
+
+        return part.Knowledge switch
+        {
+            PartKnowledge.Suspected or PartKnowledge.Diagnosed => true,
+            PartKnowledge.Verified => part.FaultState is PartFaultState.Failing or PartFaultState.Failed,
+            _ => false,
+        };
     }
 }

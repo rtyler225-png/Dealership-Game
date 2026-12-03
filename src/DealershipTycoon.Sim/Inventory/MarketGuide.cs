@@ -179,8 +179,9 @@ public sealed class MarketGuide
         }
         else
         {
+            // Fixing every known issue undoes exactly the guide's known-repair deduction, no more.
             estReconCost = Math.Max(40, KnownRepairCost(car) + (long)sim.Content.Balance.Staff.DetailCost);
-            projectedGain = (long)Math.Round(KnownRepairCost(car) * 1.35 + 180);
+            projectedGain = (long)Math.Round(KnownRepairCost(car) * 1.2);
         }
 
         double baselinePrime = Math.Max(0.01, sim.Content.Balance.Market.BaselinePrimeRate);
@@ -188,7 +189,10 @@ public sealed class MarketGuide
         long dailyCarry = (long)Math.Round(car.FloorplanOwed * sim.Content.Balance.Floorplan.DailyInterestRate * rateMult);
         long estInterest = dailyCarry * (leadDays + 2);
 
-        long projectedRetail = RoundTo(Math.Max(SalvageFloor, Retail(car) + projectedGain), 25);
+        // A repaired car can't list above its clean (no-known-defect) guide value. Without this cap a car pinned at
+        // the salvage floor would "gain" its whole repair bill back and recon would always look profitable.
+        long cleanRetail = RoundTo(Math.Max(SalvageFloor, RetailBeforeDefects(car, useActualMileage: false, includeHiddenState: false, ValuationBasis.PrintedBook)), 25);
+        long projectedRetail = RoundTo(Math.Min(cleanRetail, Math.Max(SalvageFloor, Retail(car) + projectedGain)), 25);
         long retailProfit = projectedRetail - car.TotalInvested - estReconCost - estInterest;
         return new ReconRoiEstimate(estReconCost, leadDays, estInterest, projectedRetail, retailProfit, immediateWholesale, wholesaleProfit, retailProfit > wholesaleProfit);
     }

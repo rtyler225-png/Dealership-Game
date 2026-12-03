@@ -104,10 +104,12 @@ public partial class ReconWindow : HudWindow
         if (sim.World.Ground.Revision != _shownToolsRevision)
         {
             _shownToolsRevision = sim.World.Ground.Revision;
-            var tools = DiagnosticEngine.CollectBayToolTags(sim);
-            _toolsSummary.Text = tools.Count == 0
+            var tools = DealershipTycoon.Sim.Vehicles.DiagnosticEngine.CollectBayToolTags(sim);
+            int partsCap = DealershipTycoon.Sim.Parts.PartsMarketState.PartsCapacity(sim);
+            string equipLine = tools.Count == 0
                 ? "Bay diagnostic tools: none installed (add in Build > Recon to reduce parts-cannon misdiagnosis)"
-                : "Bay diagnostic tools active: " + string.Join(", ", tools.OrderBy(t => t).Select(FormatToolTag));
+                : "Bay gear active: " + string.Join(", ", tools.OrderBy(t => t).Select(FormatToolTag));
+            _toolsSummary.Text = $"{equipLine}\nParts Room: {sim.PartsMarket.TotalStockUnits}/{partsCap} kits stocked";
         }
 
         var queue = statuses.Select(s => s.CarId).ToList();
@@ -346,6 +348,9 @@ public partial class ReconWindow : HudWindow
         "diag_ignition" => "Timing Light",
         "diag_exhaust" => "Exhaust Analyzer",
         "diag_electrical" => "OBD Scanner",
+        "equip_alignment" => "Alignment Rack",
+        "equip_tires" => "Tire Machine",
+        "equip_paint" => "Paint Booth",
         _ => tag,
     };
 

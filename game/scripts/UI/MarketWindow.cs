@@ -1,33 +1,53 @@
 using DealershipTycoon.Game.Core;
+using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Market;
+using DealershipTycoon.Sim.Parts;
 using Godot;
 
 namespace DealershipTycoon.Game.UI;
 
 /// <summary>
-/// Moving Market & Macro News (M): macro rates (prime, gas, confidence, tariffs), 18-segment demand index
-/// table showing live wholesale vs monthly printed book and 1-line drivers, plus the historical news feed.
+/// Moving Market & Parts Supply (M): switches between Vehicle Segments (macro rates, 18-segment live wholesale
+/// vs printed book, and Market Wire news) and Parts &amp; Supply (10 category price indexes, lead times,
+/// supply shocks, and Parts Room inventory stocking).
 /// </summary>
 public partial class MarketWindow : HudWindow
 {
     private GameSession _session = null!;
+    private Button _segmentsTabBtn = null!;
+    private Button _partsTabBtn = null!;
+    private VBoxContainer _segmentsView = null!;
+    private VBoxContainer _partsView = null!;
+
     private Label _macroLabel = null!;
     private HBoxContainer _filterBar = null!;
     private VBoxContainer _segmentsBox = null!;
     private VBoxContainer _newsBox = null!;
 
+    private Label _partsHeader = null!;
+    private VBoxContainer _partsBox = null!;
+
+    private bool _showPartsTab;
     private string _filter = "all";
     private string _signature = string.Empty;
 
     public void Bind(GameSession session)
     {
         _session = session;
-        BuildFrame("Market & Economy", new Vector2(820, 0));
+        _showPartsTab = OS.GetCmdlineUserArgs().Contains("--parts-tab");
+        BuildFrame("Market & Parts Supply", new Vector2(836, 0));
 
+        _segmentsTabBtn = Ui.Button("Vehicle Segments", () => SwitchTab(parts: false), "Segment demand indexes, macro rates, and Market Wire news");
+        _partsTabBtn = Ui.Button("Parts & Supply", () => SwitchTab(parts: true), "Replacement part category indexes, lead times, supply shocks, and Parts Room stock");
+        Body.AddChild(Ui.Row(8, _segmentsTabBtn, _partsTabBtn));
+        Body.AddChild(new HSeparator());
+
+        // Tab 1: Vehicle Segments & Macro News
+        _segmentsView = Ui.Column(8);
         _macroLabel = Ui.Label(string.Empty, Colors.White, 13);
         _macroLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _macroLabel.CustomMinimumSize = new Vector2(780, 0);
-        Body.AddChild(_macroLabel);
+        _macroLabel.CustomMinimumSize = new Vector2(796, 0);
+        _segmentsView.AddChild(_macroLabel);
 
         _filterBar = Ui.Row(6);
         foreach (var (id, label) in new[]
@@ -50,38 +70,73 @@ public partial class MarketWindow : HudWindow
             _filterBar.AddChild(btn);
         }
 
-        Body.AddChild(_filterBar);
-        Body.AddChild(new HSeparator());
+        _segmentsView.AddChild(_filterBar);
+        _segmentsView.AddChild(new HSeparator());
 
         var segScroll = new ScrollContainer
         {
-            CustomMinimumSize = new Vector2(788, 280),
+            CustomMinimumSize = new Vector2(804, 270),
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
         };
         _segmentsBox = Ui.Column(4);
         _segmentsBox.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         segScroll.AddChild(_segmentsBox);
-        Body.AddChild(segScroll);
+        _segmentsView.AddChild(segScroll);
 
-        Body.AddChild(new HSeparator());
-        Body.AddChild(Ui.Label("Market Wire & Macro News", UiTheme.Accent, 14));
+        _segmentsView.AddChild(new HSeparator());
+        _segmentsView.AddChild(Ui.Label("Market Wire & Macro News", UiTheme.Accent, 14));
 
         var newsScroll = new ScrollContainer
         {
-            CustomMinimumSize = new Vector2(788, 125),
+            CustomMinimumSize = new Vector2(804, 120),
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
         };
         _newsBox = Ui.Column(6);
         _newsBox.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         newsScroll.AddChild(_newsBox);
-        Body.AddChild(newsScroll);
+        _segmentsView.AddChild(newsScroll);
+        Body.AddChild(_segmentsView);
+
+        // Tab 2: Parts Market & Inventory Room
+        _partsView = Ui.Column(8);
+        _partsHeader = Ui.Label(string.Empty, Colors.White, 13);
+        _partsHeader.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _partsHeader.CustomMinimumSize = new Vector2(796, 0);
+        _partsView.AddChild(_partsHeader);
+        _partsView.AddChild(new HSeparator());
+
+        var partsScroll = new ScrollContainer
+        {
+            CustomMinimumSize = new Vector2(804, 410),
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+        };
+        _partsBox = Ui.Column(4);
+        _partsBox.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        partsScroll.AddChild(_partsBox);
+        _partsView.AddChild(partsScroll);
+        Body.AddChild(_partsView);
+
+        SwitchTab(_showPartsTab);
+    }
+
+    private void SwitchTab(bool parts)
+    {
+        _showPartsTab = parts;
+        _segmentsView.Visible = !parts;
+        _partsView.Visible = parts;
+        _signature = string.Empty;
     }
 
     protected override void Refresh()
     {
         var sim = _session.Sim;
         var market = sim.Market;
+        var parts = sim.PartsMarket;
         var cal = sim.Calendar;
+
+        _segmentsTabBtn.Modulate = !_showPartsTab ? UiTheme.Accent : Colors.White;
+        _partsTabBtn.Modulate = _showPartsTab ? UiTheme.Accent : Colors.White;
+
         int daysToBook = cal.DaysUntilNextBook(sim.Today);
         string frozenTag = sim.State.Rules.FreezeMarket ? "  ·  [FROZEN]" : string.Empty;
         _macroLabel.Text =
@@ -90,20 +145,35 @@ public partial class MarketWindow : HudWindow
             + $"Confidence {market.ConsumerConfidence:0.00}x  ·  Tariffs {market.ImportTariffIndex:0.00}x  ·  "
             + $"Next printed book in {daysToBook}d{frozenTag}";
 
+        int cap = PartsMarketState.PartsCapacity(sim);
+        int used = parts.TotalStockUnits;
+        int shockCount = parts.Categories.Values.Count(c => c.ActiveShockHeadline is not null);
+        _partsHeader.Text =
+            $"Parts Room inventory: {used}/{cap} kit slots"
+            + (cap == 0 ? " (build an enclosed Parts Room with Parts Shelves in Build > Recon to stock ahead & skip order lead times)" : " (stocked kits skip OEM/shock waits)")
+            + $"  ·  Active supply shocks: {shockCount}";
+
         foreach (var child in _filterBar.GetChildren().OfType<Button>())
         {
             child.Modulate = child.Name == _filter ? UiTheme.Accent : Colors.White;
         }
 
-        string sig = $"{_filter}|{sim.Today}|{market.News.Count}|{sim.State.Rules.FreezeMarket}";
+        string sig = $"{_showPartsTab}|{_filter}|{sim.Today}|{market.News.Count}|{parts.TotalStockUnits}|{cap}|{sim.State.Rules.FreezeMarket}";
         if (sig == _signature)
         {
             return;
         }
 
         _signature = sig;
-        RebuildSegments(sim);
-        RebuildNews(market);
+        if (_showPartsTab)
+        {
+            RebuildParts(sim);
+        }
+        else
+        {
+            RebuildSegments(sim);
+            RebuildNews(market);
+        }
     }
 
     private void RebuildSegments(DealershipTycoon.Sim.Simulation sim)
@@ -163,6 +233,67 @@ public partial class MarketWindow : HudWindow
         }
 
         _segmentsBox.AddChild(grid);
+    }
+
+    private void RebuildParts(DealershipTycoon.Sim.Simulation sim)
+    {
+        ClearChildren(_partsBox);
+
+        var grid = new GridContainer { Columns = 6 };
+        grid.AddThemeConstantOverride("h_separation", 12);
+        grid.AddThemeConstantOverride("v_separation", 6);
+        foreach (string header in new[] { "Part Category", "Price", "Lead", "Stock", "Supply Status", "Order Kit" })
+        {
+            grid.AddChild(Ui.Label(header, UiTheme.Muted, 13));
+        }
+
+        int cap = PartsMarketState.PartsCapacity(sim);
+        int used = sim.PartsMarket.TotalStockUnits;
+        foreach (var def in _session.Content.PartCategories.OrderBy(c => c.Name, StringComparer.Ordinal))
+        {
+            var st = sim.PartsMarket.FindCategory(def.Id);
+            double priceIdx = st?.PriceIndex ?? 1.0;
+            int lead = st?.LeadDays ?? def.BaseLeadDays;
+            int stocked = sim.PartsMarket.StockCount(def.Id);
+            string status = st?.ActiveShockHeadline is { } shock
+                ? $"SHOCK ({Math.Max(1, st.ShockEndsDay - sim.Today)}d left): {shock}"
+                : "Normal regional supply";
+
+            var nameLbl = Ui.Label(def.Name, Colors.White, 13);
+            nameLbl.CustomMinimumSize = new Vector2(215, 0);
+
+            var priceLbl = Ui.Label($"{priceIdx:0.00}x", priceIdx >= 1.10 ? UiTheme.Negative : priceIdx <= 0.94 ? UiTheme.Positive : Colors.White, 13);
+            priceLbl.CustomMinimumSize = new Vector2(56, 0);
+
+            var leadLbl = Ui.Label(lead == 0 ? "Same day" : $"{lead}d", lead > 0 ? UiTheme.Accent : UiTheme.Positive, 13);
+            leadLbl.CustomMinimumSize = new Vector2(68, 0);
+
+            var stockLbl = Ui.Label($"{stocked}", stocked > 0 ? UiTheme.Positive : UiTheme.Muted, 13);
+            stockLbl.CustomMinimumSize = new Vector2(46, 0);
+
+            var statusLbl = Ui.Label(status, st?.ActiveShockHeadline is not null ? UiTheme.Negative : UiTheme.Muted, 12);
+            statusLbl.CustomMinimumSize = new Vector2(240, 0);
+            statusLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+
+            string catId = def.Id;
+            long unitCost = (long)Math.Round(def.StockUnitCost * priceIdx);
+            var buyOne = Ui.Button($"+1 ({Ui.Money(unitCost)})", () => _session.Issue(new BuyPartsStockCommand(catId, 1)),
+                $"Stock 1 {def.Name} kit in your Parts Room");
+            var buyFive = Ui.Button("+5", () => _session.Issue(new BuyPartsStockCommand(catId, 5)),
+                $"Stock 5 {def.Name} kits ({Ui.Money(unitCost * 5)})");
+            bool full = cap <= 0 || used >= cap;
+            buyOne.Disabled = full;
+            buyFive.Disabled = cap <= 0 || used + 5 > cap;
+
+            grid.AddChild(nameLbl);
+            grid.AddChild(priceLbl);
+            grid.AddChild(leadLbl);
+            grid.AddChild(stockLbl);
+            grid.AddChild(statusLbl);
+            grid.AddChild(Ui.Row(4, buyOne, buyFive));
+        }
+
+        _partsBox.AddChild(grid);
     }
 
     private void RebuildNews(MarketState market)
