@@ -121,6 +121,7 @@ The systems run underneath either way. Unlocking only decides when the screens a
   - A short list of goals that teaches the loop: buy 3 cars, sell one for a profit, fix one up, make $2,000 profit.
   - Each goal points at the button that does it.
   - Replaces the current tip ticker.
+- **Later (owner request): trims and options.** Several trims per model year with factory equipment; design in full-game-plan.md section 4.7, roadmap Phase 1b.
 - **Later (owner request): Buy Here Pay Here.** In-house customer loans, collections and repossessions; turns the
   Route 9 Motors scenario into a true BHPH lot. Design in [full-game-plan.md section 10.1](full-game-plan.md), roadmap Phase 5b.
 

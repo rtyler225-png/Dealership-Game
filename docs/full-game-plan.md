@@ -216,6 +216,25 @@ repairs, odometer readings, where it was sold, recalls (later). Shown on the car
 - Each car gets a VIN-like id (17-character VINs became the standard from the 1981 model year), mostly for
   flavour and the history log.
 
+### 4.7 Trims and options (owner request, 2026-12-03)
+
+Today every model year is generated as one "Base" spec (`ModelYearSpec.TrimName`). Real 1980s lineups had two to
+four trims per model (base / mid / top, e.g. "L", "GL", "GT") plus factory options.
+
+- **Generation**: each model year gets 1-4 trims depending on segment and maker (economy cars fewer, family and
+  luxury cars more). A trim sets its price over base, engine choice (top trims often get the bigger engine or a
+  performance version), transmission availability and equipment level. Trims stay deterministic from the catalog seed.
+- **Options**: a short equipment list per car (air conditioning, automatic, power windows/locks, cruise, stereo,
+  vinyl roof, sunroof, alloy wheels). Base trims carry few; top trims most. Some options are also failure points
+  (A/C, power windows) that tie into the component model.
+- **Value and demand**: options add to value with era-appropriate weight (A/C matters more in hot regions and later
+  years). Buyers have preferences by segment: a stripped economy car is fine, a stripped luxury car is hard to sell.
+  The price guide lists trims separately.
+- **Player-facing**: the trim shows in the car name ("1983 Halden Corsa GL"); the car card lists equipment; the
+  Wiki gets trims per model year with price and equipment; the factory-order window (Build 47) lets mid/large
+  dealers pick a trim and options.
+- **Save**: cars record trim id and option list; old saves map every car to its model year's base trim.
+
 ## 5. The market: values that move
 
 ### 5.1 Segments
@@ -753,6 +772,7 @@ auction, balance, new HUD). Depth on top of a loop that isn't fun yet is wasted.
 | 3 | Parts and recon | Parts categories and price index, sources and lead times, recon plan with value-add, tech specialties, sublet shops, new equipment, fix-or-wholesale | 1, 2 |
 | 4 | Auctions and trade-ins | Auction types and schedule, run lists, lanes, arbitration, transport, selling at auction with reserves, private sellers, wholesalers, ACV vs allowance, customer's own number, liens | 1-3 |
 | 5 | Disclosure and comebacks | Buyers Guide, store warranty plans, comebacks, the ethics layer for hidden problems and odometers | 1, 4 |
+| 1b | Trims and options | Multiple trims per model year, factory options, option value and buyer preference, trim-aware guide, Wiki and factory orders (4.7) | 1, 2 |
 | 5b | Buy Here Pay Here | In-house loans (10.1): credit scores, down payments, notes, collections, repossession and resale, selling notes, Loans page; Route 9 becomes a BHPH start | 2, 4 |
 | 6 | Company and region | State split refactor (alone), region map view, zones, parcels, gravity demand feeding walk-ins, simple rivals (auction rivals become them), second store, managers, transport between stores | 2 |
 | 7 | Manufacturers | Manufacturer AI, open points, applying, facility checks, new cars (invoice, holdback, rebates, allocation, model years), targets, CSI, factory rep, warranty work, franchise scenario | 6 |
