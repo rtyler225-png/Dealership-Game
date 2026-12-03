@@ -56,6 +56,10 @@ public partial class Hud : Control, ISessionView
     private Button _tickerButton = null!;
     private string _shownHeadline = string.Empty;
     private VBoxContainer _toasts = null!;
+
+    /// <summary>Inside a bulk action: per-car alerts are folded into one summary (wholesale totals add up here).</summary>
+    private bool _inBulk;
+    private long _bulkPrice, _bulkProfit;
     private Label _debugLabel = null!;
     private Label _previewLabel = null!;
     private BuildCatalog _catalog = null!;
@@ -514,6 +518,24 @@ public partial class Hud : Control, ISessionView
     /// </summary>
     private void OnSimEvent(SimEvent simEvent)
     {
+        switch (simEvent)
+        {
+            case BulkActionStarted:
+                _inBulk = true;
+                _bulkPrice = _bulkProfit = 0;
+                return;
+            case BulkActionFinished finished:
+                _inBulk = false;
+                ShowToast(BulkSummary(finished), finished.Done == 0 ? false : finished.Skipped.Count == 0 ? true : null);
+                return;
+            case CarWholesaled sale when _inBulk:
+                _bulkPrice += sale.Price;
+                _bulkProfit += sale.Profit;
+                return;
+            case not CommandRejected when _inBulk:
+                return;
+        }
+
         (string Text, bool? Good)? note = simEvent switch
         {
             CommandRejected rejected => (rejected.Reason, false),
@@ -569,6 +591,36 @@ public partial class Hud : Control, ISessionView
         {
             ShowToast(n.Text, n.Good);
         }
+    }
+
+    /// <summary>One line for a bulk action: what happened, then the cars it skipped grouped by reason.</summary>
+    private string BulkSummary(BulkActionFinished done)
+    {
+        string cars = $"{done.Done} car{(done.Done == 1 ? string.Empty : "s")}";
+        string text = done.Done == 0 ? "Nothing changed." : done.Action switch
+        {
+            DealershipTycoon.Sim.Commands.BulkAction.Recon => $"Queued {cars} for inspection and repairs.",
+            DealershipTycoon.Sim.Commands.BulkAction.FullInspection => $"Queued {cars} for a full inspection.",
+            DealershipTycoon.Sim.Commands.BulkAction.ApproveRepairs => $"Approved repairs on {cars}.",
+            DealershipTycoon.Sim.Commands.BulkAction.PriceAtGuide => $"Repriced {cars}.",
+            DealershipTycoon.Sim.Commands.BulkAction.Wholesale => $"Sold {cars} to dealers for {Ui.Money(_bulkPrice)} ({Ui.SignedMoney(_bulkProfit)}).",
+            DealershipTycoon.Sim.Commands.BulkAction.Auction => $"Sent {cars} to the next auction.",
+            _ => $"Done for {cars}.",
+        };
+        if (done.Done > 0 && done.Action is DealershipTycoon.Sim.Commands.BulkAction.Recon or DealershipTycoon.Sim.Commands.BulkAction.FullInspection
+            && _session?.Runner.Speed == GameSpeed.Paused)
+        {
+            text += " Time is paused: press Play to start work.";
+        }
+
+        if (done.Skipped.Count > 0)
+        {
+            text += $" Skipped {done.Skipped.Count}: " + string.Join(" ", done.Skipped
+                .GroupBy(s => s.Reason)
+                .Select(g => g.Count() == 1 ? g.Key : $"{g.Key.TrimEnd('.')} ({g.Count()} cars)."));
+        }
+
+        return text;
     }
 
     private string Describe(int carId) =>

@@ -896,3 +896,25 @@ Owner feedback: the Money pages read like baby talk (explaining profit and cash)
   guidance and the Accept/Walk explanation, Shop repair-method instructions. The trade-in policy line now states
   what Off actually does.
 - Tone rule added to approachability-plan.md.
+
+## Build 52: Bulk actions
+
+Owner request: act on several cars at once, starting with queuing them all for inspection and repairs.
+
+- Sim: `Commands/BulkCommands.cs` with `SendCarsToReconCommand` (fix up or full inspection), `ApproveReconPlansCommand`,
+  `PriceCarsAtGuideCommand`, `WholesaleCarsCommand` and `ConsignCarsCommand` (auction value as the minimum, or none).
+  Each runs the single-car rule for every car, carries on past cars that can't take it, and reports once:
+  `BulkActionStarted`, the usual per-car events, then `BulkActionFinished` with the count done and each skipped car's
+  reason. Only an empty list or a bad markup is refused, so a bulk action never raises a `CommandRejected` toast.
+- Cars window: a tick-box column (header click ticks all or none), quick picks All / Not fixed up / None, and
+  Ctrl-click to toggle or Shift-click to tick a range. With any car ticked, a panel under the list offers Fix up N,
+  Full inspection, Approve repairs (only if some wait for an OK), Guide price +% for the ticked cars, Auction N and
+  Sell N to dealers. Selling to dealers asks for a second click that shows the total price and profit. Button counts
+  only include cars that can take the action; disabled buttons say why.
+- Shop: "Approve all N ($X)" next to the summary when two or more plans wait for an OK.
+- HUD: per-car alerts inside a bulk action fold into one toast ("Queued 5 cars for inspection and repairs. Skipped 2:
+  It's already in recon (2 cars)."); dealer sales total the price and profit.
+- Dev: `--pick-cars` ticks every car when the Cars window opens (`--window=inventory`), for headless checks.
+- `BulkActionTests`: partial success with reasons, duplicates ignored, approve only waiting plans, reprice only the
+  picked cars, wholesale and auction several, empty pick refused.
+

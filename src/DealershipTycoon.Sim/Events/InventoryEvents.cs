@@ -50,3 +50,12 @@ public sealed record CarNoSaleAtAuction(long Tick, int CarId, string Description
 
 /// <summary>An auction purchase went back through arbitration. <see cref="Lost"/> is what the store is out (fees, interest, recon).</summary>
 public sealed record CarReturnedByArbitration(long Tick, int CarId, string Description, string DefectName, long Refund, long Lost) : SimEvent(Tick);
+
+/// <summary>A bulk action on <paramref name="Count"/> cars begins; its per-car events follow, then <see cref="BulkActionFinished"/>.</summary>
+public sealed record BulkActionStarted(long Tick, string Action, int Count) : SimEvent(Tick);
+
+/// <summary>A bulk action is done: <paramref name="Done"/> cars took it; the rest are in <paramref name="Skipped"/> with the reason.</summary>
+public sealed record BulkActionFinished(long Tick, string Action, int Done, IReadOnlyList<BulkSkip> Skipped) : SimEvent(Tick);
+
+/// <summary>A car a bulk action left alone, and why (written for the player).</summary>
+public sealed record BulkSkip(int CarId, string Reason);

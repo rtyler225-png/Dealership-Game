@@ -121,6 +121,10 @@ The systems run underneath either way. Unlocking only decides when the screens a
   - A short list of goals that teaches the loop: buy 3 cars, sell one for a profit, fix one up, make $2,000 profit.
   - Each goal points at the button that does it.
   - Replaces the current tip ticker.
+- **Build 52: bulk actions** (owner request: "select multiple cars at once, and queue them all for inspection and
+  repairs"). Tick cars in Cars to fix up, inspect, approve, reprice, auction or wholesale them together; Approve all
+  in Shop. Rule going forward: any action a player repeats car by car gets a bulk form where it makes sense
+  (candidates: bids on several auction cars, moving cars between stalls, parts reorders).
 - **Later (owner request): trims and options.** Several trims per model year with factory equipment; design in full-game-plan.md section 4.7, roadmap Phase 1b.
 - **Later (owner request): Buy Here Pay Here.** In-house customer loans, collections and repossessions; turns the
   Route 9 Motors scenario into a true BHPH lot. Design in [full-game-plan.md section 10.1](full-game-plan.md), roadmap Phase 5b.

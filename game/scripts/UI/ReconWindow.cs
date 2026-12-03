@@ -36,6 +36,7 @@ public partial class ReconWindow : HudWindow
 
     private GameSession _session = null!;
     private Label _summary = null!;
+    private Button _approveAll = null!;
     private Label _toolsSummary = null!;
     private VBoxContainer _plansBox = null!;
     private VBoxContainer _policiesBox = null!;
@@ -57,8 +58,17 @@ public partial class ReconWindow : HudWindow
             if (name == "recon") { _selectedCar = session.SelectedCarId; _queueKey = "__init__"; _plansSignature = "__init__"; }
         };
         BuildFrame("Repair shop", new Vector2(1020, 0));
-        _summary = Ui.Text("", 980, UiTheme.Muted, 14);
-        Body.AddChild(_summary);
+        _summary = Ui.Text("", 740, UiTheme.Muted, 14);
+        _summary.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _approveAll = UiTheme.Primary(Ui.Button("", () =>
+        {
+            var waiting = _session.Sim.Cars.Values.Where(c => c.ActiveReconPlan is { AwaitingApproval: true }).Select(c => c.Id).ToList();
+            _session.Issue(new ApproveReconPlansCommand(waiting));
+            _session.Sim.ProcessCommands();
+            _plansSignature = "__init__";
+            Refresh();
+        }));
+        Body.AddChild(Ui.Row(10, _summary, _approveAll));
         _queue = Ui.List(["Car", "Status", "Repair bill"], [205, 145, 95], new Vector2(455, 430));
         _queue.ItemSelected += () =>
         {
@@ -100,6 +110,11 @@ public partial class ReconWindow : HudWindow
         var cars = sim.Cars.Values.Where(c => c.ActiveReconPlan is not null || statuses.Any(st => st.CarId == c.Id))
             .OrderByDescending(c => c.ActiveReconPlan?.AwaitingApproval == true).ThenBy(c => c.Id).ToList();
         _summary.Text = $"Cars in shop: {cars.Count}. Waiting for your approval: {cars.Count(c => c.ActiveReconPlan?.AwaitingApproval == true)}. Mechanics on shift: {onShift}/{techs}. Lifts: {lifts}.";
+        var awaiting = cars.Where(c => c.ActiveReconPlan?.AwaitingApproval == true).ToList();
+        _approveAll.Visible = awaiting.Count >= 2;
+        long awaitingCost = awaiting.Sum(c => c.ActiveReconPlan!.EstimatedTotalCost);
+        _approveAll.Text = $"Approve all {awaiting.Count} ({Ui.Money(awaitingCost)})";
+        _approveAll.TooltipText = $"Approve every repair plan waiting for your OK, {Ui.Money(awaitingCost)} in all. Check single cars on the right first if you want to change how a part is fixed.";
         string queueKey = string.Join(',', cars.Select(c => c.Id));
         if (queueKey != _queueKey)
         {
