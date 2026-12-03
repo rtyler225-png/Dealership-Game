@@ -339,9 +339,11 @@ public partial class AuctionWindow : HudWindow
 
         var content = _session.Content;
         var known = car.KnownDefects.Select(d => content.Defects.TryGet(d.DefectId, out var def) ? $"{def.Name} (~{Ui.Money(def.RepairCost)})" : d.DefectId).ToList();
-        _lotTitle.Text = $"{sim.Describe(car)}  ·  grade {lot.Grade.ToString("0.0", Ui.Culture)}  ·  {Ui.Miles(car.Mileage)}";
+        var symptoms = car.ObservedSymptoms.Select(s => content.Symptoms.TryGet(s, out var sym) ? sym.Name : s).ToList();
+        _lotTitle.Text = $"{sim.Describe(car)}  ·  grade {lot.Grade.ToString("0.0", Ui.Culture)}  ·  {Ui.Miles(car.DisplayedMileage)}";
         string inspection = lot.Inspected ? "Inspected." : "Not inspected: there may be problems nobody has announced.";
-        _lotFacts.Text = $"Known issues: {(known.Count == 0 ? "none" : string.Join(", ", known))}.  {inspection}\n"
+        string symNote = symptoms.Count == 0 ? string.Empty : $"  Symptoms noticed: {string.Join(", ", symptoms)}.";
+        _lotFacts.Text = $"Known issues: {(known.Count == 0 ? "none" : string.Join(", ", known))}.{symNote}  {inspection}\n"
                          + $"Book wholesale {Ui.Money(sim.Guide.AuctionWholesale(car))}, retail {Ui.Money(sim.Guide.Retail(car))}.  "
                          + $"{lot.Rivals.Count} other dealers are interested. Bidding opens at {Ui.Money(lot.OpeningBid)}.";
 

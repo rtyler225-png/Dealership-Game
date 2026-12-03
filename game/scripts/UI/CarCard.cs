@@ -1,65 +1,208 @@
 using DealershipTycoon.Game.Core;
+using DealershipTycoon.Sim.Catalog;
 using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.Vehicles;
 using Godot;
 
 namespace DealershipTycoon.Game.UI;
 
 /// <summary>
-/// The car card: everything about the selected car, its sticker price with quick adjust buttons, and
-/// the wholesale button, with a side-view picture in its paint color. Shown on the right while a car is selected.
+/// Two-tier vehicle inspector card: Tier 1 summarizes 7 system bars, mechanical specs, odometer rollover
+/// hints, lot status, observed symptoms, and pricing/actions; Tier 2 expands all 30 individual parts with
+/// quality, fault state, and shop knowledge flags.
 /// </summary>
 public partial class CarCard : HudWindow
 {
+    private static readonly (VehicleSystem System, string Label)[] SystemLabels =
+    [
+        (VehicleSystem.EngineCore, "Engine Core"),
+        (VehicleSystem.FuelIgnitionExhaust, "Fuel & Ignition"),
+        (VehicleSystem.Cooling, "Cooling"),
+        (VehicleSystem.TransmissionDrivetrain, "Trans & Drive"),
+        (VehicleSystem.ChassisBrakesTires, "Chassis & Brakes"),
+        (VehicleSystem.ElectricalHvac, "Electrical & HVAC"),
+        (VehicleSystem.BodyFrameInterior, "Body & Interior"),
+    ];
+
+    private sealed record SystemRow(ProgressBar Bar, Label Pct);
+    private sealed record PartRow(Label Name, Label Health, Label Status);
+
     private GameSession _session = null!;
     private Label _subtitle = null!;
+    private Label _specs = null!;
+    private Label _orphanBadge = null!;
+    private Label _lotStatus = null!;
     private CarSideView _picture = null!;
     private Dictionary<string, Label> _facts = null!;
     private Dictionary<string, Label> _money = null!;
+    private readonly Dictionary<VehicleSystem, SystemRow> _systemRows = [];
+    private Button _partsToggle = null!;
+    private ScrollContainer _partsScroll = null!;
+    private readonly List<PartRow> _partRows = [];
+    private bool _partsExpanded;
     private Label _issues = null!;
+    private PanelContainer _approvalBanner = null!;
+    private Label _approvalLabel = null!;
     private Label _sticker = null!;
     private Label _margin = null!;
-    private Button _wholesale = null!;
+    private Button _jumpStart = null!;
     private Button _recon = null!;
+    private Button _deepTeardown = null!;
+    private Button _wholesale = null!;
 
     public void Bind(GameSession session)
     {
         _session = session;
-        BuildFrame("Car", new Vector2(330, 0));
+        BuildFrame("Car", new Vector2(376, 0));
         Closed += () => _session.SelectCar(0);
 
+        var scroll = new ScrollContainer
+        {
+            CustomMinimumSize = new Vector2(356, 480),
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+        };
+        Body.AddChild(scroll);
+
+        var content = Ui.Column(6);
+        content.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        scroll.AddChild(content);
+
         _subtitle = Ui.Label(string.Empty, UiTheme.Muted);
-        Body.AddChild(_subtitle);
+        content.AddChild(_subtitle);
+
+        _specs = Ui.Label(string.Empty, UiTheme.Muted, 13);
+        _specs.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _specs.CustomMinimumSize = new Vector2(336, 0);
+        content.AddChild(_specs);
+
+        _orphanBadge = Ui.Label("Orphan brand — scarce parts (-16% book)", UiTheme.Accent, 13);
+        _orphanBadge.Visible = false;
+        content.AddChild(_orphanBadge);
+
         _picture = new CarSideView();
-        Body.AddChild(_picture);
-        Body.AddChild(Ui.Facts(out _facts, "Mileage", "Condition", "In stock", "Where"));
-        Body.AddChild(new HSeparator());
-        Body.AddChild(Ui.Facts(out _money, "Paid", "Interest so far", "Recon", "Total invested", "Floorplan owed", "Guide (retail)", "Wholesale offer"));
-        Body.AddChild(new HSeparator());
-        Body.AddChild(Ui.Label("Known issues", UiTheme.Muted));
+        content.AddChild(_picture);
+
+        _lotStatus = Ui.Label(string.Empty, UiTheme.Negative, 13);
+        _lotStatus.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _lotStatus.Visible = false;
+        content.AddChild(_lotStatus);
+
+        content.AddChild(Ui.Facts(out _facts, "Mileage", "Condition", "In stock", "Where"));
+        content.AddChild(new HSeparator());
+
+        // Tier 1: 7 systems.
+        content.AddChild(Ui.Label("System health", UiTheme.Muted, 13));
+        var sysGrid = new GridContainer { Columns = 3 };
+        sysGrid.AddThemeConstantOverride("h_separation", 8);
+        sysGrid.AddThemeConstantOverride("v_separation", 4);
+        foreach (var (sys, labelText) in SystemLabels)
+        {
+            var name = Ui.Label(labelText, null, 13);
+            name.CustomMinimumSize = new Vector2(126, 0);
+            var bar = new ProgressBar
+            {
+                MinValue = 0,
+                MaxValue = 100,
+                ShowPercentage = false,
+                CustomMinimumSize = new Vector2(150, 12),
+                SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            };
+            var pct = Ui.Label("100%", null, 13);
+            pct.CustomMinimumSize = new Vector2(40, 0);
+            pct.HorizontalAlignment = HorizontalAlignment.Right;
+            sysGrid.AddChild(name);
+            sysGrid.AddChild(bar);
+            sysGrid.AddChild(pct);
+            _systemRows[sys] = new SystemRow(bar, pct);
+        }
+
+        content.AddChild(sysGrid);
+
+        // Tier 2: Expandable 30-part breakdown.
+        _partsToggle = Ui.Button("Inspect 30 parts ▸", ToggleParts, "Expand or collapse all 30 individual vehicle components");
+        content.AddChild(_partsToggle);
+
+        _partsScroll = new ScrollContainer
+        {
+            Visible = false,
+            CustomMinimumSize = new Vector2(338, 175),
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+        };
+        var partGrid = new GridContainer { Columns = 3 };
+        partGrid.AddThemeConstantOverride("h_separation", 6);
+        partGrid.AddThemeConstantOverride("v_separation", 2);
+        for (int i = 0; i < VehicleComponentCatalog.PartCount; i++)
+        {
+            var n = Ui.Label(string.Empty, null, 12);
+            n.CustomMinimumSize = new Vector2(165, 0);
+            var h = Ui.Label(string.Empty, null, 12);
+            h.CustomMinimumSize = new Vector2(34, 0);
+            var s = Ui.Label(string.Empty, UiTheme.Muted, 12);
+            partGrid.AddChild(n);
+            partGrid.AddChild(h);
+            partGrid.AddChild(s);
+            _partRows.Add(new PartRow(n, h, s));
+        }
+
+        _partsScroll.AddChild(partGrid);
+        content.AddChild(_partsScroll);
+        content.AddChild(new HSeparator());
+
+        content.AddChild(Ui.Facts(out _money, "Paid", "Interest so far", "Recon", "Total invested", "Floorplan owed", "Guide (retail)", "Wholesale offer"));
+        content.AddChild(new HSeparator());
+
+        content.AddChild(Ui.Label("Symptoms & known issues", UiTheme.Muted, 13));
         _issues = Ui.Label();
+        _issues.AddThemeFontSizeOverride("font_size", 13);
         _issues.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _issues.CustomMinimumSize = new Vector2(300, 0);
-        Body.AddChild(_issues);
-        Body.AddChild(new HSeparator());
+        _issues.CustomMinimumSize = new Vector2(336, 0);
+        content.AddChild(_issues);
+
+        _approvalBanner = new PanelContainer { Visible = false };
+        var bannerStyle = UiTheme.Box(UiTheme.Raised, 8, 6);
+        bannerStyle.BorderColor = UiTheme.Accent;
+        bannerStyle.SetBorderWidthAll(1);
+        _approvalBanner.AddThemeStyleboxOverride("panel", bannerStyle);
+        _approvalLabel = Ui.Label(string.Empty, UiTheme.Accent, 13);
+        _approvalLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _approvalBanner.AddChild(Ui.Column(4,
+            _approvalLabel,
+            Ui.Row(6,
+                Ui.Button("Approve recon", () => _session.Issue(new ApproveReconPlanCommand(_session.SelectedCarId)), "Approve estimated recon cost and finish repairs"),
+                Ui.Button("Open Recon (K)", () => _session.RequestWindow("recon"), "Customize part tiers in the Recon screen"))));
+        content.AddChild(_approvalBanner);
+        content.AddChild(new HSeparator());
 
         _sticker = Ui.Label(string.Empty, Colors.White, 22);
-        _margin = Ui.Label(string.Empty, UiTheme.Muted);
-        Body.AddChild(Ui.Row(10, Ui.Label("Sticker", UiTheme.Muted), _sticker));
-        Body.AddChild(Ui.Row(4,
+        _margin = Ui.Label(string.Empty, UiTheme.Muted, 13);
+        content.AddChild(Ui.Row(10, Ui.Label("Sticker", UiTheme.Muted), _sticker));
+        content.AddChild(Ui.Row(4,
             Ui.Button("-500", () => Nudge(-500)),
             Ui.Button("-100", () => Nudge(-100)),
             Ui.Button("+100", () => Nudge(100)),
             Ui.Button("+500", () => Nudge(500)),
             Ui.Button("At guide", SetToGuide, "Price at guide value")));
-        Body.AddChild(_margin);
-        Body.AddChild(Ui.Spacer());
+        content.AddChild(_margin);
+        content.AddChild(Ui.Spacer(4));
 
-        _recon = Ui.Button("Send to recon", () => _session.Issue(new SendToReconCommand(_session.SelectedCarId)),
-            "A recon tech inspects the car, fixes known problems and details it");
+        _jumpStart = Ui.Button("Jump-start", () => _session.Issue(new JumpStartCarCommand(_session.SelectedCarId)),
+            "Jump-start the dead battery so customers can test drive it");
+        _recon = Ui.Button("Send to recon", () => _session.Issue(new SendToReconCommand(_session.SelectedCarId, false)),
+            "Tech diagnoses symptoms, runs policy repairs, and details the car");
+        _deepTeardown = Ui.Button("Deep teardown", () => _session.Issue(new SendToReconCommand(_session.SelectedCarId, true)),
+            "Slower +2h thorough lift teardown pushing diagnostic accuracy near 98%");
         _wholesale = Ui.Button("Wholesale", () => _session.Issue(new WholesaleCarCommand(_session.SelectedCarId)),
             "Sell to a wholesaler right now for cash");
-        Body.AddChild(Ui.Row(6, _recon, _wholesale));
+        content.AddChild(Ui.Row(6, _recon, _deepTeardown, _jumpStart));
+        content.AddChild(_wholesale);
+    }
+
+    private void ToggleParts()
+    {
+        _partsExpanded = !_partsExpanded;
+        _partsScroll.Visible = _partsExpanded;
+        _partsToggle.Text = _partsExpanded ? "Hide 30 parts ▾" : "Inspect 30 parts ▸";
     }
 
     private Car? SelectedCar => _session.Sim.FindCar(_session.SelectedCarId);
@@ -96,11 +239,49 @@ public partial class CarCard : HudWindow
 
         TitleLabel.Text = sim.Describe(car);
         _subtitle.Text = $"{paint} {body.ToLowerInvariant()}";
+
+        var spec = !string.IsNullOrEmpty(car.ModelYearSpecId) ? sim.State.Catalog.FindSpec(car.ModelYearSpecId) : null;
+        var maker = spec is not null ? sim.State.Catalog.FindManufacturer(spec.ManufacturerId) : null;
+        var engine = spec is not null ? sim.State.Catalog.FindEngine(spec.EngineId) : null;
+        var trans = spec is not null ? sim.State.Catalog.FindTransmission(spec.TransmissionId) : null;
+        var chassis = spec is not null ? sim.State.Catalog.FindChassis(spec.ChassisId) : null;
+        if (spec is not null && engine is not null && trans is not null && chassis is not null)
+        {
+            _specs.Visible = true;
+            _specs.Text = $"{engine.DisplacementL:0.0}L {engine.Layout} · {spec.Horsepower} HP · {spec.CombinedMpg:0.0} MPG · {chassis.Drivetrain} · {trans.Name}";
+        }
+        else
+        {
+            _specs.Visible = false;
+        }
+
+        _orphanBadge.Visible = maker is { IsOrphan: true };
         _picture.Show(model.BodyType, p is not null ? Color.FromHtml(p.Hex) : Colors.Gray);
+
+        // Lot status notes (flat battery / stall fluid drip).
+        var statusNotes = new List<string>();
+        if (car.BatteryFlat)
+        {
+            statusNotes.Add("Flat battery — won't start on test drive");
+        }
+
+        if (!string.IsNullOrEmpty(car.LotPuddleType))
+        {
+            statusNotes.Add($"Visible drip under car ({car.LotPuddleType})");
+        }
+
+        _lotStatus.Visible = statusNotes.Count > 0;
+        _lotStatus.Text = string.Join(" · ", statusNotes);
 
         int days = car.DaysInStock(sim.Today);
         bool aged = days >= content.Balance.Inventory.AgedCarDays;
-        _facts["Mileage"].Text = Ui.Miles(car.Mileage);
+        string milesText = Ui.Miles(car.DisplayedMileage);
+        if (car.HasFiveDigitOdometer && car.ActualMileage >= 100_000)
+        {
+            milesText += " (5-digit rollover?)";
+        }
+
+        _facts["Mileage"].Text = milesText;
         _facts["Condition"].Text = $"{car.Condition}/100  ({ConditionWord(car.Condition)})";
         _facts["In stock"].Text = days == 1 ? "1 day" : $"{days} days";
         _facts["In stock"].Modulate = aged ? UiTheme.Negative : Colors.White;
@@ -114,6 +295,39 @@ public partial class CarCard : HudWindow
             _ => car.Status.ToString(),
         };
 
+        // Tier 1 bars.
+        foreach (var (sys, _) in SystemLabels)
+        {
+            int h = car.SystemHealth(sys, content);
+            var row = _systemRows[sys];
+            row.Bar.Value = h;
+            var color = h >= 70 ? UiTheme.Positive : h >= 40 ? UiTheme.Accent : UiTheme.Negative;
+            row.Bar.Modulate = color;
+            row.Pct.Text = $"{h}%";
+            row.Pct.Modulate = color;
+        }
+
+        // Tier 2 list (only updated when visible).
+        if (_partsExpanded)
+        {
+            for (int i = 0; i < VehicleComponentCatalog.PartCount; i++)
+            {
+                var part = car.Parts[i];
+                var partDef = content.VehicleParts[i];
+                var row = _partRows[i];
+                row.Name.Text = partDef.Name;
+                row.Health.Text = $"{part.Health}%";
+                row.Health.Modulate = part.Health >= 65 ? UiTheme.Positive : part.Health >= 38 ? UiTheme.Accent : UiTheme.Negative;
+                row.Status.Text = FormatPartBadge(part);
+                row.Status.Modulate = part.FaultState switch
+                {
+                    PartFaultState.Failed => UiTheme.Negative,
+                    PartFaultState.Failing or PartFaultState.Patched => UiTheme.Accent,
+                    _ => UiTheme.Muted,
+                };
+            }
+        }
+
         long guide = sim.Guide.Retail(car);
         long wholesale = sim.Guide.Wholesale(car);
         _money["Paid"].Text = Ui.Money(car.PurchaseCost);
@@ -124,8 +338,30 @@ public partial class CarCard : HudWindow
         _money["Guide (retail)"].Text = Ui.Money(guide);
         _money["Wholesale offer"].Text = Ui.Money(wholesale);
 
-        var known = car.KnownDefects.Select(d => content.Defects.TryGet(d.DefectId, out var def) ? $"{def.Name} (fix ~{Ui.Money(def.RepairCost)})" : d.DefectId).ToList();
-        _issues.Text = known.Count == 0 ? "None found" : string.Join("\n", known);
+        var lines = new List<string>();
+        foreach (string symId in car.ObservedSymptoms)
+        {
+            string symName = content.Symptoms.TryGet(symId, out var symDef) ? symDef.Name : symId;
+            lines.Add($"• {symName} (symptom)");
+        }
+
+        foreach (var d in car.KnownDefects)
+        {
+            string defLabel = content.Defects.TryGet(d.DefectId, out var def) ? $"{def.Name} (~{Ui.Money(def.RepairCost)})" : d.DefectId;
+            lines.Add($"• {defLabel}");
+        }
+
+        _issues.Text = lines.Count == 0 ? "None observed yet" : string.Join("\n", lines);
+
+        if (car.ActiveReconPlan is { AwaitingApproval: true } plan)
+        {
+            _approvalBanner.Visible = true;
+            _approvalLabel.Text = $"Recon paused by cutoff: est. {Ui.Money(plan.EstimatedTotalCost)} -> +{Ui.Money(plan.ProjectedRetailGain)} guide";
+        }
+        else
+        {
+            _approvalBanner.Visible = false;
+        }
 
         _sticker.Text = Ui.Money(car.StickerPrice);
         long margin = car.StickerPrice - car.TotalInvested;
@@ -133,9 +369,41 @@ public partial class CarCard : HudWindow
         _margin.Text = $"{Ui.SignedMoney(margin)} over invested  ·  {vsGuide:+0;-0;0}% vs guide";
         _margin.Modulate = margin >= 0 ? UiTheme.Positive : UiTheme.Negative;
 
+        bool canQueue = car.Status is CarStatus.OnStall or CarStatus.AwaitingStall;
+        _jumpStart.Visible = car.BatteryFlat;
+        _jumpStart.Disabled = !canQueue;
+        _recon.Disabled = !canQueue;
+        _deepTeardown.Disabled = !canQueue;
         _wholesale.Text = $"Wholesale for {Ui.Money(wholesale)}";
         _wholesale.Disabled = car.Status is CarStatus.OnTestDrive or CarStatus.Moving;
-        _recon.Disabled = car.Status is not (CarStatus.OnStall or CarStatus.AwaitingStall);
+    }
+
+    private static string FormatPartBadge(PartState part)
+    {
+        string fault = part.FaultState switch
+        {
+            PartFaultState.Failed => "FAIL",
+            PartFaultState.Failing => "BAD",
+            PartFaultState.Worn => "Worn",
+            PartFaultState.Patched => "Patch",
+            _ => "OK",
+        };
+        string qual = part.QualityTier switch
+        {
+            PartQualityTier.Upgraded => "★",
+            PartQualityTier.BudgetAftermarket => "Bud",
+            PartQualityTier.Salvage => "Slv",
+            PartQualityTier.Oem => "OEM",
+            _ => string.Empty,
+        };
+        string know = part.Knowledge switch
+        {
+            PartKnowledge.Verified => "Ver",
+            PartKnowledge.Diagnosed => "Diag",
+            PartKnowledge.Suspected => "?",
+            _ => string.Empty,
+        };
+        return string.Join(' ', new[] { fault, qual, know }.Where(s => !string.IsNullOrEmpty(s)));
     }
 
     private static string ConditionWord(int condition) => condition switch

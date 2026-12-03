@@ -34,6 +34,7 @@ public partial class Hud : Control, ISessionView
         ("staff", "Staff", "H", "Hire and manage staff"),
         ("recon", "Recon", "K", "Cars being inspected, fixed and detailed"),
         ("finances", "Finances", "F", "Money in and out, store policies"),
+        ("catalog", "Makers", "C", "Automaker encyclopedia and Known Issues"),
     ];
 
     private readonly Dictionary<GameSpeed, Button> _speedButtons = [];
@@ -279,6 +280,10 @@ public partial class Hud : Control, ISessionView
         staff.Bind(session);
         yield return ("staff", staff);
 
+        var catalog = new CatalogWindow();
+        catalog.Bind(session);
+        yield return ("catalog", catalog);
+
         var finances = new FinancesWindow();
         finances.Bind(session);
         yield return ("finances", finances);
@@ -489,8 +494,12 @@ public partial class Hud : Control, ISessionView
             AuctionWon won => ($"You bought {Describe(won.CarId)} for {Ui.Money(won.Price)}", true),
             AuctionLost { Price: 0 } => ("No bids: the car was pulled from the sale", null),
             AuctionLost lost => ($"Another dealer got it for {Ui.Money(lost.Price)}", null),
-            LotInspected { Found: 0 } => ("Inspection: nothing new turned up", true),
+            LotInspected { Found: 0, SymptomsFound: 0 } => ("Inspection: nothing new turned up", true),
+            LotInspected { Found: 0 } symOnly => ($"Inspection noted {symOnly.SymptomsFound} symptom{(symOnly.SymptomsFound == 1 ? string.Empty : "s")}", null),
             LotInspected found => ($"Inspection turned up {found.Found} problem{(found.Found == 1 ? string.Empty : "s")} nobody announced", false),
+            CarJumpStarted jumped => ($"Jump-started {Describe(jumped.CarId)}", true),
+            ReconApprovalNeeded app => ($"Recon cutoff: {Describe(app.CarId)} est. {Ui.Money(app.EstimatedCost)} vs {Ui.Money(app.RetailValue)} book (K)", false),
+            KnownIssueDiscovered issue => ($"Known Issue logged: {issue.Name} (+15% future diagnosis)", true),
             AuctionListPosted => ("A new auction list is out (U)", null),
             CarNeedsStall needs => ($"{Describe(needs.CarId)} needs a free stall", false),
             CarWholesaled sold => ($"Wholesaled {sold.Description} for {Ui.Money(sold.Price)} ({Ui.SignedMoney(sold.Profit)})", sold.Profit >= 0),

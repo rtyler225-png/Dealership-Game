@@ -377,3 +377,23 @@ Each Build is one committed step. Newest last.
   Bumped `SaveData.CurrentVersion` / `OldestSupportedVersion` to `5` persisting `ReconPolicies`, `PatchedDay`,
   `DeepTeardownRequested`, and `ActiveReconPlan`. Verified with `150/150` tests (5 new Build 28 tests + expanded
   `ArchitectureTests`), `6/6` `BalanceReport` runs, and headless Godot demo (`19 objects`).
+
+## Build 29 — Two-tier vehicle inspector, recon plan/policy UI, encyclopedia & lot puddles
+
+- **Two-tier `CarCard` (`game/scripts/UI/CarCard.cs`):** Added mechanical specs line (displacement, layout, HP, MPG,
+  drivetrain, transmission), orphan-brand badge, 5-digit odometer rollover cue, flat-battery warning + `Jump-start`
+  button, stall drip alert, Tier 1 7-system health bars, collapsible Tier 2 30-part breakdown (`FaultState`,
+  `QualityTier`, `Knowledge`), observed symptoms list, `AwaitingApproval` pause banner with quick `Approve recon`, and
+  `Deep teardown` toggle.
+- **Recon Plan & Policy UI (`ReconWindow.cs`):** Displays active bay diagnostic tools, per-car diagnostic `ReconPlan`
+  items with projected retail ROI and inline repair tier cycling (`SetReconPartTierCommand`), cutoff pause approval
+  controls, and 3-band store default policy toggles (`Budget`, `Retail`, `Premium`).
+- **Automakers & Known Issues Encyclopedia (`CatalogWindow.cs`, `Hud.cs`, `AuctionWindow.cs`, `CarLayer.cs`):**
+  Added `"Makers"` tab (`C`) to browse procedural manufacturers (DNA, engines, transmissions, specs) and shop-discovered
+  `KnownIssues` (`+15%` diagnosis bonus). Surfaced auction preview symptoms in `AuctionWindow`, added event toasts in
+  `Hud`, and drew elliptical lot stall puddles (`oil`, `coolant`, `atf`) plus `DEAD` battery pills in `CarLayer`.
+- **Naming & visual audit fixes:** Replaced pool-exhaustion model fallback in `WorldCatalogGenerator` with generational
+  reused nameplates (`II`, `III`, `DL`, `GL`, `SE`, `LX`, `GT`), aligned `MarketGuide.SalvageFloor` to `$300` across all
+  appraisal methods, fixed initial `ReconWindow` signature state and `Auto-Cutoff` toggle clarity, widened
+  `CatalogWindow` list column, and verified with `--write-movie` PNGs, `150/150` tests, `6/6` `BalanceReport`, and
+  headless Godot demo.

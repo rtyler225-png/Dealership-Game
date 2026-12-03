@@ -363,10 +363,7 @@ public static class WorldCatalogGenerator
                 : maker.SegmentFocus[rng.NextInt(maker.SegmentFocus.Count)];
 
             var arch = content.BodyArchetypes.Get(bodyType);
-            var pool = content.ModelNamePools.Get(bodyType).Names
-                .Where(n => !usedModels.Contains(n))
-                .ToList();
-            string modelName = pool.Count > 0 ? TakeRandom(rng, pool) : $"{maker.Name} {bodyType} {catalog.Models.Count + 1}";
+            string modelName = PickModelName(content, catalog, maker, bodyType, rng, usedModels);
             usedModels.Add(modelName);
 
             double sizeFrac = rng.NextDouble();
@@ -655,6 +652,49 @@ public static class WorldCatalogGenerator
             chosen.TriggerMileageStart,
             chosen.TriggerMileageEnd,
             chosen.IncidenceRate));
+    }
+
+    private static string PickModelName(
+        ContentDatabase content,
+        WorldCatalog catalog,
+        Manufacturer maker,
+        string bodyType,
+        SimRandom rng,
+        HashSet<string> usedModels)
+    {
+        var pool = content.ModelNamePools.Get(bodyType).Names
+            .Where(n => !usedModels.Contains(n))
+            .ToList();
+        if (pool.Count > 0)
+        {
+            return TakeRandom(rng, pool);
+        }
+
+        // Reuse the manufacturer's own retired nameplates for successor generations first.
+        var retiredBaseNames = catalog.Models
+            .Where(m => m.ManufacturerId == maker.Id && m.BodyType == bodyType)
+            .Select(m => StripGenerationSuffix(m.Name))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var fallbackBases = retiredBaseNames.Count > 0 ? retiredBaseNames : content.ModelNamePools.Get(bodyType).Names.ToList();
+        string[] suffixes = ["II", "III", "DL", "GL", "SE", "LX", "GT"];
+        foreach (string suffix in suffixes)
+        {
+            var candidates = fallbackBases.Select(b => $"{b} {suffix}").Where(n => !usedModels.Contains(n)).ToList();
+            if (candidates.Count > 0)
+            {
+                return candidates[rng.NextInt(candidates.Count)];
+            }
+        }
+
+        string root = fallbackBases[rng.NextInt(fallbackBases.Count)];
+        return $"{root} Mk{catalog.Models.Count + 1}";
+    }
+
+    private static string StripGenerationSuffix(string name)
+    {
+        int space = name.IndexOf(' ');
+        return space > 0 ? name[..space] : name;
     }
 
     private static string TakeRandom(SimRandom rng, List<string> items)

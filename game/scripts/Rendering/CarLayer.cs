@@ -139,7 +139,7 @@ public partial class CarLayer : Node2D, ISessionView
             }
         }
 
-        // Price tags only when zoomed in enough to read them.
+        // Price tags (and flat-battery alerts) only when zoomed in enough to read them.
         if (zoom >= 0.75f)
         {
             var font = ThemeDB.FallbackFont;
@@ -151,16 +151,37 @@ public partial class CarLayer : Node2D, ISessionView
                 }
 
                 int days = car.DaysInStock(sim.Today);
-                var color = days >= curtailDays ? CurtailedTagColor : days >= agedDays ? AgedTagColor : TagColor;
-                WorldView.DrawPill(this, font, _session.Projection.ToCanvas(car.Position), UI.Ui.Money(car.StickerPrice), 11, color, Colors.White);
+                var color = car.BatteryFlat
+                    ? new Color(0.68f, 0.22f, 0.16f, 0.94f)
+                    : days >= curtailDays ? CurtailedTagColor : days >= agedDays ? AgedTagColor : TagColor;
+                string tag = car.BatteryFlat ? $"{UI.Ui.Money(car.StickerPrice)} · DEAD" : UI.Ui.Money(car.StickerPrice);
+                WorldView.DrawPill(this, font, _session.Projection.ToCanvas(car.Position), tag, 11, color, Colors.White);
             }
         }
 
         DrawDragPreview();
     }
 
-    private void DrawCar(Car car, ContentDatabase content, bool selected) =>
+    private void DrawCar(Car car, ContentDatabase content, bool selected)
+    {
+        if (car.Status == CarStatus.OnStall && !string.IsNullOrEmpty(car.LotPuddleType))
+        {
+            var info = _session!.Sim.GetModelInfo(car.ModelId);
+            float ppm = WorldProjection.PixelsPerMeter;
+            var center = _session.Projection.ToCanvas(car.Position);
+            var puddleColor = car.LotPuddleType switch
+            {
+                "coolant" => new Color(0.22f, 0.80f, 0.34f, 0.65f),
+                "atf" => new Color(0.66f, 0.14f, 0.20f, 0.65f),
+                _ => new Color(0.11f, 0.09f, 0.08f, 0.72f),
+            };
+            DrawSetTransform(center, (float)car.Heading);
+            DrawCircle(new Vector2((float)info.LengthM * ppm * 0.22f, 4f), 6.5f, puddleColor);
+            DrawSetTransform(Vector2.Zero, 0);
+        }
+
         DrawCarVisual(car.ModelId, car.PaintId, car.Position, car.Heading, content, selected);
+    }
 
     private void DrawCarVisual(string modelId, string paintId, WorldPos position, double heading, ContentDatabase content, bool selected)
     {

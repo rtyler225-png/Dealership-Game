@@ -10,7 +10,7 @@ namespace DealershipTycoon.Sim.Inventory;
 /// </summary>
 public sealed class MarketGuide
 {
-    private const long SalvageFloor = 250;
+    private const long SalvageFloor = 300;
     private readonly ContentDatabase _content;
     private readonly Func<int> _yearProvider;
     private readonly WorldCatalog? _catalog;
@@ -45,7 +45,7 @@ public sealed class MarketGuide
     }
 
     /// <summary>Wholesale value as announced at auction: condition grade, actual mileage check, and announced defects.</summary>
-    public long AuctionWholesale(Car car) => RoundTo(Retail(car) * Balance.WholesaleRate, 25);
+    public long AuctionWholesale(Car car) => RoundTo(Math.Max(SalvageFloor, Retail(car) * Balance.WholesaleRate), 25);
 
     public long KnownRepairCost(Car car)
     {
