@@ -397,3 +397,26 @@ Each Build is one committed step. Newest last.
   appraisal methods, fixed initial `ReconWindow` signature state and `Auto-Cutoff` toggle clarity, widened
   `CatalogWindow` list column, and verified with `--write-movie` PNGs, `150/150` tests, `6/6` `BalanceReport`, and
   headless Godot demo.
+
+## Build 30 — Phase 1 hardening (hidden inspection state, book/appraisal split & tighter architecture tests)
+
+- **Hidden diagnostic & book-value integrity (`Car`, `CarCard`, `MarketGuide`):** Added
+  `Car.PerceivedSystemHealth` (walkaround-visible `BodyFrameInterior` only; mechanical systems stay `?`/`Suspect`
+  until diagnosed/verified), `Car.HasSuspectedPartInSystem`, and `Car.ShowsRolloverCue` (visible age/cluster/condition
+  cues only, never leaking hidden `ActualMileage`). Updated `CarCard` Tier 1 bars and Tier 2 30-part list to mask
+  uninspected parts (`?`/`Uninspected`, `~?`/`Suspected`). Split `MarketGuide.RetailBeforeDefects` so printed book
+  `Retail` and `AuctionWholesale` never read hidden powertrain health or uninspected upgrades, added O(1)
+  `WorldCatalog.FindSpec(modelId, year)` lookup, and clamped auction opening bids against `SalvageFloor - BuyerFee + 25`
+  so floor-value junk lots cannot yield risk-free instant wholesale arbitrage.
+- **Sim-side validation, deterministic ordering & UI cleanup:** Centralized `DiagnosticEngine.IsRepairTierAllowed` and
+  `KnownIssueAccuracyBonus`, enforced valid repair tiers in `Simulation.SetReconPartTier` (`ReconWindow.NextValidTier`
+  delegates to the same check), exposed `Simulation.DaysUntilNextAuction()`, fixed `StripGenerationSuffix` to preserve
+  multi-word model names (`"Grand Marquis II"` -> `"Grand Marquis"`), switched `CatalogWindow` raw generator % readouts
+  to qualitative descriptors with live `ObservedCases` change detection, cached `CollectBayToolTags` in `ReconWindow` by
+  ground revision, and ordered `CustomerSystem` / `DailySystem.FlagAgedCars` / `SalesWork` dictionary iterations by ID.
+- **Architecture & realism test hardening (`ArchitectureTests`, `VehicleSimTests`, `BalanceReport`):** Expanded mutable
+  collection guards (`T[]`, `IList<>`, `ICollection<>`, `ISet<>`, `SortedDictionary<,>`, `Stack<>`), switched entity
+  reference inspection to namespace auto-discovery, added `Save_load_preserves_full_simulation_trajectory_against_unsaved_original`
+  (caught the unordered dictionary iteration drift cleanly), replaced vacuous `Assert.True(true)` checks in
+  `BalanceReport` with numeric economic bounds, and verified `152/152` tests, `6/6` `BalanceReport`, `--write-movie`
+  UI PNGs (`b30car`, `b30cat`), and headless Godot demo pass.

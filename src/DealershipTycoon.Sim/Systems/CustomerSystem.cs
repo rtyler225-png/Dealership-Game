@@ -20,7 +20,7 @@ internal sealed class CustomerSystem : ISimSystem
     public void Tick(Simulation sim)
     {
         TrySpawn(sim);
-        foreach (var person in sim.People.Values.Where(p => p.Customer is not null).ToList())
+        foreach (var person in sim.People.Values.Where(p => p.Customer is not null).OrderBy(p => p.Id).ToList())
         {
             Update(sim, person, person.Customer!);
         }
@@ -280,6 +280,7 @@ internal sealed class CustomerSystem : ISimSystem
         var rng = sim.State.Random;
         var candidates = sim.Cars.Values
             .Where(c => c.Status == CarStatus.OnStall && !mind.SeenCars.Contains(c.Id))
+            .OrderBy(c => c.Id)
             .ToList();
 
         if (candidates.Count == 0)

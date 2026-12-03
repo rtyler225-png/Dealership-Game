@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using DealershipTycoon.Sim.Catalog;
 using DealershipTycoon.Sim.Commands;
+using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Deals;
 using DealershipTycoon.Sim.Dev;
 using DealershipTycoon.Sim.Economy;
@@ -87,8 +88,13 @@ public partial class ArchitectureTests
         [
             typeof(List<>),
             typeof(Dictionary<,>),
+            typeof(SortedDictionary<,>),
             typeof(HashSet<>),
             typeof(Queue<>),
+            typeof(Stack<>),
+            typeof(IList<>),
+            typeof(ICollection<>),
+            typeof(ISet<>),
         ];
 
         var violations = new List<string>();
@@ -108,7 +114,7 @@ public partial class ArchitectureTests
                 }
 
                 var propType = prop.PropertyType;
-                if (propType.IsGenericType && mutableCollectionDefs.Contains(propType.GetGenericTypeDefinition()))
+                if (propType.IsArray || (propType.IsGenericType && mutableCollectionDefs.Contains(propType.GetGenericTypeDefinition())))
                 {
                     violations.Add($"{type.Name}.{prop.Name} exposes mutable collection {propType.Name}");
                 }
@@ -129,29 +135,39 @@ public partial class ArchitectureTests
     [Fact]
     public void Entity_types_use_ids_not_direct_cross_entity_references()
     {
-        Type[] entityTypes =
+        string[] entityNamespaces =
         [
-            typeof(Car),
-            typeof(ParkingStall),
-            typeof(PlacedObject),
-            typeof(StaffMember),
-            typeof(AuctionLot),
-            typeof(AuctionRun),
-            typeof(Deal),
-            typeof(Vehicle),
-            typeof(StaffMind),
-            typeof(CustomerMind),
-            typeof(Manufacturer),
-            typeof(EngineFamily),
-            typeof(TransmissionFamily),
-            typeof(ChassisPlatform),
-            typeof(VehicleModel),
-            typeof(ModelYearSpec),
-            typeof(CatalogQuirk),
-            typeof(ReconPolicyRule),
-            typeof(ReconPlanItem),
-            typeof(ReconPlan),
+            "DealershipTycoon.Sim.Catalog",
+            "DealershipTycoon.Sim.Vehicles",
+            "DealershipTycoon.Sim.Inventory",
+            "DealershipTycoon.Sim.Economy",
+            "DealershipTycoon.Sim.People",
+            "DealershipTycoon.Sim.Deals",
         ];
+
+        Type[] excludedAggregateRoots =
+        [
+            typeof(WorldCatalog),
+            typeof(Ledger),
+            typeof(ReconPolicies),
+            typeof(MarketGuide),
+            typeof(AuctionHouse),
+        ];
+
+        var entityTypes = typeof(SimState).Assembly
+            .GetTypes()
+            .Where(t => !t.IsEnum
+                        && !(t.IsAbstract && t.IsSealed)
+                        && !t.IsNestedPrivate
+                        && t.GetCustomAttribute<CompilerGeneratedAttribute>() is null
+                        && !typeof(Delegate).IsAssignableFrom(t)
+                        && !typeof(Exception).IsAssignableFrom(t)
+                        && !excludedAggregateRoots.Contains(t)
+                        && t.Namespace is { } ns
+                        && entityNamespaces.Any(prefix => ns == prefix || ns.StartsWith(prefix + ".", StringComparison.Ordinal)))
+            .ToArray();
+
+        Assert.True(entityTypes.Length >= 18, $"Expected >=18 auto-discovered entity types, found {entityTypes.Length}.");
 
         HashSet<Type> forbiddenTargetEntities =
         [
@@ -301,6 +317,40 @@ public partial class ArchitectureTests
         Assert.Equal(loadedA.Ledger.Cash, loadedB.Ledger.Cash);
         Assert.Equal(loadedA.Cars.Keys.Order(), loadedB.Cars.Keys.Order());
         Assert.Equal(jsonA, jsonB);
+    }
+
+    [Fact]
+    public void Save_load_preserves_full_simulation_trajectory_against_unsaved_original()
+    {
+        var original = TestContent.NewGame(seed: 808);
+        DemoSetup.Build(original);
+        original.ProcessCommands();
+
+        // Advance cleanly through day 1 into quiet overnight closed hours (next day 08:00 before opening).
+        for (int i = 0; i < SimTime.TicksPerDay; i++)
+        {
+            original.Tick();
+            original.DrainEvents([]);
+        }
+
+        Assert.Empty(original.People);
+        Assert.Empty(original.Vehicles);
+        string saveJson = SaveSerializer.Serialize(original.CreateSave() with { SavedAtUtc = DateTime.UnixEpoch });
+        var loaded = Simulation.FromSave(TestContent.Database, SaveSerializer.Deserialize(saveJson));
+
+        for (int i = 0; i < SimTime.TicksPerDay * 3; i++)
+        {
+            original.Tick();
+            original.DrainEvents([]);
+            loaded.Tick();
+            loaded.DrainEvents([]);
+        }
+
+        string finalOriginalJson = SaveSerializer.Serialize(original.CreateSave() with { SavedAtUtc = DateTime.UnixEpoch });
+        string finalLoadedJson = SaveSerializer.Serialize(loaded.CreateSave() with { SavedAtUtc = DateTime.UnixEpoch });
+        Assert.Equal(original.State.Random.GetState(), loaded.State.Random.GetState());
+        Assert.Equal(original.Ledger.Cash, loaded.Ledger.Cash);
+        Assert.Equal(finalOriginalJson, finalLoadedJson);
     }
 
     [Fact]

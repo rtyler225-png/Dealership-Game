@@ -20,6 +20,7 @@ public class BalanceReport
     [Fact]
     public void Demo_store_over_two_weeks_without_restocking()
     {
+        int totalSales = 0;
         for (ulong seed = 1; seed <= 3; seed++)
         {
             var sim = TestContent.NewGame(seed);
@@ -43,9 +44,11 @@ public class BalanceReport
                                       + $"{events.OfType<CarStolen>().Count()} stolen, {events.OfType<StaffLeft>().Count()} staff left, rep {sim.State.Reputation:P0}");
                 }
             }
+
+            totalSales += events.OfType<CarSold>().Count();
         }
 
-        Assert.True(true);
+        Assert.True(totalSales > 0, "Expected at least some sales across the three 14-day demo runs.");
     }
 
     /// <summary>Bids live on one lot: one step whenever outbid while the next bid is at most <paramref name="limit"/>.</summary>
@@ -84,6 +87,7 @@ public class BalanceReport
             ("live up to book +10%", (sim, lot) => BidLive(sim, lot, (long)(sim.Guide.AuctionWholesale(sim.FindAnyCar(lot.CarId)!) * 1.1))),
         };
 
+        int totalWon = 0;
         foreach (var (name, play) in strategies)
         {
             int lots = 0, won = 0;
@@ -100,6 +104,14 @@ public class BalanceReport
                     {
                         won++;
                         var car = sim.FindAnyCar(lot.CarId)!;
+                        // Floor-value junk bought at opening + buyerFee must not turn an automatic instant wholesale profit.
+                        if (car.Year <= 1980 && sim.Guide.Wholesale(car) <= Inventory.MarketGuide.SalvageFloor)
+                        {
+                            long minAcquisition = lot.OpeningBid + sim.Content.Balance.Auction.BuyerFee;
+                            Assert.True(minAcquisition >= Inventory.MarketGuide.SalvageFloor,
+                                $"Opening bid {lot.OpeningBid} + fee <= salvage floor on car {car.Id}.");
+                        }
+
                         // What the car is really worth once every problem is known, at retail.
                         paidVsRetail += (double)lot.SoldFor / Math.Max(1, sim.Guide.TrueRetail(car));
                         lemonsBought += car.Defects.Any(d => !d.Known) ? 1 : 0;
@@ -107,11 +119,12 @@ public class BalanceReport
                 }
             }
 
+            totalWon += won;
             _output.WriteLine($"{name,-26}: won {won,3}/{lots} ({(double)won / lots,4:P0}), paid {(won == 0 ? 0 : paidVsRetail / won),5:P0} of true retail, "
                               + $"{(won == 0 ? 0 : lemonsBought / won),4:P0} still had hidden problems");
         }
 
-        Assert.True(true);
+        Assert.True(totalWon > 0, "Expected auction strategies to win at least some lots.");
     }
 
     /// <summary>
@@ -121,6 +134,7 @@ public class BalanceReport
     [Fact]
     public void New_career_first_three_weeks()
     {
+        int totalBought = 0, totalSold = 0;
         for (ulong seed = 1; seed <= 3; seed++)
         {
             var sim = TestContent.NewGame(seed);
@@ -179,14 +193,19 @@ public class BalanceReport
                     }
                 }
             }
+
+            totalBought += events.OfType<AuctionWon>().Count();
+            totalSold += events.OfType<CarSold>().Count();
+            Assert.False(sim.State.Rules.Bankrupt, $"Seed {seed} went bankrupt in first 3 weeks.");
         }
 
-        Assert.True(true);
+        Assert.True(totalBought > 0 && totalSold > 0, $"Expected active starter lot buying ({totalBought}) and selling ({totalSold}).");
     }
 
     [Fact]
     public void Demo_store_sales_by_markup_with_a_salesperson()
     {
+        var salesByMarkup = new List<int>();
         foreach (double markup in new[] { 0.0, 0.05, 0.08, 0.12, 0.16 })
         {
             int sales = 0, unhappy = 0, days = 0, daysCount = 0, left = 0;
@@ -216,16 +235,18 @@ public class BalanceReport
                 left += sim.Cars.Count;
             }
 
+            salesByMarkup.Add(sales);
             _output.WriteLine($"markup {markup,5:P0}: {sales / 4.0,4:0.0} sold per store in 12 days (8 cars + trade-ins), {(daysCount == 0 ? 0 : (double)days / daysCount),4:0.0} days to sell, "
                               + $"{left / 4.0,3:0.0} left, avg profit {(sales == 0 ? 0 : profit / sales),6:N0}, profit {profit / 4,7:N0}, {unhappy / 48.0,4:0.0} unhappy/day, rep {rep / 4,4:P0}");
         }
 
-        Assert.True(true);
+        Assert.True(salesByMarkup[0] >= salesByMarkup[^1], $"Expected 0% markup sales ({salesByMarkup[0]}) >= 16% markup sales ({salesByMarkup[^1]}).");
     }
 
     [Fact]
     public void Sales_by_markup_over_five_days()
     {
+        var salesByMarkup = new List<int>();
         foreach (double markup in new[] { -0.05, 0.0, 0.05, 0.12, 0.2 })
         {
             int arrivals = 0, sales = 0, walkouts = 0;
@@ -246,11 +267,12 @@ public class BalanceReport
                 profit += events.OfType<CarSold>().Sum(e => e.Profit);
             }
 
+            salesByMarkup.Add(sales);
             _output.WriteLine($"markup {markup,6:P0}: {arrivals / 15.0,5:0.0} visits/day, {sales / 15.0,4:0.0} sales/day, "
                               + $"{walkouts / 15.0,4:0.0} unhappy/day, avg profit/sale {(sales == 0 ? 0 : profit / sales),6:N0}");
         }
 
-        Assert.True(true);
+        Assert.True(salesByMarkup[0] >= salesByMarkup[^1], $"Expected -5% markup sales ({salesByMarkup[0]}) >= +20% markup sales ({salesByMarkup[^1]}).");
     }
 
     /// <summary>

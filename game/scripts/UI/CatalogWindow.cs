@@ -92,7 +92,8 @@ public partial class CatalogWindow : HudWindow
             _selectedMakerId = catalog.Manufacturers.FirstOrDefault()?.Id ?? string.Empty;
         }
 
-        string sig = $"{_showIssues}|{_selectedMakerId}|{catalog.CurrentIndustryYear}|{catalog.Manufacturers.Count}|{catalog.KnownIssues.Count}";
+        int observedTotal = catalog.KnownIssues.Values.Sum(k => k.ObservedCases);
+        string sig = $"{_showIssues}|{_selectedMakerId}|{catalog.CurrentIndustryYear}|{catalog.Manufacturers.Count}|{catalog.KnownIssues.Count}|{observedTotal}";
         if (sig == _signature)
         {
             return;
@@ -145,12 +146,12 @@ public partial class CatalogWindow : HudWindow
         }
 
         string status = selected.IsOrphan
-            ? $"Bankrupt in {selected.DefunctYear} — Orphan Brand (scarcer parts, 16% lower book value)"
+            ? $"Bankrupt in {selected.DefunctYear} — Orphan Brand (scarcer parts, {DealershipTycoon.Sim.Inventory.MarketGuide.DefaultOrphanDiscount:P0} lower book value)"
             : $"Founded {selected.FoundedYear} — Active ({selected.Origin})";
         _makerDetailBox.AddChild(Ui.Label(selected.Name, Colors.White, 18));
         _makerDetailBox.AddChild(Ui.Label(status, selected.IsOrphan ? UiTheme.Accent : UiTheme.Muted, 13));
         _makerDetailBox.AddChild(Ui.Label(
-            $"Reputation {selected.Reputation:P0} · Engineering {selected.EngineeringBudget:P0} · Cost-Cutting {selected.CostCuttingBias:P0}",
+            $"Standing: {FormatStanding(selected.Reputation)} · Engineering: {FormatEngineering(selected.EngineeringBudget)} · Philosophy: {FormatPhilosophy(selected.CostCuttingBias)}",
             UiTheme.Muted, 13));
 
         _makerDetailBox.AddChild(new HSeparator());
@@ -206,7 +207,7 @@ public partial class CatalogWindow : HudWindow
         if (catalog.KnownIssues.Count == 0)
         {
             var empty = Ui.Label(
-                "No chronic manufacturer defects uncovered yet.\nWhen your recon techs diagnose and repair recurring factory flaws on specific model/engine families, they will be logged here—granting a permanent +15% diagnostic accuracy bonus.",
+                $"No chronic manufacturer defects uncovered yet.\nWhen your recon techs diagnose and repair recurring factory flaws on specific model/engine families, they will be logged here—granting a permanent +{DiagnosticEngine.KnownIssueAccuracyBonus:P0} diagnostic accuracy bonus.",
                 UiTheme.Muted, 14);
             empty.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             empty.CustomMinimumSize = new Vector2(690, 0);
@@ -238,7 +239,7 @@ public partial class CatalogWindow : HudWindow
             string text = $"[{quirk.Severity}] {quirk.Name}  —  {familyInfo}\n"
                           + $"Part: {partName}  ·  Affected Years: {quirk.StartYear}–{quirk.EndYear}  ·  "
                           + $"Peak Failure Window: {Ui.Miles(quirk.TriggerMileageStart)}–{Ui.Miles(quirk.TriggerMileageEnd)}\n"
-                          + $"Source: {record.Source} · Cases seen: {record.ObservedCases} · Shop Bonus: +15% diagnosis accuracy";
+                          + $"Source: {record.Source} · Cases seen: {record.ObservedCases} · Shop Bonus: +{DiagnosticEngine.KnownIssueAccuracyBonus:P0} diagnosis accuracy";
             var label = Ui.Label(text, quirk.Severity == QuirkSeverity.Major ? UiTheme.Accent : Colors.White, 13);
             label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             label.CustomMinimumSize = new Vector2(690, 0);
@@ -246,6 +247,28 @@ public partial class CatalogWindow : HudWindow
             _issuesListBox.AddChild(new HSeparator());
         }
     }
+
+    private static string FormatStanding(double rep) => rep switch
+    {
+        >= 0.72 => "Respected",
+        >= 0.50 => "Established",
+        >= 0.34 => "Mixed",
+        _ => "Troubled",
+    };
+
+    private static string FormatEngineering(double rAndD) => rAndD switch
+    {
+        >= 0.72 => "Advanced",
+        >= 0.48 => "Solid",
+        _ => "Conventional",
+    };
+
+    private static string FormatPhilosophy(double costCut) => costCut switch
+    {
+        >= 0.52 => "Value-Engineered",
+        <= 0.30 => "Overbuilt",
+        _ => "Balanced",
+    };
 
     private static void ClearChildren(Node parent)
     {

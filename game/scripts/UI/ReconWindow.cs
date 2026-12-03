@@ -44,6 +44,7 @@ public partial class ReconWindow : HudWindow
     private VBoxContainer _policiesBox = null!;
     private readonly Dictionary<int, Row> _rows = [];
     private List<int> _shownQueue = [];
+    private int _shownToolsRevision = -1;
     private string _plansSignature = "__init__";
     private string _policiesSignature = "__init__";
 
@@ -100,10 +101,14 @@ public partial class ReconWindow : HudWindow
         int onShift = sim.StaffOnShift("recon_tech").Count();
         _summary.Text = $"{statuses.Count} car(s) in queue  ·  {lifts} lift(s)  ·  {techs} tech(s), {onShift} on shift";
 
-        var tools = DiagnosticEngine.CollectBayToolTags(sim);
-        _toolsSummary.Text = tools.Count == 0
-            ? "Bay diagnostic tools: none installed (add in Build > Recon to reduce parts-cannon misdiagnosis)"
-            : "Bay diagnostic tools active: " + string.Join(", ", tools.OrderBy(t => t).Select(FormatToolTag));
+        if (sim.World.Ground.Revision != _shownToolsRevision)
+        {
+            _shownToolsRevision = sim.World.Ground.Revision;
+            var tools = DiagnosticEngine.CollectBayToolTags(sim);
+            _toolsSummary.Text = tools.Count == 0
+                ? "Bay diagnostic tools: none installed (add in Build > Recon to reduce parts-cannon misdiagnosis)"
+                : "Bay diagnostic tools active: " + string.Join(", ", tools.OrderBy(t => t).Select(FormatToolTag));
+        }
 
         var queue = statuses.Select(s => s.CarId).ToList();
         if (!queue.SequenceEqual(_shownQueue))
@@ -201,7 +206,7 @@ public partial class ReconWindow : HudWindow
                 {
                     int carId = car.Id;
                     var partId = item.PartId;
-                    var nextTier = NextValidTier(sim.Content.VehicleParts[(int)partId], item.Tier);
+                    var nextTier = NextValidTier(sim.Content, car, partId, item.Tier);
                     grid.AddChild(Ui.Button(
                         $"{FormatTier(item.Tier)} ↻",
                         () => _session.Issue(new SetReconPartTierCommand(carId, partId, nextTier)),
@@ -307,16 +312,16 @@ public partial class ReconWindow : HudWindow
         }
     }
 
-    private static RepairTier NextValidTier(DealershipTycoon.Sim.Content.PartDef def, RepairTier current)
+    private static RepairTier NextValidTier(DealershipTycoon.Sim.Content.ContentDatabase content, DealershipTycoon.Sim.Inventory.Car car, PartId partId, RepairTier current)
     {
         int idx = Array.IndexOf(TierCycleOrder, current);
         for (int offset = 1; offset <= TierCycleOrder.Length; offset++)
         {
             var candidate = TierCycleOrder[(idx + offset) % TierCycleOrder.Length];
-            if (candidate == RepairTier.Upgraded && !def.CanBulletproof) continue;
-            if (candidate == RepairTier.Rebuild && !def.CanRebuild) continue;
-            if (candidate == RepairTier.HackPatch && !def.CanHackPatch) continue;
-            return candidate;
+            if (DiagnosticEngine.IsRepairTierAllowed(content, car, partId, candidate))
+            {
+                return candidate;
+            }
         }
 
         return RepairTier.Oem;

@@ -93,6 +93,13 @@ public sealed partial class Simulation : ITickable
 
     public Ledger Ledger => State.Ledger;
 
+    /// <summary>Days remaining until the next wholesale auction list posts.</summary>
+    public int DaysUntilNextAuction()
+    {
+        int daysToMonday = ((int)DayOfWeek.Monday - (int)Clock.DayOfWeek + 7) % 7;
+        return daysToMonday == 0 ? 7 : daysToMonday;
+    }
+
     /// <summary>True if the store can spend this much now (always true in sandbox).</summary>
     public bool CanAfford(long amount) => amount <= 0 || State.Rules.Sandbox || _freeBuilding || Ledger.Cash >= amount;
 

@@ -691,10 +691,24 @@ public static class WorldCatalogGenerator
         return $"{root} Mk{catalog.Models.Count + 1}";
     }
 
-    private static string StripGenerationSuffix(string name)
+    internal static string StripGenerationSuffix(string name)
     {
-        int space = name.IndexOf(' ');
-        return space > 0 ? name[..space] : name;
+        string[] suffixes = [" II", " III", " DL", " GL", " SE", " LX", " GT"];
+        foreach (string suffix in suffixes)
+        {
+            if (name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+            {
+                return name[..^suffix.Length];
+            }
+        }
+
+        int mkIdx = name.LastIndexOf(" Mk", StringComparison.OrdinalIgnoreCase);
+        if (mkIdx > 0 && int.TryParse(name[(mkIdx + 3)..], out _))
+        {
+            return name[..mkIdx];
+        }
+
+        return name;
     }
 
     private static string TakeRandom(SimRandom rng, List<string> items)

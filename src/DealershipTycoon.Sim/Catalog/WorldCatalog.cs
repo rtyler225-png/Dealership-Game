@@ -12,6 +12,7 @@ public sealed class WorldCatalog
     private readonly Dictionary<string, ChassisPlatform> _chassis = new(StringComparer.Ordinal);
     private readonly Dictionary<string, VehicleModel> _models = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ModelYearSpec> _specs = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string ModelId, int Year), ModelYearSpec> _specsByModelYear = [];
     private readonly Dictionary<string, CatalogQuirk> _quirks = new(StringComparer.Ordinal);
     private readonly Dictionary<string, KnownIssueRecord> _knownIssues = new(StringComparer.Ordinal);
 
@@ -45,6 +46,7 @@ public sealed class WorldCatalog
     public ChassisPlatform? FindChassis(string id) => _chassis.GetValueOrDefault(id);
     public VehicleModel? FindModel(string id) => _models.GetValueOrDefault(id);
     public ModelYearSpec? FindSpec(string id) => _specs.GetValueOrDefault(id);
+    public ModelYearSpec? FindSpec(string modelId, int year) => _specsByModelYear.GetValueOrDefault((modelId, year));
     public CatalogQuirk? FindQuirk(string id) => _quirks.GetValueOrDefault(id);
 
     public bool IsKnownIssue(string quirkId) => _knownIssues.ContainsKey(quirkId);
@@ -78,6 +80,7 @@ public sealed class WorldCatalog
     internal void AddSpec(ModelYearSpec spec)
     {
         _specs.Add(spec.Id, spec);
+        _specsByModelYear[(spec.ModelId, spec.Year)] = spec;
         _specList.Add(spec);
     }
 

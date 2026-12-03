@@ -10,7 +10,8 @@ namespace DealershipTycoon.Sim.Inventory;
 /// </summary>
 public sealed class MarketGuide
 {
-    private const long SalvageFloor = 300;
+    public const long SalvageFloor = 300;
+    public const double DefaultOrphanDiscount = 0.16;
     private readonly ContentDatabase _content;
     private readonly Func<int> _yearProvider;
     private readonly WorldCatalog? _catalog;
@@ -29,22 +30,23 @@ public sealed class MarketGuide
 
     private MarketBalanceDef Balance => _content.Balance.Market;
 
-    /// <summary>Retail value of the car as the store and buyers see it (displayed mileage + known faults), rounded to $25.</summary>
-    public long Retail(Car car) => RoundTo(Math.Max(SalvageFloor, RetailBeforeDefects(car, useActualMileage: false) - KnownRepairCost(car) * 1.2), 25);
+    /// <summary>Retail value of the car as the store and buyers see it (displayed mileage + known faults, no hidden health), rounded to $25.</summary>
+    public long Retail(Car car) =>
+        RoundTo(Math.Max(SalvageFloor, RetailBeforeDefects(car, useActualMileage: false, includeHiddenState: false) - KnownRepairCost(car) * 1.2), 25);
 
-    /// <summary>What it's really worth if actual mileage and every defect were known. Only judges/true checks use this.</summary>
+    /// <summary>What it's really worth if actual mileage, hidden health, and every defect were known. Only judges/true checks use this.</summary>
     public long TrueRetail(Car car) =>
-        RoundTo(Math.Max(SalvageFloor, RetailBeforeDefects(car, useActualMileage: true) - TrueRepairCost(car) * 1.2), 25);
+        RoundTo(Math.Max(SalvageFloor, RetailBeforeDefects(car, useActualMileage: true, includeHiddenState: true) - TrueRepairCost(car) * 1.2), 25);
 
     /// <summary>What a wholesaler pays today. Appraisers check real mileage/wear and price in half of unknown defects.</summary>
     public long Wholesale(Car car)
     {
-        long actualBook = RoundTo(Math.Max(SalvageFloor, RetailBeforeDefects(car, useActualMileage: true) - KnownRepairCost(car) * 1.2), 25);
+        long actualBook = RoundTo(Math.Max(SalvageFloor, RetailBeforeDefects(car, useActualMileage: true, includeHiddenState: false) - KnownRepairCost(car) * 1.2), 25);
         double unknown = Math.Max(0, TrueRepairCost(car) - KnownRepairCost(car)) * 0.5;
         return RoundTo(Math.Max(SalvageFloor, actualBook * Balance.WholesaleRate - unknown), 25);
     }
 
-    /// <summary>Wholesale value as announced at auction: condition grade, actual mileage check, and announced defects.</summary>
+    /// <summary>Wholesale value as announced at auction: condition grade, visible mileage cues, and announced defects.</summary>
     public long AuctionWholesale(Car car) => RoundTo(Math.Max(SalvageFloor, Retail(car) * Balance.WholesaleRate), 25);
 
     public long KnownRepairCost(Car car)
@@ -79,7 +81,7 @@ public sealed class MarketGuide
 
     private long TrueRepairCost(Car car) => car.Defects.Sum(d => (long)RepairCost(d.DefectId));
 
-    private double RetailBeforeDefects(Car car, bool useActualMileage)
+    private double RetailBeforeDefects(Car car, bool useActualMileage, bool includeHiddenState)
     {
         var (msrp, popularity, isOrphan) = ResolveModelMetrics(car);
         int age = Math.Max(0, _yearProvider() - car.Year);
@@ -88,33 +90,39 @@ public sealed class MarketGuide
         // Mileage bands against expected miles for age.
         double expectedMiles = Balance.MilesPerYear * Math.Max(0.5, age);
         double apparentMiles = useActualMileage ? car.ActualMileage : car.DisplayedMileage;
-        if (!useActualMileage && car.HasFiveDigitOdometer && car.ActualMileage >= 100_000 && car.Condition < 60)
+        if (!useActualMileage && car.HasFiveDigitOdometer && (includeHiddenState ? car.ActualMileage >= 100_000 : age >= 6 && car.DisplayedMileage < 45_000) && car.Condition < 60)
         {
-            // Sharp buyers notice worn pedals/paint on a "12k mile" old car and suspect odometer rollover (TMU).
+            // Sharp buyers notice worn pedals/paint on a "low-mile" old 5-digit car and suspect rollover (TMU).
             double suspicion = Math.Clamp((60 - car.Condition) / 28.0, 0.15, 0.85);
-            apparentMiles = apparentMiles * (1 - suspicion) + car.ActualMileage * suspicion;
+            double impliedMiles = includeHiddenState ? car.ActualMileage : Math.Max(100_000 + car.DisplayedMileage, expectedMiles);
+            apparentMiles = apparentMiles * (1 - suspicion) + impliedMiles * suspicion;
         }
 
         double mileageFactor = MileageBandFactor(apparentMiles, expectedMiles);
 
-        // Condition 0-100 maps to 55%-100%, refined by powertrain component health and bulletproof upgrades.
+        // Condition 0-100 maps to 55%-100%; hidden powertrain health is never leaked in the public book.
         double conditionFactor = 0.55 + 0.45 * Math.Clamp(car.Condition, 0, 100) / 100.0;
         double componentFactor = 1.0;
         double bulletproofFactor = 1.0;
         if (!string.IsNullOrEmpty(car.ModelYearSpecId))
         {
-            double ptHealth = car.SystemHealth(VehicleSystem.EngineCore, _content) * 0.55
-                              + car.SystemHealth(VehicleSystem.TransmissionDrivetrain, _content) * 0.45;
-            componentFactor = Math.Clamp(0.92 + 0.08 * (ptHealth / 75.0), 0.86, 1.07);
+            if (includeHiddenState)
+            {
+                double ptHealth = car.SystemHealth(VehicleSystem.EngineCore, _content) * 0.55
+                                  + car.SystemHealth(VehicleSystem.TransmissionDrivetrain, _content) * 0.45;
+                componentFactor = Math.Clamp(0.92 + 0.08 * (ptHealth / 75.0), 0.86, 1.07);
+            }
 
-            int bulletproofCount = car.Parts.Count(p => p.QualityTier == PartQualityTier.Upgraded || p.QuirkCured);
+            int bulletproofCount = car.Parts.Count(p =>
+                (p.QualityTier == PartQualityTier.Upgraded || p.QuirkCured)
+                && (includeHiddenState || p.Knowledge is PartKnowledge.Diagnosed or PartKnowledge.Verified));
             bulletproofFactor = Math.Clamp(1.0 + bulletproofCount * 0.025, 1.0, 1.10);
         }
 
         // Popular models hold value; orphan/defunct brands trade at a parts-scarcity discount.
-        double demandFactor = (0.9 + 0.2 * popularity) * (isOrphan ? 0.84 : 1.0);
+        double demandFactor = (0.9 + 0.2 * popularity) * (isOrphan ? 1.0 - DefaultOrphanDiscount : 1.0);
 
-        return Math.Max(300, value * mileageFactor * conditionFactor * componentFactor * bulletproofFactor * demandFactor);
+        return Math.Max(SalvageFloor, value * mileageFactor * conditionFactor * componentFactor * bulletproofFactor * demandFactor);
     }
 
     private static double MileageBandFactor(double miles, double expectedMiles)
@@ -147,7 +155,7 @@ public sealed class MarketGuide
 
             if (_catalog.FindModel(car.ModelId) is { } catalogModel)
             {
-                var yearSpec = _catalog.ModelYearSpecs.FirstOrDefault(s => s.ModelId == catalogModel.Id && s.Year == car.Year);
+                var yearSpec = _catalog.FindSpec(catalogModel.Id, car.Year);
                 var maker = _catalog.FindManufacturer(catalogModel.ManufacturerId);
                 return (yearSpec?.Msrp ?? 7800, catalogModel.Popularity, maker?.IsOrphan ?? false);
             }

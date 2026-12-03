@@ -423,4 +423,42 @@ public class VehicleSimTests
 
         Assert.True(totalCascades > 0);
     }
+
+    [Fact]
+    public void Perceived_health_and_book_value_hide_unknown_internal_state_and_sim_validates_repair_tiers()
+    {
+        var sim = TestContent.NewGame(seed: 91);
+        var spec = sim.State.Catalog.ModelYearSpecs.First();
+
+        var healthyCar = new Car(101, spec.ModelId, 1981, 65_000, 72, "blue", []) { ModelYearSpecId = spec.Id };
+        var hiddenHurtCar = new Car(102, spec.ModelId, 1981, 65_000, 72, "blue", []) { ModelYearSpecId = spec.Id };
+        hiddenHurtCar.Part(PartId.CylinderHeadGasket).ExactHealth = 18;
+        hiddenHurtCar.Part(PartId.CylinderHeadGasket).FaultState = PartFaultState.Failing;
+        hiddenHurtCar.Part(PartId.TransmissionCore).ExactHealth = 20;
+        hiddenHurtCar.Part(PartId.TransmissionCore).FaultState = PartFaultState.Failed;
+
+        // Public book and uninspected bars never leak unknown internal mechanical health.
+        Assert.Equal(sim.Guide.Retail(healthyCar), sim.Guide.Retail(hiddenHurtCar));
+        Assert.True(sim.Guide.TrueRetail(hiddenHurtCar) < sim.Guide.TrueRetail(healthyCar));
+        Assert.Null(hiddenHurtCar.PerceivedSystemHealth(VehicleSystem.EngineCore, sim.Content));
+        Assert.NotNull(hiddenHurtCar.PerceivedSystemHealth(VehicleSystem.BodyFrameInterior, sim.Content));
+
+        // Rollover cue depends strictly on visible mileage/condition/age cues, not hidden ActualMileage.
+        var wornLowCluster = new Car(103, spec.ModelId, 1978, 125_000, 48, "tan", []) { ModelYearSpecId = spec.Id };
+        var wornLowUncapped = new Car(104, spec.ModelId, 1978, 25_000, 48, "tan", []) { ModelYearSpecId = spec.Id };
+        Assert.Equal(wornLowUncapped.ShowsRolloverCue(1985), wornLowCluster.ShowsRolloverCue(1985));
+        Assert.True(wornLowCluster.ShowsRolloverCue(1985));
+
+        // Sim validates repair tiers independently of the UI.
+        hiddenHurtCar.ActiveReconPlan = new ReconPlan();
+        sim.State.MutableCars.Add(hiddenHurtCar.Id, hiddenHurtCar);
+        Assert.False(sim.SetReconPartTier(hiddenHurtCar.Id, PartId.Tires, RepairTier.Rebuild).Succeeded);
+        Assert.False(sim.SetReconPartTier(hiddenHurtCar.Id, PartId.Brakes, RepairTier.HackPatch).Succeeded);
+        Assert.True(sim.SetReconPartTier(hiddenHurtCar.Id, PartId.CylinderHeadGasket, RepairTier.HackPatch).Succeeded);
+
+        // Multi-word model names preserve words before generation suffixes.
+        Assert.Equal("Grand Marquis", WorldCatalogGenerator.StripGenerationSuffix("Grand Marquis II"));
+        Assert.Equal("Town Country", WorldCatalogGenerator.StripGenerationSuffix("Town Country Mk2"));
+        Assert.Equal("Grand Marquis", WorldCatalogGenerator.StripGenerationSuffix("Grand Marquis"));
+    }
 }

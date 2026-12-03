@@ -276,7 +276,7 @@ public partial class CarCard : HudWindow
         int days = car.DaysInStock(sim.Today);
         bool aged = days >= content.Balance.Inventory.AgedCarDays;
         string milesText = Ui.Miles(car.DisplayedMileage);
-        if (car.HasFiveDigitOdometer && car.ActualMileage >= 100_000)
+        if (car.ShowsRolloverCue(sim.Clock.Date.Year))
         {
             milesText += " (5-digit rollover?)";
         }
@@ -295,19 +295,30 @@ public partial class CarCard : HudWindow
             _ => car.Status.ToString(),
         };
 
-        // Tier 1 bars.
+        // Tier 1 bars (mechanical systems stay unknown until diagnosed/verified).
         foreach (var (sys, _) in SystemLabels)
         {
-            int h = car.SystemHealth(sys, content);
+            int? h = car.PerceivedSystemHealth(sys, content);
             var row = _systemRows[sys];
-            row.Bar.Value = h;
-            var color = h >= 70 ? UiTheme.Positive : h >= 40 ? UiTheme.Accent : UiTheme.Negative;
-            row.Bar.Modulate = color;
-            row.Pct.Text = $"{h}%";
-            row.Pct.Modulate = color;
+            if (h is { } knownHealth)
+            {
+                row.Bar.Value = knownHealth;
+                var color = knownHealth >= 70 ? UiTheme.Positive : knownHealth >= 40 ? UiTheme.Accent : UiTheme.Negative;
+                row.Bar.Modulate = color;
+                row.Pct.Text = $"{knownHealth}%";
+                row.Pct.Modulate = color;
+            }
+            else
+            {
+                bool suspected = car.HasSuspectedPartInSystem(sys, content);
+                row.Bar.Value = 0;
+                row.Bar.Modulate = suspected ? UiTheme.Accent : UiTheme.Muted;
+                row.Pct.Text = suspected ? "Suspect" : "?";
+                row.Pct.Modulate = suspected ? UiTheme.Accent : UiTheme.Muted;
+            }
         }
 
-        // Tier 2 list (only updated when visible).
+        // Tier 2 list (only updated when visible; hides uninspected internal health/faults).
         if (_partsExpanded)
         {
             for (int i = 0; i < VehicleComponentCatalog.PartCount; i++)
@@ -316,15 +327,32 @@ public partial class CarCard : HudWindow
                 var partDef = content.VehicleParts[i];
                 var row = _partRows[i];
                 row.Name.Text = partDef.Name;
-                row.Health.Text = $"{part.Health}%";
-                row.Health.Modulate = part.Health >= 65 ? UiTheme.Positive : part.Health >= 38 ? UiTheme.Accent : UiTheme.Negative;
-                row.Status.Text = FormatPartBadge(part);
-                row.Status.Modulate = part.FaultState switch
+                if (part.Knowledge == PartKnowledge.Unknown)
                 {
-                    PartFaultState.Failed => UiTheme.Negative,
-                    PartFaultState.Failing or PartFaultState.Patched => UiTheme.Accent,
-                    _ => UiTheme.Muted,
-                };
+                    row.Health.Text = "?";
+                    row.Health.Modulate = UiTheme.Muted;
+                    row.Status.Text = "Uninspected";
+                    row.Status.Modulate = UiTheme.Muted;
+                }
+                else if (part.Knowledge == PartKnowledge.Suspected)
+                {
+                    row.Health.Text = "~?";
+                    row.Health.Modulate = UiTheme.Accent;
+                    row.Status.Text = "Suspected";
+                    row.Status.Modulate = UiTheme.Accent;
+                }
+                else
+                {
+                    row.Health.Text = $"{part.Health}%";
+                    row.Health.Modulate = part.Health >= 65 ? UiTheme.Positive : part.Health >= 38 ? UiTheme.Accent : UiTheme.Negative;
+                    row.Status.Text = FormatPartBadge(part);
+                    row.Status.Modulate = part.FaultState switch
+                    {
+                        PartFaultState.Failed => UiTheme.Negative,
+                        PartFaultState.Failing or PartFaultState.Patched => UiTheme.Accent,
+                        _ => UiTheme.Muted,
+                    };
+                }
             }
         }
 

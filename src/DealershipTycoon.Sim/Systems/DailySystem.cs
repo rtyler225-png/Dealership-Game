@@ -102,7 +102,7 @@ internal sealed class DailySystem : ISimSystem
     private static void FlagAgedCars(Simulation sim)
     {
         int aged = sim.Content.Balance.Inventory.AgedCarDays;
-        foreach (var car in sim.State.Cars.Values)
+        foreach (var car in sim.State.Cars.Values.OrderBy(c => c.Id))
         {
             if (car.DaysInStock(sim.Today) == aged)
             {
@@ -255,13 +255,16 @@ internal static class AuctionSystem
                 names.Remove(name);
                 double sharp = 0.3 + rng.NextDouble() * 0.4;
                 double estimate = announced * (1 - sharp) + truth * sharp;
-                long max = MarketGuide.RoundTo(estimate * (1 + (rng.NextDouble() * 2 - 1) * spread), 25);
+                long max = Math.Max(MarketGuide.SalvageFloor, MarketGuide.RoundTo(estimate * (1 + (rng.NextDouble() * 2 - 1) * spread), 25));
                 rivals.Add(new AuctionRival(name, max, 0.2 + rng.NextDouble() * 0.75));
             }
 
-            // Open where the room will take it: never above what the keenest-to-start dealer would pay.
+            // Open where the room will take it, while keeping salvage-floor opening + buyer fee >= salvage value.
+            long antiArbitrageFloor = Math.Max(100, MarketGuide.RoundTo(MarketGuide.SalvageFloor - balance.Auction.BuyerFee + 25, 25));
             double cap = rivals.Count == 0 ? announced : rivals.Min(r => r.MaxBid) * 0.85;
-            long opening = Math.Max(100, MarketGuide.RoundTo(Math.Min(announced * balance.Auction.OpeningShare, cap), 25));
+            long rawOpening = MarketGuide.RoundTo(Math.Min(announced * balance.Auction.OpeningShare, cap), 25);
+            long maxAllowedByRivals = rivals.Count == 0 ? long.MaxValue : rivals.Min(r => r.MaxBid) - 25;
+            long opening = Math.Clamp(rawOpening, Math.Min(antiArbitrageFloor, maxAllowedByRivals), Math.Max(antiArbitrageFloor, maxAllowedByRivals));
             house.MutableLots.Add(new AuctionLot(sim.State.NewId(), car.Id, grade, rivals, opening));
         }
 

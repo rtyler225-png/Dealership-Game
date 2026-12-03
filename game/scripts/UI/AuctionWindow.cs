@@ -289,11 +289,10 @@ public partial class AuctionWindow : HudWindow
 
         var house = sim.State.Auction;
         var balance = _session.Content.Balance.Auction;
-        int daysToMonday = ((int)DayOfWeek.Monday - (int)sim.Clock.DayOfWeek + 7) % 7;
-        daysToMonday = daysToMonday == 0 ? 7 : daysToMonday;
+        int daysToAuction = sim.DaysUntilNextAuction();
         _info.Text = $"Floorplan available {Ui.Money(sim.Ledger.FloorplanAvailable)}  ·  cash {Ui.Money(sim.Ledger.Cash)}  ·  "
                      + $"buyer fee {Ui.Money(balance.BuyerFee)} and inspection {Ui.Money(balance.InspectionCost)} (cash)  ·  "
-                     + $"new list in {daysToMonday} day{(daysToMonday == 1 ? string.Empty : "s")}";
+                     + $"new list in {daysToAuction} day{(daysToAuction == 1 ? string.Empty : "s")}";
 
         string signature = $"{house.ListDay}|{_selectedLotId}|" + string.Join(';', house.Lots.Select(l => $"{l.Id}{l.Status}{l.Inspected}"));
         if (signature != _signature)

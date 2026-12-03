@@ -21,6 +21,7 @@ internal static class SalesWork
         var customer = sim.People.Values
             .Where(p => p.Customer is { State: CustomerState.WaitingForHelp, SalespersonId: 0 })
             .OrderBy(p => p.Customer!.WaitStarted)
+            .ThenBy(p => p.Id)
             .FirstOrDefault();
         if (customer is null)
         {

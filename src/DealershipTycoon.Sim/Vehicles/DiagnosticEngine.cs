@@ -13,7 +13,22 @@ namespace DealershipTycoon.Sim.Vehicles;
 /// </summary>
 public static class DiagnosticEngine
 {
+    public const double KnownIssueAccuracyBonus = 0.15;
     private const double InternalShopLaborRatePerHour = 20.0;
+
+    /// <summary>Single source of truth for whether a repair tier is allowed on a given car part.</summary>
+    public static bool IsRepairTierAllowed(ContentDatabase content, Car car, PartId partId, RepairTier tier)
+    {
+        var def = content.VehicleParts[(int)partId];
+        var part = car.Part(partId);
+        return tier switch
+        {
+            RepairTier.Rebuild => def.CanRebuild,
+            RepairTier.Upgraded => def.CanBulletproof,
+            RepairTier.HackPatch => def.CanHackPatch && part.FaultState is PartFaultState.Failing or PartFaultState.Failed,
+            _ => true,
+        };
+    }
 
     /// <summary>Collects diagnostic equipment tags present inside any recon bay room on the lot.</summary>
     public static HashSet<string> CollectBayToolTags(Simulation sim)
@@ -112,7 +127,7 @@ public static class DiagnosticEngine
                               + 0.35 * tech.Skill
                               + SpecialtyBonus(tech, trueRoot)
                               + EquipmentAccuracyBonus(symptom, bayToolTags)
-                              + (knownIssueBoost ? 0.15 : 0.0)
+                              + (knownIssueBoost ? KnownIssueAccuracyBonus : 0.0)
                               + (deepTeardown ? 0.35 : 0.0);
             accuracy = Math.Clamp(accuracy, 0.20, 0.98);
 

@@ -188,6 +188,71 @@ public sealed class Car
         return weightSum > 0 ? (int)Math.Round(weighted / weightSum) : 100;
     }
 
+    /// <summary>
+    /// Visible/diagnosed system health for player UI: <see cref="VehicleSystem.BodyFrameInterior"/> is visible
+    /// on walkaround, while mechanical systems return <c>null</c> until at least one part in that system is
+    /// diagnosed or verified (estimating unknown sibling parts at a baseline 75%).
+    /// </summary>
+    public int? PerceivedSystemHealth(VehicleSystem system, ContentDatabase content)
+    {
+        if (system == VehicleSystem.BodyFrameInterior)
+        {
+            return SystemHealth(system, content);
+        }
+
+        double weighted = 0;
+        double weightSum = 0;
+        bool anyKnown = false;
+        for (int i = 0; i < VehicleComponentCatalog.PartCount; i++)
+        {
+            var partId = (PartId)i;
+            if (VehicleComponentCatalog.SystemOf(partId) != system)
+            {
+                continue;
+            }
+
+            var part = _parts[i];
+            double partHealth;
+            if (part.Knowledge is PartKnowledge.Diagnosed or PartKnowledge.Verified)
+            {
+                anyKnown = true;
+                partHealth = part.Health;
+            }
+            else
+            {
+                partHealth = 75.0;
+            }
+
+            double w = content.VehicleParts[i].ValueWeight;
+            weighted += partHealth * w;
+            weightSum += w;
+        }
+
+        if (!anyKnown)
+        {
+            return null;
+        }
+
+        return weightSum > 0 ? (int)Math.Round(weighted / weightSum) : 100;
+    }
+
+    public bool HasSuspectedPartInSystem(VehicleSystem system, ContentDatabase content)
+    {
+        for (int i = 0; i < VehicleComponentCatalog.PartCount; i++)
+        {
+            if (VehicleComponentCatalog.SystemOf((PartId)i) == system && _parts[i].Knowledge == PartKnowledge.Suspected)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>True when outward cues (age, low 5-digit reading, heavy wear) suggest an odometer rollover without leaking true miles.</summary>
+    public bool ShowsRolloverCue(int currentYear) =>
+        HasFiveDigitOdometer && (currentYear - Year >= 6) && DisplayedMileage < 45_000 && Condition < 62;
+
     internal void RecalculateCondition(ContentDatabase content)
     {
         double total = 0;

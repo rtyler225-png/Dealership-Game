@@ -144,6 +144,11 @@ public sealed partial class Simulation
             return CommandResult.Fail("No active recon plan for that car.");
         }
 
+        if (!DiagnosticEngine.IsRepairTierAllowed(Content, car, partId, tier))
+        {
+            return CommandResult.Fail($"Repair tier {tier} is not valid for {Content.VehicleParts[(int)partId].Name}.");
+        }
+
         var item = plan.Items.FirstOrDefault(i => i.PartId == partId);
         if (item is null)
         {
