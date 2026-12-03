@@ -30,6 +30,7 @@ public partial class WorldView : Node2D, ISessionView
         session.FloorChanged += Invalidate;
         session.SimulationReplaced += Invalidate;
         session.GridToggled += Invalidate;
+        session.ModeChanged += Invalidate; // the grid shows only in Build mode
         Invalidate();
     }
 
@@ -61,7 +62,7 @@ public partial class WorldView : Node2D, ISessionView
 
         DrawTiles(floor);
         DrawRoadMarkings(floor);
-        if (_session.ShowGrid)
+        if (_session.ShowGrid && _session.Mode == InteractionMode.Build)
         {
             DrawGrid(floor, projection);
         }

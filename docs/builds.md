@@ -236,3 +236,8 @@ Each Build is one committed step. Newest last.
   equity after three weeks.
 - Fix: recon no longer restarts from inspection every morning (a car with several problems could stay on the lift
   for days). Progress is kept on the car (`ReconInspected`, saved).
+
+## Build 20 — Grid in Build mode only
+
+- The tile grid is drawn only in Build mode, so the lot looks clean while playing. G still turns it off and on
+  while building.

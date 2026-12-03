@@ -63,6 +63,7 @@ public sealed class GameSession
 
     public TileCoord? HoveredTile { get; set; }
 
+    /// <summary>Whether Build mode draws the tile grid (it never shows in Play mode).</summary>
     public bool ShowGrid { get; private set; } = true;
 
     public event Action? SimulationReplaced;

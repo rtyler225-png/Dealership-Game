@@ -24,12 +24,12 @@ public partial class ControlsWindow : HudWindow
             ("Drag a car to a stall", "Move it there"),
             ("Right click", "Close the car card"),
             ("V", "Visibility heatmap"),
-            ("G", "Grid on / off"),
         ]),
         ("Build (the game pauses)", [
             ("Tab  (or B)", "Build mode on / off"),
             ("Left click / drag", "Place, paint, draw walls, drag a room"),
             ("R", "Rotate (for rooms: which side the door is on)"),
+            ("G", "Grid on / off"),
             ("Right click  /  Esc", "Cancel, then leave Build mode"),
         ]),
         ("Screens", [

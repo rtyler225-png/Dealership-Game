@@ -70,7 +70,7 @@ A checklist on the left walks you through the first sale.
 | At the auction: bid / jump / drop out | Space or Enter / J / X |
 | Counter-offer in a deal | Type the price, Enter |
 | Floor up / down | Q / E (or Page Up / Page Down) |
-| Grid on / off | G |
+| Grid on / off (shown only in Build mode) | G |
 | Visibility heatmap | V (or the Heatmap button) |
 | Quicksave / quickload | F5 / F9 |
 | Debug overlay | F3 |
