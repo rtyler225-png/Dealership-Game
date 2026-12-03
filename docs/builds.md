@@ -880,3 +880,19 @@ car sales.
   overlap.
 - `GoalsTests`: fresh career has none; goals record from real state once and stay done; a finished repair completes
   Fix up a car; established stores and old saves are all done; save round-trip.
+
+## Build 51: Tone pass
+
+Owner feedback: the Money pages read like baby talk (explaining profit and cash). Lower the barrier, not the bar.
+
+- Money > Overview is now "This month at a glance": this month against last for profit, cars sold to customers,
+  profit per car, days to sell, dealer/auction sales, car-loan interest, wages and running costs; then stock count,
+  money invested, cars over 30 days and car-loan use. One muted line notes that construction and loan paydowns move
+  cash, not profit. The headline detail is one line.
+- Glossary keeps only trade terms, rewritten short and using the trade word ("Floorplan: a credit line..."). Removed
+  everyday entries (Cash, hp, mpg, Paid, Repairs, Where, Lineup, Transmission, Mechanic, Bidding opens at), which also
+  drops the help cursor from those labels.
+- Trimmed lines that explained the obvious: Market multipliers, staff needs ("higher numbers mean..."), Deal
+  guidance and the Accept/Walk explanation, Shop repair-method instructions. The trade-in policy line now states
+  what Off actually does.
+- Tone rule added to approachability-plan.md.

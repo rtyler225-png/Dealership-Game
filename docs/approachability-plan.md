@@ -21,6 +21,14 @@ What changes is what the player has to read, understand and decide before they c
 - **Jargon in UI strings:** recon (46 uses), wholesale (20), book (13), reserve (11), floorplan (11), diagnose (9),
   interest (7), arbitration (7), segment (6), sublet (5), index (5), allowance, ACV, OEM/aftermarket, prime, ROI, lien.
 
+## Tone (owner feedback, Build 51)
+
+Write for a capable adult who is new to the car trade. Explain dealer jargon (floorplan, ACV, recon, reserve) and how
+the game's mechanics work (proxy bidding, fee bands, what Skip does to a repair). Never explain everyday words or
+the obvious: what cash or profit is, that higher numbers are better, what an Accept button does. Summary screens
+show real numbers, not lessons. Depth stays one click away (sections, list pages, hover terms) for players who
+want it.
+
 ## Three layers
 
 1. **Surface (everyone, from minute one).** Every screen opens with the one thing you need, in plain words. A car's

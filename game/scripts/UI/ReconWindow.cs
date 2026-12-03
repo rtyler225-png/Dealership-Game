@@ -182,7 +182,7 @@ public partial class ReconWindow : HudWindow
 
             _plansBox.AddChild(header);
 
-            _plansBox.AddChild(Ui.Text("Choose how to repair each part. The bill updates when you change an option. Skip leaves that repair undone.", 470, UiTheme.Muted, 13));
+            _plansBox.AddChild(Ui.Text("Pick a method per part. Skip leaves that repair undone.", 470, UiTheme.Muted, 13));
             var grid = new GridContainer { Columns = 3 };
             grid.AddThemeConstantOverride("h_separation", 10);
             grid.AddThemeConstantOverride("v_separation", 4);

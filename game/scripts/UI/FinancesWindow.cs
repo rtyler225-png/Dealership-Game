@@ -16,6 +16,8 @@ public partial class FinancesWindow : HudWindow
     private Label _headline = null!;
     private Label _headlineDetail = null!;
     private GridContainer _flows = null!;
+    private GridContainer _overview = null!;
+    private Label _stock = null!;
     private Label _cars = null!;
     private Label _recent = null!;
     private CheckBox _tradeIns = null!;
@@ -42,9 +44,11 @@ public partial class FinancesWindow : HudWindow
             var page = Ui.Column(8, controls); pages[title] = page; details.AddChild(page);
             var item = topics.CreateItem(root); item.SetText(0, title); item.SetMetadata(0, title);
         }
-        Page("Overview", Ui.Label("Are you making money?", UiTheme.Accent, 20),
-            Ui.Text("Profit counts money made or lost on cars that have left your store, minus running costs. Cars still on the lot and buildings are things you own.", 650, null, 14),
-            Ui.Callout(Ui.Text("Cash is what you can spend now. Profit and cash differ: buying stock, construction and paying back car loans change cash too. Choose Cash in and out to see where it went.", 620, null, 14), UiTheme.Accent));
+        _overview = new GridContainer { Columns = 3 }; _overview.AddThemeConstantOverride("h_separation", 28);
+        _overview.AddThemeConstantOverride("v_separation", 4);
+        _stock = Ui.Text("", 650, null, 14);
+        Page("Overview", Ui.Label("This month at a glance", UiTheme.Accent, 20), _overview, new HSeparator(), _stock,
+            Ui.Text("Profit is counted when a car leaves the store. Construction and paying down the car loan move cash but not profit: see Cash in and out.", 650, UiTheme.Muted, 13));
         _flows = new GridContainer { Columns = 3 }; _flows.AddThemeConstantOverride("h_separation", 24);
         Page("Cash in and out", Ui.Label("Cash in and out", UiTheme.Accent, 20), _flows);
         _cars = Ui.Text("", 650, null, 14);
@@ -56,7 +60,7 @@ public partial class FinancesWindow : HudWindow
         _sandbox = new CheckBox { Text = "Sandbox: unlimited cash, no bankruptcy", FocusMode = FocusModeEnum.None };
         _sandbox.Toggled += on => _session.Issue(new SetSandboxCommand(on));
         Page("Store policies", Ui.Label("Store policies", UiTheme.Accent, 20), _tradeIns,
-            Ui.Text("When enabled, salespeople can accept customers' cars as part of a sale.", 650, UiTheme.Muted, 13), _sandbox,
+            Ui.Text("Off: salespeople sell without taking the customer's car in trade.", 650, UiTheme.Muted, 13), _sandbox,
             Ui.Text("Using sandbox marks this career as a sandbox game, even if you switch it off later.", 650, UiTheme.Muted, 13));
         void ShowPage(string title) { foreach (var page in pages) page.Value.Visible = page.Key == title; }
         topics.ItemSelected += () => { if (topics.GetSelected() is { } item) ShowPage(item.GetMetadata(0).AsString()); };
@@ -140,8 +144,8 @@ public partial class FinancesWindow : HudWindow
         long profit = carProfit + running;
         _headline.Text = $"{thisMonth.FullMonthName} so far: {Ui.SignedMoney(profit)} profit";
         _headline.Modulate = profit >= 0 ? UiTheme.Positive : UiTheme.Negative;
-        _headlineDetail.Text = $"{monthDisposals.Count} car{(monthDisposals.Count == 1 ? string.Empty : "s")} gone ({Ui.SignedMoney(carProfit)} after what they cost you)"
-                               + $"  ·  wages, rent and running costs {Ui.Money(running)}";
+        _headlineDetail.Text = $"Cars out: {monthDisposals.Count} ({Ui.SignedMoney(carProfit)})  ·  running costs {Ui.Money(running)}";
+        RefreshOverview(sim, thisMonthIdx, lastMonthIdx);
         var retail = monthDisposals.Where(d => d.Kind == DisposalKind.Retail).ToList();
         var wholesale = monthDisposals.Where(d => d.Kind == DisposalKind.Wholesale).ToList();
         var stolen = monthDisposals.Where(d => d.Kind == DisposalKind.Stolen).ToList();
@@ -165,6 +169,61 @@ public partial class FinancesWindow : HudWindow
                 var d = calendar.DateOf(e.DayIndex);
                 return $"{d.ShortMonthName} {d.DayOfMonth}  {Ui.SignedMoney(e.Amount),9}  {e.Memo}";
             }));
+    }
+
+    /// <summary>This month against last month, plus what's tied up in stock.</summary>
+    private void RefreshOverview(DealershipTycoon.Sim.Simulation sim, int thisMonthIdx, int lastMonthIdx)
+    {
+        var ledger = sim.Ledger;
+        var calendar = sim.Calendar;
+        foreach (var child in _overview.GetChildren())
+        {
+            _overview.RemoveChild(child);
+            child.QueueFree();
+        }
+
+        IEnumerable<CarDisposal> Out(int m) => ledger.Disposals.Where(d => calendar.MonthIndexOf(d.DayIndex) == m);
+        long Spent(int m, params LedgerCategory[] categories) =>
+            ledger.Entries.Where(e => categories.Contains(e.Category) && calendar.MonthIndexOf(e.DayIndex) == m).Sum(e => e.Amount);
+        long Profit(int m) => Out(m).Sum(d => d.Profit) + Spent(m, LedgerCategory.Wages, LedgerCategory.Utilities, LedgerCategory.Theft, LedgerCategory.Other);
+
+        string Retail(int m, Func<List<CarDisposal>, string> show)
+        {
+            var sold = Out(m).Where(d => d.Kind == DisposalKind.Retail).ToList();
+            return sold.Count == 0 ? "-" : show(sold);
+        }
+
+        string Elsewhere(int m)
+        {
+            var other = Out(m).Where(d => d.Kind is DisposalKind.Wholesale or DisposalKind.Auction).ToList();
+            return other.Count == 0 ? "-" : $"{other.Count} ({Ui.SignedMoney(other.Sum(d => d.Profit))})";
+        }
+
+        bool hasLast = lastMonthIdx >= 0;
+        void Row(string name, Func<int, string> value)
+        {
+            _overview.AddChild(Ui.Term(name));
+            _overview.AddChild(Ui.Label(value(thisMonthIdx)));
+            _overview.AddChild(Ui.Label(hasLast ? value(lastMonthIdx) : "-", UiTheme.Muted));
+        }
+
+        _overview.AddChild(Ui.Label(""));
+        _overview.AddChild(Ui.Label(calendar.MonthDate(thisMonthIdx).FormatMonthYear(), UiTheme.Muted));
+        _overview.AddChild(Ui.Label(hasLast ? calendar.MonthDate(lastMonthIdx).FormatMonthYear() : "", UiTheme.Muted));
+        Row("Profit", m => Ui.SignedMoney(Profit(m)));
+        Row("Sold to customers", m => Retail(m, sold => sold.Count.ToString()));
+        Row("Profit per car", m => Retail(m, sold => Ui.SignedMoney(sold.Sum(d => d.Profit) / sold.Count)));
+        Row("Days to sell", m => Retail(m, sold => $"{sold.Average(d => d.DaysInStock):0}"));
+        Row("Sold to dealers / auction", Elsewhere);
+        Row("Car loan interest", m => Ui.Money(-Spent(m, LedgerCategory.FloorplanInterest)));
+        Row("Wages and running costs", m => Ui.Money(-Spent(m, LedgerCategory.Wages, LedgerCategory.Utilities, LedgerCategory.Other)));
+
+        long invested = sim.Cars.Values.Sum(c => c.TotalInvested);
+        int aged = sim.Cars.Values.Count(c => c.DaysInStock(sim.Today) >= 30);
+        double used = ledger.FloorplanLimit > 0 ? (double)ledger.FloorplanBalance / ledger.FloorplanLimit : 0;
+        _stock.Text = $"In stock: {sim.Cars.Count} car{(sim.Cars.Count == 1 ? "" : "s")}, {Ui.Money(invested)} invested"
+                      + (aged > 0 ? $", {aged} over 30 days" : "")
+                      + $". Car loan {Ui.Money(ledger.FloorplanBalance)} of {Ui.Money(ledger.FloorplanLimit)} ({used:P0}).";
     }
 
     private static Label MoneyLabel(long amount) =>

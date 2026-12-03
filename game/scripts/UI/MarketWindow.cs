@@ -155,7 +155,7 @@ public partial class MarketWindow : HudWindow
             var def = _session.Content.Segments.Get(_selected); var state = sim.Market.FindSegment(_selected);
             _title.Text = def.Name;
             _advice.Text = state?.DriverSummary ?? "Balanced demand";
-            _description.Text = "These are price multipliers for this kind of car. 1.00x is normal; 1.10x means 10% higher. Each car's age, condition and problems still affect its actual price.";
+            _description.Text = "Multipliers against this type's long-run average. Each car's age, condition and faults still set its own price.";
             _facts["Current price"].Text = $"Dealers pay {state?.WholesaleIndex ?? 1:0.00}x normal";
             _facts["Price guide"].Text = $"{state?.PublishedBookIndex ?? 1:0.00}x normal";
             _facts["Wait for an order"].Text = "Not applicable to cars";

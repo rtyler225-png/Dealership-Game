@@ -255,8 +255,6 @@ public partial class Hud : Control, ISessionView
         panel.SetAnchorsAndOffsetsPreset(LayoutPreset.TopLeft, LayoutPresetMode.Minsize, Margin);
 
         _cashLabel = Ui.Label(string.Empty, UiTheme.TextPrimary, 22);
-        Ui.Explain(_cashLabel, Glossary.Explain("Cash")!);
-        _cashLabel.MouseFilter = MouseFilterEnum.Pass;
         _floorplanLabel = Ui.Label(string.Empty, UiTheme.Muted, 13);
         Ui.Explain(_floorplanLabel, Glossary.Explain("Car loan")!);
         _repLabel = Ui.Label(string.Empty, UiTheme.Muted, 13);

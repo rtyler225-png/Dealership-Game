@@ -131,7 +131,7 @@ public partial class DealWindow : HudWindow
         negotiation.AddChild(Ui.Label("Your counteroffer", UiTheme.Muted, 13));
         negotiation.AddChild(Ui.Row(8, _counter, _counterButton));
         negotiation.AddChild(Ui.Row(8, _acceptButton, _walkButton));
-        negotiation.AddChild(Ui.Text("Accept agrees to their current offer. Asking for more may improve the price, but each round tests their patience. Walking away ends the negotiation.", 450, UiTheme.Muted, 13));
+        negotiation.AddChild(Ui.Text("Each counter can move them up, but tests their patience.", 450, UiTheme.Muted, 13));
         mainBody.AddChild(Ui.ListAndDetails(negotiation, side, 515, 530));
     }
 
@@ -191,9 +191,9 @@ public partial class DealWindow : HudWindow
         _offer.Text = Ui.Money(deal.CustomerOffer);
         _round.Text = $"Round {Math.Min(deal.Round + 1, deal.MaxRounds)} of {deal.MaxRounds}";
         _guidance.Text = deal.Status != DealStatus.Open ? "This negotiation has ended."
-            : deal.Mood < .3 ? "The customer is close to leaving. Accept their offer or risk another counteroffer."
-            : deal.HasTradeIn ? "Review the trade-in on the right, then accept or counter their offer."
-            : "Review the profit below, then accept their offer or ask for a higher price.";
+            : deal.Mood < .3 ? "Close to walking. Take the offer or risk one more counter."
+            : deal.HasTradeIn ? "Trade terms are on the right."
+            : "";
         _acceptButton.Text = $"Accept {Ui.Money(deal.CustomerOffer)}";
         _mood.Value = deal.Mood;
         _mood.Modulate = deal.Mood < 0.3 ? UiTheme.Negative : deal.Mood < 0.55 ? UiTheme.Accent : UiTheme.Positive;

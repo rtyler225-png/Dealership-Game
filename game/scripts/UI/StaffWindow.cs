@@ -91,7 +91,7 @@ public partial class StaffWindow : HudWindow
         bool needsHelp = Math.Min(person.Energy, Math.Min(person.Hunger, person.Bladder)) < 25;
         _advice.Text = _candidates ? $"{job} Hiring adds {Ui.Money(person.DailyWage)} to daily pay."
             : needsHelp ? "Needs a break. Check that a restroom and a break room are built and reachable." : $"{Doing(person)}. {job}";
-        _needs.Text = $"Energy: {person.Energy:0}%\nFood: {person.Hunger:0}%\nRestroom comfort: {person.Bladder:0}%\nHigher numbers mean their needs are met.";
+        _needs.Text = $"Energy: {person.Energy:0}%\nFood: {person.Hunger:0}%\nRestroom comfort: {person.Bladder:0}%";
         _sales.Text = $"Cars sold: {person.CarsSold}. Sales profit: {Ui.Money(person.GrossProfit)}.";
         string specialty = person.Specialty == StaffSpecialty.None ? "No specialty" : person.Specialty == StaffSpecialty.BodyPaint ? "Body and paint" : person.Specialty.ToString();
         _traits.Text = $"Specialty: {specialty}.\n" + string.Join("\n", person.Traits.Select(t => _session.Content.Traits.TryGet(t, out var d) ? $"{d.Name}: {d.Description}" : t));
