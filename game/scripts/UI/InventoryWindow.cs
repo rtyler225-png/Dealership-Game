@@ -8,11 +8,11 @@ namespace DealershipTycoon.Game.UI;
 /// <summary>
 /// Your cars: a short list on the left (name, asking price, profit, and the next thing each car needs), and the
 /// picked car's full details and buttons on the right. Cars that need you sort to the top. Clicking a car on the lot
-/// while this is open shows it here. Tick several cars (or Ctrl/Shift-click them) to act on them all at once.
+/// while this is open shows it here. Shift- or Ctrl-click several cars to act on them all at once.
 /// </summary>
 public partial class InventoryWindow : HudWindow
 {
-    private static readonly string[] Columns = ["", "Car", "Asking", "Profit", "Next step"];
+    private static readonly string[] Columns = ["Car", "Asking", "Profit", "Next step"];
 
     private GameSession _session = null!;
     private Tree _tree = null!;
@@ -26,9 +26,8 @@ public partial class InventoryWindow : HudWindow
     private bool _suppressSelect;
     private string _signature = string.Empty;
 
-    // Bulk actions: the ticked cars, and the buttons that act on all of them.
-    private readonly HashSet<int> _picked = [];
-    private int _lastToggled;
+    // Bulk actions: the picked cars (Shift/Ctrl-click), and the buttons that act on all of them.
+    private MultiPick _pick = null!;
     private string _sellArmed = string.Empty;
     private bool _devPicked;
     private PanelContainer _bulk = null!;
@@ -48,30 +47,22 @@ public partial class InventoryWindow : HudWindow
         _factory = Ui.Button("Order factory-new cars", () => _session.ShowWindow("factory"));
         Body.AddChild(Ui.Row(12, _summary, _factory));
 
-        _tree = Ui.List(Columns, [26, 190, 72, 72, 120], new Vector2(520, 300));
-        _tree.SetColumnExpand(0, false);
-        _tree.SetColumnExpand(1, true);
-        _tree.SetColumnTitleTooltipText(0, "Tick or untick every car");
-        _tree.ColumnTitleClicked += (column, _) =>
-        {
-            if (column == 0)
-            {
-                PickWhere(_ => _picked.Count == 0);
-            }
-            else
-            {
-                SortBy((int)column - 1);
-            }
-        };
+        _tree = Ui.List(Columns, [215, 72, 72, 120], new Vector2(520, 300));
+        _tree.ColumnTitleClicked += (column, _) => SortBy((int)column);
         _tree.ItemSelected += OnItemSelected;
-        _tree.ItemEdited += OnItemTicked;
+        _pick = new MultiPick(_tree, id => _session.Sim.FindCar(id) is not null);
+        _pick.Changed += () =>
+        {
+            _sellArmed = string.Empty;
+            RefreshBulk(_session.Sim);
+        };
 
         var picks = Ui.Row(6,
-            Ui.Label("Tick cars to act on several at once:", UiTheme.Muted, 13),
-            SmallGhost("All", () => PickWhere(_ => true), "Tick every car"),
+            Ui.Label("Shift- or Ctrl-click to pick several cars. Pick:", UiTheme.Muted, 13),
+            SmallGhost("All", () => PickWhere(_ => true), "Pick every car"),
             SmallGhost("Not fixed up", () => PickWhere(c => CarDetails.Advise(_session.Sim, _session.Content, c).Tag == "Fix it up"),
-                "Tick the cars your mechanic hasn't been over yet"),
-            SmallGhost("None", () => PickWhere(_ => false), "Untick every car"));
+                "Pick the cars your mechanic hasn't been over yet"),
+            SmallGhost("None", () => PickWhere(_ => false), "Clear the picked cars"));
 
         _markup = new SpinBox { MinValue = -20, MaxValue = 50, Step = 1, Value = 8, Suffix = "%", CustomMinimumSize = new Vector2(90, 0) };
         var pricing = Ui.Section("Price all your cars at once", false, out var pricingBody,
@@ -89,8 +80,7 @@ public partial class InventoryWindow : HudWindow
         var right = Ui.Column(0, _empty, _details);
 
         Body.AddChild(Ui.ListAndDetails(left, right, CarDetails.Width + 22, 540));
-        session.SelectionChanged += () => _signature = string.Empty;
-        session.SimulationReplaced += () => { _picked.Clear(); _sellArmed = string.Empty; };
+        session.SimulationReplaced += () => { _pick.Set([]); _sellArmed = string.Empty; };
     }
 
     private static Button SmallGhost(string text, Action onPressed, string tooltip)
@@ -100,12 +90,12 @@ public partial class InventoryWindow : HudWindow
         return button;
     }
 
-    /// <summary>The panel under the list that acts on every ticked car. Hidden until a car is ticked.</summary>
+    /// <summary>The panel under the list that acts on every picked car. Hidden until two or more are picked.</summary>
     private Control BuildBulk()
     {
         _bulkTitle = Ui.Label(string.Empty, UiTheme.Accent, 14);
         _bulkTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        var clear = SmallGhost("Clear", () => PickWhere(_ => false), "Untick every car");
+        var clear = SmallGhost("Clear", () => PickWhere(_ => false), "Clear the picked cars");
 
         _bulkFix = UiTheme.Primary(Ui.Button(string.Empty, () => IssueBulk(ids => new SendCarsToReconCommand(ids))));
         _bulkFull = Ui.Button(string.Empty, () => IssueBulk(ids => new SendCarsToReconCommand(ids, DeepTeardown: true)));
@@ -113,7 +103,7 @@ public partial class InventoryWindow : HudWindow
 
         _bulkMarkup = new SpinBox { MinValue = -20, MaxValue = 50, Step = 1, Value = 8, Suffix = "%", CustomMinimumSize = new Vector2(90, 0) };
         _bulkPrice = Ui.Button("Set prices", () => IssueBulk(ids => new PriceCarsAtGuideCommand(ids, _bulkMarkup.Value / 100.0)),
-            "Set the ticked cars' asking prices to the guide price plus this much. Around +8% leaves room for haggling.");
+            "Set the picked cars' asking prices to the guide price plus this much. Around +8% leaves room for haggling.");
 
         _bulkAuction = Ui.Button(string.Empty, () => IssueBulk(ids => new ConsignCarsCommand(ids)));
         _bulkSell = Ui.Button(string.Empty, SellPicked);
@@ -128,21 +118,10 @@ public partial class InventoryWindow : HudWindow
         return _bulk;
     }
 
-    /// <summary>Ticks exactly the cars that match.</summary>
-    private void PickWhere(Func<Car, bool> match)
-    {
-        _picked.Clear();
-        foreach (var car in _session.Sim.Cars.Values.Where(match))
-        {
-            _picked.Add(car.Id);
-        }
+    /// <summary>Picks exactly the cars that match.</summary>
+    private void PickWhere(Func<Car, bool> match) => _pick.Set(_session.Sim.Cars.Values.Where(match).Select(c => c.Id));
 
-        _sellArmed = string.Empty;
-        _signature = string.Empty;
-        Refresh();
-    }
-
-    private List<int> PickedIds() => _picked.Where(id => _session.Sim.FindCar(id) is not null).Order().ToList();
+    private List<int> PickedIds() => _pick.Picked.Where(id => _session.Sim.FindCar(id) is not null).Order().ToList();
 
     private void IssueBulk(Func<IReadOnlyList<int>, ISimCommand> make)
     {
@@ -155,7 +134,6 @@ public partial class InventoryWindow : HudWindow
         _session.Issue(make(ids));
         _session.Sim.ProcessCommands();
         _sellArmed = string.Empty;
-        _signature = string.Empty;
         Refresh();
     }
 
@@ -175,16 +153,16 @@ public partial class InventoryWindow : HudWindow
 
     private void RefreshBulk(DealershipTycoon.Sim.Simulation sim)
     {
-        _picked.RemoveWhere(id => sim.FindCar(id) is null);
+        _pick.Picked.RemoveWhere(id => sim.FindCar(id) is null);
         var cars = PickedIds().Select(id => sim.FindCar(id)!).ToList();
-        _bulk.Visible = cars.Count > 0;
-        if (cars.Count == 0)
+        _bulk.Visible = cars.Count >= 2;
+        if (cars.Count < 2)
         {
             return;
         }
 
         static string Count(int n) => $"{n} car{(n == 1 ? string.Empty : "s")}";
-        _bulkTitle.Text = $"{Count(cars.Count)} ticked";
+        _bulkTitle.Text = $"{Count(cars.Count)} picked";
 
         bool parked(Car c) => c.Status is CarStatus.OnStall or CarStatus.AwaitingStall;
         int canFix = cars.Count(c => parked(c) && c.ActiveReconPlan is not { AwaitingApproval: true } && c.WaitingForPartsUntilDay <= sim.Today);
@@ -227,64 +205,12 @@ public partial class InventoryWindow : HudWindow
 
     private void OnItemSelected()
     {
-        if (_suppressSelect || _tree.GetSelected() is not { } item)
+        if (!_suppressSelect && _tree.GetSelected() is { } item)
         {
-            return;
+            int id = (int)item.GetMetadata(0).AsInt64();
+            _fallbackId = id;
+            _session.SelectCar(id);
         }
-
-        int id = (int)item.GetMetadata(0).AsInt64();
-        if (Input.IsKeyPressed(Key.Shift) && _lastToggled != 0)
-        {
-            // Tick everything between the last car ticked and this one, in list order.
-            var ids = new List<int>();
-            for (var row = _tree.GetRoot().GetFirstChild(); row is not null; row = row.GetNext())
-            {
-                ids.Add((int)row.GetMetadata(0).AsInt64());
-            }
-
-            int from = ids.IndexOf(_lastToggled), to = ids.IndexOf(id);
-            if (from >= 0 && to >= 0)
-            {
-                foreach (int between in ids.Skip(Math.Min(from, to)).Take(Math.Abs(to - from) + 1))
-                {
-                    _picked.Add(between);
-                }
-
-                _signature = string.Empty;
-            }
-        }
-        else if (Input.IsKeyPressed(Key.Ctrl) || Input.IsKeyPressed(Key.Meta))
-        {
-            Toggle(id, !_picked.Contains(id));
-        }
-
-        _fallbackId = id;
-        _session.SelectCar(id);
-    }
-
-    /// <summary>The tick box in the first column was clicked.</summary>
-    private void OnItemTicked()
-    {
-        if (!_suppressSelect && _tree.GetEdited() is { } item && _tree.GetEditedColumn() == 0)
-        {
-            Toggle((int)item.GetMetadata(0).AsInt64(), item.IsChecked(0));
-        }
-    }
-
-    private void Toggle(int id, bool on)
-    {
-        if (on)
-        {
-            _picked.Add(id);
-        }
-        else
-        {
-            _picked.Remove(id);
-        }
-
-        _lastToggled = id;
-        _sellArmed = string.Empty;
-        _signature = string.Empty;
     }
 
     /// <summary>The car on the right: the one selected on the lot or in the list, else the top of the list.</summary>
@@ -299,7 +225,7 @@ public partial class InventoryWindow : HudWindow
         var sim = _session.Sim;
         if (!_devPicked && OS.GetCmdlineUserArgs().Contains("--pick-cars") && sim.Cars.Count > 0)
         {
-            _devPicked = true; // dev: tick every car so the bulk panel shows
+            _devPicked = true; // dev: pick every car so the bulk panel shows
             PickWhere(_ => true);
             return;
         }
@@ -323,13 +249,16 @@ public partial class InventoryWindow : HudWindow
         }
 
         // Rebuilding the list resets its scroll position, so only do it when something shown has changed.
-        string signature = string.Join(';', cars.Select(c => $"{c.Car.Id},{c.Car.StickerPrice},{c.Car.TotalInvested},{c.Advice.Tag},{_picked.Contains(c.Car.Id)}"))
-            + $"|{_sortColumn}{_sortDescending}{ShownCarId}";
+        // The shown car is selected in place (not by rebuilding), so clicking a car low in the list keeps the scroll.
+        string signature = string.Join(';', cars.Select(c => $"{c.Car.Id},{c.Car.StickerPrice},{c.Car.TotalInvested},{c.Advice.Tag}"))
+            + $"|{_sortColumn}{_sortDescending}";
         if (signature != _signature)
         {
             _signature = signature;
             RebuildList(cars);
         }
+
+        SelectShown();
 
         RefreshBulk(sim);
         _details.CarId = ShownCarId;
@@ -370,21 +299,40 @@ public partial class InventoryWindow : HudWindow
         {
             var item = _tree.CreateItem(root);
             long margin = car.StickerPrice - car.TotalInvested;
-            item.SetCellMode(0, TreeItem.TreeCellMode.Check);
-            item.SetEditable(0, true);
-            item.SetChecked(0, _picked.Contains(car.Id));
-            item.SetTooltipText(0, "Tick to include this car in an action on several cars");
+            item.SetText(0, (car.IsFactoryNew ? "NEW " : "") + sim.Describe(car));
             item.SetMetadata(0, car.Id);
-            item.SetText(1, (car.IsFactoryNew ? "NEW " : "") + sim.Describe(car));
-            item.SetText(2, Ui.Money(car.StickerPrice));
-            item.SetText(3, Ui.SignedMoney(margin));
-            item.SetCustomColor(3, margin >= 0 ? UiTheme.Positive : UiTheme.Negative);
-            item.SetText(4, advice.Tag);
-            item.SetCustomColor(4, advice.Color);
-            item.SetTooltipText(4, advice.Text);
+            item.SetText(1, Ui.Money(car.StickerPrice));
+            item.SetText(2, Ui.SignedMoney(margin));
+            item.SetCustomColor(2, margin >= 0 ? UiTheme.Positive : UiTheme.Negative);
+            item.SetText(3, advice.Tag);
+            item.SetCustomColor(3, advice.Color);
+            item.SetTooltipText(3, advice.Text);
             if (car.Id == shownId)
             {
                 item.Select(0);
+            }
+        }
+
+        _suppressSelect = false;
+        _pick.Paint();
+    }
+
+    /// <summary>Keeps the list's highlighted row on the car shown on the right (it can change from a lot click).</summary>
+    private void SelectShown()
+    {
+        int shownId = ShownCarId;
+        if (_tree.GetSelected() is { } selected && (int)selected.GetMetadata(0).AsInt64() == shownId)
+        {
+            return;
+        }
+
+        _suppressSelect = true;
+        for (var row = _tree.GetRoot()?.GetFirstChild(); row is not null; row = row.GetNext())
+        {
+            if ((int)row.GetMetadata(0).AsInt64() == shownId)
+            {
+                row.Select(0);
+                break;
             }
         }
 

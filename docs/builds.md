@@ -934,3 +934,19 @@ Owner request: bulk bidding at the auction too.
 - `--pick-cars` also ticks every lot when the Auction window opens (`--window=auction`).
 - `BulkActionTests`: bids on several lots with a closed one skipped, wins never above the max; rounding and range.
 
+## Build 54: Shift- and Ctrl-click picking
+
+Owner bug report: holding Shift and clicking the top and bottom car did nothing. Owner also asked for no tick boxes.
+
+- Cause: Shift-click only ranged from a car ticked earlier, and clicking the already-selected top row raised no
+  selection event, so nothing was ever ticked.
+- `UI/MultiPick.cs` replaces the tick-box column in Cars and Auction. It reads clicks from the list's `GuiInput`
+  (before the list's own handling), like a file list: click picks one row, Ctrl-click adds or removes, Shift-click
+  adds every row from the last one clicked (with no earlier click it picks that row). Picked rows are tinted; the
+  bulk panel shows once two or more are picked. The quick picks (All / Not fixed up / No known problems / None) stay.
+- The Cars list keeps the shown car highlighted in place instead of rebuilding on every click, so picking a car low
+  in a long list doesn't reset the scroll.
+- Verified headless by sending real click events through the list's input signal (Shift top, Shift bottom = all 8
+  picked and the panel shown; Ctrl toggles; plain click resets). Headless viewports don't route pushed mouse input,
+  so drive `GuiInput` directly in such probes.
+
