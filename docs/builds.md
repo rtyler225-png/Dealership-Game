@@ -1046,3 +1046,46 @@ taking care of their own needs."
   - The no-bad-days check now covers 7 store/seed combinations, including three seeds of the large store, and
     explains a failure from the log.
   - New: a mechanic's mid-job break, and the log contents.
+
+## Build 59: Trims
+
+Owner: "the trims are partially implemented. i dont see trims detailed in the wiki?" Before this build, every model
+year was a single "Base" spec.
+
+- **Trim count.** Each model year now comes in 1 to 4 trims (new content file `game/data/trims.json`).
+  - Hatchbacks have 1-3, sedans 2-4, pickups 2-3.
+  - Orphan and emerging makers have one fewer.
+  - Seed 7 in 1985: 8 models with one trim, 6 with two, 15 with three, 1 with four.
+- **Trim levels.** A level sets the price over the base car (+9%, +20%, +36%), its share of sales and its standard
+  equipment. There are 18 items, each with a first year and the bodies it fits; for example, the trip computer
+  arrives in 1980 and the vinyl roof is sedan-only.
+  - The top level gets the next bigger engine.
+  - About a third of models with 2+ trims get a sporty top trim (GT / Sport): a bigger engine, a manual gearbox,
+    sport equipment and +18%.
+- **Badges.** Badges come from a ladder for the maker's nation and body (US "Custom / Brougham / Limited", Japan
+  "DX / LX / SE", Europe "L / GL / GLS"). The base car is often unbadged.
+- **Badges stay fixed for a model's whole run.** Trims use their own random stream, seeded from the career and the
+  model. Adding them leaves the rest of the catalog unchanged: base specs keep their ids (`..._base`), engines and
+  prices. Existing saves load with every car as its model year's base trim.
+- **Each trim is its own `ModelYearSpec`** (`TrimLevel`, `SportTrim`, `Equipment`), so everything that already
+  values cars by spec picks it up with no extra code: used stock, auction lots, the price guide and factory orders.
+  - `WorldCatalog.FindSpec(model, year)` returns the base trim; `TrimsOf(model, year)` lists them all.
+  - The model's sales are split between its trims.
+- **Names.** A car's name now includes the trim badge ("1983 Halden Corsa GL").
+- **Wiki.**
+  - Each model page has a Trims section for its latest year: price, power and standard equipment per trim.
+  - Specifications are grouped by year, with every trim's engine, gearbox, power and price.
+  - Each trim's page has "Trim and equipment" (which trim it is, its standard equipment, and links to the other
+    trims that year).
+  - A car's own page lists its trim and equipment.
+  - The model-year database lists each trim. The world log notes each model year once, not once per trim.
+- **Car details:** the spec line ends with the trim and its equipment.
+- **Not yet:**
+  - per-car options beyond the trim's standard equipment;
+  - buyers preferring equipment by segment (a stripped luxury car is hard to sell);
+  - A/C and power windows as failure points;
+  - picking a trim when ordering from the factory (each trim is listed separately).
+- `TrimTests`: trim counts, base first and cheapest, badges stable across years, equipment year and body rules,
+  deterministic, names, higher trims worth more used. `BalanceReport.Trim_lineup_sample` prints a lineup.
+- `DealTests.A_counter_within_their_limit_is_accepted` now counters at the effective limit: the new random sequence
+  gave its seed a trade-in deal, where the buyer's limit is lower.

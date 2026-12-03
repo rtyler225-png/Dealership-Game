@@ -28,7 +28,8 @@ public sealed partial class Simulation
         if (State.Catalog.FindModel(car.ModelId) is { } procModel)
         {
             string maker = State.Catalog.FindManufacturer(procModel.ManufacturerId)?.Name ?? procModel.ManufacturerId;
-            return $"{car.Year} {maker} {procModel.Name}";
+            string trim = State.Catalog.FindSpec(car.ModelYearSpecId)?.TrimName is { Length: > 0 } badge ? " " + badge : string.Empty;
+            return $"{car.Year} {maker} {procModel.Name}{trim}";
         }
 
         var model = Content.CarModels.Get(car.ModelId);

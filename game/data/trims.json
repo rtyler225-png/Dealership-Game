@@ -1,0 +1,54 @@
+// Trims: each model year comes in 1 to 4 trim levels. A level sets the price over the base car, its share of
+// sales and its standard equipment. Ladders name the levels by maker nation and body type ("" = no badge).
+// A model may swap its top trim for a sporty one (sportName): bigger engine, manual gearbox, sport equipment.
+{
+  "equipment": [
+    { "id": "rear_defrost", "name": "Rear window defroster", "fromYear": 1965 },
+    { "id": "am_radio", "name": "AM radio", "fromYear": 1950 },
+    { "id": "power_steering", "name": "Power steering", "fromYear": 1955 },
+    { "id": "stereo", "name": "AM/FM stereo with cassette", "fromYear": 1972 },
+    { "id": "tilt_wheel", "name": "Tilt steering wheel", "fromYear": 1965 },
+    { "id": "intermittent_wipers", "name": "Intermittent wipers", "fromYear": 1972 },
+    { "id": "ac", "name": "Air conditioning", "fromYear": 1955 },
+    { "id": "cruise", "name": "Cruise control", "fromYear": 1965 },
+    { "id": "power_windows", "name": "Power windows and locks", "fromYear": 1960 },
+    { "id": "velour_seats", "name": "Velour seats", "fromYear": 1970 },
+    { "id": "vinyl_roof", "name": "Vinyl roof", "fromYear": 1960, "bodyTypes": ["sedan"] },
+    { "id": "two_tone", "name": "Two-tone paint", "fromYear": 1950, "bodyTypes": ["pickup"] },
+    { "id": "sunroof", "name": "Sunroof", "fromYear": 1970, "bodyTypes": ["sedan", "hatchback"] },
+    { "id": "alloys", "name": "Alloy wheels", "fromYear": 1970 },
+    { "id": "trip_computer", "name": "Trip computer", "fromYear": 1980 },
+    { "id": "bucket_seats", "name": "Bucket seats and console", "fromYear": 1960 },
+    { "id": "sport_suspension", "name": "Sport suspension", "fromYear": 1960 },
+    { "id": "tachometer", "name": "Tachometer and gauges", "fromYear": 1960 }
+  ],
+  "levels": [
+    { "priceFactor": 1.00, "salesShare": 0.45, "engineStep": 0,
+      "equipment": ["am_radio", "rear_defrost"] },
+    { "priceFactor": 1.09, "salesShare": 0.32, "engineStep": 0,
+      "equipment": ["rear_defrost", "power_steering", "stereo", "intermittent_wipers", "tilt_wheel"] },
+    { "priceFactor": 1.20, "salesShare": 0.16, "engineStep": 0,
+      "equipment": ["rear_defrost", "power_steering", "stereo", "intermittent_wipers", "tilt_wheel", "ac", "cruise", "velour_seats", "two_tone"] },
+    { "priceFactor": 1.36, "salesShare": 0.07, "engineStep": 1,
+      "equipment": ["rear_defrost", "power_steering", "stereo", "intermittent_wipers", "tilt_wheel", "ac", "cruise", "velour_seats", "power_windows", "vinyl_roof", "two_tone", "trip_computer", "alloys"] }
+  ],
+  "sport": {
+    "priceFactor": 1.18,
+    "chance": 0.35,
+    "equipment": ["rear_defrost", "power_steering", "stereo", "bucket_seats", "sport_suspension", "tachometer", "alloys", "sunroof"]
+  },
+  "trimCounts": [
+    { "bodyType": "hatchback", "min": 1, "max": 3 },
+    { "bodyType": "sedan", "min": 2, "max": 4 },
+    { "bodyType": "pickup", "min": 2, "max": 3 }
+  ],
+  "ladders": [
+    { "nation": "usa", "names": ["", "Custom", "Brougham", "Limited"], "sportName": "GT" },
+    { "nation": "usa", "bodyType": "pickup", "names": ["", "Custom", "Deluxe", "Ranch"], "sportName": "Sport" },
+    { "nation": "usa", "bodyType": "hatchback", "names": ["", "Custom", "Deluxe", "Limited"], "sportName": "GT" },
+    { "nation": "japan", "names": ["", "DX", "LX", "SE"], "sportName": "GT" },
+    { "nation": "japan", "bodyType": "pickup", "names": ["", "DX", "Deluxe", "SE"], "sportName": "Sport" },
+    { "nation": "europe", "names": ["", "L", "GL", "GLS"], "sportName": "Sport" },
+    { "nation": "emerging", "names": ["", "L", "GL", "GLX"] }
+  ]
+}

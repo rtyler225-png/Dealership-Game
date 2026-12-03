@@ -82,7 +82,7 @@ public sealed partial class GameLogWriter : Node
         }
 
         _attached = _session.Sim;
-        _file?.WriteLine($"--- {_attached.State.ScenarioId}, {_attached.Log.TotalWritten} earlier lines not shown ---");
+        _file?.WriteLine($"--- {_attached.State.ScenarioId}: started, {Math.Min(_attached.Log.TotalWritten, SimLog.Capacity)} lines before this point follow ---");
         foreach (var earlier in _attached.Log.Recent())
         {
             _file?.WriteLine(earlier.ToString());

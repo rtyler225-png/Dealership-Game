@@ -80,10 +80,10 @@ public class DealTests
         var (sim, deal) = RunUntilDeal(seed: 11);
         InventoryTests.Run(sim, new TakeOverDealCommand(deal.Id));
 
-        InventoryTests.Run(sim, new CounterOfferCommand(deal.Id, deal.Walkaway));
+        InventoryTests.Run(sim, new CounterOfferCommand(deal.Id, deal.EffectiveWalkaway));
 
         Assert.Equal(DealStatus.Agreed, deal.Status);
-        Assert.Equal(deal.Walkaway, deal.AgreedPrice);
+        Assert.Equal(deal.EffectiveWalkaway, deal.AgreedPrice);
     }
 
     /// <summary>Runs demo stores until a salesperson opens a deal that comes with a trade-in.</summary>

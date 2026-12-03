@@ -446,27 +446,89 @@ public static class WorldCatalogGenerator
             int volume = (int)Math.Round(12_000 * (0.35 + model.Popularity) * (maker.IsOrphan ? 0.55 : 1.0));
             string segmentId = Market.MarketState.ClassifySegmentId(content, model.BodyType, msrp, maker.NationId);
             string specId = $"{model.Id}_{year}_base";
-            if (catalog.FindSpec(specId) is null)
+            if (catalog.FindSpec(specId) is not null)
             {
+                continue;
+            }
+
+            // Trims use their own random stream so adding them leaves the rest of the catalog as it was.
+            var plan = TrimPlan(content, catalog, maker, model);
+            double shareTotal = plan.Sum(t => t.Level.SalesShare);
+            int Share(TrimLevelDef level) => (int)Math.Round(volume * level.SalesShare / shareTotal);
+            var trims = content.Trims;
+            catalog.AddSpec(new ModelYearSpec(
+                specId, model.Id, maker.Id, engine.Id, trans.Id, chassis.Id, plan[0].Badge, year, curbWeight,
+                engine.Horsepower, engine.PeakTorqueLbFt, zeroToSixty, mpg, msrp, Share(plan[0].Level), segmentId,
+                equipment: EquipmentFor(content, trims.Levels[0].Equipment, model.BodyType, year)));
+
+            for (int level = 1; level < plan.Count; level++)
+            {
+                var (badge, def, sport) = plan[level];
+                int step = sport ? 1 : def.EngineStep;
+                int baseIndex = makerEngines.IndexOf(engine);
+                var trimEngine = makerEngines[Math.Min(makerEngines.Count - 1, baseIndex + step)];
+                var trimTrans = sport && makerTrans.FirstOrDefault(t => t.Kind == TransmissionKind.Manual) is { } manual ? manual
+                    : !sport && level >= 2 && makerTrans.FirstOrDefault(t => t.Kind != TransmissionKind.Manual) is { } auto ? auto
+                    : trans;
+                var (trimZeroToSixty, trimMpg, trimBaseMsrp, trimWeight) = (trimEngine == engine && trimTrans == trans)
+                    ? (zeroToSixty, mpg, msrp, curbWeight)
+                    : EngineeringPhysics.ComputeVehicleMetrics(arch, maker, trimEngine, trimTrans, chassis, year, sizeFrac);
+                double factor = sport ? trims.Sport.PriceFactor : def.PriceFactor;
+                int trimMsrp = (int)Math.Round(Math.Max(trimBaseMsrp * factor, msrp * 1.03) / 10.0) * 10;
+                var equipment = EquipmentFor(content, sport ? trims.Sport.Equipment : def.Equipment, model.BodyType, year);
                 catalog.AddSpec(new ModelYearSpec(
-                    specId,
-                    model.Id,
-                    maker.Id,
-                    engine.Id,
-                    trans.Id,
-                    chassis.Id,
-                    "Base",
-                    year,
-                    curbWeight,
-                    engine.Horsepower,
-                    engine.PeakTorqueLbFt,
-                    zeroToSixty,
-                    mpg,
-                    msrp,
-                    volume,
-                    segmentId));
+                    $"{model.Id}_{year}_t{level}", model.Id, maker.Id, trimEngine.Id, trimTrans.Id, chassis.Id, badge, year,
+                    trimWeight + equipment.Count * 6, trimEngine.Horsepower, trimEngine.PeakTorqueLbFt, trimZeroToSixty, trimMpg,
+                    trimMsrp, Math.Max(1, Share(def)), segmentId, level, sport, equipment));
             }
         }
+    }
+
+    /// <summary>
+    /// A model's trims, base first: how many, their badges, and whether the top one is sporty. Fixed for the model's
+    /// whole run (seeded from the career and the model), so the same badges come back every year.
+    /// </summary>
+    internal static List<(string Badge, TrimLevelDef Level, bool Sport)> TrimPlan(
+        ContentDatabase content, WorldCatalog catalog, Manufacturer maker, VehicleModel model)
+    {
+        var trims = content.Trims;
+        var rng = new SimRandom(catalog.CareerSeed ^ StableHash(model.Id) ^ 0x7A1D5EEDUL);
+        var counts = trims.TrimCounts.FirstOrDefault(c => c.BodyType == model.BodyType);
+        int min = counts?.Min ?? 1, max = counts?.Max ?? 1;
+        if (maker.IsOrphan || maker.NationId == "emerging")
+        {
+            max = Math.Max(min, max - 1);
+        }
+
+        int count = rng.Range(min, max + 1);
+        var ladder = trims.Ladders.FirstOrDefault(l => l.Nation == maker.NationId && l.BodyType == model.BodyType)
+                     ?? trims.Ladders.FirstOrDefault(l => l.Nation == maker.NationId && l.BodyType is null);
+        bool sport = count >= 2 && ladder?.SportName is { Length: > 0 } && rng.Chance(trims.Sport.Chance);
+        var plan = new List<(string, TrimLevelDef, bool)>(count);
+        for (int i = 0; i < count; i++)
+        {
+            bool isSport = sport && i == count - 1;
+            string badge = isSport ? ladder!.SportName! : ladder?.Names[i] ?? (i == 0 ? string.Empty : $"Level {i + 1}");
+            plan.Add((badge, trims.Levels[i], isSport));
+        }
+
+        return plan;
+    }
+
+    private static IReadOnlyList<string> EquipmentFor(ContentDatabase content, IReadOnlyList<string> ids, string bodyType, int year) =>
+        ids.Where(id => content.Equipment.TryGet(id, out var e) && e.FromYear <= year && (e.BodyTypes.Count == 0 || e.BodyTypes.Contains(bodyType)))
+            .ToList();
+
+    /// <summary>FNV-1a: a string hash that is the same on every machine and run (unlike string.GetHashCode).</summary>
+    internal static ulong StableHash(string text)
+    {
+        ulong hash = 14695981039346656037UL;
+        foreach (char c in text)
+        {
+            hash = (hash ^ c) * 1099511628211UL;
+        }
+
+        return hash;
     }
 
     private static EngineFamily PickEngineForBody(List<EngineFamily> engines, string bodyType)

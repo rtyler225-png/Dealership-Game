@@ -22,8 +22,19 @@ public sealed partial class WikiPages
         var s = Catalog.FindSpec(id);
         if (s is null || s.Year > Year) return Missing();
         var m = Catalog.FindModel(s.ModelId)!;
-        var b = new StringBuilder(Title($"{s.Year} {MakerName(s.ManufacturerId)} {m.Name} {s.TrimName}"));
+        var b = new StringBuilder(Title($"{s.Year} {MakerName(s.ManufacturerId)} {m.Name} {TrimLabel(s)}"));
         b.AppendLine(MakerLink(s.ManufacturerId) + " | " + ModelLink(m));
+        var siblings = Catalog.TrimsOf(s.ModelId, s.Year).ToList();
+        b.Append(Heading("Trim and equipment"));
+        b.AppendLine(siblings.Count == 1
+            ? "The only trim this year."
+            : $"Trim {siblings.IndexOf(s) + 1} of {siblings.Count}{(s.SportTrim ? ", the sporty one" : s.TrimLevel == 0 ? ", the base car" : siblings[^1] == s ? ", the top of the range" : "")}.");
+        b.AppendLine("Standard equipment: " + EquipmentText(s));
+        if (siblings.Count > 1)
+        {
+            b.AppendLine("Other trims this year: " + string.Join(", ", siblings.Where(o => o != s).Select(o => $"{Link("spec:" + o.Id, TrimLabel(o))} ({Money(o.Msrp)})")));
+        }
+
         b.Append(Heading("Factory specification"));
         b.AppendLine($"Body: {Escape(m.BodyType)}. Weight: {s.CurbWeightLbs:N0} lb.\nPower: {s.Horsepower} horsepower. Torque: {s.PeakTorqueLbFt} lb-ft.\n0 to 60 mph: {s.ZeroToSixtySec:0.0} seconds. Fuel economy: {s.CombinedMpg:0.0} mpg.\nOriginal new price: {Money(s.Msrp)}. Factory sales volume: {s.AnnualSalesVolume:N0} cars.");
         b.AppendLine("Used prices depend on condition and today's market; the original new price is not a current valuation.");
@@ -39,6 +50,12 @@ public sealed partial class WikiPages
     }
 
     private string MakerName(string id) => Catalog.FindManufacturer(id)?.Name ?? "";
+
+    private static string TrimLabel(ModelYearSpec s) => s.TrimName.Length > 0 ? s.TrimName : "Base";
+
+    private string EquipmentText(ModelYearSpec s) => s.Equipment.Count == 0
+        ? "nothing beyond the basics."
+        : string.Join(", ", s.Equipment.Select(e => sim.Content.Equipment.TryGet(e, out var def) ? def.Name : e)) + ".";
 
     private string Chassis(string id)
     {
@@ -67,6 +84,8 @@ public sealed partial class WikiPages
         b.AppendLine(string.Join(", ", defects.DefaultIfEmpty("No known problems recorded; this does not rule out hidden problems.")));
         foreach (string symptom in c.ObservedSymptoms)
             b.AppendLine(Escape(sim.Content.Symptoms.TryGet(symptom, out var known) ? known.Name : symptom) + " (noticed; cause unknown)");
+        if (c.ModelYearSpecId.Length > 0 && Catalog.FindSpec(c.ModelYearSpecId) is { } carSpec)
+            b.AppendLine($"{TrimLabel(carSpec)} trim. Factory equipment: {EquipmentText(carSpec)}");
         if (c.ModelYearSpecId.Length > 0) b.AppendLine(Link("spec:" + c.ModelYearSpecId, "Factory specifications for this model year"));
         return b.ToString();
     }

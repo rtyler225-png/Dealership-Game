@@ -84,10 +84,10 @@ public sealed class WikiDatabase(Simulation sim)
             case WikiCategory.ModelYears:
                 foreach (var model in Catalog.Models.Where(m => m.FirstYear <= Year))
                 {
-                    var specs = Catalog.ModelYearSpecs.Where(s => s.ModelId == model.Id && s.Year <= (category == WikiCategory.Models ? throughYear : Year)).OrderByDescending(s => s.Year);
+                    var specs = Catalog.ModelYearSpecs.Where(s => s.ModelId == model.Id && s.Year <= (category == WikiCategory.Models ? throughYear : Year)).OrderByDescending(s => s.Year).ThenBy(s => s.TrimLevel);
                     foreach (var s in category == WikiCategory.Models ? specs.Take(1) : specs)
                         yield return Row(category == WikiCategory.Models ? "model:" + model.Id : "spec:" + s.Id,
-                            [category == WikiCategory.Models ? model.Name : model.Name + " " + s.TrimName, Maker(model.ManufacturerId), (category == WikiCategory.Models ? model.FirstYear : s.Year).ToString(), s.Horsepower.ToString(), N(s.CombinedMpg), Money(s.Msrp)],
+                            [category == WikiCategory.Models ? model.Name : model.Name + " " + (s.TrimName.Length > 0 ? s.TrimName : "Base"), Maker(model.ManufacturerId), (category == WikiCategory.Models ? model.FirstYear : s.Year).ToString(), s.Horsepower.ToString(), N(s.CombinedMpg), Money(s.Msrp)],
                             [null, null, category == WikiCategory.Models ? model.FirstYear : s.Year, s.Horsepower, s.CombinedMpg, s.Msrp], model.ManufacturerId, model.BodyType,
                             category == WikiCategory.Models ? model.FirstYear : s.Year, category == WikiCategory.Models ? model.LastYear : s.Year, IsCurrent(model.LastYear, model.ManufacturerId),
                             $"{Catalog.FindEngine(s.EngineId)?.Name} {Catalog.FindTransmission(s.TransmissionId)?.Name} {Catalog.FindChassis(s.ChassisId)?.Drivetrain}");
@@ -216,10 +216,10 @@ public sealed class WikiDatabase(Simulation sim)
             events.Add(new("notice:" + q.Id, Day(n.Year, n.Month), "Recalls and bulletins", (n.Kind == IndustryNoticeKind.Recall ? "Recall: " : "Bulletin: ") + q.Name,
                 $"Affected model years {q.StartYear} to {Math.Min(q.EndYear, Year)}.", MakerId: n.ManufacturerId, RelatedAddress: "issue:" + q.Id));
         }
-        foreach (var s in Catalog.ModelYearSpecs.Where(s => s.Year <= Year && s.Year > Catalog.FindModel(s.ModelId)!.FirstYear))
+        foreach (var s in Catalog.ModelYearSpecs.Where(s => s.Year <= Year && s.Year > Catalog.FindModel(s.ModelId)!.FirstYear && s.TrimLevel == 0))
         {
             var model = Catalog.FindModel(s.ModelId)!;
-            events.Add(new("year:" + s.Id, Day(s.Year), "Model-year updates", $"{s.Year} {Maker(s.ManufacturerId)} {model.Name} {s.TrimName}",
+            events.Add(new("year:" + s.Id, Day(s.Year), "Model-year updates", $"{s.Year} {Maker(s.ManufacturerId)} {model.Name}",
                 $"{s.Horsepower} horsepower, {s.CombinedMpg:0.0} mpg, new price {Money(s.Msrp)}.", s.ModelId, s.ManufacturerId, RelatedAddress: "spec:" + s.Id, YearOnly: true));
         }
         foreach (var e in Catalog.Engines.Values.Where(e => e.FirstYear <= Year))

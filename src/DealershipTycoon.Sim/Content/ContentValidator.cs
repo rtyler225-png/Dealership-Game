@@ -29,6 +29,7 @@ internal sealed partial class ContentValidator
     private readonly SegmentsFile _segments;
     private readonly TimelineFile _timeline;
     private readonly PartCategoriesFile _partCategories;
+    private readonly TrimsFile _trims;
     private readonly IReadOnlyList<(string File, ScenarioDef Def)> _scenarios;
     private List<ContentError> _errors = [];
 
@@ -51,8 +52,10 @@ internal sealed partial class ContentValidator
         SegmentsFile segments,
         TimelineFile timeline,
         PartCategoriesFile partCategories,
+        TrimsFile trims,
         IReadOnlyList<(string File, ScenarioDef Def)> scenarios)
     {
+        _trims = trims;
         _defects = defects;
         _floors = floors;
         _objects = objects;
@@ -101,7 +104,86 @@ internal sealed partial class ContentValidator
         ValidateSegments();
         ValidateTimeline();
         ValidatePartCategories();
+        ValidateTrims();
         ValidateScenarios();
+    }
+
+    private void ValidateTrims()
+    {
+        const string file = ContentDatabase.TrimsFileName;
+        CheckIds(file, "equipment", _trims.Equipment);
+        var equipment = _trims.Equipment.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
+        var bodyTypes = _bodyArchetypes.BodyArchetypes.Select(b => b.Id).ToHashSet(StringComparer.Ordinal);
+        var nations = _nations.Nations.Select(n => n.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var item in _trims.Equipment)
+        {
+            CheckName(file, item.Id, item.Name);
+            foreach (string body in item.BodyTypes.Where(b => !bodyTypes.Contains(b)))
+            {
+                Error(file, $"Equipment '{item.Id}' names unknown bodyType '{body}'.");
+            }
+        }
+
+        void CheckEquipment(string owner, IReadOnlyList<string> ids)
+        {
+            foreach (string id in ids.Where(i => !equipment.Contains(i)))
+            {
+                Error(file, $"{owner} lists unknown equipment '{id}'.");
+            }
+        }
+
+        if (_trims.Levels.Count == 0)
+        {
+            Error(file, "At least one trim level is needed.");
+        }
+
+        for (int i = 0; i < _trims.Levels.Count; i++)
+        {
+            var level = _trims.Levels[i];
+            CheckRange(file, $"level {i}", "priceFactor", level.PriceFactor, 0.5, 3);
+            CheckRange(file, $"level {i}", "salesShare", level.SalesShare, 0.001, 1);
+            CheckRange(file, $"level {i}", "engineStep", level.EngineStep, 0, 3);
+            CheckEquipment($"Trim level {i}", level.Equipment);
+        }
+
+        CheckRange(file, "sport", "priceFactor", _trims.Sport.PriceFactor, 0.5, 3);
+        CheckRange(file, "sport", "chance", _trims.Sport.Chance, 0, 1);
+        CheckEquipment("The sport trim", _trims.Sport.Equipment);
+        foreach (var count in _trims.TrimCounts)
+        {
+            if (!bodyTypes.Contains(count.BodyType))
+            {
+                Error(file, $"trimCounts names unknown bodyType '{count.BodyType}'.");
+            }
+
+            if (count.Min < 1 || count.Max < count.Min || count.Max > _trims.Levels.Count)
+            {
+                Error(file, $"trimCounts for '{count.BodyType}' must be 1 <= min <= max <= {_trims.Levels.Count}.");
+            }
+        }
+
+        foreach (var ladder in _trims.Ladders)
+        {
+            if (!nations.Contains(ladder.Nation))
+            {
+                Error(file, $"A trim ladder names unknown nation '{ladder.Nation}'.");
+            }
+
+            if (ladder.BodyType is { } body && !bodyTypes.Contains(body))
+            {
+                Error(file, $"A trim ladder names unknown bodyType '{body}'.");
+            }
+
+            if (ladder.Names.Count < _trims.Levels.Count)
+            {
+                Error(file, $"The '{ladder.Nation}' trim ladder needs a name for each of the {_trims.Levels.Count} levels.");
+            }
+        }
+
+        foreach (string nation in nations.Where(n => _trims.Ladders.All(l => l.Nation != n || l.BodyType is not null)))
+        {
+            Error(file, $"Nation '{nation}' has no general trim ladder.");
+        }
     }
 
     private void ValidateDefects()

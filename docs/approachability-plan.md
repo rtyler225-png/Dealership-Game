@@ -130,7 +130,9 @@ The systems run underneath either way. Unlocking only decides when the screens a
 - **Build 54: Shift/Ctrl-click picking** (owner: no tick boxes). Click, Ctrl-click and Shift-click pick cars like a file list.
 - **Build 55: more bulk actions.** Inspect several auction cars, jump-start or take back several cars, order
   several factory cars of one model. Still to consider: moving several cars between parking spaces, parts restocking.
-- **Later (owner request): trims and options.** Several trims per model year with factory equipment; design in full-game-plan.md section 4.7, roadmap Phase 1b.
+- **Build 58: staff needs fix and the game log** (owner report). Needs pause while walking; mechanics break mid-job.
+- **Build 59: trims** (owner request). 1-4 trims per model year with factory equipment, shown in the Wiki. Options per
+  car and equipment preferences come later (full-game-plan.md section 4.7).
 - **Later (owner request): Buy Here Pay Here.** In-house customer loans, collections and repossessions; turns the
   Route 9 Motors scenario into a true BHPH lot. Design in [full-game-plan.md section 10.1](full-game-plan.md), roadmap Phase 5b.
 

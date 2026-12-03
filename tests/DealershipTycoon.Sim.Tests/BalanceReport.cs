@@ -143,6 +143,23 @@ public class BalanceReport
     }
 
     [Fact]
+    public void Trim_lineup_sample()
+    {
+        var content = TestContent.Database;
+        var catalog = Catalog.WorldCatalogGenerator.Generate(content, 7, 1985);
+        var years = catalog.ModelYearSpecs.Where(s => s.Year == 1985).GroupBy(s => s.ModelId).ToList();
+        _output.WriteLine($"1985: {years.Count} models, trims per model: "
+            + string.Join(", ", years.GroupBy(g => g.Count()).OrderBy(g => g.Key).Select(g => $"{g.Key} trims x{g.Count()}")));
+        foreach (var model in years.Take(12))
+        {
+            var m = catalog.FindModel(model.Key)!;
+            string maker = catalog.FindManufacturer(m.ManufacturerId)!.Name;
+            _output.WriteLine($"{maker} {m.Name} ({m.BodyType}): " + string.Join(" | ", model.OrderBy(s => s.TrimLevel).Select(s =>
+                $"{(s.TrimName.Length > 0 ? s.TrimName : "base")} ${s.Msrp:N0} {s.Horsepower}hp {s.Equipment.Count} items")));
+        }
+    }
+
+    [Fact]
     public void Disclosing_vs_hiding_known_problems_over_six_weeks()
     {
         const int Seeds = 6;

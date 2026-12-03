@@ -234,6 +234,9 @@ four trims per model (base / mid / top, e.g. "L", "GL", "GT") plus factory optio
   Wiki gets trims per model year with price and equipment; the factory-order window (Build 47) lets mid/large
   dealers pick a trim and options.
 - **Save**: cars record trim id and option list; old saves map every car to its model year's base trim.
+- **Built (Build 59):** 1-4 trims per model year with badges, prices, engines and standard equipment, each a
+  `ModelYearSpec`; shown in car names, car details and the Wiki. Still to do: per-car options, equipment preferences
+  by segment, equipment as failure points, choosing a trim in the factory-order window.
 
 ## 5. The market: values that move
 

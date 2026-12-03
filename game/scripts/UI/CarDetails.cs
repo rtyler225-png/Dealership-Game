@@ -510,7 +510,11 @@ public partial class CarDetails : VBoxContainer
         _specs.Visible = spec is not null && engine is not null && trans is not null && chassis is not null;
         if (_specs.Visible)
         {
-            _specs.Text = $"{engine!.DisplacementL:0.0}L {engine.Layout}, {spec!.Horsepower} HP, {spec.CombinedMpg:0.0} MPG, {chassis!.Drivetrain}, {trans!.Name}";
+            _specs.Text = $"{engine!.DisplacementL:0.0}L {engine.Layout}, {spec!.Horsepower} HP, {spec.CombinedMpg:0.0} MPG, {chassis!.Drivetrain}, {trans!.Name}"
+                + (spec.Equipment.Count > 0
+                    ? $". {(spec.TrimName.Length > 0 ? spec.TrimName + " trim" : "Base trim")}: "
+                      + string.Join(", ", spec.Equipment.Select(e => content.Equipment.TryGet(e, out var def) ? def.Name.ToLowerInvariant() : e))
+                    : string.Empty);
         }
 
         _orphanBadge.Visible = maker is { IsOrphan: true };

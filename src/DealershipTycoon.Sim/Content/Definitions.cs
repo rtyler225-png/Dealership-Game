@@ -778,3 +778,69 @@ public sealed record PartCategoriesFile
 {
     public required IReadOnlyList<PartCategoryDef> Categories { get; init; }
 }
+
+// ---------------------------------------------------------------- trims.json
+
+/// <summary>A piece of factory equipment a trim can carry (air conditioning, cruise control...).</summary>
+public sealed record EquipmentDef : IContentDef
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+
+    /// <summary>First model year it was offered.</summary>
+    public int FromYear { get; init; } = 1950;
+
+    /// <summary>Body types it fits; empty means all.</summary>
+    public IReadOnlyList<string> BodyTypes { get; init; } = [];
+}
+
+/// <summary>One trim level, base (0) upward.</summary>
+public sealed record TrimLevelDef
+{
+    /// <summary>Price over the base car with the same engine.</summary>
+    public required double PriceFactor { get; init; }
+
+    /// <summary>Relative share of the model's sales.</summary>
+    public required double SalesShare { get; init; }
+
+    /// <summary>1 = the next bigger engine the maker builds this year, when there is one.</summary>
+    public int EngineStep { get; init; }
+
+    public required IReadOnlyList<string> Equipment { get; init; }
+}
+
+/// <summary>A sporty top trim some models get instead of the luxury one.</summary>
+public sealed record SportTrimDef
+{
+    public required double PriceFactor { get; init; }
+
+    /// <summary>Chance a model with 2+ trims gets a sporty top trim.</summary>
+    public required double Chance { get; init; }
+
+    public required IReadOnlyList<string> Equipment { get; init; }
+}
+
+public sealed record TrimCountDef
+{
+    public required string BodyType { get; init; }
+    public required int Min { get; init; }
+    public required int Max { get; init; }
+}
+
+/// <summary>Trim badges for a nation's makers, base first ("" = no badge). A body-type ladder beats the general one.</summary>
+public sealed record TrimLadderDef
+{
+    public required string Nation { get; init; }
+    public string? BodyType { get; init; }
+    public required IReadOnlyList<string> Names { get; init; }
+    public string? SportName { get; init; }
+}
+
+public sealed record TrimsFile
+{
+    public required IReadOnlyList<EquipmentDef> Equipment { get; init; }
+    public required IReadOnlyList<TrimLevelDef> Levels { get; init; }
+    public required SportTrimDef Sport { get; init; }
+    public required IReadOnlyList<TrimCountDef> TrimCounts { get; init; }
+    public required IReadOnlyList<TrimLadderDef> Ladders { get; init; }
+}

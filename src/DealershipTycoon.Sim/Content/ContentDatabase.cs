@@ -50,6 +50,7 @@ public sealed class ContentDatabase
     public const string SegmentsFileName = "segments.json";
     public const string TimelineFileName = "timeline_1985.json";
     public const string PartCategoriesFileName = "part_categories.json";
+    public const string TrimsFileName = "trims.json";
     public const string ScenariosDirectory = "scenarios";
 
     /// <summary>JSON settings for content files: camelCase names, comments and trailing commas allowed, unknown fields rejected.</summary>
@@ -75,8 +76,11 @@ public sealed class ContentDatabase
         SegmentsFile segments,
         TimelineFile timeline,
         PartCategoriesFile partCategories,
+        TrimsFile trims,
         IReadOnlyList<ScenarioDef> scenarios)
     {
+        Trims = trims;
+        Equipment = new Registry<EquipmentDef>(trims.Equipment);
         Names = names;
         Defects = new Registry<DefectDef>(defects.Defects);
         FloorTypes = new Registry<FloorTypeDef>(floors.FloorTypes);
@@ -130,6 +134,11 @@ public sealed class ContentDatabase
     public Registry<PartCategoryDef> PartCategories { get; }
     public Registry<ScenarioDef> Scenarios { get; }
 
+    /// <summary>Trim levels, badges and factory equipment (trims.json).</summary>
+    public TrimsFile Trims { get; }
+
+    public Registry<EquipmentDef> Equipment { get; }
+
     public FloorTypeHandle FloorHandle(string floorTypeId)
     {
         int index = FloorTypes.IndexOf(floorTypeId);
@@ -168,6 +177,7 @@ public sealed class ContentDatabase
         var segments = ReadFile<SegmentsFile>(source, SegmentsFileName, errors);
         var timeline = ReadFile<TimelineFile>(source, TimelineFileName, errors);
         var partCategories = ReadFile<PartCategoriesFile>(source, PartCategoriesFileName, errors);
+        var trims = ReadFile<TrimsFile>(source, TrimsFileName, errors);
 
         var scenarios = new List<(string File, ScenarioDef Def)>();
         foreach (string file in source.ListFiles(ScenariosDirectory).Where(f => f.EndsWith(".json", StringComparison.OrdinalIgnoreCase)))
@@ -203,6 +213,7 @@ public sealed class ContentDatabase
             segments!,
             timeline!,
             partCategories!,
+            trims!,
             scenarios);
         try
         {
@@ -238,6 +249,7 @@ public sealed class ContentDatabase
             segments!,
             timeline!,
             partCategories!,
+            trims!,
             scenarios.Select(s => s.Def).ToList());
     }
 

@@ -39,7 +39,7 @@ public sealed partial class WikiPages(Simulation sim)
         entries.AddRange(Catalog.Transmissions.Values.Where(t => t.FirstYear <= Year).Select(t => ("trans:" + t.Id, t.Name + " transmission")));
         entries.AddRange(sim.State.RivalDealers.Select(d => ("rival:" + d.Id, d.Name)));
         entries.AddRange(Catalog.Chassis.Values.Where(c => c.FirstYear <= Year).Select(c => ("chassis:" + c.Id, c.Name + " platform")));
-        entries.AddRange(Catalog.ModelYearSpecs.Where(s => s.Year <= Year).Select(s => ("spec:" + s.Id, $"{s.Year} {Catalog.FindManufacturer(s.ManufacturerId)?.Name} {Catalog.FindModel(s.ModelId)?.Name} {s.TrimName}")));
+        entries.AddRange(Catalog.ModelYearSpecs.Where(s => s.Year <= Year).Select(s => ("spec:" + s.Id, $"{s.Year} {Catalog.FindManufacturer(s.ManufacturerId)?.Name} {Catalog.FindModel(s.ModelId)?.Name} {TrimLabel(s)}")));
         entries.AddRange(sim.Cars.Values.Concat(sim.State.AuctionCars.Values).Select(c => ("car:" + c.Id, sim.Describe(c) + " (individual car)")));
         entries.AddRange(sim.Staff.Concat(sim.State.Candidates).Select(p => ("staff:" + p.Id, p.Name)));
         entries.AddRange(sim.Content.PartCategories.Select(p => ("part:" + p.Id, p.Name)));
@@ -138,13 +138,34 @@ public sealed partial class WikiPages(Simulation sim)
         b.Append(Heading("Platform and size"));
         b.AppendLine(Link("chassis:" + m.ChassisId, Catalog.FindChassis(m.ChassisId)?.Name ?? "Platform") + $". {m.LengthM:0.00} m long, {m.WidthM:0.00} m wide.");
         b.Append(RelatedHistory(modelId: id));
+        if (specs.Count > 0)
+        {
+            int latest = specs[0].Year;
+            var current = Catalog.TrimsOf(id, latest).ToList();
+            b.Append(Heading($"Trims ({latest})"));
+            b.AppendLine(current.Count == 1
+                ? "Sold in one trim only."
+                : $"{current.Count} trims, from {Money(current.Min(s => s.Msrp))} to {Money(current.Max(s => s.Msrp))} new. Higher trims carry more equipment and are worth more used.");
+            foreach (var s in current)
+            {
+                b.AppendLine($"\n[b]{Link("spec:" + s.Id, TrimLabel(s))}[/b] — new price {Money(s.Msrp)} • {s.Horsepower} hp{(s.SportTrim ? " • sporty trim" : "")}");
+                b.AppendLine("Standard: " + EquipmentText(s));
+            }
+        }
+
         b.Append(Heading("Specifications by model year"));
         b.AppendLine("New price is the original sticker price, before used-car wear and changes in the market.");
-        foreach (var s in specs)
+        foreach (var year in specs.GroupBy(s => s.Year))
         {
-            b.AppendLine($"\n[b]{Link("spec:" + s.Id, s.Year + " " + s.TrimName)}[/b] — {s.Horsepower} hp • {s.CombinedMpg:0.0} mpg • 0–60 mph in {s.ZeroToSixtySec:0.0} seconds • New price {Money(s.Msrp)}");
-            b.AppendLine($"Engine: {Link("engine:" + s.EngineId, Catalog.FindEngine(s.EngineId)?.Name ?? s.EngineId)}\nTransmission: {Link("trans:" + s.TransmissionId, Catalog.FindTransmission(s.TransmissionId)?.Name ?? s.TransmissionId)}");
+            b.AppendLine($"\n[b]{year.Key}[/b]");
+            foreach (var s in year.OrderBy(s => s.TrimLevel))
+            {
+                b.AppendLine($"{Link("spec:" + s.Id, TrimLabel(s))} — {Link("engine:" + s.EngineId, Catalog.FindEngine(s.EngineId)?.Name ?? s.EngineId)}, "
+                    + $"{Link("trans:" + s.TransmissionId, Catalog.FindTransmission(s.TransmissionId)?.Name ?? s.TransmissionId)} • {s.Horsepower} hp • "
+                    + $"{s.CombinedMpg:0.0} mpg • 0–60 mph in {s.ZeroToSixtySec:0.0} seconds • New price {Money(s.Msrp)}");
+            }
         }
+
         return b.ToString();
     }
 

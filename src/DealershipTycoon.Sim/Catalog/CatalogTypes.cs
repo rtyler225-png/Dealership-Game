@@ -338,8 +338,14 @@ public sealed class ModelYearSpec
         double combinedMpg,
         int msrp,
         int annualSalesVolume,
-        string marketSegmentId = "")
+        string marketSegmentId = "",
+        int trimLevel = 0,
+        bool sportTrim = false,
+        IReadOnlyList<string>? equipment = null)
     {
+        TrimLevel = trimLevel;
+        SportTrim = sportTrim;
+        Equipment = equipment ?? [];
         Id = id;
         ModelId = modelId;
         ManufacturerId = manufacturerId;
@@ -364,6 +370,7 @@ public sealed class ModelYearSpec
     public string EngineId { get; }
     public string TransmissionId { get; }
     public string ChassisId { get; }
+    /// <summary>The trim's badge ("GL", "Limited"), or empty for an unbadged base car.</summary>
     public string TrimName { get; }
     public int Year { get; }
     public int CurbWeightLbs { get; }
@@ -374,6 +381,16 @@ public sealed class ModelYearSpec
     public int Msrp { get; }
     public int AnnualSalesVolume { get; }
     public string MarketSegmentId { get; }
+
+    /// <summary>0 = the base trim; higher is better equipped. The base trim's id ends in "_base".</summary>
+    public int TrimLevel { get; }
+
+    /// <summary>The sporty top trim: bigger engine, manual gearbox, sport equipment.</summary>
+    public bool SportTrim { get; }
+
+    /// <summary>Standard equipment ids (content <c>trims.json</c>).</summary>
+    public IReadOnlyList<string> Equipment { get; }
+
 }
 
 public sealed class CatalogQuirk
