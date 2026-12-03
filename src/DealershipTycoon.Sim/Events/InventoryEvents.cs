@@ -33,8 +33,8 @@ public sealed record CashNegative(long Tick, int Days, int DaysAllowed) : SimEve
 
 public sealed record WentBankrupt(long Tick) : SimEvent(Tick);
 
-/// <summary>The first day of a new month started. <paramref name="Previous"/> is the month that just ended.</summary>
-public sealed record MonthStarted(long Tick, DateOnly Previous) : SimEvent(Tick);
+/// <summary>The first day of a new short month started. <paramref name="PreviousMonthIndex"/> is the month index that just ended.</summary>
+public sealed record MonthStarted(long Tick, int PreviousYear, int PreviousMonth, int NewYear, int NewMonth) : SimEvent(Tick);
 
 /// <summary>A flat-battery car was jump-started back to running state.</summary>
 public sealed record CarJumpStarted(long Tick, int CarId) : SimEvent(Tick);

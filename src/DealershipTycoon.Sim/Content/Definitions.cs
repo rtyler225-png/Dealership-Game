@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Serialization;
 using DealershipTycoon.Sim.Catalog;
 using DealershipTycoon.Sim.Grid;
+using DealershipTycoon.Sim.Market;
 using DealershipTycoon.Sim.Vehicles;
 
 namespace DealershipTycoon.Sim.Content;
@@ -220,6 +221,9 @@ public sealed record TimePacingDef
 
     /// <summary>Most ticks run in one frame before dropping time to protect the frame rate.</summary>
     public required int MaxTicksPerFrame { get; init; }
+
+    /// <summary>Compressed calendar days per game month (recommended default: 8).</summary>
+    public int DaysPerMonth { get; init; } = 8;
 }
 
 public sealed record BuildingBalanceDef
@@ -265,6 +269,14 @@ public sealed record MarketBalanceDef
     public required double AnnualDepreciation { get; init; }
     public required int MilesPerYear { get; init; }
     public required double WholesaleRate { get; init; }
+    public double BaselinePrimeRate { get; init; } = 0.105;
+    public double OrphanBaseDiscount { get; init; } = 0.10;
+    public double OrphanAnnualDecay { get; init; } = 0.02;
+    public double OrphanMaxDiscount { get; init; } = 0.30;
+    public double CollectorMinAgeYears { get; init; } = 20;
+    public int CollectorMinCondition { get; init; } = 72;
+    public double CollectorAnnualAppreciation { get; init; } = 0.035;
+    public double CollectorMaxMultiplier { get; init; } = 1.65;
 }
 
 public sealed record AuctionBalanceDef
@@ -684,4 +696,43 @@ public sealed record SymptomDef : IContentDef
 public sealed record SymptomsFile
 {
     public required IReadOnlyList<SymptomDef> Symptoms { get; init; }
+}
+
+// ---------------------------------------------------------------- segments.json & timeline_1985.json
+
+public sealed record MarketSegmentDef : IContentDef
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public required string BodyType { get; init; }
+    public required MarketPriceTier PriceTier { get; init; }
+    public required MarketOriginGroup OriginGroup { get; init; }
+    public required double GasSensitivity { get; init; }
+    public required double RateSensitivity { get; init; }
+    public required double TariffSensitivity { get; init; }
+    public required IReadOnlyList<double> SeasonalWeights { get; init; }
+}
+
+public sealed record SegmentsFile
+{
+    public required IReadOnlyList<MarketSegmentDef> Segments { get; init; }
+}
+
+public sealed record MacroKeyframeDef : IContentDef
+{
+    public required string Id { get; init; }
+    public required int Year { get; init; }
+    public required int Month { get; init; }
+    public required double PrimeRate { get; init; }
+    public required double GasPriceIndex { get; init; }
+    public required double ConsumerConfidence { get; init; }
+    public required double ImportTariffIndex { get; init; }
+    public string Headline { get; init; } = string.Empty;
+    public string Summary { get; init; } = string.Empty;
+    public string Category { get; init; } = "Macro";
+}
+
+public sealed record TimelineFile
+{
+    public required IReadOnlyList<MacroKeyframeDef> Keyframes { get; init; }
 }

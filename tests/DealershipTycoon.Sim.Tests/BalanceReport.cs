@@ -160,7 +160,7 @@ public class BalanceReport
             var events = new List<SimEvent>();
             for (int day = 0; day < 21; day++)
             {
-                if (sim.Clock.DayOfWeek == DayOfWeek.Monday)
+                if (sim.Calendar.IsAuctionDay(day))
                 {
                     foreach (var lot in sim.State.Auction.Lots.Where(l => l.Status == Inventory.LotStatus.Open).ToList())
                     {
@@ -352,5 +352,73 @@ public class BalanceReport
         Assert.True(japanAvg > usaAvg, $"Expected Japan ({japanAvg:0.0}) > USA ({usaAvg:0.0}) powertrain health.");
         Assert.True(japanAvg > europeAvg, $"Expected Japan ({japanAvg:0.0}) > Europe ({europeAvg:0.0}) powertrain health.");
         Assert.InRange(cascadeRate, 0.002, 0.30);
+    }
+
+    /// <summary>
+    /// Simulates a full 12-short-month year (96 days, Mar 1985 -> Mar 1986) verifying segment index stability,
+    /// monthly book updates, smooth daily book transitions (no Jan-1 cliff), emerging makers arriving in 1986,
+    /// and ensuring holding a collector car on floorplan does NOT yield free carrying arbitrage.
+    /// </summary>
+    [Fact]
+    public void Market_moves_across_twelve_short_months_1985_to_1986()
+    {
+        var sim = TestContent.NewGame(seed: 1985);
+        var events = new List<SimEvent>();
+
+        var sedanSpec = sim.State.Catalog.ModelYearSpecs
+            .First(s => s.Year == 1983 && s.MarketSegmentId.Contains("mainstream", StringComparison.Ordinal));
+        var sampleSedan = new Inventory.Car(99001, sedanSpec.ModelId, sedanSpec.Year, 35_000, 80, "blue", [])
+        {
+            ModelYearSpecId = sedanSpec.Id,
+        };
+        var collectorCar = new Inventory.Car(99002, sedanSpec.ModelId, 1964, 48_000, 88, "red", [])
+        {
+            ModelYearSpecId = sedanSpec.Id,
+        };
+
+        long prevSedanBook = sim.Guide.Retail(sampleSedan);
+        long initialCollectorRetail = sim.Guide.Retail(collectorCar);
+        double maxSingleDayDropPct = 0.0;
+
+        int totalDays = sim.Calendar.DaysPerMonth * 12; // 96 days = 1 full short year
+        for (int day = 0; day < totalDays; day++)
+        {
+            for (int tick = 0; tick < SimTime.TicksPerDay; tick++)
+            {
+                sim.Tick();
+                sim.DrainEvents(events);
+            }
+
+            long bookToday = sim.Guide.Retail(sampleSedan);
+            if (prevSedanBook > 0)
+            {
+                double dropPct = (prevSedanBook - bookToday) / (double)prevSedanBook;
+                maxSingleDayDropPct = Math.Max(maxSingleDayDropPct, dropPct);
+            }
+
+            prevSedanBook = bookToday;
+            foreach (var seg in sim.Market.Segments.Values)
+            {
+                Assert.InRange(seg.WholesaleIndex, 0.65, 1.45);
+                Assert.InRange(seg.RetailIndex, 0.65, 1.45);
+                Assert.InRange(seg.PublishedBookIndex, 0.65, 1.45);
+            }
+        }
+
+        int bookUpdates = events.OfType<MarketBookUpdated>().Count();
+        long endCollectorRetail = sim.Guide.Retail(collectorCar);
+        double collectorGainPct = (endCollectorRetail - initialCollectorRetail) / (double)Math.Max(1, initialCollectorRetail);
+        double annualFloorplanCostPct = sim.Content.Balance.Floorplan.DailyInterestRate * totalDays;
+
+        _output.WriteLine($"96-day market sweep -> {sim.Clock.CurrentDate.FormatMonthYear()}: {bookUpdates} book updates, "
+                          + $"{sim.Market.News.Count} news items, makers={sim.State.Catalog.Manufacturers.Count}, "
+                          + $"max single-day book drop={maxSingleDayDropPct:P2}, collector change={collectorGainPct:P1} vs floorplan {annualFloorplanCostPct:P1}");
+
+        Assert.Equal(12, bookUpdates);
+        Assert.True(sim.Clock.CurrentDate.Year >= 1986);
+        Assert.Equal(1986, sim.State.Catalog.CurrentIndustryYear);
+        Assert.True(sim.State.Catalog.Manufacturers.Any(m => m.NationId == "emerging"), "Expected emerging automakers in 1986.");
+        Assert.True(maxSingleDayDropPct < 0.08, $"Expected smooth depreciation without severe cliff (got {maxSingleDayDropPct:P2}).");
+        Assert.True(collectorGainPct < annualFloorplanCostPct * 0.6, $"Collector appreciation ({collectorGainPct:P1}) must remain well below floorplan cost ({annualFloorplanCostPct:P1}).");
     }
 }

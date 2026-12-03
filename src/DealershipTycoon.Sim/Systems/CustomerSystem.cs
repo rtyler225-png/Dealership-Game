@@ -56,7 +56,10 @@ internal sealed class CustomerSystem : ISimSystem
         }
 
         double reputation = 0.6 + sim.State.Reputation * 0.8;
-        return balance.BaseArrivalsPerHour * stock * sign * price * light * reputation;
+        double macroConfidence = sim.State.Rules.FreezeMarket
+            ? 1.0
+            : Math.Clamp(sim.State.Market.ConsumerConfidence, 0.75, 1.25);
+        return balance.BaseArrivalsPerHour * stock * sign * price * light * reputation * macroConfidence;
     }
 
     private static void TrySpawn(Simulation sim)

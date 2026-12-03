@@ -26,6 +26,8 @@ internal sealed partial class ContentValidator
     private readonly QuirkTemplatesFile _quirkTemplates;
     private readonly EngineeringRulesDef _engineeringRules;
     private readonly SymptomsFile _symptoms;
+    private readonly SegmentsFile _segments;
+    private readonly TimelineFile _timeline;
     private readonly IReadOnlyList<(string File, ScenarioDef Def)> _scenarios;
     private List<ContentError> _errors = [];
 
@@ -45,6 +47,8 @@ internal sealed partial class ContentValidator
         QuirkTemplatesFile quirkTemplates,
         EngineeringRulesDef engineeringRules,
         SymptomsFile symptoms,
+        SegmentsFile segments,
+        TimelineFile timeline,
         IReadOnlyList<(string File, ScenarioDef Def)> scenarios)
     {
         _defects = defects;
@@ -62,6 +66,8 @@ internal sealed partial class ContentValidator
         _quirkTemplates = quirkTemplates;
         _engineeringRules = engineeringRules;
         _symptoms = symptoms;
+        _segments = segments;
+        _timeline = timeline;
         _scenarios = scenarios;
     }
 
@@ -89,6 +95,8 @@ internal sealed partial class ContentValidator
         ValidateQuirkTemplates();
         ValidateEngineeringRules();
         ValidateSymptoms();
+        ValidateSegments();
+        ValidateTimeline();
         ValidateScenarios();
     }
 
@@ -271,6 +279,7 @@ internal sealed partial class ContentValidator
         CheckRange(file, "time", "realSecondsPerGameMinute", time.RealSecondsPerGameMinute, 0.01, 60);
         CheckRange(file, "time", "closedHoursSpeedMultiplier", time.ClosedHoursSpeedMultiplier, 1, 100);
         CheckRange(file, "time", "maxTicksPerFrame", time.MaxTicksPerFrame, 1, 10_000);
+        CheckRange(file, "time", "daysPerMonth", time.DaysPerMonth, 4, 31);
         CheckRange(file, "building", "demolishRefundRate", _balance.Building.DemolishRefundRate, 0, 1);
         CheckNotNegative(file, "building", "wallCost", _balance.Building.WallCost);
         CheckNotNegative(file, "building", "doorCost", _balance.Building.DoorCost);
@@ -282,6 +291,14 @@ internal sealed partial class ContentValidator
         CheckRange(file, "market", "annualDepreciation", _balance.Market.AnnualDepreciation, 0, 0.9);
         CheckRange(file, "market", "milesPerYear", _balance.Market.MilesPerYear, 1000, 100_000);
         CheckRange(file, "market", "wholesaleRate", _balance.Market.WholesaleRate, 0.1, 1);
+        CheckRange(file, "market", "baselinePrimeRate", _balance.Market.BaselinePrimeRate, 0.01, 0.40);
+        CheckRange(file, "market", "orphanBaseDiscount", _balance.Market.OrphanBaseDiscount, 0, 0.6);
+        CheckRange(file, "market", "orphanAnnualDecay", _balance.Market.OrphanAnnualDecay, 0, 0.2);
+        CheckRange(file, "market", "orphanMaxDiscount", _balance.Market.OrphanMaxDiscount, _balance.Market.OrphanBaseDiscount, 0.8);
+        CheckRange(file, "market", "collectorMinAgeYears", _balance.Market.CollectorMinAgeYears, 5, 60);
+        CheckRange(file, "market", "collectorMinCondition", _balance.Market.CollectorMinCondition, 30, 99);
+        CheckRange(file, "market", "collectorAnnualAppreciation", _balance.Market.CollectorAnnualAppreciation, 0, 0.2);
+        CheckRange(file, "market", "collectorMaxMultiplier", _balance.Market.CollectorMaxMultiplier, 1, 5);
         CheckRange(file, "auction", "lotsPerWeek", _balance.Auction.LotsPerWeek, 1, 100);
         CheckNotNegative(file, "auction", "buyerFee", _balance.Auction.BuyerFee);
         CheckRange(file, "auction", "rivalBidSpread", _balance.Auction.RivalBidSpread, 0, 0.5);
@@ -734,6 +751,67 @@ internal sealed partial class ContentValidator
 
                 CheckRange(file, s.Id, $"candidate.{candidate.PartId}.weight", candidate.Weight, 0.01, 10.0);
             }
+        }
+    }
+
+    private void ValidateSegments()
+    {
+        const string file = ContentDatabase.SegmentsFileName;
+        CheckIds(file, "segment", _segments.Segments);
+        if (_segments.Segments.Count == 0)
+        {
+            Error(file, "At least one market segment is needed.");
+        }
+
+        var bodyTypes = _bodyArchetypes.BodyArchetypes.Select(b => b.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var seg in _segments.Segments)
+        {
+            CheckName(file, seg.Id, seg.Name);
+            if (!bodyTypes.Contains(seg.BodyType))
+            {
+                Error(file, $"Segment '{seg.Id}' references unknown bodyType '{seg.BodyType}'.");
+            }
+
+            CheckRange(file, seg.Id, "gasSensitivity", seg.GasSensitivity, -2.0, 2.0);
+            CheckRange(file, seg.Id, "rateSensitivity", seg.RateSensitivity, -2.0, 2.0);
+            CheckRange(file, seg.Id, "tariffSensitivity", seg.TariffSensitivity, -2.0, 2.0);
+            if (seg.SeasonalWeights.Count != 12)
+            {
+                Error(file, $"Segment '{seg.Id}' must have exactly 12 seasonalWeights (Jan-Dec).");
+            }
+            else
+            {
+                for (int m = 0; m < 12; m++)
+                {
+                    CheckRange(file, seg.Id, $"seasonalWeights[{m}]", seg.SeasonalWeights[m], 0.7, 1.3);
+                }
+            }
+        }
+    }
+
+    private void ValidateTimeline()
+    {
+        const string file = ContentDatabase.TimelineFileName;
+        CheckIds(file, "macro keyframe", _timeline.Keyframes);
+        if (_timeline.Keyframes.Count == 0)
+        {
+            Error(file, "At least one macro keyframe is needed.");
+        }
+
+        var seenMonths = new HashSet<(int Year, int Month)>();
+        foreach (var k in _timeline.Keyframes)
+        {
+            CheckRange(file, k.Id, "year", k.Year, 1950, 2100);
+            CheckRange(file, k.Id, "month", k.Month, 1, 12);
+            if (!seenMonths.Add((k.Year, k.Month)))
+            {
+                Error(file, $"Duplicate keyframe date {k.Year}-{k.Month:00}.");
+            }
+
+            CheckRange(file, k.Id, "primeRate", k.PrimeRate, 0.01, 0.35);
+            CheckRange(file, k.Id, "gasPriceIndex", k.GasPriceIndex, 0.4, 3.0);
+            CheckRange(file, k.Id, "consumerConfidence", k.ConsumerConfidence, 0.4, 2.0);
+            CheckRange(file, k.Id, "importTariffIndex", k.ImportTariffIndex, 0.5, 2.5);
         }
     }
 

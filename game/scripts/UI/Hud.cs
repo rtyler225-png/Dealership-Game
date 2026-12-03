@@ -377,7 +377,8 @@ public partial class Hud : Control, ISessionView
     {
         var sim = _session!.Sim;
         var clock = sim.Clock;
-        _dateLabel.Text = clock.Date.ToString("dddd, MMM d, yyyy", Culture);
+        string weekday = clock.DayOfWeek.ToString()[..3];
+        _dateLabel.Text = $"{weekday} · {clock.CurrentDate.FormatCompact(clock.DaysPerMonth)}";
         _timeLabel.Text = clock.TimeOfDay.ToString("h:mm tt", Culture);
         var hours = sim.State.StoreHours;
         (_openLabel.Text, _openLabel.Modulate) = sim.IsStoreOpen
@@ -506,7 +507,7 @@ public partial class Hud : Control, ISessionView
             CarAged aged => ($"{Describe(aged.CarId)} has sat {aged.Days} days: cut the price or wholesale it", false),
             CashNegative negative => ($"Cash is negative! Day {negative.Days} of {negative.DaysAllowed} before the bank pulls the plug", false),
             WentBankrupt => ("BANKRUPT. The bank has closed your floorplan line. (Sandbox in Finances lets you keep playing.)", false),
-            MonthStarted month => ($"{month.Previous.ToString("MMMM", Culture)} is over. Finances (F) has the results", null),
+            MonthStarted month => ($"{new GameDate(month.PreviousYear, month.PreviousMonth, 1).FullMonthName} is over. Finances (F) has the results", null),
             _ => null,
         };
 

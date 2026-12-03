@@ -210,18 +210,28 @@ public class InventoryTests
     }
 
     [Fact]
-    public void A_new_auction_list_comes_out_on_monday()
+    public void A_new_auction_list_comes_out_semi_monthly()
     {
         var sim = TestContent.NewGame();
         var firstIds = sim.State.Auction.Lots.Select(l => l.Id).ToList();
 
-        for (int i = 0; i < SimTime.TicksPerDay * 7; i++)
+        // Day 4 is short-month Day 5/8 (mid-month auction), and Day 8 is next month's Day 1/8.
+        for (int i = 0; i < SimTime.TicksPerDay * 4; i++)
         {
             sim.Tick();
         }
 
-        Assert.Equal(7, sim.State.Auction.ListDay);
+        Assert.Equal(4, sim.State.Auction.ListDay);
+        var midMonthIds = sim.State.Auction.Lots.Select(l => l.Id).ToList();
         Assert.DoesNotContain(sim.State.Auction.Lots, l => firstIds.Contains(l.Id));
+
+        for (int i = 0; i < SimTime.TicksPerDay * 4; i++)
+        {
+            sim.Tick();
+        }
+
+        Assert.Equal(8, sim.State.Auction.ListDay);
+        Assert.DoesNotContain(sim.State.Auction.Lots, l => midMonthIds.Contains(l.Id));
     }
 
     [Fact]

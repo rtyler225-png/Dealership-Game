@@ -51,6 +51,7 @@ public sealed partial class Simulation
     internal void AcquireCar(Car car, long cost, string how)
     {
         car.PurchaseCost = cost;
+        car.BookValueAtPurchase = Guide.Retail(car);
         car.FloorplanOwed = cost;
         car.AcquiredDay = Today;
         car.StickerPrice = MarketGuide.StickerFor(Guide.Retail(car), Content.Balance.Inventory.DefaultMarkup);

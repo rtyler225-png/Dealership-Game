@@ -70,12 +70,12 @@ public partial class FinancesWindow : HudWindow
         }
 
         _shownEntries = ledger.Entries.Count;
-        var start = sim.Clock.StartDate;
-        var today = sim.Clock.Date;
-        var thisMonth = new DateOnly(today.Year, today.Month, 1);
-        var lastMonth = thisMonth.AddMonths(-1);
-        DateOnly DateOf(int day) => start.AddDays(day);
-        bool InMonth(int day, DateOnly month) => DateOf(day) is var d && d.Year == month.Year && d.Month == month.Month;
+        var calendar = sim.Calendar;
+        int thisMonthIdx = calendar.MonthIndexOf(sim.Today);
+        int lastMonthIdx = thisMonthIdx - 1;
+        var thisMonth = calendar.MonthDate(thisMonthIdx);
+        var lastMonth = calendar.MonthDate(lastMonthIdx);
+        bool InMonth(int day, int monthIdx) => calendar.MonthIndexOf(day) == monthIdx;
 
         foreach (var child in _flows.GetChildren())
         {
@@ -84,13 +84,15 @@ public partial class FinancesWindow : HudWindow
         }
 
         _flows.AddChild(Ui.Label(string.Empty));
-        _flows.AddChild(Ui.Label(thisMonth.ToString("MMMM", Ui.Culture), UiTheme.Muted));
-        _flows.AddChild(Ui.Label(lastMonth.ToString("MMMM", Ui.Culture), UiTheme.Muted));
+        _flows.AddChild(Ui.Label(thisMonth.FormatMonthYear(), UiTheme.Muted));
+        _flows.AddChild(Ui.Label(lastMonthIdx >= 0 ? lastMonth.FormatMonthYear() : "Prior", UiTheme.Muted));
         long totalThis = 0, totalLast = 0;
         foreach (var category in Enum.GetValues<LedgerCategory>())
         {
-            long now = ledger.Entries.Where(e => e.Category == category && InMonth(e.DayIndex, thisMonth)).Sum(e => e.Amount);
-            long before = ledger.Entries.Where(e => e.Category == category && InMonth(e.DayIndex, lastMonth)).Sum(e => e.Amount);
+            long now = ledger.Entries.Where(e => e.Category == category && InMonth(e.DayIndex, thisMonthIdx)).Sum(e => e.Amount);
+            long before = lastMonthIdx >= 0
+                ? ledger.Entries.Where(e => e.Category == category && InMonth(e.DayIndex, lastMonthIdx)).Sum(e => e.Amount)
+                : 0;
             if (now == 0 && before == 0)
             {
                 continue;
@@ -107,7 +109,7 @@ public partial class FinancesWindow : HudWindow
         _flows.AddChild(MoneyLabel(totalThis));
         _flows.AddChild(MoneyLabel(totalLast));
 
-        var monthDisposals = ledger.Disposals.Where(d => InMonth(d.DayIndex, thisMonth)).ToList();
+        var monthDisposals = ledger.Disposals.Where(d => InMonth(d.DayIndex, thisMonthIdx)).ToList();
         var retail = monthDisposals.Where(d => d.Kind == DisposalKind.Retail).ToList();
         var wholesale = monthDisposals.Where(d => d.Kind == DisposalKind.Wholesale).ToList();
         var stolen = monthDisposals.Where(d => d.Kind == DisposalKind.Stolen).ToList();
@@ -122,7 +124,11 @@ public partial class FinancesWindow : HudWindow
             + $"In stock now: {sim.Cars.Count}";
 
         _recent.Text = string.Join("\n", ledger.Entries.TakeLast(9).Reverse()
-            .Select(e => $"{DateOf(e.DayIndex).ToString("MMM d", Ui.Culture)}  {Ui.SignedMoney(e.Amount),9}  {Truncate(e.Memo, 34)}"));
+            .Select(e =>
+            {
+                var d = calendar.DateOf(e.DayIndex);
+                return $"{d.ShortMonthName} {d.DayOfMonth}  {Ui.SignedMoney(e.Amount),9}  {Truncate(e.Memo, 34)}";
+            }));
     }
 
     private static Label MoneyLabel(long amount) =>

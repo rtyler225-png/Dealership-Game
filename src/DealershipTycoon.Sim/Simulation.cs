@@ -7,6 +7,7 @@ using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Events;
 using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.Market;
 using DealershipTycoon.Sim.Save;
 using DealershipTycoon.Sim.State;
 using DealershipTycoon.Sim.Systems;
@@ -29,7 +30,7 @@ public sealed partial class Simulation : ITickable
 
         // Order matters: later systems see what earlier ones did this tick. The clock runs last so every
         // system in a tick sees the same time.
-        Guide = new MarketGuide(content, () => State.Clock.Date.Year, state.Catalog);
+        Guide = new MarketGuide(content, () => State.Clock.DayIndex, state.Clock.Calendar, state.Catalog, state.Market);
         _systems =
         [
             new CustomerSystem(),
@@ -45,6 +46,10 @@ public sealed partial class Simulation : ITickable
     public SimState State { get; }
 
     public GameClock Clock => State.Clock;
+
+    public SimCalendar Calendar => State.Clock.Calendar;
+
+    public MarketState Market => State.Market;
 
     public World World => State.World;
 
@@ -72,7 +77,8 @@ public sealed partial class Simulation : ITickable
 
         var clock = new GameClock(
             scenario.StartDateValue,
-            SimTime.TicksFromMinutes(SimTime.MinuteOfDay(scenario.StartTimeValue)));
+            SimTime.TicksFromMinutes(SimTime.MinuteOfDay(scenario.StartTimeValue)),
+            content.Balance.Time.DaysPerMonth);
 
         var hours = new StoreHours(
             ScenarioDef.ParseTime(scenario.Store.OpenTime),
@@ -86,6 +92,7 @@ public sealed partial class Simulation : ITickable
             Reputation = content.Balance.Customers.StartingReputation,
         };
         var sim = new Simulation(content, state);
+        MarketSystem.Initialize(sim);
         AuctionSystem.PostList(sim);
         StaffPayroll.PostCandidates(sim);
         return sim;
@@ -94,11 +101,7 @@ public sealed partial class Simulation : ITickable
     public Ledger Ledger => State.Ledger;
 
     /// <summary>Days remaining until the next wholesale auction list posts.</summary>
-    public int DaysUntilNextAuction()
-    {
-        int daysToMonday = ((int)DayOfWeek.Monday - (int)Clock.DayOfWeek + 7) % 7;
-        return daysToMonday == 0 ? 7 : daysToMonday;
-    }
+    public int DaysUntilNextAuction() => Calendar.DaysUntilNextAuction(Today);
 
     /// <summary>True if the store can spend this much now (always true in sandbox).</summary>
     public bool CanAfford(long amount) => amount <= 0 || State.Rules.Sandbox || _freeBuilding || Ledger.Cash >= amount;

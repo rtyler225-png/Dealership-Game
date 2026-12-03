@@ -20,7 +20,8 @@ public class SaveTests
         var loaded = Simulation.FromSave(TestContent.Database, SaveSerializer.Deserialize(json));
 
         Assert.Equal(sim.Clock.Tick, loaded.Clock.Tick);
-        Assert.Equal(sim.Clock.Date, loaded.Clock.Date);
+        Assert.Equal(sim.Clock.CurrentDate, loaded.Clock.CurrentDate);
+        Assert.Equal(sim.Clock.DaysPerMonth, loaded.Clock.DaysPerMonth);
         Assert.Equal("asphalt", loaded.Content.FloorType(loaded.World.Ground.GetFloor(new TileCoord(20, 20)))!.Id);
         Assert.Equal(sim.World.Ground.Tiles.ToArray(), loaded.World.Ground.Tiles.ToArray());
         Assert.Equal(sim.World.LotBounds, loaded.World.LotBounds);

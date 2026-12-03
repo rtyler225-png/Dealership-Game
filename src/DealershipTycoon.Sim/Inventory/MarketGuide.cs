@@ -1,53 +1,109 @@
 using DealershipTycoon.Sim.Catalog;
 using DealershipTycoon.Sim.Content;
+using DealershipTycoon.Sim.Core;
+using DealershipTycoon.Sim.Market;
 using DealershipTycoon.Sim.Vehicles;
 
 namespace DealershipTycoon.Sim.Inventory;
 
 /// <summary>
-/// The in-game price guide ("the book"). Values a car by model/year spec, mileage bands (including 5-digit
-/// odometer rollover), component health, upgraded/bulletproof premiums, orphan brand discount, and known faults.
+/// What the market guide thinks a car is worth: Printed monthly Book (retail), Live Retail (what buyers pay today),
+/// and Live Wholesale (what auctions/wholesalers clear at today). Smooth fractional-month age avoids Jan-1 cliffs.
 /// </summary>
 public sealed class MarketGuide
 {
     public const long SalvageFloor = 300;
     public const double DefaultOrphanDiscount = 0.16;
+
+    private enum ValuationBasis
+    {
+        PrintedBook,
+        LiveRetail,
+        LiveWholesale,
+    }
+
     private readonly ContentDatabase _content;
-    private readonly Func<int> _yearProvider;
+    private readonly Func<int> _dayIndexProvider;
+    private readonly SimCalendar _calendar;
     private readonly WorldCatalog? _catalog;
+    private readonly MarketState? _market;
 
     public MarketGuide(ContentDatabase content, int currentYear, WorldCatalog? catalog = null)
-        : this(content, () => currentYear, catalog)
+        : this(
+            content,
+            () => 0,
+            new SimCalendar(new DateOnly(currentYear, 3, 4), SimCalendar.DefaultDaysPerMonth),
+            catalog,
+            null)
     {
     }
 
     public MarketGuide(ContentDatabase content, Func<int> yearProvider, WorldCatalog? catalog = null)
+        : this(
+            content,
+            () => (yearProvider() - 1985) * 12 * SimCalendar.DefaultDaysPerMonth,
+            new SimCalendar(new DateOnly(1985, 3, 4), SimCalendar.DefaultDaysPerMonth),
+            catalog,
+            null)
+    {
+    }
+
+    public MarketGuide(
+        ContentDatabase content,
+        Func<int> dayIndexProvider,
+        SimCalendar calendar,
+        WorldCatalog? catalog = null,
+        MarketState? market = null)
     {
         _content = content;
-        _yearProvider = yearProvider;
+        _dayIndexProvider = dayIndexProvider;
+        _calendar = calendar;
         _catalog = catalog;
+        _market = market;
     }
 
     private MarketBalanceDef Balance => _content.Balance.Market;
 
-    /// <summary>Retail value of the car as the store and buyers see it (displayed mileage + known faults, no hidden health), rounded to $25.</summary>
+    public string SegmentIdFor(Car car) =>
+        MarketState.ClassifySegmentId(_content, _catalog, car.ModelId, car.Year, car.ModelYearSpecId);
+
+    public double OrphanDiscountFor(Manufacturer? maker)
+    {
+        if (maker is not { IsOrphan: true })
+        {
+            return 0.0;
+        }
+
+        int defunctYear = maker.DefunctYear ?? _calendar.DateOf(_dayIndexProvider()).Year;
+        double yearsDefunct = Math.Max(0.5, _calendar.CurrentYearFraction(_dayIndexProvider()) - defunctYear);
+        return Math.Clamp(
+            Balance.OrphanBaseDiscount + Balance.OrphanAnnualDecay * yearsDefunct,
+            Balance.OrphanBaseDiscount,
+            Balance.OrphanMaxDiscount);
+    }
+
+    /// <summary>Retail value of the car as the store and monthly printed book see it (never leaks hidden health), rounded to $25.</summary>
     public long Retail(Car car) =>
-        RoundTo(Math.Max(SalvageFloor, RetailBeforeDefects(car, useActualMileage: false, includeHiddenState: false) - KnownRepairCost(car) * 1.2), 25);
+        RoundTo(Math.Max(SalvageFloor, RetailBeforeDefects(car, useActualMileage: false, includeHiddenState: false, ValuationBasis.PrintedBook) - KnownRepairCost(car) * 1.2), 25);
 
-    /// <summary>What it's really worth if actual mileage, hidden health, and every defect were known. Only judges/true checks use this.</summary>
+    /// <summary>What it's really worth if actual mileage, hidden health, live buyer index, and every defect were known.</summary>
     public long TrueRetail(Car car) =>
-        RoundTo(Math.Max(SalvageFloor, RetailBeforeDefects(car, useActualMileage: true, includeHiddenState: true) - TrueRepairCost(car) * 1.2), 25);
+        RoundTo(Math.Max(SalvageFloor, RetailBeforeDefects(car, useActualMileage: true, includeHiddenState: true, ValuationBasis.LiveRetail) - TrueRepairCost(car) * 1.2), 25);
 
-    /// <summary>What a wholesaler pays today. Appraisers check real mileage/wear and price in half of unknown defects.</summary>
+    /// <summary>What a wholesaler pays today using live wholesale segment index and pricing in half of unknown defects.</summary>
     public long Wholesale(Car car)
     {
-        long actualBook = RoundTo(Math.Max(SalvageFloor, RetailBeforeDefects(car, useActualMileage: true, includeHiddenState: false) - KnownRepairCost(car) * 1.2), 25);
+        long actualBook = RoundTo(Math.Max(SalvageFloor, RetailBeforeDefects(car, useActualMileage: true, includeHiddenState: false, ValuationBasis.LiveWholesale) - KnownRepairCost(car) * 1.2), 25);
         double unknown = Math.Max(0, TrueRepairCost(car) - KnownRepairCost(car)) * 0.5;
         return RoundTo(Math.Max(SalvageFloor, actualBook * Balance.WholesaleRate - unknown), 25);
     }
 
-    /// <summary>Wholesale value as announced at auction: condition grade, visible mileage cues, and announced defects.</summary>
-    public long AuctionWholesale(Car car) => RoundTo(Math.Max(SalvageFloor, Retail(car) * Balance.WholesaleRate), 25);
+    /// <summary>Live auction wholesale value from visible wear, known defects, and the segment's live wholesale index.</summary>
+    public long AuctionWholesale(Car car)
+    {
+        long liveRetailAtDisplayed = RoundTo(Math.Max(SalvageFloor, RetailBeforeDefects(car, useActualMileage: false, includeHiddenState: false, ValuationBasis.LiveWholesale) - KnownRepairCost(car) * 1.2), 25);
+        return RoundTo(Math.Max(SalvageFloor, liveRetailAtDisplayed * Balance.WholesaleRate), 25);
+    }
 
     public long KnownRepairCost(Car car)
     {
@@ -81,16 +137,19 @@ public sealed class MarketGuide
 
     private long TrueRepairCost(Car car) => car.Defects.Sum(d => (long)RepairCost(d.DefectId));
 
-    private double RetailBeforeDefects(Car car, bool useActualMileage, bool includeHiddenState)
+    private double RetailBeforeDefects(Car car, bool useActualMileage, bool includeHiddenState, ValuationBasis basis)
     {
-        var (msrp, popularity, isOrphan) = ResolveModelMetrics(car);
-        int age = Math.Max(0, _yearProvider() - car.Year);
-        double value = msrp * Balance.FirstYearFactor * Math.Pow(1 - Balance.AnnualDepreciation, age);
+        var (msrp, popularity, maker) = ResolveModelMetrics(car);
+        int dayIndex = _dayIndexProvider();
+        double age = _calendar.FractionalAgeYears(dayIndex, car.Year);
+        double earlyDep = Math.Pow(1 - Balance.AnnualDepreciation, Math.Min(age, 10.0));
+        double lateDep = Math.Pow(0.95, Math.Max(0.0, age - 10.0));
+        double value = msrp * Balance.FirstYearFactor * earlyDep * lateDep;
 
-        // Mileage bands against expected miles for age.
+        // Mileage bands against expected miles for fractional age.
         double expectedMiles = Balance.MilesPerYear * Math.Max(0.5, age);
         double apparentMiles = useActualMileage ? car.ActualMileage : car.DisplayedMileage;
-        if (!useActualMileage && car.HasFiveDigitOdometer && (includeHiddenState ? car.ActualMileage >= 100_000 : age >= 6 && car.DisplayedMileage < 45_000) && car.Condition < 60)
+        if (!useActualMileage && car.HasFiveDigitOdometer && (includeHiddenState ? car.ActualMileage >= 100_000 : age >= 6.0 && car.DisplayedMileage < 45_000) && car.Condition < 60)
         {
             // Sharp buyers notice worn pedals/paint on a "low-mile" old 5-digit car and suspect rollover (TMU).
             double suspicion = Math.Clamp((60 - car.Condition) / 28.0, 0.15, 0.85);
@@ -119,8 +178,31 @@ public sealed class MarketGuide
             bulletproofFactor = Math.Clamp(1.0 + bulletproofCount * 0.025, 1.0, 1.10);
         }
 
-        // Popular models hold value; orphan/defunct brands trade at a parts-scarcity discount.
-        double demandFactor = (0.9 + 0.2 * popularity) * (isOrphan ? 1.0 - DefaultOrphanDiscount : 1.0);
+        // Popular models hold value; orphan/defunct brands decay with years defunct.
+        double orphanDiscount = OrphanDiscountFor(maker);
+        string segmentId = SegmentIdFor(car);
+        double collectorFactor = 1.0;
+        if (age >= Balance.CollectorMinAgeYears
+            && car.Condition >= Balance.CollectorMinCondition
+            && _content.Segments.TryGet(segmentId, out var segDef)
+            && segDef.PriceTier != MarketPriceTier.Economy)
+        {
+            double excessYears = age - Balance.CollectorMinAgeYears;
+            collectorFactor = Math.Clamp(1.0 + excessYears * Balance.CollectorAnnualAppreciation, 1.0, Balance.CollectorMaxMultiplier);
+        }
+
+        double segmentIndex = 1.0;
+        if (_market?.FindSegment(segmentId) is { } segState)
+        {
+            segmentIndex = basis switch
+            {
+                ValuationBasis.LiveWholesale => segState.WholesaleIndex,
+                ValuationBasis.LiveRetail => segState.RetailIndex,
+                _ => segState.PublishedBookIndex,
+            };
+        }
+
+        double demandFactor = (0.9 + 0.2 * popularity) * (1.0 - orphanDiscount) * collectorFactor * segmentIndex;
 
         return Math.Max(SalvageFloor, value * mileageFactor * conditionFactor * componentFactor * bulletproofFactor * demandFactor);
     }
@@ -142,7 +224,7 @@ public sealed class MarketGuide
         return Math.Clamp(baseCurve, 0.50, 1.15);
     }
 
-    private (int Msrp, double Popularity, bool IsOrphan) ResolveModelMetrics(Car car)
+    private (int Msrp, double Popularity, Manufacturer? Maker) ResolveModelMetrics(Car car)
     {
         if (_catalog is not null)
         {
@@ -150,19 +232,19 @@ public sealed class MarketGuide
             {
                 var cModel = _catalog.FindModel(spec.ModelId);
                 var maker = _catalog.FindManufacturer(spec.ManufacturerId);
-                return (spec.Msrp, cModel?.Popularity ?? 0.5, maker?.IsOrphan ?? false);
+                return (spec.Msrp, cModel?.Popularity ?? 0.5, maker);
             }
 
             if (_catalog.FindModel(car.ModelId) is { } catalogModel)
             {
                 var yearSpec = _catalog.FindSpec(catalogModel.Id, car.Year);
                 var maker = _catalog.FindManufacturer(catalogModel.ManufacturerId);
-                return (yearSpec?.Msrp ?? 7800, catalogModel.Popularity, maker?.IsOrphan ?? false);
+                return (yearSpec?.Msrp ?? 7800, catalogModel.Popularity, maker);
             }
         }
 
         var model = _content.CarModels.Get(car.ModelId);
-        return (model.Msrp, model.Popularity, false);
+        return (model.Msrp, model.Popularity, null);
     }
 
     private int RepairCost(string defectId) =>

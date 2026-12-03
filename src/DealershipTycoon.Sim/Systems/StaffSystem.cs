@@ -370,9 +370,8 @@ internal static class StaffPayroll
     public static long PayDay(Simulation sim)
     {
         // Wages are paid for days the store was open.
-        var yesterday = sim.Clock.Date.AddDays(-1).DayOfWeek;
         long total = 0;
-        if (sim.State.StoreHours.OpenDays.Contains(yesterday) && sim.Today > 0)
+        if (sim.Today > 0 && sim.State.StoreHours.OpenDays.Contains(sim.Calendar.DayOfWeekOf(sim.Today - 1)))
         {
             foreach (var staff in sim.State.Staff)
             {

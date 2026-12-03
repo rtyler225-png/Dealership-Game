@@ -25,7 +25,7 @@ internal sealed class ClockSystem : ISimSystem
 
         if (clock.DayIndex != dayBefore)
         {
-            sim.Publish(new DayStarted(clock.Tick, clock.DayIndex, clock.Date));
+            sim.Publish(new DayStarted(clock.Tick, clock.DayIndex, clock.CurrentDate));
         }
 
         bool openAfter = sim.IsStoreOpen;

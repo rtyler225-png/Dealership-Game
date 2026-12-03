@@ -1,7 +1,9 @@
 using DealershipTycoon.Sim.Catalog;
 using DealershipTycoon.Sim.Content;
+using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.Market;
 using DealershipTycoon.Sim.State;
 using DealershipTycoon.Sim.Vehicles;
 
@@ -20,6 +22,30 @@ public sealed record GameplaySave
     public IReadOnlyList<int> ReconQueue { get; init; } = [];
     public IReadOnlyList<KnownIssueSave> KnownIssues { get; init; } = [];
     public IReadOnlyList<ReconPolicySave> ReconPolicies { get; init; } = [];
+    public MarketSave? Market { get; init; }
+}
+
+public sealed record SegmentMarketSave(
+    string SegmentId,
+    double WholesaleIndex,
+    double RetailIndex,
+    double PublishedBookIndex,
+    double PreviousBookIndex,
+    double NoiseState,
+    string DriverSummary,
+    IReadOnlyList<double> MonthlyBookHistory);
+
+public sealed record MarketNewsSave(int DayIndex, int Year, int Month, string Headline, string Summary, string Category);
+
+public sealed record MarketSave
+{
+    public required IReadOnlyList<ulong> Random { get; init; }
+    public required double PrimeRate { get; init; }
+    public required double GasPriceIndex { get; init; }
+    public required double ConsumerConfidence { get; init; }
+    public required double ImportTariffIndex { get; init; }
+    public required IReadOnlyList<SegmentMarketSave> Segments { get; init; }
+    public IReadOnlyList<MarketNewsSave> News { get; init; } = [];
 }
 
 public sealed record ReconPolicySave(string Band, string Preset, bool EnableAutoCutoff, double AutoCutoffMaxPctOfRetail);
@@ -96,6 +122,7 @@ public sealed record CarSave
     public int DaysSinceStarted { get; init; }
     public int PriorLifeCascadesCount { get; init; }
     public long PurchaseCost { get; init; }
+    public long BookValueAtPurchase { get; init; }
     public long FloorplanOwed { get; init; }
     public long InterestPaid { get; init; }
     public long ReconSpent { get; init; }
@@ -140,6 +167,29 @@ internal static partial class SaveMapper
         ReconPolicies = state.ReconPolicies.Rules
             .Select(r => new ReconPolicySave(r.Band.ToString(), r.Preset.ToString(), r.EnableAutoCutoff, r.AutoCutoffMaxPctOfRetail))
             .ToList(),
+        Market = new MarketSave
+        {
+            Random = state.Market.MarketRandom.GetState(),
+            PrimeRate = state.Market.PrimeRate,
+            GasPriceIndex = state.Market.GasPriceIndex,
+            ConsumerConfidence = state.Market.ConsumerConfidence,
+            ImportTariffIndex = state.Market.ImportTariffIndex,
+            Segments = state.Market.Segments.Values
+                .OrderBy(s => s.SegmentId, StringComparer.Ordinal)
+                .Select(s => new SegmentMarketSave(
+                    s.SegmentId,
+                    s.WholesaleIndex,
+                    s.RetailIndex,
+                    s.PublishedBookIndex,
+                    s.PreviousBookIndex,
+                    s.NoiseState,
+                    s.DriverSummary,
+                    s.MonthlyBookHistory.ToList()))
+                .ToList(),
+            News = state.Market.News
+                .Select(n => new MarketNewsSave(n.DayIndex, n.Year, n.Month, n.Headline, n.Summary, n.Category))
+                .ToList(),
+        },
         AuctionLots = state.Auction.Lots
             .Select(l => new AuctionLotSave(l.Id, l.CarId, l.Grade, l.RivalTopBid, l.Status.ToString(), l.SoldFor)
             {
@@ -207,6 +257,32 @@ internal static partial class SaveMapper
                 rule.EnableAutoCutoff = ruleSave.EnableAutoCutoff;
                 rule.AutoCutoffMaxPctOfRetail = Math.Clamp(ruleSave.AutoCutoffMaxPctOfRetail, 0.05, 1.0);
             }
+        }
+
+        if (save.Market is { } mSave)
+        {
+            state.Market.PrimeRate = mSave.PrimeRate;
+            state.Market.GasPriceIndex = mSave.GasPriceIndex;
+            state.Market.ConsumerConfidence = mSave.ConsumerConfidence;
+            state.Market.ImportTariffIndex = mSave.ImportTariffIndex;
+            state.Market.MutableSegments.Clear();
+            foreach (var segSave in mSave.Segments)
+            {
+                var seg = new SegmentMarketState(segSave.SegmentId)
+                {
+                    WholesaleIndex = segSave.WholesaleIndex,
+                    RetailIndex = segSave.RetailIndex,
+                    PublishedBookIndex = segSave.PublishedBookIndex,
+                    PreviousBookIndex = segSave.PreviousBookIndex,
+                    NoiseState = segSave.NoiseState,
+                    DriverSummary = segSave.DriverSummary,
+                };
+                seg.MutableMonthlyBookHistory.AddRange(segSave.MonthlyBookHistory);
+                state.Market.MutableSegments[segSave.SegmentId] = seg;
+            }
+
+            state.Market.MutableNews.Clear();
+            state.Market.MutableNews.AddRange(mSave.News.Select(n => new MarketNewsItem(n.DayIndex, n.Year, n.Month, n.Headline, n.Summary, n.Category)));
         }
 
         // Stalls pointing at cars that no longer exist are freed.
@@ -319,6 +395,7 @@ internal static partial class SaveMapper
         DaysSinceStarted = car.DaysSinceStarted,
         PriorLifeCascadesCount = car.PriorLifeCascadesCount,
         PurchaseCost = car.PurchaseCost,
+        BookValueAtPurchase = car.BookValueAtPurchase,
         FloorplanOwed = car.FloorplanOwed,
         InterestPaid = car.InterestPaid,
         ReconSpent = car.ReconSpent,
@@ -368,6 +445,7 @@ internal static partial class SaveMapper
             DaysSinceStarted = save.DaysSinceStarted,
             PriorLifeCascadesCount = save.PriorLifeCascadesCount,
             PurchaseCost = save.PurchaseCost,
+            BookValueAtPurchase = save.BookValueAtPurchase,
             FloorplanOwed = save.FloorplanOwed,
             InterestPaid = save.InterestPaid,
             ReconSpent = save.ReconSpent,

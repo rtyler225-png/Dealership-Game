@@ -420,3 +420,25 @@ Each Build is one committed step. Newest last.
   (caught the unordered dictionary iteration drift cleanly), replaced vacuous `Assert.True(true)` checks in
   `BalanceReport` with numeric economic bounds, and verified `152/152` tests, `6/6` `BalanceReport`, `--write-movie`
   UI PNGs (`b30car`, `b30cat`), and headless Godot demo pass.
+
+## Build 31 — Short-month calendar, moving market segments, 1985–1992 macro timeline & Save v6
+
+- **Short-month `SimCalendar` & `GameClock` (`Core/`, `balance.json`):** Added configurable `time.daysPerMonth`
+  (`8` default, persisted per career/save) and `SimCalendar` / `GameDate`. Removed `GameClock.Date` in favor of
+  `CurrentDate` + `MonthIndex`, while keeping the 7-day `DayOfWeek` cycle independent for store hours and staff shifts.
+  Shifted auctions to semi-monthly runs (short-month days `1` and `5`) exposed via `Simulation.DaysUntilNextAuction()`,
+  kept operational store rates per-day, moved macro rates per-month/year with prime-rate scaling on floorplan interest,
+  and looped `WorldCatalogGenerator.AdvanceModelYear` year-by-year in `DailySystem`.
+- **Market segments, macro timeline & `MarketSystem` (`segments.json`, `timeline_1985.json`, `Market/`):** Added 18 fixed
+  body × MSRP-tier × origin segments (`MarketPriceTier`, `MarketOriginGroup`) locked onto `ModelYearSpec.MarketSegmentId`,
+  historical 1985–1992 macro keyframes (prime rate, gas index, confidence, import tariffs, news headlines), dedicated
+  `MarketState.MarketRandom` stream, daily `WholesaleIndex` walks, monthly lagged `RetailIndex`, printed
+  `PublishedBookIndex` snapshots (`MarketBookUpdated`, `MarketNewsPublished`), and gentle macro `ConsumerConfidence`
+  scaling on customer arrivals.
+- **Fractional-age nonlinear depreciation, collector floor & Save v6 (`MarketGuide`, `Save/`):** Replaced integer-year
+  depreciation with continuous fall-launch `FractionalAgeYears` + nonlinear aging, smooth years-defunct orphan decay,
+  and clean 20+ year collector appreciation (well below floorplan carrying cost). Split `Retail` (printed book),
+  `TrueRetail` (live retail), and `Wholesale`/`AuctionWholesale` (both following live wholesale index to eliminate
+  book-vs-live trade-in arbitrage). Added `Car.BookValueAtPurchase` and bumped Save format cleanly to `v6`
+  (`OldestSupportedVersion = 6`, documented in `docs/decisions.md`). Verified `159/159` tests, `7/7` `BalanceReport`
+  (including 96-day 1985→1986 sweep with `1.07%` max daily book step), and headless Godot demo pass.

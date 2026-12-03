@@ -131,6 +131,9 @@ public sealed class Car
     /// <summary>What the store paid, before fees.</summary>
     public long PurchaseCost { get; internal set; }
 
+    /// <summary>Retail book value recorded on the day the store acquired this car.</summary>
+    public long BookValueAtPurchase { get; internal set; }
+
     /// <summary>What is still owed to the bank on this car.</summary>
     public long FloorplanOwed { get; internal set; }
 

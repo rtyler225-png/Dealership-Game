@@ -4,13 +4,14 @@ using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Events;
 using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.Market;
 using DealershipTycoon.Sim.Vehicles;
 
 namespace DealershipTycoon.Sim.Systems;
 
 /// <summary>
-/// Runs once at midnight: floorplan interest and curtailments, upkeep, aged-car flags, the weekly
-/// auction list, month-end and the bankruptcy check.
+/// Runs once at midnight: model-year advances, macro/segment market updates, floorplan interest scaled by
+/// prime rate, upkeep, lot degradation, aged-car flags, semi-monthly auctions, month-end and bankruptcy checks.
 /// </summary>
 internal sealed class DailySystem : ISimSystem
 {
@@ -27,14 +28,18 @@ internal sealed class DailySystem : ISimSystem
     internal static void RunDay(Simulation sim)
     {
         var clock = sim.Clock;
-        if (clock.Date.Year > sim.State.Catalog.CurrentIndustryYear)
+        var currentDate = clock.CurrentDate;
+        while (sim.State.Catalog.CurrentIndustryYear < currentDate.Year)
         {
-            WorldCatalogGenerator.AdvanceModelYear(sim.Content, sim.State.Catalog, clock.Date.Year);
+            WorldCatalogGenerator.AdvanceModelYear(sim.Content, sim.State.Catalog, sim.State.Catalog.CurrentIndustryYear + 1);
         }
 
-        if (clock.Date.Day == 1)
+        MarketSystem.TickDaily(sim);
+
+        if (sim.Calendar.IsMonthStart(sim.Today) && sim.Today > 0)
         {
-            sim.Publish(new MonthStarted(clock.Tick, clock.Date.AddDays(-1)));
+            var prevMonth = sim.Calendar.MonthDate(clock.MonthIndex - 1);
+            sim.Publish(new MonthStarted(clock.Tick, prevMonth.Year, prevMonth.Month, currentDate.Year, currentDate.Month));
         }
 
         long interest = ChargeFloorplan(sim, out long curtailments);
@@ -43,7 +48,7 @@ internal sealed class DailySystem : ISimSystem
         TickLotDegradation(sim);
         FlagAgedCars(sim);
 
-        if (clock.DayOfWeek == DayOfWeek.Monday)
+        if (sim.Calendar.IsAuctionDay(sim.Today))
         {
             AuctionSystem.PostList(sim);
         }
@@ -55,6 +60,12 @@ internal sealed class DailySystem : ISimSystem
     private static long ChargeFloorplan(Simulation sim, out long curtailments)
     {
         var balance = sim.Content.Balance.Floorplan;
+        double baselinePrime = Math.Max(0.01, sim.Content.Balance.Market.BaselinePrimeRate);
+        double rateMultiplier = sim.State.Rules.FreezeMarket
+            ? 1.0
+            : Math.Clamp(sim.State.Market.PrimeRate / baselinePrime, 0.4, 2.2);
+        double effectiveDailyRate = balance.DailyInterestRate * rateMultiplier;
+
         long interest = 0;
         curtailments = 0;
         foreach (var car in sim.State.Cars.Values.OrderBy(c => c.Id))
@@ -64,7 +75,7 @@ internal sealed class DailySystem : ISimSystem
                 continue;
             }
 
-            long carInterest = (long)Math.Round(car.FloorplanOwed * balance.DailyInterestRate);
+            long carInterest = (long)Math.Round(car.FloorplanOwed * effectiveDailyRate);
             car.InterestPaid += carInterest;
             interest += carInterest;
 
@@ -221,7 +232,7 @@ internal static class AuctionSystem
         var house = sim.State.Auction;
         var rng = sim.State.Random;
         var balance = sim.Content.Balance;
-        int year = sim.Content.Scenarios.Get(sim.State.ScenarioId).Year;
+        int year = sim.Clock.CurrentDate.Year;
 
         house.MutableLots.Clear();
         sim.State.MutableAuctionCars.Clear();

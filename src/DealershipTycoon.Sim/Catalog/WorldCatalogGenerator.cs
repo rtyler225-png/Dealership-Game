@@ -444,6 +444,7 @@ public static class WorldCatalogGenerator
                 arch, maker, engine, trans, chassis, year, sizeFrac);
 
             int volume = (int)Math.Round(12_000 * (0.35 + model.Popularity) * (maker.IsOrphan ? 0.55 : 1.0));
+            string segmentId = Market.MarketState.ClassifySegmentId(content, model.BodyType, msrp, maker.NationId);
             string specId = $"{model.Id}_{year}_base";
             if (catalog.FindSpec(specId) is null)
             {
@@ -462,7 +463,8 @@ public static class WorldCatalogGenerator
                     zeroToSixty,
                     mpg,
                     msrp,
-                    volume));
+                    volume,
+                    segmentId));
             }
         }
     }

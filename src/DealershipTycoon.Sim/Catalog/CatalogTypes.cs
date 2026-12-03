@@ -337,7 +337,8 @@ public sealed class ModelYearSpec
         double zeroToSixtySec,
         double combinedMpg,
         int msrp,
-        int annualSalesVolume)
+        int annualSalesVolume,
+        string marketSegmentId = "")
     {
         Id = id;
         ModelId = modelId;
@@ -354,6 +355,7 @@ public sealed class ModelYearSpec
         CombinedMpg = combinedMpg;
         Msrp = msrp;
         AnnualSalesVolume = annualSalesVolume;
+        MarketSegmentId = marketSegmentId;
     }
 
     public string Id { get; }
@@ -371,6 +373,7 @@ public sealed class ModelYearSpec
     public double CombinedMpg { get; }
     public int Msrp { get; }
     public int AnnualSalesVolume { get; }
+    public string MarketSegmentId { get; }
 }
 
 public sealed class CatalogQuirk

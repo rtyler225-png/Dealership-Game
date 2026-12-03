@@ -1,0 +1,124 @@
+{
+  "keyframes": [
+    {
+      "id": "mar_1985_opening",
+      "year": 1985,
+      "month": 3,
+      "primeRate": 0.105,
+      "gasPriceIndex": 1.00,
+      "consumerConfidence": 1.00,
+      "importTariffIndex": 1.00,
+      "headline": "Steady Spring Used Lot Demand",
+      "summary": "Prime stands at 10.5%, pump prices are calm, and buyers are kicking tires across the metro.",
+      "category": "Macro"
+    },
+    {
+      "id": "oct_1985_plaza_imports",
+      "year": 1985,
+      "month": 10,
+      "primeRate": 0.095,
+      "gasPriceIndex": 0.98,
+      "consumerConfidence": 1.03,
+      "importTariffIndex": 1.12,
+      "headline": "Currency Shifts Squeeze Import Supply",
+      "summary": "Stronger yen and tighter import quotas lift prices on used Japanese sedans and hatchbacks.",
+      "category": "Imports"
+    },
+    {
+      "id": "apr_1986_oil_glut",
+      "year": 1986,
+      "month": 4,
+      "primeRate": 0.085,
+      "gasPriceIndex": 0.78,
+      "consumerConfidence": 1.06,
+      "importTariffIndex": 1.15,
+      "headline": "Oil Glut Sends Gas Prices Tumbling",
+      "summary": "Cheap unleaded revives V8 sedans and full-size pickups while tiny econoboxes cool off.",
+      "category": "Fuel"
+    },
+    {
+      "id": "apr_1987_rate_creep",
+      "year": 1987,
+      "month": 4,
+      "primeRate": 0.080,
+      "gasPriceIndex": 0.85,
+      "consumerConfidence": 1.04,
+      "importTariffIndex": 1.18,
+      "headline": "Easy Floorplan Credit Fuels Lot Expansion",
+      "summary": "Lower borrowing costs and steady wages bring mainstream buyers back to the showroom.",
+      "category": "Rates"
+    },
+    {
+      "id": "nov_1987_market_jitter",
+      "year": 1987,
+      "month": 11,
+      "primeRate": 0.090,
+      "gasPriceIndex": 0.88,
+      "consumerConfidence": 0.90,
+      "importTariffIndex": 1.15,
+      "headline": "Wall Street Crash Cools Big-Ticket Buyers",
+      "summary": "Consumer confidence dips sharply; buyers trade down from upscale sedans into practical value.",
+      "category": "Macro"
+    },
+    {
+      "id": "sep_1988_fed_tighten",
+      "year": 1988,
+      "month": 9,
+      "primeRate": 0.102,
+      "gasPriceIndex": 0.90,
+      "consumerConfidence": 0.97,
+      "importTariffIndex": 1.12,
+      "headline": "Rising Prime Bites Floorplan Carrying Costs",
+      "summary": "With prime rates ticking back above 10%, slow-moving upscale inventory gets expensive to hold.",
+      "category": "Rates"
+    },
+    {
+      "id": "jun_1989_truck_boom",
+      "year": 1989,
+      "month": 6,
+      "primeRate": 0.110,
+      "gasPriceIndex": 0.95,
+      "consumerConfidence": 1.01,
+      "importTariffIndex": 1.10,
+      "headline": "Tradesmen & Suburbanites Chase Light Trucks",
+      "summary": "Wholesale truck lanes run hot as pickups become everyday family haulers.",
+      "category": "Demand"
+    },
+    {
+      "id": "sep_1990_gulf_shock",
+      "year": 1990,
+      "month": 9,
+      "primeRate": 0.100,
+      "gasPriceIndex": 1.24,
+      "consumerConfidence": 0.88,
+      "importTariffIndex": 1.08,
+      "headline": "Oil Spike Sparks Flight to Fuel Sippers",
+      "summary": "Sudden pump price shock hits big V8s and boosts budget import hatchbacks.",
+      "category": "Fuel"
+    },
+    {
+      "id": "apr_1991_recession",
+      "year": 1991,
+      "month": 4,
+      "primeRate": 0.088,
+      "gasPriceIndex": 1.02,
+      "consumerConfidence": 0.84,
+      "importTariffIndex": 1.05,
+      "headline": "Recession Budgets Favor $3k–$6k Reliable Iron",
+      "summary": "Walk-in traffic slows; well-kept budget commuters turn fastest on the lot.",
+      "category": "Macro"
+    },
+    {
+      "id": "dec_1992_recovery",
+      "year": 1992,
+      "month": 12,
+      "primeRate": 0.068,
+      "gasPriceIndex": 0.94,
+      "consumerConfidence": 0.98,
+      "importTariffIndex": 1.02,
+      "headline": "Lower Rates Lift Late-1992 Recovery",
+      "summary": "Inexpensive floorplan credit and stabilizing consumer sentiment revive mainstream sales.",
+      "category": "Macro"
+    }
+  ]
+}

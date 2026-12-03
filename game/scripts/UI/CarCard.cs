@@ -276,7 +276,7 @@ public partial class CarCard : HudWindow
         int days = car.DaysInStock(sim.Today);
         bool aged = days >= content.Balance.Inventory.AgedCarDays;
         string milesText = Ui.Miles(car.DisplayedMileage);
-        if (car.ShowsRolloverCue(sim.Clock.Date.Year))
+        if (car.ShowsRolloverCue(sim.Clock.CurrentDate.Year))
         {
             milesText += " (5-digit rollover?)";
         }

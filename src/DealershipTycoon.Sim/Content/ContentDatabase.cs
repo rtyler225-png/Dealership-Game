@@ -47,6 +47,8 @@ public sealed class ContentDatabase
     public const string QuirkTemplatesFileName = "quirk_templates.json";
     public const string EngineeringRulesFileName = "engineering_rules.json";
     public const string SymptomsFileName = "symptoms.json";
+    public const string SegmentsFileName = "segments.json";
+    public const string TimelineFileName = "timeline_1985.json";
     public const string ScenariosDirectory = "scenarios";
 
     /// <summary>JSON settings for content files: camelCase names, comments and trailing commas allowed, unknown fields rejected.</summary>
@@ -69,6 +71,8 @@ public sealed class ContentDatabase
         QuirkTemplatesFile quirkTemplates,
         EngineeringRulesDef engineeringRules,
         SymptomsFile symptoms,
+        SegmentsFile segments,
+        TimelineFile timeline,
         IReadOnlyList<ScenarioDef> scenarios)
     {
         Names = names;
@@ -92,6 +96,8 @@ public sealed class ContentDatabase
         QuirkTemplates = new Registry<QuirkTemplateDef>(quirkTemplates.Quirks);
         EngineeringRules = engineeringRules;
         Symptoms = new Registry<SymptomDef>(symptoms.Symptoms);
+        Segments = new Registry<MarketSegmentDef>(segments.Segments);
+        MacroTimeline = timeline.Keyframes.OrderBy(k => k.Year * 12 + k.Month).ToList();
         Scenarios = new Registry<ScenarioDef>(scenarios);
     }
 
@@ -116,6 +122,8 @@ public sealed class ContentDatabase
     public Registry<QuirkTemplateDef> QuirkTemplates { get; }
     public EngineeringRulesDef EngineeringRules { get; }
     public Registry<SymptomDef> Symptoms { get; }
+    public Registry<MarketSegmentDef> Segments { get; }
+    public IReadOnlyList<MacroKeyframeDef> MacroTimeline { get; }
     public Registry<ScenarioDef> Scenarios { get; }
 
     public FloorTypeHandle FloorHandle(string floorTypeId)
@@ -153,6 +161,8 @@ public sealed class ContentDatabase
         var quirkTemplates = ReadFile<QuirkTemplatesFile>(source, QuirkTemplatesFileName, errors);
         var engineeringRules = ReadFile<EngineeringRulesDef>(source, EngineeringRulesFileName, errors);
         var symptoms = ReadFile<SymptomsFile>(source, SymptomsFileName, errors);
+        var segments = ReadFile<SegmentsFile>(source, SegmentsFileName, errors);
+        var timeline = ReadFile<TimelineFile>(source, TimelineFileName, errors);
 
         var scenarios = new List<(string File, ScenarioDef Def)>();
         foreach (string file in source.ListFiles(ScenariosDirectory).Where(f => f.EndsWith(".json", StringComparison.OrdinalIgnoreCase)))
@@ -185,6 +195,8 @@ public sealed class ContentDatabase
             quirkTemplates!,
             engineeringRules!,
             symptoms!,
+            segments!,
+            timeline!,
             scenarios);
         try
         {
@@ -217,6 +229,8 @@ public sealed class ContentDatabase
             quirkTemplates!,
             engineeringRules!,
             symptoms!,
+            segments!,
+            timeline!,
             scenarios.Select(s => s.Def).ToList());
     }
 

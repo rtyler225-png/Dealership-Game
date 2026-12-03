@@ -2,10 +2,11 @@
 {
   "time": {
     // 0.5 real seconds per in-game minute at 1x: a 24-hour day lasts 12 real minutes,
-    // or about 6 with closed hours fast-forwarded.
+    // or about 6 with closed hours fast-forwarded. Short months pack 8 game days (96 days/year).
     "realSecondsPerGameMinute": 0.5,
     "closedHoursSpeedMultiplier": 6,
-    "maxTicksPerFrame": 200
+    "maxTicksPerFrame": 200,
+    "daysPerMonth": 8
   },
   "building": {
     "demolishRefundRate": 0.5,
@@ -28,12 +29,23 @@
     "defaultMarkup": 0.08
   },
   "market": {
-    // Retail guide = msrp x firstYearFactor x (1 - annualDepreciation)^age, then mileage and condition.
+    // Retail guide = msrp x firstYearFactor x (1 - annualDepreciation)^fractionalAge, then mileage, condition, and segment book index.
     "firstYearFactor": 0.82,
     "annualDepreciation": 0.14,
     "milesPerYear": 12000,
     // What wholesalers and the auction pay, as a share of retail guide.
-    "wholesaleRate": 0.78
+    "wholesaleRate": 0.78,
+    // 1985 starting prime rate baseline used to scale daily floorplan interest as macro rates move.
+    "baselinePrimeRate": 0.105,
+    // Orphan/defunct brand parts-scarcity discount grows smoothly with years defunct up to max.
+    "orphanBaseDiscount": 0.10,
+    "orphanAnnualDecay": 0.02,
+    "orphanMaxDiscount": 0.30,
+    // Well-kept non-economy classics 20+ years old begin appreciating slowly (well below floorplan carrying cost).
+    "collectorMinAgeYears": 20,
+    "collectorMinCondition": 72,
+    "collectorAnnualAppreciation": 0.035,
+    "collectorMaxMultiplier": 1.65
   },
   "auction": {
     "lotsPerWeek": 12,

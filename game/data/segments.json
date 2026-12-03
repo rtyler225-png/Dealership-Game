@@ -1,0 +1,202 @@
+{
+  "segments": [
+    {
+      "id": "sedan_economy_domestic",
+      "name": "Budget Domestic Sedans",
+      "bodyType": "sedan",
+      "priceTier": "economy",
+      "originGroup": "domestic",
+      "gasSensitivity": 0.25,
+      "rateSensitivity": -0.25,
+      "tariffSensitivity": -0.05,
+      "seasonalWeights": [0.97, 0.99, 1.00, 1.02, 1.02, 1.01, 1.00, 1.01, 1.02, 1.00, 0.98, 0.98]
+    },
+    {
+      "id": "sedan_economy_import",
+      "name": "Budget Import Sedans",
+      "bodyType": "sedan",
+      "priceTier": "economy",
+      "originGroup": "import",
+      "gasSensitivity": 0.45,
+      "rateSensitivity": -0.20,
+      "tariffSensitivity": 0.22,
+      "seasonalWeights": [0.98, 0.99, 1.00, 1.02, 1.02, 1.01, 1.01, 1.02, 1.01, 0.99, 0.98, 0.97]
+    },
+    {
+      "id": "sedan_mainstream_domestic",
+      "name": "Mid-Market Domestic Sedans",
+      "bodyType": "sedan",
+      "priceTier": "mainstream",
+      "originGroup": "domestic",
+      "gasSensitivity": -0.15,
+      "rateSensitivity": -0.40,
+      "tariffSensitivity": -0.04,
+      "seasonalWeights": [0.96, 0.98, 1.00, 1.02, 1.03, 1.02, 1.01, 1.01, 1.01, 1.00, 0.98, 0.98]
+    },
+    {
+      "id": "sedan_mainstream_import",
+      "name": "Mid-Market Import Sedans",
+      "bodyType": "sedan",
+      "priceTier": "mainstream",
+      "originGroup": "import",
+      "gasSensitivity": 0.20,
+      "rateSensitivity": -0.35,
+      "tariffSensitivity": 0.26,
+      "seasonalWeights": [0.97, 0.99, 1.00, 1.02, 1.03, 1.02, 1.01, 1.01, 1.00, 0.99, 0.98, 0.98]
+    },
+    {
+      "id": "sedan_upscale_domestic",
+      "name": "Full-Size & Luxury Domestic",
+      "bodyType": "sedan",
+      "priceTier": "upscale",
+      "originGroup": "domestic",
+      "gasSensitivity": -0.50,
+      "rateSensitivity": -0.60,
+      "tariffSensitivity": 0.00,
+      "seasonalWeights": [0.96, 0.97, 1.00, 1.02, 1.03, 1.03, 1.01, 1.01, 1.00, 1.00, 0.99, 0.98]
+    },
+    {
+      "id": "sedan_upscale_import",
+      "name": "Luxury & Euro Sedans",
+      "bodyType": "sedan",
+      "priceTier": "upscale",
+      "originGroup": "import",
+      "gasSensitivity": -0.25,
+      "rateSensitivity": -0.55,
+      "tariffSensitivity": 0.28,
+      "seasonalWeights": [0.97, 0.98, 1.00, 1.02, 1.03, 1.03, 1.01, 1.01, 1.00, 0.99, 0.98, 0.98]
+    },
+    {
+      "id": "pickup_economy_domestic",
+      "name": "Compact Domestic Pickups",
+      "bodyType": "pickup",
+      "priceTier": "economy",
+      "originGroup": "domestic",
+      "gasSensitivity": -0.10,
+      "rateSensitivity": -0.30,
+      "tariffSensitivity": -0.02,
+      "seasonalWeights": [0.95, 0.97, 1.01, 1.04, 1.05, 1.03, 1.01, 1.01, 1.02, 1.00, 0.96, 0.95]
+    },
+    {
+      "id": "pickup_economy_import",
+      "name": "Compact Import Pickups",
+      "bodyType": "pickup",
+      "priceTier": "economy",
+      "originGroup": "import",
+      "gasSensitivity": 0.25,
+      "rateSensitivity": -0.25,
+      "tariffSensitivity": 0.24,
+      "seasonalWeights": [0.95, 0.97, 1.01, 1.04, 1.05, 1.03, 1.01, 1.01, 1.01, 1.00, 0.97, 0.95]
+    },
+    {
+      "id": "pickup_mainstream_domestic",
+      "name": "Work & Half-Ton Domestic Trucks",
+      "bodyType": "pickup",
+      "priceTier": "mainstream",
+      "originGroup": "domestic",
+      "gasSensitivity": -0.45,
+      "rateSensitivity": -0.45,
+      "tariffSensitivity": -0.05,
+      "seasonalWeights": [0.94, 0.97, 1.01, 1.04, 1.05, 1.04, 1.02, 1.01, 1.02, 1.01, 0.96, 0.93]
+    },
+    {
+      "id": "pickup_mainstream_import",
+      "name": "Mid-Grade Import Trucks",
+      "bodyType": "pickup",
+      "priceTier": "mainstream",
+      "originGroup": "import",
+      "gasSensitivity": -0.15,
+      "rateSensitivity": -0.40,
+      "tariffSensitivity": 0.28,
+      "seasonalWeights": [0.95, 0.97, 1.01, 1.04, 1.05, 1.04, 1.02, 1.01, 1.01, 1.00, 0.96, 0.94]
+    },
+    {
+      "id": "pickup_upscale_domestic",
+      "name": "Loaded Domestic 4x4 & Heavy Trucks",
+      "bodyType": "pickup",
+      "priceTier": "upscale",
+      "originGroup": "domestic",
+      "gasSensitivity": -0.60,
+      "rateSensitivity": -0.60,
+      "tariffSensitivity": -0.05,
+      "seasonalWeights": [0.95, 0.97, 1.01, 1.03, 1.04, 1.03, 1.01, 1.01, 1.02, 1.02, 0.97, 0.94]
+    },
+    {
+      "id": "pickup_upscale_import",
+      "name": "Premium Import 4x4 Pickups",
+      "bodyType": "pickup",
+      "priceTier": "upscale",
+      "originGroup": "import",
+      "gasSensitivity": -0.35,
+      "rateSensitivity": -0.55,
+      "tariffSensitivity": 0.30,
+      "seasonalWeights": [0.95, 0.97, 1.01, 1.03, 1.04, 1.03, 1.01, 1.01, 1.02, 1.01, 0.97, 0.95]
+    },
+    {
+      "id": "hatchback_economy_domestic",
+      "name": "Domestic Econobox Hatchbacks",
+      "bodyType": "hatchback",
+      "priceTier": "economy",
+      "originGroup": "domestic",
+      "gasSensitivity": 0.55,
+      "rateSensitivity": -0.15,
+      "tariffSensitivity": -0.06,
+      "seasonalWeights": [0.97, 0.98, 1.00, 1.02, 1.03, 1.02, 1.01, 1.03, 1.02, 0.99, 0.97, 0.96]
+    },
+    {
+      "id": "hatchback_economy_import",
+      "name": "Import Econobox Hatchbacks",
+      "bodyType": "hatchback",
+      "priceTier": "economy",
+      "originGroup": "import",
+      "gasSensitivity": 0.65,
+      "rateSensitivity": -0.15,
+      "tariffSensitivity": 0.25,
+      "seasonalWeights": [0.97, 0.99, 1.00, 1.02, 1.03, 1.02, 1.01, 1.03, 1.02, 0.99, 0.96, 0.96]
+    },
+    {
+      "id": "hatchback_mainstream_domestic",
+      "name": "Domestic Sport Hatches",
+      "bodyType": "hatchback",
+      "priceTier": "mainstream",
+      "originGroup": "domestic",
+      "gasSensitivity": 0.20,
+      "rateSensitivity": -0.35,
+      "tariffSensitivity": -0.04,
+      "seasonalWeights": [0.96, 0.98, 1.00, 1.03, 1.04, 1.03, 1.02, 1.02, 1.00, 0.99, 0.97, 0.96]
+    },
+    {
+      "id": "hatchback_mainstream_import",
+      "name": "Import GT & Sport Hatches",
+      "bodyType": "hatchback",
+      "priceTier": "mainstream",
+      "originGroup": "import",
+      "gasSensitivity": 0.35,
+      "rateSensitivity": -0.30,
+      "tariffSensitivity": 0.28,
+      "seasonalWeights": [0.96, 0.98, 1.00, 1.03, 1.04, 1.03, 1.02, 1.02, 1.00, 0.99, 0.97, 0.96]
+    },
+    {
+      "id": "hatchback_upscale_domestic",
+      "name": "Domestic Turbo Liftbacks",
+      "bodyType": "hatchback",
+      "priceTier": "upscale",
+      "originGroup": "domestic",
+      "gasSensitivity": -0.15,
+      "rateSensitivity": -0.50,
+      "tariffSensitivity": -0.02,
+      "seasonalWeights": [0.95, 0.97, 1.00, 1.03, 1.05, 1.04, 1.02, 1.01, 1.00, 0.99, 0.97, 0.97]
+    },
+    {
+      "id": "hatchback_upscale_import",
+      "name": "Euro & Import Grand Tourers",
+      "bodyType": "hatchback",
+      "priceTier": "upscale",
+      "originGroup": "import",
+      "gasSensitivity": 0.00,
+      "rateSensitivity": -0.50,
+      "tariffSensitivity": 0.30,
+      "seasonalWeights": [0.95, 0.97, 1.00, 1.03, 1.05, 1.04, 1.02, 1.01, 1.00, 0.99, 0.97, 0.97]
+    }
+  ]
+}

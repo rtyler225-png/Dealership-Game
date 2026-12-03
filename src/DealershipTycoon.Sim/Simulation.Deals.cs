@@ -33,7 +33,7 @@ public sealed partial class Simulation
         long allowance = 0;
         if (rng.Chance(0.35))
         {
-            int year = Content.Scenarios.Get(State.ScenarioId).Year;
+            int year = Clock.CurrentDate.Year;
             var tradeIn = CarFactory.Create(Content, State.Catalog, rng, State.NewId(), year);
             tradeIn.Condition = Math.Max(10, tradeIn.Condition - 10);
             foreach (var defect in tradeIn.Defects)
@@ -43,7 +43,7 @@ public sealed partial class Simulation
 
             _tradeInCars[tradeIn.Id] = tradeIn;
             tradeInCarId = tradeIn.Id;
-            allowance = MarketGuide.RoundTo(Guide.AuctionWholesale(tradeIn) * 0.95, 25);
+            allowance = Math.Max(MarketGuide.SalvageFloor, MarketGuide.RoundTo(Guide.AuctionWholesale(tradeIn) * 0.90, 25));
         }
 
         double opening = mind.Haggle switch
@@ -123,6 +123,7 @@ public sealed partial class Simulation
         }
 
         car.PurchaseCost = deal.TradeInAllowance;
+        car.BookValueAtPurchase = Guide.Retail(car);
         car.FloorplanOwed = 0;
         car.AcquiredDay = Today;
         car.StickerPrice = MarketGuide.StickerFor(Guide.Retail(car), Content.Balance.Inventory.DefaultMarkup);

@@ -8,7 +8,7 @@ namespace DealershipTycoon.Sim.Events;
 public abstract record SimEvent(long Tick);
 
 /// <summary>Midnight passed. <paramref name="DayIndex"/> counts days since the scenario start (0 is the first day).</summary>
-public sealed record DayStarted(long Tick, int DayIndex, DateOnly Date) : SimEvent(Tick);
+public sealed record DayStarted(long Tick, int DayIndex, Core.GameDate Date) : SimEvent(Tick);
 
 public sealed record StoreOpened(long Tick) : SimEvent(Tick);
 

@@ -21,11 +21,11 @@ public class ClockTests
     public void Clock_rolls_over_at_midnight()
     {
         var clock = new GameClock(new DateOnly(1985, 3, 4), SimTime.TicksPerDay - 1);
-        Assert.Equal(new DateOnly(1985, 3, 4), clock.Date);
+        Assert.Equal(new GameDate(1985, 3, 1), clock.CurrentDate);
 
         clock.Advance();
 
-        Assert.Equal(new DateOnly(1985, 3, 5), clock.Date);
+        Assert.Equal(new GameDate(1985, 3, 2), clock.CurrentDate);
         Assert.Equal(0, clock.MinuteOfDay);
         Assert.Equal(1, clock.DayIndex);
     }
@@ -35,7 +35,8 @@ public class ClockTests
     {
         var sim = TestContent.NewGame();
 
-        Assert.Equal(new DateOnly(1985, 3, 4), sim.Clock.Date);
+        Assert.Equal(new GameDate(1985, 3, 1), sim.Clock.CurrentDate);
+        Assert.Equal(DayOfWeek.Monday, sim.Clock.DayOfWeek);
         Assert.Equal(new TimeOnly(8, 0), sim.Clock.TimeOfDay);
         Assert.False(sim.IsStoreOpen);
         Assert.True(sim.ShouldFastForward);
@@ -58,7 +59,7 @@ public class ClockTests
             events.Where(e => e is StoreOpened or StoreClosed or DayStarted),
             e => Assert.Equal(SimTime.TicksFromMinutes(9 * 60), Assert.IsType<StoreOpened>(e).Tick),
             e => Assert.Equal(SimTime.TicksFromMinutes(19 * 60), Assert.IsType<StoreClosed>(e).Tick),
-            e => Assert.Equal(new DateOnly(1985, 3, 5), Assert.IsType<DayStarted>(e).Date));
+            e => Assert.Equal(new GameDate(1985, 3, 2), Assert.IsType<DayStarted>(e).Date));
     }
 
     [Fact]

@@ -3,6 +3,7 @@ using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.Market;
 using DealershipTycoon.Sim.People;
 using DealershipTycoon.Sim.Vehicles;
 
@@ -22,6 +23,9 @@ public sealed class GameRules
 
     /// <summary>Store policy: salespeople take customers' trade-ins on deals.</summary>
     public bool AcceptTradeIns { get; internal set; } = true;
+
+    /// <summary>When true, macro and segment indexes remain frozen at 1.00 (for controlled baseline tests).</summary>
+    public bool FreezeMarket { get; internal set; }
 }
 
 /// <summary>
@@ -36,7 +40,16 @@ public sealed class SimState
     private readonly List<StaffMember> _candidates = [];
     private readonly List<int> _reconQueue = [];
 
-    public SimState(string scenarioId, ulong careerSeed, WorldCatalog catalog, GameClock clock, SimRandom random, StoreHours storeHours, World world, Ledger ledger)
+    public SimState(
+        string scenarioId,
+        ulong careerSeed,
+        WorldCatalog catalog,
+        GameClock clock,
+        SimRandom random,
+        StoreHours storeHours,
+        World world,
+        Ledger ledger,
+        MarketState? market = null)
     {
         ScenarioId = scenarioId;
         CareerSeed = careerSeed;
@@ -46,6 +59,7 @@ public sealed class SimState
         StoreHours = storeHours;
         World = world;
         Ledger = ledger;
+        Market = market ?? new MarketState(careerSeed);
     }
 
     public string ScenarioId { get; }
@@ -53,6 +67,8 @@ public sealed class SimState
     public ulong CareerSeed { get; }
 
     public WorldCatalog Catalog { get; }
+
+    public MarketState Market { get; }
 
     public GameClock Clock { get; }
 

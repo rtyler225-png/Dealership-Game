@@ -27,6 +27,7 @@ internal static partial class SaveMapper
             {
                 StartDate = state.Clock.StartDate.ToString(ScenarioDef.DateFormat, CultureInfo.InvariantCulture),
                 Tick = state.Clock.Tick,
+                DaysPerMonth = state.Clock.DaysPerMonth,
             },
             Random = state.Random.GetState(),
             StoreHours = new StoreHoursSave
@@ -58,7 +59,7 @@ internal static partial class SaveMapper
                     .Select(d => new DisposalSave(d.DayIndex, d.Kind.ToString(), d.Description, d.Price, d.Invested, d.DaysInStock))
                     .ToList(),
             },
-            Rules = new RulesSave(state.Rules.Sandbox, state.Rules.Bankrupt, state.Rules.EverSandbox, state.Rules.AcceptTradeIns),
+            Rules = new RulesSave(state.Rules.Sandbox, state.Rules.Bankrupt, state.Rules.EverSandbox, state.Rules.AcceptTradeIns, state.Rules.FreezeMarket),
             NextId = state.NextId,
             Extra = SaveExtra(state, content),
         };
@@ -78,7 +79,7 @@ internal static partial class SaveMapper
                 throw new SaveLoadException($"The save has an invalid start date '{save.Clock.StartDate}'.");
             }
 
-            var clock = new GameClock(startDate, save.Clock.Tick);
+            var clock = new GameClock(startDate, save.Clock.Tick, save.Clock.DaysPerMonth);
             var random = SimRandom.FromState(save.Random);
 
             if (!ScenarioDef.TryParseTime(save.StoreHours.OpenTime, out var open)
@@ -133,8 +134,11 @@ internal static partial class SaveMapper
 
             int catalogYear = save.CatalogYear > 0 ? save.CatalogYear : content.Scenarios.Get(save.ScenarioId).Year;
             var catalog = WorldCatalogGenerator.Generate(content, save.CareerSeed, catalogYear);
+            Market.MarketState? market = save.Extra.Market is { } mSave
+                ? new Market.MarketState(SimRandom.FromState(mSave.Random))
+                : null;
 
-            var state = new SimState(save.ScenarioId, save.CareerSeed, catalog, clock, random, hours, world, ledger)
+            var state = new SimState(save.ScenarioId, save.CareerSeed, catalog, clock, random, hours, world, ledger, market)
             {
                 NextId = save.NextId,
             };
@@ -142,6 +146,7 @@ internal static partial class SaveMapper
             state.Rules.Bankrupt = save.Rules.Bankrupt;
             state.Rules.EverSandbox = save.Rules.EverSandbox;
             state.Rules.AcceptTradeIns = save.Rules.AcceptTradeIns;
+            state.Rules.FreezeMarket = save.Rules.FreezeMarket;
             LoadExtra(state, content, save.Extra);
             return state;
         }

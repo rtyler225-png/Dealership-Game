@@ -7,10 +7,10 @@ namespace DealershipTycoon.Sim.Save;
 public sealed record SaveData
 {
     public const string FormatId = "dealership-tycoon-save";
-    public const int CurrentVersion = 5;
+    public const int CurrentVersion = 6;
 
     /// <summary>Saves older than this can't be migrated (prototype builds changed the format freely).</summary>
-    public const int OldestSupportedVersion = 5;
+    public const int OldestSupportedVersion = 6;
 
     public required string Format { get; init; }
     public required int Version { get; init; }
@@ -36,7 +36,7 @@ public sealed record SaveData
     public GameplaySave Extra { get; init; } = new();
 }
 
-public sealed record RulesSave(bool Sandbox, bool Bankrupt, bool EverSandbox = false, bool AcceptTradeIns = true);
+public sealed record RulesSave(bool Sandbox, bool Bankrupt, bool EverSandbox = false, bool AcceptTradeIns = true, bool FreezeMarket = false);
 
 public sealed record LedgerSave
 {
@@ -64,6 +64,8 @@ public sealed record ClockSave
     public required string StartDate { get; init; }
 
     public required long Tick { get; init; }
+
+    public int DaysPerMonth { get; init; } = Core.SimCalendar.DefaultDaysPerMonth;
 }
 
 public sealed record StoreHoursSave

@@ -9,6 +9,7 @@ using DealershipTycoon.Sim.Dev;
 using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.Market;
 using DealershipTycoon.Sim.People;
 using DealershipTycoon.Sim.Save;
 using DealershipTycoon.Sim.State;
@@ -62,6 +63,7 @@ public partial class ArchitectureTests
             "DealershipTycoon.Sim.Catalog",
             "DealershipTycoon.Sim.Vehicles",
             "DealershipTycoon.Sim.Inventory",
+            "DealershipTycoon.Sim.Market",
             "DealershipTycoon.Sim.State",
             "DealershipTycoon.Sim.Economy",
             "DealershipTycoon.Sim.People",
@@ -140,6 +142,7 @@ public partial class ArchitectureTests
             "DealershipTycoon.Sim.Catalog",
             "DealershipTycoon.Sim.Vehicles",
             "DealershipTycoon.Sim.Inventory",
+            "DealershipTycoon.Sim.Market",
             "DealershipTycoon.Sim.Economy",
             "DealershipTycoon.Sim.People",
             "DealershipTycoon.Sim.Deals",
@@ -151,6 +154,7 @@ public partial class ArchitectureTests
             typeof(Ledger),
             typeof(ReconPolicies),
             typeof(MarketGuide),
+            typeof(MarketState),
             typeof(AuctionHouse),
         ];
 
@@ -267,6 +271,9 @@ public partial class ArchitectureTests
 
         Assert.Equal(originalJson, immediateResaveJson);
         Assert.Equal(sim.State.CareerSeed, loadedA.State.CareerSeed);
+        Assert.Equal(sim.Clock.DaysPerMonth, loadedA.Clock.DaysPerMonth);
+        Assert.Equal(sim.Market.PrimeRate, loadedA.Market.PrimeRate);
+        Assert.Equal(sim.Market.Segments.Count, loadedA.Market.Segments.Count);
         Assert.Equal(sim.State.Catalog.Manufacturers.Count, loadedA.State.Catalog.Manufacturers.Count);
         Assert.Equal(sim.State.Catalog.ModelYearSpecs.Count, loadedA.State.Catalog.ModelYearSpecs.Count);
         Assert.Equal(sim.State.Catalog.Quirks.Count, loadedA.State.Catalog.Quirks.Count);
