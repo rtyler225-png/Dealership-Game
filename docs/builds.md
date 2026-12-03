@@ -1017,3 +1017,32 @@ Owner answer to open question 5 (hide known problems?): "Yes, with consequences"
   - So hiding loses money on average, and is a gamble on single cars.
 - `DisclosureTests`: buyer value, what a sale remembers, the 1.5× payout even As Is, fines of 750/1,500/2,250 then a
   suspension, complaints expiring after a year, no customers while suspended, save round-trip.
+
+## Build 58: Staff needs fix and the game log
+
+Owner: "make sure we have thorough logging of everything in game. We're still having problems with our staff not
+taking care of their own needs."
+
+- **Game log.** `Simulation.Log` (`Core/SimLog.cs`) records:
+  - every event and every command, including refused commands and the reason;
+  - each staff task change, with the person's needs and how far they are walking;
+  - each person's lowest needs and breaks taken at the end of the day;
+  - a daily summary: cash, car loan, cars, the shop queue, staff, reputation and the day's charges.
+
+  The last 20,000 lines stay in memory. It never reads randomness and isn't saved. The game streams the log to
+  `user://logs/game-<time>.log`, keeping the newest 10 files (`GameLogWriter`; the path is printed at start). On
+  Windows that's `%APPDATA%/Godot/app_userdata/<project>/logs`.
+- **What the log showed.** Staff did take breaks, but walks of 40-120 m took 30-100 game minutes each. People walk
+  at an on-screen pace while the clock runs fast. In the large store a salesperson spent hours a day walking, and
+  their needs drained all that time; one took 2 hours to walk a customer to the office and finished the day with
+  bladder 15.
+- **Fix 1:** needs only run down while staff are standing at something. They pause on any walk, not just the walk
+  to a break.
+- **Fix 2:** a mechanic in the middle of a long timed job (inspecting, repairing, cleaning) who drops 15 under the
+  break threshold now puts the job on hold, takes the break, walks back and finishes it (`StaffTask.ReturningToJob`,
+  `StaffMind.ResumeTask`). Before, a long car meant no break all day. At closing the lift is freed as before.
+- Staff window: "Back to work".
+- `StaffNeedsTests`:
+  - The no-bad-days check now covers 7 store/seed combinations, including three seeds of the large store, and
+    explains a failure from the log.
+  - New: a mechanic's mid-job break, and the log contents.

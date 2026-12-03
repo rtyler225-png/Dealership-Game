@@ -30,6 +30,9 @@ public enum StaffTask
     Repairing,
     Detailing,
 
+    /// <summary>Walking back to the job they left for a break (see <see cref="StaffMind.ResumeTask"/>).</summary>
+    ReturningToJob,
+
     /// <summary>Going home.</summary>
     Leaving,
 }
@@ -82,6 +85,18 @@ public sealed class StaffMind
 
     public int DefectsFixed { get; internal set; }
 
+    /// <summary>A timed job (a repair, an inspection) put on hold for a break; they come back to it.</summary>
+    public StaffTask? ResumeTask { get; internal set; }
+
+    /// <summary>Ticks of the held job still to do.</summary>
+    internal long ResumeRemaining { get; set; }
+
+    /// <summary>Ticks of the held job already done, for its progress bar.</summary>
+    internal long ResumeElapsed { get; set; }
+
+    /// <summary>Where they were standing for the held job.</summary>
+    internal Grid.TileCoord ResumeTile { get; set; }
+
     /// <summary>Repairs left to do on the current recon car.</summary>
     public IReadOnlyCollection<string> RepairsLeft => _repairsLeft;
 
@@ -98,6 +113,16 @@ public sealed class StaffMind
         DealId = 0;
         DefectsFound = 0;
         DefectsFixed = 0;
+        ResumeTask = null;
         _repairsLeft.Clear();
     }
+}
+
+/// <summary>A staff member's lowest needs and breaks during one shift. Live only (logging and diagnosis).</summary>
+public sealed class StaffShiftStats
+{
+    public double LowestBladder { get; internal set; } = 100;
+    public double LowestHunger { get; internal set; } = 100;
+    public double LowestEnergy { get; internal set; } = 100;
+    public int Breaks { get; internal set; }
 }

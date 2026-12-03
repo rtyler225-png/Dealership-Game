@@ -20,7 +20,12 @@ internal sealed class StaffSystem : ISimSystem
 
     /// <summary>How much earlier than the usual need threshold idle staff take a break before their next job.</summary>
     private const double IdleTopUpMargin = 15;
+
+    /// <summary>How far under the usual need threshold someone in the middle of a timed job steps away for a break.</summary>
+    private const double JobBreakMargin = 15;
+
     private readonly HashSet<(int StaffId, NeedKind Need, int Day)> _complained = [];
+    private readonly Dictionary<int, StaffTask> _lastTask = [];
 
     public void Tick(Simulation sim)
     {
@@ -33,14 +38,17 @@ internal sealed class StaffSystem : ISimSystem
                 continue;
             }
 
-            // On a break or walking home, the clock stops on their needs: a long walk to a far break room costs
-            // working time, but doesn't leave them hungrier when they arrive than when they set off.
-            if (mind.Task is not (StaffTask.GoingToNeed or StaffTask.UsingNeed or StaffTask.Leaving))
+            // Needs only run down while they are at something: on a break, or walking anywhere, the clock stops on
+            // them. People walk at an on-screen pace while the game clock runs fast, so a walk across a big lot takes
+            // an hour of game time; counting that against their needs left staff in large stores worn out by the
+            // walking alone (Build 58 log: 40-120 m walks taking 30-100 game minutes each).
+            if (mind.Task is not (StaffTask.GoingToNeed or StaffTask.UsingNeed or StaffTask.Leaving) && !person.IsMoving)
             {
                 DecayNeeds(sim, staff);
             }
 
             Update(sim, staff, person, mind);
+            TrackShift(sim, staff, person, mind);
         }
 
         if (sim.PorterJobs.Count > 0 && !sim.StaffOnShift("porter").Any())
@@ -63,6 +71,49 @@ internal sealed class StaffSystem : ISimSystem
         }
     }
 
+    /// <summary>Logs task changes with needs, and keeps today's lowest needs and break count.</summary>
+    private void TrackShift(Simulation sim, StaffMember staff, Person person, StaffMind mind)
+    {
+        var stats = sim.StaffShifts.TryGetValue(staff.Id, out var s) ? s : sim.StaffShifts[staff.Id] = new StaffShiftStats();
+        stats.LowestBladder = Math.Min(stats.LowestBladder, staff.Bladder);
+        stats.LowestHunger = Math.Min(stats.LowestHunger, staff.Hunger);
+        stats.LowestEnergy = Math.Min(stats.LowestEnergy, staff.Energy);
+        if (_lastTask.TryGetValue(staff.Id, out var last) && last == mind.Task)
+        {
+            return;
+        }
+
+        _lastTask[staff.Id] = mind.Task;
+        if (mind.Task == StaffTask.UsingNeed)
+        {
+            stats.Breaks++;
+        }
+
+        string job = mind.CarId != 0 ? $", car #{mind.CarId}" : mind.CustomerId != 0 ? $", customer #{mind.CustomerId}" : string.Empty;
+        string need = mind.Task is StaffTask.GoingToNeed or StaffTask.UsingNeed ? $" ({mind.Need})" : string.Empty;
+        string held = mind.ResumeTask is { } resume ? $", {resume} on hold" : string.Empty;
+        string walking = person.IsMoving ? $", walking {WalkLength(person):0} m" : string.Empty;
+        sim.Log.Write(sim.Clock.Tick, SimLog.Categories.Staff,
+            $"{staff.Name} ({staff.Role}) {last} -> {mind.Task}{need}{job}{held}{walking}. {NeedsText(staff)}");
+    }
+
+    /// <summary>Metres left on someone's current walk.</summary>
+    internal static double WalkLength(Person person)
+    {
+        double total = 0;
+        var from = person.Position;
+        for (int i = person.PathIndex; i < person.Path.Count; i++)
+        {
+            var to = new WorldPos(person.Path[i].X + 0.5, person.Path[i].Y + 0.5);
+            total += Math.Sqrt(from.DistanceSquaredTo(to));
+            from = to;
+        }
+
+        return total;
+    }
+
+    internal static string NeedsText(StaffMember staff) => $"Bladder {staff.Bladder:0}, hunger {staff.Hunger:0}, energy {staff.Energy:0}";
+
     // ------------------------------------------------------------------ shifts
 
     private static void ManageShifts(Simulation sim)
@@ -75,8 +126,15 @@ internal sealed class StaffSystem : ISimSystem
             {
                 ClockIn(sim, staff);
             }
-            else if (!open && person?.Staff is { } mind && mind.Task is StaffTask.Idle or StaffTask.GoingToPost or StaffTask.GoingToNeed or StaffTask.UsingNeed)
+            else if (!open && person?.Staff is { } mind
+                     && mind.Task is StaffTask.Idle or StaffTask.GoingToPost or StaffTask.GoingToNeed or StaffTask.UsingNeed or StaffTask.ReturningToJob)
             {
+                if (mind.ResumeTask is not null && mind.LiftObjectId != 0)
+                {
+                    // Left a car on the lift for a break at closing: it waits there and work starts over tomorrow.
+                    sim.FreeLift(mind.LiftObjectId);
+                }
+
                 GoHome(sim, person, mind);
             }
         }
@@ -89,6 +147,8 @@ internal sealed class StaffSystem : ISimSystem
         person.Staff = new StaffMind { StaffId = staff.Id, Role = staff.Role };
         staff.PersonId = person.Id;
         staff.StartShift();
+        sim.StaffShifts[staff.Id] = new StaffShiftStats();
+        sim.Log.Write(sim.Clock.Tick, SimLog.Categories.Staff, $"{staff.Name} ({staff.Role}) clocked in. {NeedsText(staff)}");
         GoToPost(sim, person, person.Staff);
     }
 
@@ -330,7 +390,30 @@ internal sealed class StaffSystem : ISimSystem
                         default: staff.Energy = Math.Min(100, staff.Energy + 50); break;
                     }
 
-                    GoToPost(sim, person, mind);
+                    if (mind.ResumeTask is not null)
+                    {
+                        mind.Task = StaffTask.ReturningToJob;
+                        if (!sim.WalkTo(person, mind.ResumeTile))
+                        {
+                            person.StopMoving();
+                        }
+                    }
+                    else
+                    {
+                        GoToPost(sim, person, mind);
+                    }
+                }
+
+                break;
+
+            case StaffTask.ReturningToJob:
+                if (person.Advance(walk) && mind.ResumeTask is { } job)
+                {
+                    mind.Task = job;
+                    mind.TaskUntil = now + mind.ResumeRemaining;
+                    mind.TaskStarted = now - mind.ResumeElapsed;
+                    mind.ResumeTask = null;
+                    person.Think("Back to it", now + ThoughtTicks);
                 }
 
                 break;
@@ -345,6 +428,11 @@ internal sealed class StaffSystem : ISimSystem
                 break;
 
             default:
+                if (TryTakeJobBreak(sim, staff, person, mind, now))
+                {
+                    break;
+                }
+
                 switch (mind.Role)
                 {
                     case "salesperson":
@@ -360,6 +448,35 @@ internal sealed class StaffSystem : ISimSystem
 
                 break;
         }
+    }
+
+    /// <summary>
+    /// In the middle of a long timed job (an inspection, a repair, cleaning) and running low: put the job on hold,
+    /// take the break, and come back to finish it. Without this a tech on a long car could go all day without one.
+    /// </summary>
+    private bool TryTakeJobBreak(Simulation sim, StaffMember staff, Person person, StaffMind mind, long now)
+    {
+        if (mind.Task is not (StaffTask.Inspecting or StaffTask.Repairing or StaffTask.Detailing)
+            || now >= mind.TaskUntil
+            || now % SimTime.TicksPerMinute != 0
+            || staff.LowestNeed >= sim.Content.Balance.Staff.NeedThreshold - JobBreakMargin)
+        {
+            return false;
+        }
+
+        var job = mind.Task;
+        mind.ResumeTask = job;
+        mind.ResumeRemaining = mind.TaskUntil - now;
+        mind.ResumeElapsed = now - mind.TaskStarted;
+        mind.ResumeTile = TileCoord.FromWorld(person.Position);
+        if (TryMeetNeed(sim, staff, person, mind))
+        {
+            return true;
+        }
+
+        mind.ResumeTask = null;
+        mind.Task = job;
+        return false;
     }
 
     private static bool FindWork(Simulation sim, StaffMember staff, Person person, StaffMind mind) => mind.Role switch
@@ -417,6 +534,14 @@ internal static class StaffPayroll
         foreach (var staff in sim.State.Staff.ToList())
         {
             bool bad = staff.LowestNeed < 10;
+            if (sim.StaffShifts.TryGetValue(staff.Id, out var shift))
+            {
+                sim.Log.Write(sim.Clock.Tick, SimLog.Categories.Needs,
+                    $"{staff.Name} ({staff.Role}) end of day: {NeedsTextOf(staff)}. Lowest today: bladder {shift.LowestBladder:0}, hunger "
+                    + $"{shift.LowestHunger:0}, energy {shift.LowestEnergy:0}. Breaks taken: {shift.Breaks}.{(bad ? " BAD DAY." : string.Empty)}");
+                sim.StaffShifts.Remove(staff.Id);
+            }
+
             staff.BadDays = bad ? staff.BadDays + 1 : Math.Max(0, staff.BadDays - 1);
             if (staff.BadDays >= balance.BadDaysBeforeQuitting)
             {
@@ -430,6 +555,8 @@ internal static class StaffPayroll
             }
         }
     }
+
+    private static string NeedsTextOf(StaffMember staff) => StaffSystem.NeedsText(staff);
 
     /// <summary>
     /// Why the day went badly, in words that point at the real fix. A room that exists but didn't help means a

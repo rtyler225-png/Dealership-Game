@@ -126,6 +126,7 @@ public partial class StaffWindow : HudWindow
             StaffTask.GoingToLift or StaffTask.Inspecting => "Inspecting a car",
             StaffTask.Repairing => "Repairing",
             StaffTask.Detailing => "Cleaning a car",
+            StaffTask.ReturningToJob => "Back to work",
             StaffTask.Leaving => "Going home",
             _ => mind.Task.ToString(),
         };

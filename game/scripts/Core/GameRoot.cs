@@ -74,6 +74,7 @@ public partial class GameRoot : Node
         catch (Exception ex) when (ex is SaveLoadException or IOException)
         { ShowFatalError("Could not load game", ex.Message); return; }
         _session = new GameSession(content, sim, new FixedStepRunner(content.Balance.Time)) { Theme = VisualTheme.Load() };
+        AddChild(new GameLogWriter { Name = "GameLog" }.For(_session));
 
         // Developer launch options, passed after "--" on the command line.
         if (launch?.SaveName is not null) { /* Saved buildings, stock and staff are already restored. */ }

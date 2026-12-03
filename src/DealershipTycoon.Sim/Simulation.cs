@@ -47,6 +47,12 @@ public sealed partial class Simulation : ITickable
 
     public ContentDatabase Content { get; }
 
+    /// <summary>The running diagnostic log (live only).</summary>
+    public SimLog Log { get; } = new();
+
+    /// <summary>Each staff member's needs and breaks during today's shift, for the log and morale (live only).</summary>
+    internal Dictionary<int, People.StaffShiftStats> StaffShifts { get; } = [];
+
     public SimState State { get; }
 
     public GameClock Clock => State.Clock;
@@ -186,6 +192,7 @@ public sealed partial class Simulation : ITickable
         foreach (var command in Commands.TakeAll())
         {
             var result = command.Execute(this);
+            Log.Write(Clock.Tick, SimLog.Categories.Command, result.Succeeded ? command.ToString()! : $"{command} REFUSED: {result.Error}");
             if (!result.Succeeded)
             {
                 Publish(new CommandRejected(Clock.Tick, command.GetType().Name, result.Error ?? "Not allowed."));
@@ -215,6 +222,7 @@ public sealed partial class Simulation : ITickable
     internal void Publish(SimEvent simEvent)
     {
         _events.Add(simEvent);
+        Log.Write(Clock.Tick, SimLog.Categories.Event, simEvent.ToString());
         WorldHistory.Record(this, simEvent);
     }
 }

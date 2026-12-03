@@ -61,6 +61,10 @@ internal sealed class DailySystem : ISimSystem
         }
 
         sim.Publish(new DailyCharges(clock.Tick, interest, upkeep + wages, curtailments));
+        sim.Log.Write(clock.Tick, SimLog.Categories.Day,
+            $"New day {sim.Today}: cash {sim.Ledger.Cash:N0}, car loan {sim.Ledger.FloorplanBalance:N0}, {sim.Cars.Count} cars, "
+            + $"{sim.State.ReconQueue.Count} waiting for the shop, {sim.State.Staff.Count} staff, reputation {sim.State.Reputation:P0}, "
+            + $"interest {interest:N0}, upkeep {upkeep:N0}, wages {wages:N0}.");
         CheckBankruptcy(sim);
     }
 
