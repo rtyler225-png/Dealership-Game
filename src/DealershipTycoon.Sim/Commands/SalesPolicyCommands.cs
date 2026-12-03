@@ -1,0 +1,50 @@
+using DealershipTycoon.Sim.Inventory;
+
+namespace DealershipTycoon.Sim.Commands;
+
+/// <summary>Sets one car's Buyers Guide: As Is or the store's 30-day warranty.</summary>
+public sealed record SetBuyersGuideCommand(int CarId, BuyersGuide Guide) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        if (sim.FindCar(CarId) is not { } car)
+        {
+            return CommandResult.Fail("That car isn't in stock.");
+        }
+
+        if (car.IsFactoryNew)
+        {
+            return CommandResult.Fail("New cars carry the maker's warranty.");
+        }
+
+        car.BuyersGuide = Guide;
+        return CommandResult.Ok;
+    }
+}
+
+/// <summary>Sets the Buyers Guide on several cars at once.</summary>
+public sealed record SetBuyersGuidesCommand(IReadOnlyList<int> CarIds, BuyersGuide Guide) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim) =>
+        BulkAction.Run(sim, Guide == BuyersGuide.Warranty30 ? BulkAction.Warranty : BulkAction.AsIs, CarIds,
+            id => new SetBuyersGuideCommand(id, Guide).Execute(sim));
+}
+
+/// <summary>
+/// Store selling policy: the Buyers Guide new stock gets, and how much the store pays toward an As Is buyer's repair
+/// when they come back (above it, the store refuses and its reputation suffers).
+/// </summary>
+public sealed record SetSalesPolicyCommand(BuyersGuide DefaultGuide, long AsIsGoodwillLimit) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        if (AsIsGoodwillLimit is < 0 or > 10_000)
+        {
+            return CommandResult.Fail("Pick a goodwill limit between $0 and $10,000.");
+        }
+
+        sim.State.Rules.DefaultBuyersGuide = DefaultGuide;
+        sim.State.Rules.AsIsGoodwillLimit = AsIsGoodwillLimit;
+        return CommandResult.Ok;
+    }
+}

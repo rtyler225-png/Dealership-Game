@@ -4,6 +4,7 @@ using DealershipTycoon.Sim.Content;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Grid;
+using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.State;
 
 namespace DealershipTycoon.Sim.Save;
@@ -59,7 +60,8 @@ internal static partial class SaveMapper
                     .Select(d => new DisposalSave(d.DayIndex, d.Kind.ToString(), d.Description, d.Price, d.Invested, d.DaysInStock, d.ModelId))
                     .ToList(),
             },
-            Rules = new RulesSave(state.Rules.Sandbox, state.Rules.Bankrupt, state.Rules.EverSandbox, state.Rules.AcceptTradeIns, state.Rules.FreezeMarket),
+            Rules = new RulesSave(state.Rules.Sandbox, state.Rules.Bankrupt, state.Rules.EverSandbox, state.Rules.AcceptTradeIns, state.Rules.FreezeMarket,
+                state.Rules.DefaultBuyersGuide.ToString(), state.Rules.AsIsGoodwillLimit),
             NextId = state.NextId,
             Extra = SaveExtra(state, content),
         };
@@ -150,6 +152,8 @@ internal static partial class SaveMapper
             state.Rules.EverSandbox = save.Rules.EverSandbox;
             state.Rules.AcceptTradeIns = save.Rules.AcceptTradeIns;
             state.Rules.FreezeMarket = save.Rules.FreezeMarket;
+            state.Rules.DefaultBuyersGuide = Enum.TryParse<BuyersGuide>(save.Rules.DefaultBuyersGuide, out var guide) ? guide : BuyersGuide.AsIs;
+            state.Rules.AsIsGoodwillLimit = Math.Max(0, save.Rules.AsIsGoodwillLimit);
             LoadExtra(state, content, save.Extra);
             return state;
         }

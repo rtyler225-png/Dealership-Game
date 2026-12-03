@@ -51,6 +51,12 @@ public sealed record CarNoSaleAtAuction(long Tick, int CarId, string Description
 /// <summary>An auction purchase went back through arbitration. <see cref="Lost"/> is what the store is out (fees, interest, recon).</summary>
 public sealed record CarReturnedByArbitration(long Tick, int CarId, string Description, string DefectName, long Refund, long Lost) : SimEvent(Tick);
 
+/// <summary>
+/// A sold car's buyer came back with a problem nobody knew about. <paramref name="StorePaid"/>: the store paid for the
+/// repair (always under warranty; As Is only within the goodwill limit). Otherwise the store refused.
+/// </summary>
+public sealed record CarCameBack(long Tick, int CarId, string Description, string Problem, long Cost, Inventory.BuyersGuide Guide, bool StorePaid) : SimEvent(Tick);
+
 /// <summary>A bulk action on <paramref name="Count"/> cars (or auction lots) begins; its per-car events follow, then <see cref="BulkActionFinished"/>.</summary>
 public sealed record BulkActionStarted(long Tick, string Action, int Count) : SimEvent(Tick);
 

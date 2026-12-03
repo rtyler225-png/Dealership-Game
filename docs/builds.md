@@ -964,3 +964,28 @@ Owner: keep working (on bulk actions where they make sense).
   parking spaces.").
 - HUD summaries for each. `BulkActionTests` cover all four.
 
+## Build 56: Buyers Guide and comebacks (Phase 5 begins)
+
+Owner: keep adding features. First piece of roadmap Phase 5 (full-game-plan.md section 10). The ethics layer (hiding
+known problems, odometers) waits for the owner's answer to open question 5.
+
+- Every used car has a Buyers Guide: As Is or the store's 30-day warranty (`Car.BuyersGuide`). New stock gets the
+  store default (`GameRules.DefaultBuyersGuide`); change one car in its details or several from the Cars bulk panel
+  (`SetBuyersGuideCommand`, `SetBuyersGuidesCommand`). Factory-new cars carry the maker's warranty.
+- Customers value a warranty car 5% higher (`Comebacks.WarrantyPremium`).
+- At a retail sale `Comebacks.RecordSale` keeps what can bring the buyer back (`MarketGuide.HiddenProblems`): defects
+  nobody found and undiagnosed failing parts (60% chance within 30 days), patched parts (50%), and on a warranty sale
+  worn parts too (8%). Known problems were priced in and shown, so they never come back.
+- Daily: a problem that shows up is a comeback. Under warranty the store pays (ledger category `Comebacks`,
+  reputation +0.003). As Is: paid as goodwill up to `GameRules.AsIsGoodwillLimit` (default $250, reputation +0.005),
+  otherwise refused (reputation -0.03). Sales are forgotten after 30 days.
+- UI: Buyers Guide buttons in car details and the bulk panel; Money > Store policies sets the default guide and the
+  goodwill limit; Money shows comeback costs (in profit, and an Overview row); a toast per comeback; a one-time
+  Comebacks intro card (`Unlocks.Comebacks`); glossary entries Buyers Guide and Comeback.
+- Save v14: car guide, store policy, pending sales (`SoldCars`). Older saves load As Is with defaults.
+- Balance (`BalanceReport.Buyers_guide_as_is_vs_warranty_over_six_weeks`, 6 seeds, demo store, 42 days): a warranty
+  adds about $70-125 a sale and costs about $65-105 a sale in comebacks: roughly even on average, so it pays on clean
+  cars and loses on tired ones. Fixing cars up first cuts As Is comeback costs from $26 to $15 a sale.
+- `ComebackTests`: what a sale remembers, wear only under warranty, warranty pays, goodwill and refusal, window,
+  defaults, save round-trip.
+

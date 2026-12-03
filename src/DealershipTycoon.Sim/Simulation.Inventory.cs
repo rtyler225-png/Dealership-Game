@@ -56,6 +56,7 @@ public sealed partial class Simulation
         car.AcquiredDay = Today;
         car.StickerPrice = MarketGuide.StickerFor(Guide.Retail(car), Content.Balance.Inventory.DefaultMarkup);
         car.Status = CarStatus.AwaitingStall;
+        car.BuyersGuide = State.Rules.DefaultBuyersGuide;
         State.MutableCars.Add(car.Id, car);
         Ledger.FloorplanBalance += cost;
         Publish(new CarAcquired(Clock.Tick, car.Id, how));

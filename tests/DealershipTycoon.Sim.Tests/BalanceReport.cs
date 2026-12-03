@@ -87,6 +87,61 @@ public class BalanceReport
         Assert.True(totalSales > 0, "Expected at least some sales across the three 14-day demo runs.");
     }
 
+    [Fact]
+    public void Buyers_guide_as_is_vs_warranty_over_six_weeks()
+    {
+        const int Seeds = 6;
+        foreach (var guide in new[] { Inventory.BuyersGuide.AsIs, Inventory.BuyersGuide.Warranty30 })
+        {
+            foreach (bool fixFirst in new[] { false, true })
+            {
+                int sold = 0, came = 0, refused = 0, withHidden = 0;
+                long revenue = 0, comebackCost = 0, hiddenAtSale = 0, cashDelta = 0;
+                double rep = 0;
+                for (ulong seed = 1; seed <= Seeds; seed++)
+                {
+                    var sim = TestContent.NewGame(seed);
+                    Dev.DemoSetup.Build(sim);
+                    sim.ProcessCommands();
+                    var ids = sim.Cars.Keys.ToList();
+                    sim.Commands.Enqueue(new Commands.SetBuyersGuidesCommand(ids, guide));
+                    if (fixFirst)
+                    {
+                        sim.Commands.Enqueue(new Commands.SendCarsToReconCommand(ids));
+                    }
+
+                    sim.ProcessCommands();
+                    long startCash = sim.Ledger.Cash;
+                    var events = new List<SimEvent>();
+                    for (int day = 1; day <= 42; day++)
+                    {
+                        for (int i = 0; i < SimTime.TicksPerDay; i++)
+                        {
+                            sim.Tick();
+                            sim.DrainEvents(events);
+                        }
+                    }
+
+                    var sales = events.OfType<CarSold>().ToList();
+                    sold += sales.Count;
+                    revenue += sales.Sum(e => e.Price);
+                    var backs = events.OfType<CarCameBack>().ToList();
+                    came += backs.Count;
+                    refused += backs.Count(b => !b.StorePaid);
+                    comebackCost += backs.Where(b => b.StorePaid).Sum(b => b.Cost);
+                    withHidden += sim.State.SoldCars.Count + backs.Select(b => b.CarId).Distinct().Count();
+                    hiddenAtSale += backs.Sum(b => b.Cost) + sim.State.SoldCars.Sum(c => c.Problems.Sum(p => p.RepairCost));
+                    cashDelta += sim.Ledger.Cash - startCash;
+                    rep += sim.State.Reputation / Seeds;
+                }
+
+                _output.WriteLine($"{guide,-10} {(fixFirst ? "fixed up" : "as bought"),-9}: {sold} sold, avg price {(sold == 0 ? 0 : revenue / sold),6:N0}, comebacks cost {(sold == 0 ? 0 : comebackCost / sold),4:N0}/sale, "
+                                  + $"~{withHidden} sold with hidden problems; {came} came back ({refused} refused), store paid {comebackCost:N0}, "
+                                  + $"hidden total {hiddenAtSale:N0}; cash {cashDelta / Seeds,8:N0}/run, rep {rep:P0}");
+            }
+        }
+    }
+
     /// <summary>Bids live on one lot: one step whenever outbid while the next bid is at most <paramref name="limit"/>.</summary>
     internal static void BidLive(Simulation sim, Inventory.AuctionLot lot, long limit, bool jumpAtGoingOnce = false, List<SimEvent>? events = null)
     {

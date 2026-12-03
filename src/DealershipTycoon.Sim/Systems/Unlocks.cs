@@ -14,8 +14,9 @@ public static class Unlocks
     public const string PartsWaits = "parts_waits";
     public const string AuctionSelling = "auction_selling";
     public const string TradeIns = "trade_ins";
+    public const string Comebacks = "comebacks";
 
-    public static readonly IReadOnlyList<string> All = [Market, PartsWaits, AuctionSelling, TradeIns];
+    public static readonly IReadOnlyList<string> All = [Market, PartsWaits, AuctionSelling, TradeIns, Comebacks];
 
     /// <summary>Days a car can sit before selling it at the auction is suggested.</summary>
     public const int SlowSellerDays = 10;

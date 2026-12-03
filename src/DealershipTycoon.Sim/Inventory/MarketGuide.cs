@@ -162,6 +162,51 @@ public sealed class MarketGuide
         return (long)Math.Round(bridge * bridgeMult) + extraParts;
     }
 
+    /// <summary>
+    /// What can bring a buyer back: defects not yet found, failing parts nobody has diagnosed, and patched parts;
+    /// with <paramref name="includeWear"/> (a warranty sale), worn parts too. Priced like <see cref="TrueRepairCost"/>.
+    /// </summary>
+    public IReadOnlyList<HiddenProblem> HiddenProblems(Car car, bool includeWear = false)
+    {
+        var problems = new List<HiddenProblem>();
+        double bridgeMult = _partsMarket is { Categories.Count: > 0 } ? _partsMarket.Categories.Values.Average(c => c.PriceIndex) : 1.0;
+        foreach (var defect in car.Defects.Where(d => !d.Known))
+        {
+            string name = _content.Defects.TryGet(defect.DefectId, out var def) ? def.Name : defect.DefectId;
+            problems.Add(new HiddenProblem(name, (long)Math.Round(RepairCost(defect.DefectId) * bridgeMult)));
+        }
+
+        var covered = car.Defects.Select(d => d.DefectId).ToHashSet(StringComparer.Ordinal);
+        for (int i = 0; i < VehicleComponentCatalog.PartCount; i++)
+        {
+            var part = car.Parts[i];
+            var def = _content.VehicleParts[i];
+            if (def.LegacyDefectId is not null && covered.Contains(def.LegacyDefectId))
+            {
+                continue;
+            }
+
+            bool known = part.Knowledge == PartKnowledge.Diagnosed || part.Knowledge == PartKnowledge.Verified;
+            (double chance, bool warrantyOnly)? risk = part.FaultState switch
+            {
+                PartFaultState.Failing or PartFaultState.Failed when !known => (Systems.Comebacks.HiddenChance, false),
+                PartFaultState.Patched => (Systems.Comebacks.PatchedChance, false),
+                PartFaultState.Worn when includeWear => (Systems.Comebacks.WornChance, true),
+                _ => null,
+            };
+            if (risk is not { } r)
+            {
+                continue;
+            }
+
+            double partMult = _partsMarket?.PriceMultiplierFor((PartId)i) ?? 1.0;
+            long cost = (long)Math.Round(def.BasePartsCost * partMult) + (long)Math.Round(def.BaseLaborHours * 25.0);
+            problems.Add(new HiddenProblem(def.Name, cost, r.chance, r.warrantyOnly));
+        }
+
+        return problems;
+    }
+
     /// <summary>Fix-vs-wholesale ROI projection factoring estimated recon cost, order lead time, and daily floorplan carry.</summary>
     public ReconRoiEstimate EstimateReconRoi(Simulation sim, Car car)
     {

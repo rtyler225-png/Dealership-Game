@@ -83,6 +83,12 @@ public partial class IntroCards : PanelContainer
                 "A customer wants to trade in their old car. Your salesperson handles it for you, offering a bit less than "
                 + "the car is worth to you so there's room to profit. To set the offer yourself, click Take over on the deal.",
                 "", ""),
+            Unlocks.Comebacks => ("Comebacks",
+                "A buyer came back with a problem nobody knew about at the sale. Cars sold with your 30-day warranty get "
+                + "fixed at your cost. As Is buyers get help up to your goodwill limit; above it you refuse, and word gets "
+                + "around. Fixing cars up before you sell finds most problems first. Set each car's Buyers Guide in Cars, "
+                + "and the defaults under Money, Store policies.",
+                "finances", "Open Money"),
             _ => ("", "", "", ""),
         };
         if (title.Length == 0)

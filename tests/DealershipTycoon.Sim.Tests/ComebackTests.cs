@@ -1,0 +1,183 @@
+using DealershipTycoon.Sim.Commands;
+using DealershipTycoon.Sim.Dev;
+using DealershipTycoon.Sim.Economy;
+using DealershipTycoon.Sim.Events;
+using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.Save;
+using DealershipTycoon.Sim.Systems;
+using DealershipTycoon.Sim.Vehicles;
+
+namespace DealershipTycoon.Sim.Tests;
+
+public class ComebackTests
+{
+    private static Simulation Demo()
+    {
+        var sim = TestContent.NewGame(3);
+        DemoSetup.Build(sim);
+        sim.ProcessCommands();
+        sim.DrainEvents([]);
+        return sim;
+    }
+
+    /// <summary>A car with one hidden defect and nothing else wrong that the store doesn't know about.</summary>
+    private static Car CarWithOneHiddenDefect(Simulation sim, out string defectName)
+    {
+        var car = sim.Cars.Values.First(c => !c.IsFactoryNew);
+        car.MutableDefects.Clear();
+        foreach (var part in car.Parts)
+        {
+            part.FaultState = PartFaultState.Healthy;
+        }
+
+        var def = sim.Content.Defects[0];
+        car.MutableDefects.Add(new CarDefect(def.Id, known: false));
+        defectName = def.Name;
+        return car;
+    }
+
+    /// <summary>Records a sale whose hidden problem is certain to show up the next day.</summary>
+    private static SoldCar Sell(Simulation sim, BuyersGuide guide, long cost)
+    {
+        var sold = new SoldCar(77, "1979 Test Car", sim.Today, 3000, guide, [new HiddenProblem("Bad radiator", cost, Chance: 1.0)]);
+        sim.State.MutableSoldCars.Add(sold);
+        return sold;
+    }
+
+    private static CarCameBack RunDay(Simulation sim)
+    {
+        Comebacks.CheckDaily(sim);
+        var events = new List<SimEvent>();
+        sim.DrainEvents(events);
+        return events.OfType<CarCameBack>().Single();
+    }
+
+    [Fact]
+    public void A_sale_remembers_only_the_problems_nobody_knew_about()
+    {
+        var sim = Demo();
+        var car = CarWithOneHiddenDefect(sim, out string name);
+        car.MutableDefects.Add(new CarDefect(sim.Content.Defects[1].Id, known: true)); // disclosed: priced in
+
+        Comebacks.RecordSale(sim, car, "the car", 4000);
+
+        var sold = Assert.Single(sim.State.SoldCars);
+        Assert.Equal(name, Assert.Single(sold.Problems).Name);
+        Assert.Equal(BuyersGuide.AsIs, sold.Guide);
+    }
+
+    [Fact]
+    public void Clean_cars_and_factory_new_cars_leave_nothing_to_come_back()
+    {
+        var sim = Demo();
+        var car = CarWithOneHiddenDefect(sim, out _);
+        car.MutableDefects.Clear();
+        Comebacks.RecordSale(sim, car, "clean", 4000);
+        Assert.Empty(sim.State.SoldCars);
+
+        var other = CarWithOneHiddenDefect(sim, out _);
+        other.IsFactoryNew = true;
+        Comebacks.RecordSale(sim, other, "new", 9000);
+        Assert.Empty(sim.State.SoldCars);
+    }
+
+    [Fact]
+    public void Worn_parts_only_count_on_a_warranty_sale()
+    {
+        var sim = Demo();
+        var car = CarWithOneHiddenDefect(sim, out _);
+        car.MutableDefects.Clear();
+        car.Parts[0].FaultState = PartFaultState.Worn;
+
+        Comebacks.RecordSale(sim, car, "as is", 4000);
+        Assert.Empty(sim.State.SoldCars);
+
+        car.BuyersGuide = BuyersGuide.Warranty30;
+        Comebacks.RecordSale(sim, car, "warranty", 4000);
+        var problem = Assert.Single(Assert.Single(sim.State.SoldCars).Problems);
+        Assert.True(problem.WarrantyOnly);
+        Assert.Equal(Comebacks.WornChance, problem.Chance);
+    }
+
+    [Fact]
+    public void Under_warranty_the_store_pays_and_its_reputation_rises()
+    {
+        var sim = Demo();
+        Sell(sim, BuyersGuide.Warranty30, 900);
+        long cash = sim.Ledger.Cash;
+        double rep = sim.State.Reputation;
+
+        var back = RunDay(sim);
+
+        Assert.True(back.StorePaid);
+        Assert.Equal(cash - 900, sim.Ledger.Cash);
+        Assert.Contains(sim.Ledger.Entries, e => e.Category == LedgerCategory.Comebacks && e.Amount == -900);
+        Assert.True(sim.State.Reputation > rep);
+        Assert.Empty(sim.State.SoldCars);
+        Assert.True(sim.IsUnlocked(Unlocks.Comebacks));
+    }
+
+    [Fact]
+    public void As_is_buyers_get_goodwill_up_to_the_limit_and_are_refused_above_it()
+    {
+        var sim = Demo();
+        Assert.True(new SetSalesPolicyCommand(BuyersGuide.AsIs, 300).Execute(sim).Succeeded);
+
+        Sell(sim, BuyersGuide.AsIs, 250);
+        long cash = sim.Ledger.Cash;
+        Assert.True(RunDay(sim).StorePaid);
+        Assert.Equal(cash - 250, sim.Ledger.Cash);
+
+        Sell(sim, BuyersGuide.AsIs, 1200);
+        cash = sim.Ledger.Cash;
+        double rep = sim.State.Reputation;
+        Assert.False(RunDay(sim).StorePaid);
+        Assert.Equal(cash, sim.Ledger.Cash);
+        Assert.True(sim.State.Reputation < rep);
+    }
+
+    [Fact]
+    public void Sales_are_forgotten_once_the_window_closes()
+    {
+        var sim = Demo();
+        sim.State.MutableSoldCars.Add(new SoldCar(5, "old sale", sim.Today - Comebacks.WindowDays, 3000, BuyersGuide.AsIs,
+            [new HiddenProblem("Leak", 100, Chance: 0.0)]));
+        Comebacks.CheckDaily(sim);
+        Assert.Empty(sim.State.SoldCars);
+    }
+
+    [Fact]
+    public void New_stock_gets_the_store_default_and_single_cars_can_change_it()
+    {
+        var sim = Demo();
+        new SetSalesPolicyCommand(BuyersGuide.Warranty30, 100).Execute(sim);
+        var car = InventoryTests.BuyCar(sim);
+        Assert.Equal(BuyersGuide.Warranty30, car.BuyersGuide);
+
+        Assert.True(new SetBuyersGuideCommand(car.Id, BuyersGuide.AsIs).Execute(sim).Succeeded);
+        Assert.Equal(BuyersGuide.AsIs, car.BuyersGuide);
+
+        car.IsFactoryNew = true;
+        Assert.False(new SetBuyersGuideCommand(car.Id, BuyersGuide.Warranty30).Execute(sim).Succeeded);
+        Assert.False(new SetSalesPolicyCommand(BuyersGuide.AsIs, -1).Execute(sim).Succeeded);
+    }
+
+    [Fact]
+    public void Buyers_guides_policy_and_pending_comebacks_survive_a_save()
+    {
+        var sim = Demo();
+        new SetSalesPolicyCommand(BuyersGuide.Warranty30, 400).Execute(sim);
+        var car = sim.Cars.Values.First();
+        new SetBuyersGuideCommand(car.Id, BuyersGuide.Warranty30).Execute(sim);
+        sim.State.MutableSoldCars.Add(new SoldCar(9, "sold", sim.Today, 3500, BuyersGuide.Warranty30,
+            [new HiddenProblem("Worn shocks", 220, Comebacks.WornChance, WarrantyOnly: true)]));
+
+        var loaded = Simulation.FromSave(TestContent.Database, SaveSerializer.Deserialize(SaveSerializer.Serialize(sim.CreateSave())));
+
+        Assert.Equal(BuyersGuide.Warranty30, loaded.State.Rules.DefaultBuyersGuide);
+        Assert.Equal(400, loaded.State.Rules.AsIsGoodwillLimit);
+        Assert.Equal(BuyersGuide.Warranty30, loaded.FindCar(car.Id)!.BuyersGuide);
+        var sold = Assert.Single(loaded.State.SoldCars);
+        Assert.Equal(new HiddenProblem("Worn shocks", 220, Comebacks.WornChance, WarrantyOnly: true), Assert.Single(sold.Problems));
+    }
+}

@@ -566,6 +566,11 @@ public partial class Hud : Control, ISessionView
             LotInspected { Found: 0, SymptomsFound: 0 } => ("Inspection: nothing new turned up", true),
             LotInspected { Found: 0 } symOnly => ($"Inspection noted {symOnly.SymptomsFound} symptom{(symOnly.SymptomsFound == 1 ? string.Empty : "s")}", null),
             LotInspected found => ($"Inspection turned up {found.Found} problem{(found.Found == 1 ? string.Empty : "s")} nobody announced", false),
+            CarCameBack back => ($"Comeback: the buyer of the {back.Description} is back with {back.Problem.ToLowerInvariant()}. "
+                + (back.Guide == DealershipTycoon.Sim.Inventory.BuyersGuide.Warranty30 ? $"Under warranty: you paid {Ui.Money(back.Cost)}."
+                    : back.StorePaid ? $"Sold As Is; you paid {Ui.Money(back.Cost)} as goodwill."
+                    : $"Sold As Is and the {Ui.Money(back.Cost)} repair is over your goodwill limit, so you said no. Your reputation took a hit."),
+                back.StorePaid ? null : false),
             CarJumpStarted jumped => ($"Jump-started {Describe(jumped.CarId)}", true),
             ReconApprovalNeeded app => ($"Your mechanic wants {Ui.Money(app.EstimatedCost)} to fix {Describe(app.CarId)} (worth {Ui.Money(app.RetailValue)}). Open the car to approve", false),
             KnownIssueDiscovered issue => ($"Your mechanics learned a common problem: {issue.Name}. They'll spot it more easily now", true),
@@ -623,6 +628,8 @@ public partial class Hud : Control, ISessionView
             DealershipTycoon.Sim.Commands.BulkAction.JumpStart => $"Jump-started {cars}.",
             DealershipTycoon.Sim.Commands.BulkAction.TakeBack => $"Took {cars} back from the auction.",
             DealershipTycoon.Sim.Commands.BulkAction.FactoryOrder => $"Ordered {done.Done} new car{(done.Done == 1 ? string.Empty : "s")} from the factory.",
+            DealershipTycoon.Sim.Commands.BulkAction.Warranty => $"Put {cars} on the 30-day warranty.",
+            DealershipTycoon.Sim.Commands.BulkAction.AsIs => $"Set {cars} to As Is.",
             _ => $"Done for {cars}.",
         };
         if (done.Done > 0 && done.Action is DealershipTycoon.Sim.Commands.BulkAction.Recon or DealershipTycoon.Sim.Commands.BulkAction.FullInspection

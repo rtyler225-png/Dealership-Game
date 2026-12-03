@@ -25,6 +25,12 @@ public sealed class GameRules
     /// <summary>Store policy: salespeople take customers' trade-ins on deals.</summary>
     public bool AcceptTradeIns { get; internal set; } = true;
 
+    /// <summary>Store policy: the Buyers Guide new stock gets.</summary>
+    public BuyersGuide DefaultBuyersGuide { get; internal set; } = BuyersGuide.AsIs;
+
+    /// <summary>Store policy: As Is buyers who come back get repairs up to this much paid for; above it, they're refused.</summary>
+    public long AsIsGoodwillLimit { get; internal set; } = Systems.Comebacks.DefaultGoodwillLimit;
+
     /// <summary>When true, macro and segment indexes remain frozen at 1.00 (for controlled baseline tests).</summary>
     public bool FreezeMarket { get; internal set; }
 }
@@ -41,6 +47,10 @@ public sealed class SimState
     private readonly List<StaffMember> _candidates = [];
     private readonly List<int> _reconQueue = [];
     private readonly List<WorldHistoryEntry> _worldHistory = [];
+    private readonly List<SoldCar> _soldCars = [];
+    /// <summary>Recent retail sales that can still come back (see <see cref="Systems.Comebacks"/>).</summary>
+    public IReadOnlyList<SoldCar> SoldCars => _soldCars;
+    internal List<SoldCar> MutableSoldCars => _soldCars;
     private readonly HashSet<string> _unlocked = [];
     /// <summary>Systems that have introduced themselves (see <see cref="Systems.Unlocks"/>).</summary>
     public IReadOnlySet<string> Unlocked => _unlocked;

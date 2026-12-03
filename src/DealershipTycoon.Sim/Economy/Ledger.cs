@@ -17,6 +17,7 @@ public enum LedgerCategory
     FloorplanPayoff,
     Theft,
     Other,
+    Comebacks,
 }
 
 public sealed record LedgerEntry(long Tick, int DayIndex, LedgerCategory Category, long Amount, string Memo);

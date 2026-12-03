@@ -91,6 +91,7 @@ public sealed partial class Simulation
         string description = Describe(car);
         long profit = price - car.TotalInvested;
         var departFrom = car.Position;
+        Systems.Comebacks.RecordSale(this, car, description, price);
         RemoveCar(car, price, LedgerCategory.CarSales, $"Sold {description}");
         Publish(new CarSold(Clock.Tick, car.Id, description, price, profit, salespersonStaffId));
         State.Reputation = Math.Clamp(State.Reputation + 0.01, 0, 1);

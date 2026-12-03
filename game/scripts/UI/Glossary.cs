@@ -35,6 +35,9 @@ public static class Glossary
         ["Car type"] = "Cars are grouped into types (economy sedans, pickups, sports cars...). Demand for each type "
                        + "rises and falls: see the Market.",
         ["Fix it up"] = "Recon: inspection, repairs under your shop policy, and a detail.",
+        ["Buyers Guide"] = "The sticker on a used car's window (FTC Used Car Rule, 1985): sold As Is, or with your store's "
+                           + "30-day warranty. A warranty sells for a bit more, but you pay for what breaks in that month.",
+        ["Comeback"] = "A buyer back with a problem soon after the sale. Problems you knew about were priced in and never come back.",
         ["Specialist"] = "An outside shop that handles one kind of job (body, transmission, engine, tires). It costs "
                          + "more and takes a few days, but they fix everything they find in their area.",
         ["Minimum price"] = "If no dealer at the auction bids at least this much, the car doesn't sell and comes back "

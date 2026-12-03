@@ -1,6 +1,7 @@
 using DealershipTycoon.Game.Core;
 using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Economy;
+using DealershipTycoon.Sim.Inventory;
 using Godot;
 
 namespace DealershipTycoon.Game.UI;
@@ -22,6 +23,8 @@ public partial class FinancesWindow : HudWindow
     private Label _recent = null!;
     private CheckBox _tradeIns = null!;
     private CheckBox _sandbox = null!;
+    private OptionButton _defaultGuide = null!;
+    private SpinBox _goodwill = null!;
     private int _shownEntries = -1;
 
     private int _shownMonth = -1, _shownDisposals = -1, _shownCars = -1;
@@ -59,8 +62,19 @@ public partial class FinancesWindow : HudWindow
         _tradeIns.Toggled += on => _session.Issue(new SetTradeInPolicyCommand(on));
         _sandbox = new CheckBox { Text = "Sandbox: unlimited cash, no bankruptcy", FocusMode = FocusModeEnum.None };
         _sandbox.Toggled += on => _session.Issue(new SetSandboxCommand(on));
+        _defaultGuide = new OptionButton { FocusMode = FocusModeEnum.None };
+        _defaultGuide.AddItem("As Is", (int)BuyersGuide.AsIs);
+        _defaultGuide.AddItem("30-day warranty", (int)BuyersGuide.Warranty30);
+        _defaultGuide.ItemSelected += _ => IssueSalesPolicy();
+        _goodwill = Ui.MoneyBox(0, 5_000, 50, DealershipTycoon.Sim.Systems.Comebacks.DefaultGoodwillLimit);
+        _goodwill.ValueChanged += _ => IssueSalesPolicy();
         Page("Store policies", Ui.Label("Store policies", UiTheme.Accent, 20), _tradeIns,
-            Ui.Text("Off: salespeople sell without taking the customer's car in trade.", 650, UiTheme.Muted, 13), _sandbox,
+            Ui.Text("Off: salespeople sell without taking the customer's car in trade.", 650, UiTheme.Muted, 13),
+            Ui.Row(8, Ui.Term("Buyers Guide"), Ui.Label("for cars you buy from now on:"), _defaultGuide),
+            Ui.Text("Change single cars in Cars. A warranty sells for a bit more; you pay for what breaks in the first month.", 650, UiTheme.Muted, 13),
+            Ui.Row(8, Ui.Label("Help As Is buyers who come back with repairs up to"), _goodwill),
+            Ui.Text("Above this you refuse and your reputation suffers. Problems you knew about never come back: buyers saw them and paid less.", 650, UiTheme.Muted, 13),
+            _sandbox,
             Ui.Text("Using sandbox marks this career as a sandbox game, even if you switch it off later.", 650, UiTheme.Muted, 13));
         void ShowPage(string title) { foreach (var page in pages) page.Value.Visible = page.Key == title; }
         topics.ItemSelected += () => { if (topics.GetSelected() is { } item) ShowPage(item.GetMetadata(0).AsString()); };
@@ -72,6 +86,9 @@ public partial class FinancesWindow : HudWindow
         Body.AddChild(Ui.ListAndDetails(topics, details, 690, 440));
     }
 
+    private void IssueSalesPolicy() =>
+        _session.Issue(new SetSalesPolicyCommand((BuyersGuide)_defaultGuide.GetSelectedId(), (long)_goodwill.Value));
+
     protected override void Refresh()
     {
         var sim = _session.Sim;
@@ -79,6 +96,11 @@ public partial class FinancesWindow : HudWindow
         var rules = sim.State.Rules;
         _tradeIns.SetPressedNoSignal(rules.AcceptTradeIns);
         _sandbox.SetPressedNoSignal(rules.Sandbox);
+        if (!_goodwill.GetLineEdit().HasFocus())
+        {
+            _defaultGuide.Select(_defaultGuide.GetItemIndex((int)rules.DefaultBuyersGuide));
+            _goodwill.SetValueNoSignal(rules.AsIsGoodwillLimit);
+        }
 
         string health = rules.Bankrupt
             ? "  ·  BANKRUPT"
@@ -139,6 +161,7 @@ public partial class FinancesWindow : HudWindow
         long carProfit = monthDisposals.Sum(d => d.Profit);
         long running = ledger.Entries
             .Where(e => e.Category is LedgerCategory.Wages or LedgerCategory.Utilities or LedgerCategory.Theft or LedgerCategory.Other
+                            or LedgerCategory.Comebacks
                         && InMonth(e.DayIndex, thisMonthIdx))
             .Sum(e => e.Amount);
         long profit = carProfit + running;
@@ -185,7 +208,8 @@ public partial class FinancesWindow : HudWindow
         IEnumerable<CarDisposal> Out(int m) => ledger.Disposals.Where(d => calendar.MonthIndexOf(d.DayIndex) == m);
         long Spent(int m, params LedgerCategory[] categories) =>
             ledger.Entries.Where(e => categories.Contains(e.Category) && calendar.MonthIndexOf(e.DayIndex) == m).Sum(e => e.Amount);
-        long Profit(int m) => Out(m).Sum(d => d.Profit) + Spent(m, LedgerCategory.Wages, LedgerCategory.Utilities, LedgerCategory.Theft, LedgerCategory.Other);
+        long Profit(int m) => Out(m).Sum(d => d.Profit)
+            + Spent(m, LedgerCategory.Wages, LedgerCategory.Utilities, LedgerCategory.Theft, LedgerCategory.Other, LedgerCategory.Comebacks);
 
         string Retail(int m, Func<List<CarDisposal>, string> show)
         {
@@ -216,6 +240,7 @@ public partial class FinancesWindow : HudWindow
         Row("Days to sell", m => Retail(m, sold => $"{sold.Average(d => d.DaysInStock):0}"));
         Row("Sold to dealers / auction", Elsewhere);
         Row("Car loan interest", m => Ui.Money(-Spent(m, LedgerCategory.FloorplanInterest)));
+        Row("Comebacks", m => Ui.Money(-Spent(m, LedgerCategory.Comebacks)));
         Row("Wages and running costs", m => Ui.Money(-Spent(m, LedgerCategory.Wages, LedgerCategory.Utilities, LedgerCategory.Other)));
 
         long invested = sim.Cars.Values.Sum(c => c.TotalInvested);
@@ -244,6 +269,7 @@ public partial class FinancesWindow : HudWindow
         LedgerCategory.Construction => "Construction",
         LedgerCategory.DemolitionRefund => "Demolition refunds",
         LedgerCategory.Theft => "Theft (insurance deductible)",
+        LedgerCategory.Comebacks => "Comebacks (warranty and goodwill repairs)",
         _ => "Other",
     };
 }

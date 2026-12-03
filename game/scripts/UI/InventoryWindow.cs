@@ -33,7 +33,7 @@ public partial class InventoryWindow : HudWindow
     private PanelContainer _bulk = null!;
     private Label _bulkTitle = null!;
     private Button _bulkFix = null!, _bulkFull = null!, _bulkApprove = null!, _bulkPrice = null!, _bulkAuction = null!, _bulkSell = null!,
-        _bulkJump = null!, _bulkTakeBack = null!;
+        _bulkJump = null!, _bulkTakeBack = null!, _bulkWarranty = null!, _bulkAsIs = null!;
     private SpinBox _bulkMarkup = null!;
 
     /// <summary>The car shown when nothing on the lot is selected: the top of the list.</summary>
@@ -109,12 +109,15 @@ public partial class InventoryWindow : HudWindow
         _bulkAuction = Ui.Button(string.Empty, () => IssueBulk(ids => new ConsignCarsCommand(ids)));
         _bulkSell = Ui.Button(string.Empty, SellPicked);
         _bulkJump = Ui.Button(string.Empty, () => IssueBulk(ids => new JumpStartCarsCommand(ids)));
+        _bulkWarranty = Ui.Button(string.Empty, () => IssueBulk(ids => new SetBuyersGuidesCommand(ids, BuyersGuide.Warranty30)));
+        _bulkAsIs = Ui.Button(string.Empty, () => IssueBulk(ids => new SetBuyersGuidesCommand(ids, BuyersGuide.AsIs)));
         _bulkTakeBack = Ui.Button(string.Empty, () => IssueBulk(ids => new WithdrawConsignmentsCommand(ids)));
 
         var column = Ui.Column(6,
             Ui.Row(8, _bulkTitle, clear),
             Ui.Row(6, _bulkFix, _bulkFull, _bulkApprove),
             Ui.Row(6, Ui.Label("Guide price +"), _bulkMarkup, _bulkPrice),
+            Ui.Row(6, Ui.Term("Buyers Guide"), _bulkWarranty, _bulkAsIs),
             Ui.Row(6, _bulkAuction, _bulkSell),
             Ui.Row(6, _bulkJump, _bulkTakeBack));
         _bulk = Ui.Callout(column, UiTheme.Accent);
@@ -182,6 +185,16 @@ public partial class InventoryWindow : HudWindow
         _bulkApprove.Visible = awaiting > 0;
         _bulkApprove.Text = $"Approve repairs ({awaiting})";
         _bulkApprove.TooltipText = $"Your mechanic is waiting for your OK on {Count(awaiting)}. Approve them all at the quoted cost.";
+
+        var used = cars.Where(c => !c.IsFactoryNew).ToList();
+        int asIs = used.Count(c => c.BuyersGuide == BuyersGuide.AsIs);
+        _bulkWarranty.Text = $"30-day warranty ({asIs})";
+        Ui.Allow(_bulkWarranty, asIs == 0 ? "All of these already have the warranty (new cars carry the maker's)." : null,
+            $"Customers pay about {DealershipTycoon.Sim.Systems.Comebacks.WarrantyPremium:P0} more; you pay for anything that breaks in the first "
+            + $"{DealershipTycoon.Sim.Systems.Comebacks.WindowDays} days. Best on clean, low-mile cars.");
+        _bulkAsIs.Text = $"As Is ({used.Count - asIs})";
+        Ui.Allow(_bulkAsIs, used.Count - asIs == 0 ? "All of these are already As Is." : null,
+            "No warranty. Buyers only come back for problems nobody knew about.");
 
         int flat = cars.Count(c => c.BatteryFlat);
         _bulkJump.Visible = flat > 0;

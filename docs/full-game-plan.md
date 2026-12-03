@@ -450,6 +450,9 @@ Deeper version:
   price, risk). Risk grows with how serious it is and with what customers can find out in that decade. Serious hidden
   problems (frame damage, a branded title, rolled-back miles) can bring lawsuits, fines and in time a lost dealer
   licence. This is the "shady practices with consequences" pillar from the design doc.
+- **Built (Build 56):** Buyers Guide (As Is / 30-day warranty, per car with a store default), comebacks from
+  hidden, patched and (under warranty) worn parts, goodwill limit for As Is buyers. Still to do: the disclosure
+  choice and its consequences (needs open question 5), several warranty plans.
 - **Service contracts** (extended warranties sold through F&I) come with the F&I system later. Big profit, real risk
   if the provider goes bust.
 

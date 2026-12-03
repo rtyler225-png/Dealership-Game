@@ -56,6 +56,9 @@ public partial class CarDetails : VBoxContainer
     // Price.
     private Label _sticker = null!;
     private HBoxContainer _nudges = null!;
+    private HBoxContainer _guideRow = null!;
+    private Button _asIs = null!, _warranty = null!;
+    private Label _guideNote = null!;
     private Dictionary<string, Label> _summary = null!;
     private Label _issues = null!;
 
@@ -128,6 +131,14 @@ public partial class CarDetails : VBoxContainer
             Ui.Button("+500", () => Nudge(500), "Raise the asking price by $500"),
             Ui.Button("Price at guide", SetToGuide, "Set the asking price to the guide price: a fair price most customers accept"));
         AddChild(_nudges);
+        _asIs = Ui.Button("As Is", () => _session.Issue(new SetBuyersGuideCommand(CarId, BuyersGuide.AsIs)),
+            "No warranty. Buyers only come back for problems nobody knew about, and your goodwill limit decides if you pay.");
+        _warranty = Ui.Button("30-day warranty", () => _session.Issue(new SetBuyersGuideCommand(CarId, BuyersGuide.Warranty30)),
+            $"Customers pay about {DealershipTycoon.Sim.Systems.Comebacks.WarrantyPremium:P0} more. You pay for anything that breaks in the first "
+            + $"{DealershipTycoon.Sim.Systems.Comebacks.WindowDays} days, worn parts included.");
+        _guideNote = Ui.Label(string.Empty, UiTheme.Muted, 13);
+        _guideRow = Ui.Row(6, Ui.Term("Buyers Guide"), _asIs, _warranty, _guideNote);
+        AddChild(_guideRow);
         AddChild(Ui.Facts(out _summary, "Cost so far", "Guide price", "Profit at asking"));
 
         AddChild(Ui.Label("Known problems", UiTheme.Muted, 13));
@@ -330,6 +341,10 @@ public partial class CarDetails : VBoxContainer
     private void RefreshPrice(Car car, long guide)
     {
         _sticker.Text = Ui.Money(car.StickerPrice);
+        _asIs.Visible = _warranty.Visible = !car.IsFactoryNew;
+        _asIs.Modulate = car.BuyersGuide == BuyersGuide.AsIs ? UiTheme.Accent : Colors.White;
+        _warranty.Modulate = car.BuyersGuide == BuyersGuide.Warranty30 ? UiTheme.Accent : Colors.White;
+        _guideNote.Text = car.IsFactoryNew ? "Maker's warranty" : string.Empty;
         long margin = car.StickerPrice - car.TotalInvested;
         double vsGuide = guide > 0 ? (car.StickerPrice - guide) * 100.0 / guide : 0;
         _summary["Cost so far"].Text = Ui.Money(car.TotalInvested);

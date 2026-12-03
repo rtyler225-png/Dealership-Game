@@ -53,6 +53,7 @@ internal sealed class DailySystem : ISimSystem
         TickLotDegradation(sim);
         FlagAgedCars(sim);
         Unlocks.CheckDaily(sim);
+        Comebacks.CheckDaily(sim);
 
         if (sim.Calendar.IsAuctionDay(sim.Today))
         {

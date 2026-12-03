@@ -22,6 +22,8 @@ public static class BulkAction
     public const string JumpStart = "jump_start";
     public const string TakeBack = "take_back";
     public const string FactoryOrder = "factory_order";
+    public const string Warranty = "warranty";
+    public const string AsIs = "as_is";
 
     internal static CommandResult Run(Simulation sim, string action, IReadOnlyList<int> ids, Func<int, CommandResult> each)
     {

@@ -111,6 +111,9 @@ public sealed class Car
     /// <summary>True if the battery went flat from sitting unstarted on the lot.</summary>
     public bool BatteryFlat { get; internal set; }
 
+    /// <summary>As Is or the store's warranty (the window sticker). Ignored for factory-new cars.</summary>
+    public BuyersGuide BuyersGuide { get; internal set; }
+
     /// <summary>Visible fluid puddle beneath a parked car on the lot ("oil", "coolant", "atf"), or null.</summary>
     public string? LotPuddleType { get; internal set; }
 

@@ -330,6 +330,11 @@ internal sealed class CustomerSystem : ISimSystem
 
         double appeal = CarFactory.Normal(rng, 1.0, 0.07) + (modelInfo.Popularity - 0.5) * 0.1;
         appeal += mind.WantedBody is null ? 0 : bodyMatch ? 0.05 : -0.3;
+        if (car.BuyersGuide == BuyersGuide.Warranty30 && !car.IsFactoryNew)
+        {
+            appeal += Comebacks.WarrantyPremium; // peace of mind is worth paying for
+        }
+
         long maxPay = (long)(guide * appeal);
 
         string body = content.BodyTypes.TryGet(modelInfo.BodyType, out var b) ? b.Name.ToLowerInvariant() : "car";
