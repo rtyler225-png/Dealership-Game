@@ -12,7 +12,6 @@ namespace DealershipTycoon.Game.UI;
 /// </summary>
 public partial class ReconWindow : HudWindow
 {
-    private sealed record Row(Label Car, Label Step, ProgressBar Bar, Label Who);
 
     private static readonly RepairTier[] TierCycleOrder =
     [
@@ -38,72 +37,54 @@ public partial class ReconWindow : HudWindow
     private GameSession _session = null!;
     private Label _summary = null!;
     private Label _toolsSummary = null!;
-    private Label _empty = null!;
-    private GridContainer _grid = null!;
     private VBoxContainer _plansBox = null!;
     private VBoxContainer _policiesBox = null!;
-    private readonly Dictionary<int, Row> _rows = [];
-    private List<int> _shownQueue = [];
-    private int _shownToolsRevision = -1;
     private string _plansSignature = "__init__";
     private string _policiesSignature = "__init__";
+
+    private Label _progressSummary = null!;
+    private Tree _queue = null!;
+    private readonly Dictionary<int, TreeItem> _queueItems = [];
+    private int _selectedCar;
+    private string _queueKey = "";
+    private DealershipTycoon.Sim.Simulation? _lastSim;
 
     public void Bind(GameSession session)
     {
         _session = session;
-        BuildFrame("Repair shop", new Vector2(730, 0));
-
-        _summary = Ui.Label(string.Empty, UiTheme.Muted);
-        _toolsSummary = Ui.Label(string.Empty, UiTheme.Muted, 13);
-        _toolsSummary.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        BuildFrame("Repair shop", new Vector2(1020, 0));
+        _summary = Ui.Text("", 980, UiTheme.Muted, 14);
         Body.AddChild(_summary);
-        Body.AddChild(_toolsSummary);
-        Body.AddChild(new HSeparator());
-
-        var scroll = new ScrollContainer
+        _queue = Ui.List(["Car", "Status", "Repair bill"], [205, 145, 95], new Vector2(455, 430));
+        _queue.ItemSelected += () =>
         {
-            CustomMinimumSize = new Vector2(706, 440),
-            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            if (_queue.GetSelected() is { } item) { _selectedCar = (int)item.GetMetadata(0); _plansSignature = "__init__"; RefreshPlans(); }
         };
-        Body.AddChild(scroll);
-
-        var content = Ui.Column(8);
-        content.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        scroll.AddChild(content);
-
-        _grid = new GridContainer { Columns = 4 };
-        _grid.AddThemeConstantOverride("h_separation", 14);
-        _grid.AddThemeConstantOverride("v_separation", 8);
-        content.AddChild(_grid);
-
-        _empty = Ui.Label("No cars in the shop. Open a car's card and press \"Fix it up\".", UiTheme.Muted, 14);
-        _empty.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _empty.CustomMinimumSize = new Vector2(680, 0);
-        content.AddChild(_empty);
-
-        content.AddChild(new HSeparator());
-        content.AddChild(Ui.Label("Repair plans (click a repair to change it)", UiTheme.Accent, 14));
         _plansBox = Ui.Column(8);
-        content.AddChild(_plansBox);
-
-        content.AddChild(new HSeparator());
-        content.AddChild(Ui.Label("How your mechanics fix cars, by price", UiTheme.Accent, 14));
-        _policiesBox = Ui.Column(6);
-        content.AddChild(_policiesBox);
+        _plansBox.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _progressSummary = Ui.Text("", 470, null, 14);
+        var details = Ui.Column(8, Ui.Callout(_progressSummary, UiTheme.Accent), _plansBox);
+        Body.AddChild(Ui.ListAndDetails(_queue, details, 515, 470));
+        bool settings = OS.GetCmdlineUserArgs().Contains("--shop-settings");
+        details.AddChild(Ui.Section("Shop tools and parts stock", settings, out var equipment));
+        _toolsSummary = Ui.Text("", 470, UiTheme.Muted, 13);
+        equipment.AddChild(_toolsSummary);
+        details.AddChild(Ui.Section("Default repairs and spending limits", settings, out _policiesBox));
     }
 
     protected override void Refresh()
     {
         var sim = _session.Sim;
+        if (!ReferenceEquals(sim, _lastSim))
+        {
+            _lastSim = sim; _queueKey = "__init__"; _plansSignature = "__init__"; _policiesSignature = "__init__";
+        }
         var statuses = sim.ReconStatuses();
         int lifts = sim.World.Ground.Objects.Count(o => o.DefId == "vehicle_lift");
         int techs = sim.Staff.Count(s => s.Role == "recon_tech");
         int onShift = sim.StaffOnShift("recon_tech").Count();
-        _summary.Text = $"{statuses.Count} car(s) in queue  ·  {lifts} lift(s)  ·  {techs} mechanic(s), {onShift} on shift";
 
-        if (sim.World.Ground.Revision != _shownToolsRevision)
         {
-            _shownToolsRevision = sim.World.Ground.Revision;
             var tools = DealershipTycoon.Sim.Vehicles.DiagnosticEngine.CollectBayToolTags(sim);
             int partsCap = DealershipTycoon.Sim.Parts.PartsMarketState.PartsCapacity(sim);
             string equipLine = tools.Count == 0
@@ -112,24 +93,37 @@ public partial class ReconWindow : HudWindow
             _toolsSummary.Text = $"{equipLine}\nParts in stock: {sim.PartsMarket.TotalStockUnits}/{partsCap}";
         }
 
-        var queue = statuses.Select(s => s.CarId).ToList();
-        if (!queue.SequenceEqual(_shownQueue))
+        var cars = sim.Cars.Values.Where(c => c.ActiveReconPlan is not null || statuses.Any(st => st.CarId == c.Id))
+            .OrderByDescending(c => c.ActiveReconPlan?.AwaitingApproval == true).ThenBy(c => c.Id).ToList();
+        _summary.Text = $"Cars in shop: {cars.Count}. Waiting for your approval: {cars.Count(c => c.ActiveReconPlan?.AwaitingApproval == true)}. Mechanics on shift: {onShift}/{techs}. Lifts: {lifts}.";
+        string queueKey = string.Join(',', cars.Select(c => c.Id));
+        if (queueKey != _queueKey)
         {
-            RebuildRows(queue);
+            _queueKey = queueKey; _queue.Clear(); _queueItems.Clear(); var root = _queue.CreateItem();
+            if (cars.All(c => c.Id != _selectedCar)) _selectedCar = cars.FirstOrDefault(c => c.Id == _session.SelectedCarId)?.Id ?? cars.FirstOrDefault()?.Id ?? 0;
+            foreach (var car in cars)
+            {
+                var item = _queue.CreateItem(root); item.SetMetadata(0, car.Id); _queueItems[car.Id] = item;
+                if (car.Id == _selectedCar) item.Select(0);
+            }
+            _plansSignature = "__init__";
+        }
+        foreach (var car in cars)
+        {
+            var item = _queueItems[car.Id];
+            string step = car.ActiveReconPlan?.AwaitingApproval == true ? "Needs your OK"
+                : statuses.FirstOrDefault(st => st.CarId == car.Id) is { } status ? StepText(status) : "Plan ready";
+            item.SetText(0, sim.Describe(car)); item.SetTooltipText(0, sim.Describe(car));
+            item.SetText(1, step); item.SetTooltipText(1, step);
+            item.SetText(2, car.ActiveReconPlan is { } plan ? Ui.Money(plan.EstimatedTotalCost) : "Inspecting");
         }
 
-        _empty.Visible = statuses.Count == 0;
-        foreach (var status in statuses)
-        {
-            var row = _rows[status.CarId];
-            row.Car.Text = sim.FindCar(status.CarId) is { } car ? sim.Describe(car) : "A car";
-            row.Step.Text = StepText(status);
-            row.Step.Modulate = status.Stage is ReconStage.NoBay or ReconStage.NoTech ? UiTheme.Negative : Colors.White;
-            row.Bar.Value = status.Progress * 100;
-            row.Bar.Modulate = status.Stage >= ReconStage.Waiting ? new Color(1, 1, 1, 0.35f) : Colors.White;
-            row.Who.Text = status.TechName ?? "—";
-        }
-
+        var selectedStatus = statuses.FirstOrDefault(st => st.CarId == _selectedCar);
+        _progressSummary.Text = sim.FindCar(_selectedCar)?.ActiveReconPlan?.AwaitingApproval == true
+            ? "This repair plan needs your approval. Review the bill and repair methods before continuing."
+            : selectedStatus is not null
+            ? $"{StepText(selectedStatus)}. Progress: {selectedStatus.Progress:P0}. Mechanic: {selectedStatus.TechName ?? "not assigned"}."
+            : "Choose a car to review its repairs. Add cars through Fix it up in the Cars window.";
         RefreshPlans();
         RefreshPolicies();
     }
@@ -138,7 +132,7 @@ public partial class ReconWindow : HudWindow
     {
         var sim = _session.Sim;
         var planCars = sim.Cars.Values
-            .Where(c => c.ActiveReconPlan is not null)
+            .Where(c => c.Id == _selectedCar && c.ActiveReconPlan is not null)
             .OrderByDescending(c => c.ActiveReconPlan!.AwaitingApproval)
             .ThenBy(c => c.Id)
             .ToList();
@@ -159,46 +153,46 @@ public partial class ReconWindow : HudWindow
 
         if (planCars.Count == 0)
         {
-            _plansBox.AddChild(Ui.Label("No repair plans yet. A plan appears once a mechanic has inspected a car.", UiTheme.Muted, 13));
+            _plansBox.AddChild(Ui.Text("Repair plans appear after a mechanic inspects a car. Select a row to review that car.", 470, UiTheme.Muted, 13));
             return;
         }
 
         foreach (var car in planCars)
         {
             var plan = car.ActiveReconPlan!;
-            var header = Ui.Row(8,
-                Ui.Label($"{sim.Describe(car)} — Est. {Ui.Money(plan.EstimatedTotalCost)} -> +{Ui.Money(plan.ProjectedRetailGain)} guide", Colors.White, 14));
+            var header = Ui.Column(6,
+                Ui.Text(sim.Describe(car), 470, UiTheme.Accent, 18),
+                Ui.Text($"Estimated repairs: {Ui.Money(plan.EstimatedTotalCost)}. Estimated increase in guide price: {Ui.Money(plan.ProjectedRetailGain)}.", 470, null, 14));
             if (plan.AwaitingApproval)
             {
-                header.AddChild(Ui.Label("[PAUSED BY CUTOFF]", UiTheme.Negative, 13));
+                header.AddChild(Ui.Text("Repairs are paused because the bill exceeds your spending limit. Review the parts below, then approve to continue.", 470, UiTheme.Accent, 14));
                 int id = car.Id;
-                header.AddChild(Ui.Button("Approve repairs", () => _session.Issue(new ApproveReconPlanCommand(id))));
+                header.AddChild(UiTheme.Primary(Ui.Button("Approve repairs", () => _session.Issue(new ApproveReconPlanCommand(id)))));
             }
             else if (plan.DeepTeardown)
             {
-                header.AddChild(Ui.Label("[Deep Teardown]", UiTheme.Positive, 13));
+                header.AddChild(Ui.Label("Full inspection", UiTheme.Positive, 13));
             }
 
             _plansBox.AddChild(header);
 
-            var grid = new GridContainer { Columns = 4 };
+            _plansBox.AddChild(Ui.Text("Choose how to repair each part. The bill updates when you change an option. Skip leaves that repair undone.", 470, UiTheme.Muted, 13));
+            var grid = new GridContainer { Columns = 3 };
             grid.AddThemeConstantOverride("h_separation", 10);
             grid.AddThemeConstantOverride("v_separation", 4);
+            foreach (string title in new[] { "Repair", "Cost", "Method" }) grid.AddChild(Ui.Label(title, UiTheme.Muted, 13));
             foreach (var item in plan.Items)
             {
                 string partName = sim.Content.VehicleParts[(int)item.PartId].Name;
-                var partLabel = Ui.Label(partName, null, 13);
-                partLabel.CustomMinimumSize = new Vector2(210, 0);
+                var partLabel = Ui.Text(partName, 175, null, 13);
+                partLabel.CustomMinimumSize = new Vector2(175, 0);
 
                 var costLabel = Ui.Label(item.Tier == RepairTier.Skip ? "$0" : Ui.Money(item.EstimatedCost), UiTheme.Muted, 13);
                 costLabel.CustomMinimumSize = new Vector2(70, 0);
 
-                var roiLabel = Ui.Label(item.Tier == RepairTier.Skip ? "—" : $"+{Ui.Money(item.ProjectedRetailGain)}", UiTheme.Positive, 13);
-                roiLabel.CustomMinimumSize = new Vector2(75, 0);
-
                 grid.AddChild(partLabel);
                 grid.AddChild(costLabel);
-                grid.AddChild(roiLabel);
+
 
                 if (item.Completed)
                 {
@@ -208,11 +202,14 @@ public partial class ReconWindow : HudWindow
                 {
                     int carId = car.Id;
                     var partId = item.PartId;
-                    var nextTier = NextValidTier(sim.Content, car, partId, item.Tier);
-                    grid.AddChild(Ui.Button(
-                        $"{FormatTier(item.Tier)} ↻",
-                        () => _session.Issue(new SetReconPartTierCommand(carId, partId, nextTier)),
-                        $"Click to change how this is repaired (next: {FormatTier(nextTier)})"));
+                    var choices = new OptionButton { FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(145, 0) };
+                    foreach (var tier in TierCycleOrder.Where(t => DiagnosticEngine.IsRepairTierAllowed(sim.Content, car, partId, t)))
+                    {
+                        choices.AddItem(FormatTier(tier), (int)tier);
+                        if (tier == item.Tier) choices.Select(choices.ItemCount - 1);
+                    }
+                    choices.ItemSelected += index => _session.Issue(new SetReconPartTierCommand(carId, partId, (RepairTier)choices.GetItemId((int)index)));
+                    grid.AddChild(choices);
                 }
             }
 
@@ -232,77 +229,26 @@ public partial class ReconWindow : HudWindow
         _policiesSignature = sig;
         ClearChildren(_policiesBox);
 
-        var grid = new GridContainer { Columns = 4 };
-        grid.AddThemeConstantOverride("h_separation", 12);
-        grid.AddThemeConstantOverride("v_separation", 6);
-        foreach (string col in new[] { "Cars priced", "How they fix them", "Ask before big bills", "Ask above (% of price)" })
-        {
-            grid.AddChild(Ui.Label(col, UiTheme.Muted, 13));
-        }
-
+        _policiesBox.AddChild(Ui.Text("These defaults apply when new repair plans are made. Choose a repair approach and when a mechanic should ask for your approval.", 470, UiTheme.Muted, 13));
         foreach (var rule in policies.Rules)
         {
             var band = rule.Band;
-            string bandLabel = band switch
+            var preset = new OptionButton { FocusMode = FocusModeEnum.None };
+            foreach (var value in PresetCycleOrder)
             {
-                ReconPolicyBand.Budget => "Budget (< $4k)",
-                ReconPolicyBand.Retail => "Mid ($4k–$10k)",
-                _ => "Premium (> $10k)",
-            };
-            grid.AddChild(Ui.Label(bandLabel, null, 13));
-
-            var nextPreset = PresetCycleOrder[(Array.IndexOf(PresetCycleOrder, rule.Preset) + 1) % PresetCycleOrder.Length];
-            grid.AddChild(Ui.Button(
-                $"{FormatPreset(rule.Preset)} ↻",
-                () => _session.Issue(new SetReconPolicyCommand(band, nextPreset, rule.EnableAutoCutoff, rule.AutoCutoffMaxPctOfRetail)),
-                $"Click to change (next: {FormatPreset(nextPreset)})"));
-
-            var cutoffBtn = Ui.Button(
-                rule.EnableAutoCutoff ? "Ask me" : "Just fix it",
-                () => _session.Issue(new SetReconPolicyCommand(band, rule.Preset, !rule.EnableAutoCutoff, rule.AutoCutoffMaxPctOfRetail)),
-                "Whether your mechanic stops and asks you before an expensive repair");
-            cutoffBtn.Modulate = rule.EnableAutoCutoff ? UiTheme.Accent : UiTheme.Muted;
-            grid.AddChild(cutoffBtn);
-
-            double nextPct = NextCutoff(rule.AutoCutoffMaxPctOfRetail);
-            grid.AddChild(Ui.Button(
-                $"{rule.AutoCutoffMaxPctOfRetail:P0} ↻",
-                () => _session.Issue(new SetReconPolicyCommand(band, rule.Preset, rule.EnableAutoCutoff, nextPct)),
-                "Repairs costing more than this share of the car's price need your OK"));
-        }
-
-        _policiesBox.AddChild(grid);
-    }
-
-    private void RebuildRows(List<int> queue)
-    {
-        ClearChildren(_grid);
-        _rows.Clear();
-        if (queue.Count > 0)
-        {
-            foreach (string header in new[] { "Car", "Step", "Progress", "Tech" })
-            {
-                _grid.AddChild(Ui.Label(header, UiTheme.Muted));
+                preset.AddItem(FormatPreset(value), (int)value);
+                if (value == rule.Preset) preset.Select(preset.ItemCount - 1);
             }
+            preset.ItemSelected += index => _session.Issue(new SetReconPolicyCommand(band, (ReconPreset)preset.GetItemId((int)index), rule.EnableAutoCutoff, rule.AutoCutoffMaxPctOfRetail));
+            var ask = new CheckBox { Text = "Ask before big bills", FocusMode = FocusModeEnum.None, ButtonPressed = rule.EnableAutoCutoff };
+            ask.Toggled += enabled => _session.Issue(new SetReconPolicyCommand(band, rule.Preset, enabled, rule.AutoCutoffMaxPctOfRetail));
+            var limit = new OptionButton { FocusMode = FocusModeEnum.None, Disabled = !rule.EnableAutoCutoff };
+            var percentages = CutoffCycleOrder.Append(rule.AutoCutoffMaxPctOfRetail).Distinct().Order().ToArray();
+            foreach (double value in percentages) { limit.AddItem($"Above {value:P0} of car price"); if (value == rule.AutoCutoffMaxPctOfRetail) limit.Select(limit.ItemCount - 1); }
+            limit.ItemSelected += index => _session.Issue(new SetReconPolicyCommand(band, rule.Preset, rule.EnableAutoCutoff, percentages[(int)index]));
+            string name = band switch { ReconPolicyBand.Budget => "Budget cars (under $4,000)", ReconPolicyBand.Retail => "Mid-priced cars ($4,000 to $10,000)", _ => "Premium cars (over $10,000)" };
+            _policiesBox.AddChild(Ui.Column(4, Ui.Label(name, null, 13), preset, ask, limit, new HSeparator()));
         }
-
-        foreach (int carId in queue)
-        {
-            var row = new Row(
-                Ui.Label(),
-                Ui.Label(),
-                new ProgressBar { MinValue = 0, MaxValue = 100, ShowPercentage = false, CustomMinimumSize = new Vector2(140, 14), SizeFlagsVertical = SizeFlags.ShrinkCenter },
-                Ui.Label());
-            row.Car.CustomMinimumSize = new Vector2(210, 0);
-            row.Step.CustomMinimumSize = new Vector2(210, 0);
-            _grid.AddChild(row.Car);
-            _grid.AddChild(row.Step);
-            _grid.AddChild(row.Bar);
-            _grid.AddChild(row.Who);
-            _rows[carId] = row;
-        }
-
-        _shownQueue = queue;
     }
 
     private static void ClearChildren(Node parent)
@@ -312,34 +258,6 @@ public partial class ReconWindow : HudWindow
             parent.RemoveChild(child);
             child.QueueFree();
         }
-    }
-
-    private static RepairTier NextValidTier(DealershipTycoon.Sim.Content.ContentDatabase content, DealershipTycoon.Sim.Inventory.Car car, PartId partId, RepairTier current)
-    {
-        int idx = Array.IndexOf(TierCycleOrder, current);
-        for (int offset = 1; offset <= TierCycleOrder.Length; offset++)
-        {
-            var candidate = TierCycleOrder[(idx + offset) % TierCycleOrder.Length];
-            if (DiagnosticEngine.IsRepairTierAllowed(content, car, partId, candidate))
-            {
-                return candidate;
-            }
-        }
-
-        return RepairTier.Oem;
-    }
-
-    private static double NextCutoff(double current)
-    {
-        foreach (double pct in CutoffCycleOrder)
-        {
-            if (pct > current + 0.01)
-            {
-                return pct;
-            }
-        }
-
-        return CutoffCycleOrder[0];
     }
 
     private static string FormatToolTag(string tag) => tag switch
@@ -365,6 +283,10 @@ public partial class ReconWindow : HudWindow
 
     private static string FormatTier(RepairTier tier) => tier switch
     {
+        RepairTier.Oem => "Best parts",
+        RepairTier.Salvage => "Used part",
+        RepairTier.Rebuild => "Rebuilt part",
+        RepairTier.Skip => "Skip repair",
         RepairTier.BudgetAftermarket => "Cheap part",
         RepairTier.Upgraded => "Bulletproof",
         RepairTier.HackPatch => "Quick patch",

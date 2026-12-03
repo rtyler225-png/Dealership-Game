@@ -5,158 +5,101 @@ using Godot;
 
 namespace DealershipTycoon.Game.UI;
 
-/// <summary>Your staff (needs, what they're doing, sales) and this week's candidates to hire.</summary>
+/// <summary>Pick an employee or candidate; their needs, job and next action stay together.</summary>
 public partial class StaffWindow : HudWindow
 {
     private GameSession _session = null!;
-    private GridContainer _staffGrid = null!;
-    private GridContainer _candidateGrid = null!;
-    private Label _summary = null!;
-    private string _signature = string.Empty;
+    private Tree _list = null!;
+    private Label _summary = null!, _name = null!, _role = null!, _advice = null!, _needs = null!, _traits = null!, _sales = null!;
+    private Button _hire = null!, _fire = null!;
+    private Control _employment = null!;
+    private int _selected;
+    private bool _candidates;
+    private string _roster = "";
+    private readonly Dictionary<int, TreeItem> _items = [];
 
     public void Bind(GameSession session)
     {
         _session = session;
-        BuildFrame("Staff", new Vector2(900, 520));
-
-        _summary = Ui.Label(string.Empty, UiTheme.Muted);
+        _candidates = OS.GetCmdlineUserArgs().Contains("--staff-candidates");
+        BuildFrame("Staff", new Vector2(970, 0));
+        _summary = Ui.Text("", 930, UiTheme.Muted, 14);
         Body.AddChild(_summary);
-
-        Body.AddChild(Ui.Label("Your staff", UiTheme.Accent));
-        _staffGrid = new GridContainer { Columns = 8 };
-        _staffGrid.AddThemeConstantOverride("h_separation", 16);
-        Body.AddChild(_staffGrid);
-
-        Body.AddChild(new HSeparator());
-        Body.AddChild(Ui.Label("Looking for work this week (new list every Monday)", UiTheme.Accent));
-        _candidateGrid = new GridContainer { Columns = 6 };
-        _candidateGrid.AddThemeConstantOverride("h_separation", 16);
-        Body.AddChild(_candidateGrid);
-
-        var help = Ui.Label(
-            "Salespeople help waiting customers, take test drives and haggle. Porters drive cars when you move them. "
-            + "Mechanics fix up and clean cars in your repair shop. Everyone needs a restroom and a break room, or they slow down and quit.",
-            UiTheme.Muted);
-        help.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        help.CustomMinimumSize = new Vector2(860, 0);
-        Body.AddChild(help);
+        var mode = new OptionButton { FocusMode = FocusModeEnum.None };
+        mode.AddItem("Your employees"); mode.AddItem("People you can hire"); mode.Select(_candidates ? 1 : 0);
+        mode.ItemSelected += index => { _candidates = index == 1; _selected = 0; _roster = ""; Refresh(); };
+        _list = Ui.List(["Name", "Job", "Daily pay", "Status"], [170, 115, 85, 130], new Vector2(510, 430));
+        _list.ItemSelected += () => { if (_list.GetSelected() is { } item) { _selected = (int)item.GetMetadata(0); RefreshDetails(); } };
+        _name = Ui.Label("", UiTheme.Accent, 20);
+        _role = Ui.Text("", 370, null, 14);
+        _advice = Ui.Text("", 340, null, 14);
+        _hire = UiTheme.Primary(Ui.Button("Hire this person", () => _session.Issue(new HireCommand(_selected))));
+        _fire = Ui.Button("Let this employee go", () => _session.Issue(new FireCommand(_selected)));
+        _needs = Ui.Text("", 370, null, 14);
+        _traits = Ui.Text("", 370, UiTheme.Muted, 13);
+        _sales = Ui.Text("", 370, null, 13);
+        var details = Ui.Column(8, _name, _role, Ui.Callout(_advice, UiTheme.Accent), _hire, _needs, _sales);
+        details.AddChild(Ui.Section("Personality and experience", false, out var extra));
+        extra.AddChild(_traits);
+        _employment = Ui.Section("Employment", false, out var employment);
+        details.AddChild(_employment);
+        employment.AddChild(Ui.Text("Letting someone go stops their current work. They cannot be dismissed while driving.", 370, UiTheme.Muted, 13));
+        employment.AddChild(_fire);
+        Body.AddChild(Ui.ListAndDetails(Ui.Column(8, mode, _list), details, 400, 470));
+        Body.AddChild(Ui.Text("New candidates arrive on auction days. Employees need a restroom and a break room to stay productive.", 930, UiTheme.Muted, 13));
     }
 
     protected override void Refresh()
     {
         var sim = _session.Sim;
-        var content = _session.Content;
-
-        long payroll = sim.Staff.Sum(s => s.DailyWage);
-        _summary.Text = $"{sim.Staff.Count} on staff  ·  payroll {Ui.Money(payroll)} per open day";
-
-        string signature = string.Join(';', sim.Staff.Select(s => $"{s.Id}:{Doing(s)}:{(int)s.Energy / 10}{(int)s.Hunger / 10}{(int)s.Bladder / 10}:{s.CarsSold}"))
-                           + "|" + string.Join(';', sim.State.Candidates.Select(c => c.Id));
-        if (signature == _signature)
+        _summary.Text = $"{sim.Staff.Count} employees. Daily pay on open days: {Ui.Money(sim.Staff.Sum(s => s.DailyWage))}. {sim.State.Candidates.Count} people available to hire.";
+        var people = (_candidates ? sim.State.Candidates : sim.Staff).ToList();
+        string key = $"{_candidates}|" + string.Join(',', people.Select(s => s.Id));
+        if (key != _roster)
         {
-            return;
+            _roster = key; _list.Clear(); _items.Clear(); var root = _list.CreateItem();
+            if (people.All(s => s.Id != _selected)) _selected = people.FirstOrDefault()?.Id ?? 0;
+            foreach (var person in people)
+            {
+                var item = _list.CreateItem(root); item.SetMetadata(0, person.Id); _items[person.Id] = item;
+                if (person.Id == _selected) item.Select(0);
+            }
         }
-
-        _signature = signature;
-        Clear(_staffGrid);
-        Clear(_candidateGrid);
-
-        foreach (string header in new[] { "Name", "Role", "Skill", "Traits", "Wage/day", "Needs (energy, food, restroom)", "Doing", "" })
+        foreach (var person in people)
         {
-            _staffGrid.AddChild(Ui.Label(header, UiTheme.Muted));
+            var item = _items[person.Id];
+            item.SetText(0, person.Name); item.SetTooltipText(0, person.Name);
+            item.SetText(1, RoleName(person.Role)); item.SetText(2, Ui.Money(person.DailyWage));
+            item.SetText(3, _candidates ? "Available" : Doing(person)); item.SetTooltipText(3, Doing(person));
         }
-
-        foreach (var staff in sim.Staff)
-        {
-            _staffGrid.AddChild(Ui.Label(staff.Name));
-            _staffGrid.AddChild(Ui.Label(FormatRoleWithSpecialty(staff)));
-            _staffGrid.AddChild(Ui.Label(Stars(staff.Skill)));
-            _staffGrid.AddChild(Ui.Label(TraitNames(staff)));
-            _staffGrid.AddChild(Ui.Label(Ui.Money(staff.DailyWage)));
-            _staffGrid.AddChild(NeedBars(staff));
-            var doing = Ui.Label(staff.Role == "salesperson" ? $"{Doing(staff)}  ·  {staff.CarsSold} sold" : Doing(staff));
-            _staffGrid.AddChild(doing);
-            int id = staff.Id;
-            _staffGrid.AddChild(Ui.Button("Let go", () => _session.Issue(new FireCommand(id))));
-        }
-
-        if (sim.Staff.Count == 0)
-        {
-            _staffGrid.AddChild(Ui.Label("Nobody yet: you're running the place alone.", UiTheme.Muted));
-        }
-
-        foreach (string header in new[] { "Name", "Role", "Skill", "Traits", "Wage/day", "" })
-        {
-            _candidateGrid.AddChild(Ui.Label(header, UiTheme.Muted));
-        }
-
-        foreach (var candidate in sim.State.Candidates)
-        {
-            _candidateGrid.AddChild(Ui.Label(candidate.Name));
-            _candidateGrid.AddChild(Ui.Label(FormatRoleWithSpecialty(candidate)));
-            _candidateGrid.AddChild(Ui.Label(Stars(candidate.Skill)));
-            var traits = Ui.Label(TraitNames(candidate));
-            traits.TooltipText = string.Join("\n", candidate.Traits.Select(t => content.Traits.TryGet(t, out var def) ? $"{def.Name}: {def.Description}" : t));
-            traits.MouseFilter = MouseFilterEnum.Pass;
-            _candidateGrid.AddChild(traits);
-            _candidateGrid.AddChild(Ui.Label(Ui.Money(candidate.DailyWage)));
-            int id = candidate.Id;
-            _candidateGrid.AddChild(UiTheme.Primary(Ui.Button("Hire", () => _session.Issue(new HireCommand(id)))));
-        }
+        RefreshDetails();
     }
 
-    private static void Clear(Node node)
+    private void RefreshDetails()
     {
-        foreach (var child in node.GetChildren())
-        {
-            node.RemoveChild(child);
-            child.QueueFree();
-        }
+        var sim = _session.Sim;
+        var person = (_candidates ? sim.State.Candidates : sim.Staff).FirstOrDefault(s => s.Id == _selected);
+        _hire.Visible = person is not null && _candidates;
+        _employment.Visible = person is not null && !_candidates;
+        _fire.Visible = person is not null && !_candidates;
+        _needs.Visible = person is not null && !_candidates;
+        _sales.Visible = person is not null && !_candidates && person.Role == "salesperson";
+        if (person is null) { _name.Text = _candidates ? "No candidates available" : "No employees yet"; _role.Text = ""; _advice.Text = "Choose People you can hire to find help for your dealership."; _traits.Text = ""; return; }
+        _name.Text = person.Name;
+        _role.Text = $"{RoleName(person.Role)}. Pay: {Ui.Money(person.DailyWage)} per open day.\nSkill: {Math.Clamp((int)Math.Round(person.Skill * 5), 1, 5)} out of 5.";
+        string job = person.Role switch { "salesperson" => "Helps customers, takes test drives and negotiates sales.", "porter" => "Moves cars between parking spaces and the shop.", _ => "Inspects, repairs and cleans cars in your repair shop." };
+        bool needsHelp = Math.Min(person.Energy, Math.Min(person.Hunger, person.Bladder)) < 25;
+        _advice.Text = _candidates ? $"{job} Hiring adds {Ui.Money(person.DailyWage)} to daily pay."
+            : needsHelp ? "Needs a break. Check that a restroom and a break room are built and reachable." : $"{Doing(person)}. {job}";
+        _needs.Text = $"Energy: {person.Energy:0}%\nFood: {person.Hunger:0}%\nRestroom comfort: {person.Bladder:0}%\nHigher numbers mean their needs are met.";
+        _sales.Text = $"Cars sold: {person.CarsSold}. Sales profit: {Ui.Money(person.GrossProfit)}.";
+        string specialty = person.Specialty == StaffSpecialty.None ? "No specialty" : person.Specialty == StaffSpecialty.BodyPaint ? "Body and paint" : person.Specialty.ToString();
+        _traits.Text = $"Specialty: {specialty}.\n" + string.Join("\n", person.Traits.Select(t => _session.Content.Traits.TryGet(t, out var d) ? $"{d.Name}: {d.Description}" : t));
+        bool driving = sim.FindPerson(person.PersonId)?.Staff?.Task is StaffTask.TestDrive or StaffTask.Driving;
+        Ui.Allow(_fire, driving ? "Wait until they finish driving." : null, "Dismiss this employee and stop their current work.");
     }
 
     private string RoleName(string role) => _session.Content.Roles.TryGet(role, out var def) ? def.Name : role;
-
-    private string FormatRoleWithSpecialty(StaffMember staff) =>
-        staff.Specialty == StaffSpecialty.None
-            ? RoleName(staff.Role)
-            : $"{RoleName(staff.Role)} · {SpecialtyName(staff.Specialty)}";
-
-    private static string SpecialtyName(StaffSpecialty specialty) => specialty switch
-    {
-        StaffSpecialty.BodyPaint => "Body & Paint",
-        _ => specialty.ToString(),
-    };
-
-    private string TraitNames(StaffMember staff) =>
-        string.Join(", ", staff.Traits.Select(t => _session.Content.Traits.TryGet(t, out var def) ? def.Name : t));
-
-    private static string Stars(double skill)
-    {
-        int stars = Math.Clamp((int)Math.Round(skill * 5), 1, 5);
-        return new string('*', stars) + new string('-', 5 - stars);
-    }
-
-    private static Control NeedBars(StaffMember staff)
-    {
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 4);
-        foreach (double value in new[] { staff.Energy, staff.Hunger, staff.Bladder })
-        {
-            var bar = new ProgressBar
-            {
-                MinValue = 0,
-                MaxValue = 100,
-                Value = value,
-                ShowPercentage = false,
-                CustomMinimumSize = new Vector2(48, 12),
-                SizeFlagsVertical = SizeFlags.ShrinkCenter,
-            };
-            bar.Modulate = value < 25 ? UiTheme.Negative : value < 50 ? UiTheme.Accent : UiTheme.Positive;
-            row.AddChild(bar);
-        }
-
-        return row;
-    }
 
     private string Doing(StaffMember staff)
     {

@@ -32,41 +32,52 @@ public partial class DealWindow : HudWindow
     private Button _acceptButton = null!;
     private Button _walkButton = null!;
     private int _dealId;
+    private Label _guidance = null!, _tradeHelp = null!;
 
     public void Bind(GameSession session)
     {
         _session = session;
-        BuildFrame("Deal", new Vector2(520, 0));
+        BuildFrame("Deal", new Vector2(1030, 0));
+        var mainBody = Body;
+        var negotiation = Ui.Column(8);
+        var side = Ui.Column(8);
+        _guidance = Ui.Text("", 420, null, 14);
+        negotiation.AddChild(Ui.Callout(_guidance, UiTheme.Accent));
 
         _reply = Ui.Label(string.Empty, Colors.White, 18);
         _reply.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _reply.CustomMinimumSize = new Vector2(480, 0);
-        Body.AddChild(_reply);
+        _reply.CustomMinimumSize = new Vector2(450, 0);
+        negotiation.AddChild(_reply);
 
         _offer = Ui.Label(string.Empty, UiTheme.Accent, 24);
         _round = Ui.Label(string.Empty, UiTheme.Muted);
-        Body.AddChild(Ui.Row(16, Ui.Explain(Ui.Label("Their offer", UiTheme.Muted), "What the customer will pay right now. Counter higher and they may come up a bit, but push too hard and they leave."), _offer, _round));
+        negotiation.AddChild(Ui.Row(16, Ui.Explain(Ui.Label("Their offer", UiTheme.Muted), "What the customer will pay right now. Counter higher and they may come up a bit, but push too hard and they leave."), _offer, _round));
 
         _mood = new ProgressBar { MinValue = 0, MaxValue = 1, Step = 0.01, ShowPercentage = false, CustomMinimumSize = new Vector2(200, 14) };
-        Body.AddChild(Ui.Row(10, Ui.Label("Customer mood", UiTheme.Muted), _mood));
-        Body.AddChild(new HSeparator());
+        negotiation.AddChild(Ui.Row(10, Ui.Label("Customer mood", UiTheme.Muted), _mood));
+        negotiation.AddChild(new HSeparator());
 
-        Body.AddChild(Ui.Facts(out _car, "Asking price", "Guide price", "Cost so far", "Profit at their offer"));
+        side.AddChild(Ui.Section("Price details", false, out var priceDetails));
+        priceDetails.AddChild(Ui.Facts(out _car, "Asking price", "Guide price", "Cost so far", "Profit at their offer"));
+        _car["Profit at their offer"].AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _car["Profit at their offer"].CustomMinimumSize = new Vector2(270, 0);
 
         _tradeBox = Ui.Column(4);
         _tradeText = Ui.Label();
         _tradeText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _tradeText.CustomMinimumSize = new Vector2(480, 0);
+        _tradeText.CustomMinimumSize = new Vector2(460, 0);
         _tradeBox.AddChild(new HSeparator());
         _tradeBox.AddChild(Ui.Label("Trade-in", UiTheme.Accent));
         _tradeBox.AddChild(_tradeText);
-        var choices = Ui.Row(4);
+        var choices = new GridContainer { Columns = 2 };
+        choices.AddThemeConstantOverride("h_separation", 6);
+        choices.AddThemeConstantOverride("v_separation", 6);
         var group = new ButtonGroup();
         foreach (var (plan, text, tip) in new[]
         {
-            (TradeInPlan.Decline, "Decline", "Turn it down. Some buyers walk over it."),
-            (TradeInPlan.Keep, "Keep it", "Take it and put it on the lot for sale"),
-            (TradeInPlan.KeepAndRecon, "Keep + fix up", "Take it and send it to your repair shop right away"),
+            (TradeInPlan.Decline, "Decline trade-in", "Turn it down. Some buyers walk over it."),
+            (TradeInPlan.Keep, "Keep for sale", "Take it and put it on the lot for sale"),
+            (TradeInPlan.KeepAndRecon, "Keep and fix up", "Take it and send it to your repair shop right away"),
             (TradeInPlan.Wholesale, "Sell to a dealer", "Take it and sell it straight on to another dealer for quick cash"),
         })
         {
@@ -77,9 +88,11 @@ public partial class DealWindow : HudWindow
         }
 
         _tradeBox.AddChild(choices);
+        _tradeHelp = Ui.Text("", 460, UiTheme.Muted, 13);
+        _tradeBox.AddChild(_tradeHelp);
         _tradeNumbers = Ui.Label();
         _tradeNumbers.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _tradeNumbers.CustomMinimumSize = new Vector2(480, 0);
+        _tradeNumbers.CustomMinimumSize = new Vector2(460, 0);
         _tradeBox.AddChild(_tradeNumbers);
         _allowance = Ui.MoneyBox(0, 100_000, 25, 1000);
         _allowance.TooltipText = "What you give them for their car, taken off the price";
@@ -94,26 +107,32 @@ public partial class DealWindow : HudWindow
             "Give them what they think their car is worth");
         _atAcv = Ui.Button("Worth to you", () => SetAllowance(CurrentDeal()?.TradeInAcv ?? 0),
             "Give them what the car is worth to you: about what another dealer would pay");
-        _tradeBox.AddChild(Ui.Row(6, Ui.Explain(Ui.Label("Your offer", UiTheme.Muted), "What you give them for their car. It comes off what they pay for yours."), _allowance, _setAllowance, _theirNumber, _atAcv));
+        _tradeBox.AddChild(Ui.Label("Your offer for their car", UiTheme.Muted, 13));
+        _tradeBox.AddChild(Ui.Row(6, _allowance, _setAllowance));
+        _tradeBox.AddChild(Ui.Row(6, _theirNumber, _atAcv));
         _tradeOutcome = Ui.Label(string.Empty, UiTheme.Muted);
         _tradeOutcome.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _tradeOutcome.CustomMinimumSize = new Vector2(480, 0);
+        _tradeOutcome.CustomMinimumSize = new Vector2(460, 0);
         _tradeBox.AddChild(_tradeOutcome);
-        _wholeDeal = Ui.Label();
-        _tradeBox.AddChild(_wholeDeal);
-        Body.AddChild(_tradeBox);
+        _wholeDeal = Ui.Text("", 450, null, 14);
+        negotiation.AddChild(_wholeDeal);
+        side.AddChild(_tradeBox);
 
-        Body.AddChild(new HSeparator());
+        negotiation.AddChild(new HSeparator());
         _counter = Ui.MoneyBox(100, 100_000, 25, 1000);
         _counter.GetLineEdit().TextSubmitted += _ =>
         {
             _counter.Apply();
             _session.Issue(new CounterOfferCommand(_dealId, (long)_counter.Value));
         };
-        _counterButton = UiTheme.Primary(Ui.Button("Counter", () => _session.Issue(new CounterOfferCommand(_dealId, (long)_counter.Value))));
+        _counterButton = UiTheme.Primary(Ui.Button("Ask this price", () => _session.Issue(new CounterOfferCommand(_dealId, (long)_counter.Value))));
         _acceptButton = Ui.Button("Accept offer", () => _session.Issue(new AcceptOfferCommand(_dealId)));
         _walkButton = Ui.Button("Walk away", () => _session.Issue(new WalkAwayCommand(_dealId)));
-        Body.AddChild(Ui.Row(8, _counter, _counterButton, _acceptButton, _walkButton));
+        negotiation.AddChild(Ui.Label("Your counteroffer", UiTheme.Muted, 13));
+        negotiation.AddChild(Ui.Row(8, _counter, _counterButton));
+        negotiation.AddChild(Ui.Row(8, _acceptButton, _walkButton));
+        negotiation.AddChild(Ui.Text("Accept agrees to their current offer. Asking for more may improve the price, but each round tests their patience. Walking away ends the negotiation.", 450, UiTheme.Muted, 13));
+        mainBody.AddChild(Ui.ListAndDetails(negotiation, side, 515, 530));
     }
 
     private static string TradeCashNote(long cash, long allowance) =>
@@ -156,6 +175,7 @@ public partial class DealWindow : HudWindow
         if (sim.FindDeal(_dealId) is not { } deal)
         {
             _reply.Text = "This deal is finished.";
+            _guidance.Text = "The negotiation is over. You can close this window.";
             SetButtons(false);
             return;
         }
@@ -169,7 +189,12 @@ public partial class DealWindow : HudWindow
             _ => $"\"{deal.LastReply ?? $"I was thinking {Ui.Money(deal.CustomerOffer)}."}\"",
         };
         _offer.Text = Ui.Money(deal.CustomerOffer);
-        _round.Text = $"round {Math.Min(deal.Round + 1, deal.MaxRounds)} of {deal.MaxRounds}";
+        _round.Text = $"Round {Math.Min(deal.Round + 1, deal.MaxRounds)} of {deal.MaxRounds}";
+        _guidance.Text = deal.Status != DealStatus.Open ? "This negotiation has ended."
+            : deal.Mood < .3 ? "The customer is close to leaving. Accept their offer or risk another counteroffer."
+            : deal.HasTradeIn ? "Review the trade-in on the right, then accept or counter their offer."
+            : "Review the profit below, then accept their offer or ask for a higher price.";
+        _acceptButton.Text = $"Accept {Ui.Money(deal.CustomerOffer)}";
         _mood.Value = deal.Mood;
         _mood.Modulate = deal.Mood < 0.3 ? UiTheme.Negative : deal.Mood < 0.55 ? UiTheme.Accent : UiTheme.Positive;
 
@@ -177,6 +202,8 @@ public partial class DealWindow : HudWindow
         {
             long allowance = deal.TradeInAccepted ? deal.TradeInAllowance : 0;
             long profit = deal.CustomerOffer - car.TotalInvested;
+            _wholeDeal.Text = $"Profit at their offer: {Ui.SignedMoney(profit)}.";
+            _wholeDeal.Modulate = profit >= 0 ? UiTheme.Positive : UiTheme.Negative;
             _car["Asking price"].Text = Ui.Money(car.StickerPrice);
             _car["Guide price"].Text = Ui.Money(sim.Guide.Retail(car));
             _car["Cost so far"].Text = Ui.Money(car.TotalInvested);
@@ -186,6 +213,7 @@ public partial class DealWindow : HudWindow
 
         var trade = deal.HasTradeIn ? sim.FindAnyCar(deal.TradeInCarId) : null;
         _tradeBox.Visible = trade is not null;
+        if (trade is null) _guidance.Text += deal.Status == DealStatus.Open ? " No trade-in is included." : "";
         if (trade is not null)
         {
             var issues = trade.KnownDefects.Select(d => _session.Content.Defects.TryGet(d.DefectId, out var def) ? def.Name : d.DefectId).ToList();
@@ -202,6 +230,9 @@ public partial class DealWindow : HudWindow
                 button.SetPressedNoSignal(plan == deal.TradeInPlan);
             }
 
+            _tradeHelp.Text = sim.CanRecon
+                ? "Choose what happens to their car if this deal closes. Keep and fix up sends it straight to your shop."
+                : "Keep and fix up needs a repair shop with a lift, a toolbox and a mechanic. Other trade choices are available.";
             _tradeChoices[TradeInPlan.KeepAndRecon].Disabled = deal.Status != DealStatus.Open || !sim.CanRecon;
             _tradeChoices[TradeInPlan.KeepAndRecon].TooltipText = sim.CanRecon
                 ? "Take it and send it to your repair shop right away"
@@ -243,6 +274,7 @@ public partial class DealWindow : HudWindow
 
     private void SetButtons(bool enabled)
     {
+        _counter.Editable = enabled;
         _counterButton.Disabled = !enabled;
         _acceptButton.Disabled = !enabled;
         _walkButton.Disabled = !enabled;

@@ -94,7 +94,40 @@ public partial class GameRoot : Node
                 }
             };
         }
+        // Dev-only: reach real populated UI states without recording thousands of warm-up frames.
+        string? preview = args.FirstOrDefault(a => a.StartsWith("--preview="))?.Split('=', 2)[1];
+        int previewDealId = 0;
+        if (args.Contains("--demo") && preview is "shop" or "deal" or "trade")
+        {
+            sim.ProcessCommands();
+            if (preview == "shop")
+            {
+                // Auction purchases first drive onto their spaces; only parked cars can enter the shop.
+                for (int tick = 0; tick < SimTime.TicksPerHour && sim.Cars.Values.Count(c => c.Status == DealershipTycoon.Sim.Inventory.CarStatus.OnStall) < 3; tick++)
+                {
+                    sim.Tick(); sim.DrainEvents(_eventBuffer); _eventBuffer.Clear();
+                }
+                foreach (var band in Enum.GetValues<DealershipTycoon.Sim.Vehicles.ReconPolicyBand>())
+                    sim.Commands.Enqueue(new DealershipTycoon.Sim.Commands.SetReconPolicyCommand(band, DealershipTycoon.Sim.Vehicles.ReconPreset.StandardRetail, true, .05));
+                foreach (var car in sim.Cars.Values.Where(c => c.Status == DealershipTycoon.Sim.Inventory.CarStatus.OnStall).OrderBy(c => c.Condition).Take(3))
+                    sim.Commands.Enqueue(new DealershipTycoon.Sim.Commands.SendToReconCommand(car.Id));
+                sim.ProcessCommands();
+            }
+            for (int tick = 0; tick < SimTime.TicksPerDay * 3; tick++)
+            {
+                sim.Tick();
+                sim.DrainEvents(_eventBuffer); _eventBuffer.Clear();
+                if (preview == "shop" && sim.Cars.Values.Any(c => c.ActiveReconPlan is not null)) break;
+                if (preview != "shop" && sim.OpenDeals.FirstOrDefault(d => preview == "trade" ? d.HasTradeIn : !d.HasTradeIn) is { } deal)
+                {
+                    previewDealId = deal.Id; break;
+                }
+            }
+            _session.SetSpeed(GameSpeed.Paused);
+        }
         BindViews(this, _session);
+        if (previewDealId != 0) _session.RequestDeal(previewDealId);
+        if (preview == "shop") _session.RequestWindow("recon");
 
         foreach (string arg in args.Where(a => a.StartsWith("--window=", StringComparison.Ordinal)))
         {

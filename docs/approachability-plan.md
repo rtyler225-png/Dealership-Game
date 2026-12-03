@@ -94,6 +94,11 @@ The systems run underneath either way. Unlocking only decides when the screens a
   and unavailable reasons beside explicit send-for-repairs buttons; no hover needed to understand the action.
 - **Build 44: the same shape for Staff, Shop, Market, Money and the Deal screen**, after the owner plays the pilot
   and wiki. The wiki already has its own browse-and-page layout.
+  - Implemented: Staff has employee/candidate lists and one person's details; Shop has a car list and one repair
+    plan, with approval first and dropdown repair methods. Tools, stock and spending defaults stay in closed sections.
+  - Money separates overview, cash flow, car results, recent payments and store policies. Market shows one car
+    type or part category with its explanation and full purchase prices beside the actions.
+  - Deal keeps offer, mood, profit and negotiation actions together; trade-in terms sit alongside in a scrolling panel.
 - **Build 45: staff on autopilot and the unlock system.**
   - Safe defaults: auto parts ordering, standard repair policy, trade handling.
   - Unlock tracking with intro cards.

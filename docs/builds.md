@@ -726,3 +726,27 @@ shape for every list screen on the two windows used most. The owner plays them b
 - Verified: `dev.ps1 check` passed (185 tests and headless demo), final UI build had zero warnings/errors,
   and rendered car-card frames were inspected. Dev flag `--card-specialists` opens the relevant section.
 - Remaining window rework moves to Build 44, autopilot/unlocks to Build 45, first-week goals to Build 46.
+
+## Build 44: Clear layouts for the remaining management windows
+
+- Staff: select an employee or candidate from a compact list. Job, daily pay, skill, needs and next action appear
+  together on the right. Personality and dismissal details start closed. Live updates retain the selected row and
+  action controls instead of rebuilding them as employees work or take breaks.
+- Shop: select one car and review its repair plan beside the queue. Approval requests sort first. Progress,
+  mechanic, bill and approval action stay visible; repair methods and store defaults use explicit dropdown menus.
+  Equipment, parts stock and spending rules are collapsible sections inside the scrolling detail panel.
+- Money: a profit headline and five focused pages (overview, cash in/out, cars sold, recent payments and policies).
+  Full payment descriptions wrap instead of being truncated. Remaining borrowing capacity is stated directly.
+  Month changes, car disposals, inventory changes and save/load replacement invalidate cached totals correctly.
+- Market: select one car type or part category to see the price explanation, stock and order wait. Part purchase
+  buttons show the full cost for one or five units; cash/storage limits are explained inline. Economy and news
+  start closed. Relevant facts change with the selected tab; lists and actions stay stable during updates.
+- Deal: offer, mood, whole-deal profit, counteroffer and acceptance stay together. Trade choices, loan information
+  and the offer for their car occupy a separate scrolling panel; price details start closed. No negotiation,
+  repair, market, save-format or balance rules changed.
+- Added dev render options: `--staff-candidates`, `--shop-settings`, `--money-page=Cash in and out` (or another
+  Money page title), and `--demo --preview=shop|deal|trade`. Preview advances the real simulation through normal
+  commands to a populated state and pauses; normal play does not use it.
+- Verified: full build, 185 tests and headless demo via `dev.ps1 check`; rendered and inspected employees,
+  candidates, empty/populated Shop, spending settings, Money overview/cash/policies, both Market tabs, and
+  negotiations with/without a trade. Render files live under ignored `build/b44-*`.
