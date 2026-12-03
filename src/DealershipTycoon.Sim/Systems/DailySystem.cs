@@ -52,6 +52,7 @@ internal sealed class DailySystem : ISimSystem
         long wages = StaffPayroll.PayDay(sim);
         TickLotDegradation(sim);
         FlagAgedCars(sim);
+        Unlocks.CheckDaily(sim);
 
         if (sim.Calendar.IsAuctionDay(sim.Today))
         {

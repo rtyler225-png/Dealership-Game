@@ -841,3 +841,22 @@ demo and the three scenarios found three causes, all fixed:
 - Regional Auto Center gets a second restroom and break room behind the showroom.
 - Old saves keep any object already blocking a door; the new message points the player at it.
 - `StaffNeedsTests`: demo and all scenarios run 4 days with no unmet needs or bad days; door rule; reason wording.
+
+## Build 49: Systems introduce themselves
+
+The unlock half of the approachability plan. (The autopilot half already existed: repairs run on a standard policy
+with no approval step unless the player turns on a cost cutoff, parts are ordered automatically, and salespeople
+handle trade-ins unless the player takes over.)
+
+- `Systems/Unlocks.cs`: `market` (first month ends), `parts_waits` (a repair waits for parts), `auction_selling`
+  (a car sits on a stall 10+ days), `trade_ins` (first customer with a trade). Checked daily (trade-ins when the
+  deal starts); state reads only, no randomness. `SimState.Unlocked` is saved (Save v12); older saves load fully
+  unlocked. Each first unlock publishes `SystemUnlocked`.
+- Applies to New Game only. The demo store and the three scenarios start fully unlocked with no cards.
+- Scope kept deliberately small so nothing the owner already uses disappears: only the Market tab, its ticker and
+  its M hotkey wait for the unlock ("The Market screen opens after your first month"). A parts wait opens it too,
+  since parts stock lives there. Everything else stays visible and just gets its intro card.
+- `IntroCards`: one card at a time under the tips line, with an Open button for the relevant screen and Got it.
+  Wording uses the real button names (Other ways to fix or sell it, Auction it, Take over).
+- `UnlockTests`: locked start and single Market unlock at month end; established stores unlocked with no cards;
+  save round-trip and old-save migration; no randomness used.

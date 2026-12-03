@@ -14,6 +14,9 @@ namespace DealershipTycoon.Sim.Save;
 public sealed record GameplaySave
 {
     public IReadOnlyList<WorldHistorySave> WorldHistory { get; init; } = [];
+
+    /// <summary>Null in saves from before unlocks (v11 and older): those careers load with everything unlocked.</summary>
+    public IReadOnlyList<string>? Unlocked { get; init; }
     public IReadOnlyList<CarSave> Cars { get; init; } = [];
     public IReadOnlyList<CarSave> AuctionCars { get; init; } = [];
     public int AuctionListDay { get; init; } = -1;
@@ -179,6 +182,7 @@ internal static partial class SaveMapper
     private static GameplaySave SaveExtra(SimState state, ContentDatabase content) => new()
     {
         WorldHistory = state.WorldHistory.Select(e => new WorldHistorySave(e.Day, e.Tick, e.Category, e.Headline, e.Detail, e.ModelId, e.ManufacturerId, e.RivalId)).ToList(),
+        Unlocked = state.Unlocked.Order(StringComparer.Ordinal).ToList(),
         Cars = state.Cars.Values.OrderBy(c => c.Id).Select(SaveCar).ToList(),
         AuctionCars = state.AuctionCars.Values.OrderBy(c => c.Id).Select(SaveCar).ToList(),
         AuctionListDay = state.Auction.ListDay,
@@ -244,6 +248,11 @@ internal static partial class SaveMapper
     {
         state.MutableWorldHistory.AddRange(save.WorldHistory.Select(e => new WorldHistoryEntry(e.Day, e.Tick,
             e.Category, e.Headline, e.Detail, e.ModelId, e.ManufacturerId, e.RivalId)));
+        foreach (string id in save.Unlocked ?? Systems.Unlocks.All)
+        {
+            state.MutableUnlocked.Add(id);
+        }
+
         foreach (var carSave in save.Cars)
         {
             var car = LoadCar(content, state.Catalog, carSave);

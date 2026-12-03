@@ -11,6 +11,7 @@ public static class DemoSetup
 {
     public static void Build(Simulation sim)
     {
+        sim.UnlockAll(); // the demo is an established store
         void Do(ISimCommand command) => sim.Commands.Enqueue(command);
 
         // Asphalt lot with a driveway to the road.

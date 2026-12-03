@@ -51,6 +51,7 @@ public static class SaveSerializer
                         $"The save is from an older prototype build (save format {version}) and can't be loaded by this one.");
                 }
 
+                // v11 -> v12: no unlock list means an older career: everything loads unlocked.
                 // v10 -> v11: existing cars default to used; new-stock identity is now saved.
                 // v9 -> v10: the durable world history defaults to empty. Existing catalog/ledger history is still available.
                 // v8 -> v9: rival records default to empty; old disposals have no model id.

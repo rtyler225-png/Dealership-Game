@@ -1,0 +1,101 @@
+using DealershipTycoon.Game.Core;
+using DealershipTycoon.Sim.Systems;
+using Godot;
+
+namespace DealershipTycoon.Game.UI;
+
+/// <summary>
+/// One-time cards that introduce a deeper system the first time it matters (the sim decides when, see
+/// <see cref="Unlocks"/>). One card at a time; later ones wait their turn. Nothing pauses.
+/// </summary>
+public partial class IntroCards : PanelContainer
+{
+    private readonly Queue<string> _waiting = new();
+    private GameSession _session = null!;
+    private Label _title = null!, _body = null!;
+    private Button _open = null!;
+    private string _openWindow = "";
+
+    /// <summary>Is the Market screen available yet? (Parts stock lives in it, so a parts wait opens it too.)</summary>
+    public static bool MarketOpen(DealershipTycoon.Sim.Simulation sim) =>
+        sim.IsUnlocked(Unlocks.Market) || sim.IsUnlocked(Unlocks.PartsWaits);
+
+    public void Bind(GameSession session)
+    {
+        _session = session;
+        Visible = false;
+        MouseFilter = MouseFilterEnum.Stop;
+        var style = UiTheme.Box(UiTheme.PanelColor, 16, 12);
+        style.BorderColor = UiTheme.Accent;
+        style.BorderWidthTop = 3;
+        AddThemeStyleboxOverride("panel", style);
+        _title = Ui.Label("", UiTheme.Accent, 19);
+        _body = Ui.Text("", 460, null, 15);
+        _open = UiTheme.Primary(Ui.Button("Open", () =>
+        {
+            _session.ShowWindow(_openWindow);
+            Next();
+        }));
+        var ok = Ui.Button("Got it", Next);
+        AddChild(Ui.Column(10, Ui.Label("NEW", UiTheme.Muted, 12), _title, _body, Ui.Row(10, _open, ok)));
+        session.SimEventRaised += e =>
+        {
+            if (e is SystemUnlocked unlocked)
+            {
+                _waiting.Enqueue(unlocked.UnlockId);
+                if (!Visible)
+                {
+                    Next();
+                }
+            }
+        };
+        session.SimulationReplaced += () =>
+        {
+            _waiting.Clear();
+            Visible = false;
+        };
+    }
+
+    private void Next()
+    {
+        if (!_waiting.TryDequeue(out string? id))
+        {
+            Visible = false;
+            return;
+        }
+
+        (string title, string body, string window, string button) = id switch
+        {
+            Unlocks.Market => ("The Market",
+                "Your first month is done. Car prices move from month to month with gas prices, interest rates and what "
+                + "buyers want. The Market screen shows which kinds of cars are in demand, so you know what to buy at the next auction.",
+                "market", "Open the Market"),
+            Unlocks.PartsWaits => ("Waiting for parts",
+                "A repair is on hold until its parts arrive. To skip the wait next time, build a Parts Room with shelves "
+                + "and keep common parts in stock: Market, then Parts and stock.",
+                "market", "Open the Market"),
+            Unlocks.AuctionSelling => ("Slow seller?",
+                $"A car has been on your lot for {Unlocks.SlowSellerDays} days. Every day it sits costs car-loan interest. "
+                + "You can lower its price, or send it to the auction: click the car, open Other ways to fix or sell it, "
+                + "and choose Auction it (you can set a minimum price).",
+                "inventory", "Open Cars"),
+            Unlocks.TradeIns => ("Trade-ins",
+                "A customer wants to trade in their old car. Your salesperson handles it for you, offering a bit less than "
+                + "the car is worth to you so there's room to profit. To set the offer yourself, click Take over on the deal.",
+                "", ""),
+            _ => ("", "", "", ""),
+        };
+        if (title.Length == 0)
+        {
+            Next();
+            return;
+        }
+
+        _title.Text = title;
+        _body.Text = body;
+        _openWindow = window;
+        _open.Text = button;
+        _open.Visible = window.Length > 0;
+        Visible = true;
+    }
+}

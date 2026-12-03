@@ -148,6 +148,12 @@ public partial class WindowManager : Control
             return;
         }
 
+        if (name == "market" && !IntroCards.MarketOpen(_session.Sim))
+        {
+            _session.Notify("The Market screen opens after your first month.");
+            return;
+        }
+
         // Already up front and unrolled: the key or tab closes it.
         if (window.Visible && !window.Minimized && _stack.LastOrDefault() == window)
         {

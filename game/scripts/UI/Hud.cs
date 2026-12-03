@@ -107,6 +107,15 @@ public partial class Hud : Control, ISessionView
         tip.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop, LayoutPresetMode.Minsize, Margin);
         tip.GrowHorizontal = GrowDirection.Both;
 
+        // One-time introductions to deeper systems, centered just under the tips line.
+        var intro = new IntroCards();
+        AddChild(intro);
+        MoveChild(intro, _windows.GetIndex());
+        intro.Bind(session);
+        intro.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop, LayoutPresetMode.Minsize, Margin);
+        intro.OffsetTop = 70;
+        intro.GrowHorizontal = GrowDirection.Both;
+
         // Deals that need you: bottom of the right-hand column, just above the clock.
         var tray = new DealsTray();
         AddChild(tray);
@@ -136,6 +145,9 @@ public partial class Hud : Control, ISessionView
         {
             _shownMinute = clock.TotalMinutes;
             RefreshClock();
+            bool market = IntroCards.MarketOpen(_session.Sim);
+            _screenTabs["market"].Visible = market;
+            _tickerButton.Visible = market;
         }
 
         RefreshMoney();

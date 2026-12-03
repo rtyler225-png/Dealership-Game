@@ -41,6 +41,10 @@ public sealed class SimState
     private readonly List<StaffMember> _candidates = [];
     private readonly List<int> _reconQueue = [];
     private readonly List<WorldHistoryEntry> _worldHistory = [];
+    private readonly HashSet<string> _unlocked = [];
+    /// <summary>Systems that have introduced themselves (see <see cref="Systems.Unlocks"/>).</summary>
+    public IReadOnlySet<string> Unlocked => _unlocked;
+    internal HashSet<string> MutableUnlocked => _unlocked;
     public IReadOnlyList<WorldHistoryEntry> WorldHistory => _worldHistory;
     internal List<WorldHistoryEntry> MutableWorldHistory => _worldHistory;
 

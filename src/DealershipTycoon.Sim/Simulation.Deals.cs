@@ -45,6 +45,7 @@ public sealed partial class Simulation
             }
 
             _tradeInCars[tradeIn.Id] = tradeIn;
+            Unlock(Systems.Unlocks.TradeIns);
             tradeInCarId = tradeIn.Id;
             acv = Guide.AuctionWholesale(tradeIn);
             allowance = Math.Max(MarketGuide.SalvageFloor, MarketGuide.RoundTo(acv * 0.95, 25));
