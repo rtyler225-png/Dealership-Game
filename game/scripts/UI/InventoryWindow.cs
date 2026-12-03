@@ -32,7 +32,8 @@ public partial class InventoryWindow : HudWindow
     private bool _devPicked;
     private PanelContainer _bulk = null!;
     private Label _bulkTitle = null!;
-    private Button _bulkFix = null!, _bulkFull = null!, _bulkApprove = null!, _bulkPrice = null!, _bulkAuction = null!, _bulkSell = null!;
+    private Button _bulkFix = null!, _bulkFull = null!, _bulkApprove = null!, _bulkPrice = null!, _bulkAuction = null!, _bulkSell = null!,
+        _bulkJump = null!, _bulkTakeBack = null!;
     private SpinBox _bulkMarkup = null!;
 
     /// <summary>The car shown when nothing on the lot is selected: the top of the list.</summary>
@@ -107,12 +108,15 @@ public partial class InventoryWindow : HudWindow
 
         _bulkAuction = Ui.Button(string.Empty, () => IssueBulk(ids => new ConsignCarsCommand(ids)));
         _bulkSell = Ui.Button(string.Empty, SellPicked);
+        _bulkJump = Ui.Button(string.Empty, () => IssueBulk(ids => new JumpStartCarsCommand(ids)));
+        _bulkTakeBack = Ui.Button(string.Empty, () => IssueBulk(ids => new WithdrawConsignmentsCommand(ids)));
 
         var column = Ui.Column(6,
             Ui.Row(8, _bulkTitle, clear),
             Ui.Row(6, _bulkFix, _bulkFull, _bulkApprove),
             Ui.Row(6, Ui.Label("Guide price +"), _bulkMarkup, _bulkPrice),
-            Ui.Row(6, _bulkAuction, _bulkSell));
+            Ui.Row(6, _bulkAuction, _bulkSell),
+            Ui.Row(6, _bulkJump, _bulkTakeBack));
         _bulk = Ui.Callout(column, UiTheme.Accent);
         _bulk.Visible = false;
         return _bulk;
@@ -178,6 +182,15 @@ public partial class InventoryWindow : HudWindow
         _bulkApprove.Visible = awaiting > 0;
         _bulkApprove.Text = $"Approve repairs ({awaiting})";
         _bulkApprove.TooltipText = $"Your mechanic is waiting for your OK on {Count(awaiting)}. Approve them all at the quoted cost.";
+
+        int flat = cars.Count(c => c.BatteryFlat);
+        _bulkJump.Visible = flat > 0;
+        _bulkJump.Text = $"Jump-start {flat}";
+        _bulkJump.TooltipText = $"{Count(flat)} won't start: a flat battery from sitting. Jump-start them so they can be shown and driven.";
+        int consigned = cars.Count(c => c.Status == CarStatus.Consigned);
+        _bulkTakeBack.Visible = consigned > 0;
+        _bulkTakeBack.Text = $"Take back {consigned} from the auction";
+        _bulkTakeBack.TooltipText = "Bring them back to your lot before the sale. No fee.";
 
         var sellable = cars.Where(c => parked(c) || c.Status == CarStatus.InRecon).ToList();
         _bulkAuction.Text = $"Auction {sellable.Count}";

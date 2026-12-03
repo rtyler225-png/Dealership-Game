@@ -12,6 +12,7 @@ public partial class FactoryStockWindow : HudWindow
     private Label _summary = null!, _title = null!, _advice = null!, _reason = null!;
     private Dictionary<string, Label> _facts = null!;
     private Button _order = null!;
+    private SpinBox _count = null!;
     private readonly Dictionary<string, TreeItem> _items = [];
     private string _selected = "", _key = "";
     private DealershipTycoon.Sim.Simulation? _lastSim;
@@ -25,11 +26,21 @@ public partial class FactoryStockWindow : HudWindow
         _list.ItemSelected += () => { if (_list.GetSelected() is { } item) { _selected = item.GetMetadata(0).AsString(); RefreshDetails(); } };
         _title = Ui.Text("", 380, UiTheme.Accent, 20);
         _advice = Ui.Text("", 360, null, 14);
-        _order = UiTheme.Primary(Ui.Button("Order", () => { if (_selected.Length > 0) _session.Issue(new OrderNewCarCommand(_selected)); }));
+        _order = UiTheme.Primary(Ui.Button("Order", () =>
+        {
+            if (_selected.Length == 0) return;
+            int count = (int)_count.Value;
+            _session.Issue(count == 1 ? new OrderNewCarCommand(_selected) : new OrderNewCarsCommand(_selected, count));
+            _session.Sim.ProcessCommands();
+            _count.Value = 1;
+            RefreshDetails();
+        }));
+        _count = new SpinBox { MinValue = 1, MaxValue = OrderNewCarsCommand.MaxCount, Step = 1, Value = 1, CustomMinimumSize = new Vector2(80, 0) };
+        _count.ValueChanged += _ => RefreshDetails();
         _reason = Ui.Text("", 380, UiTheme.Negative, 13);
         var details = Ui.Column(8, _title, Ui.Callout(_advice, UiTheme.Accent),
             Ui.Facts(out _facts, "Engine", "Power", "Fuel economy", "Sticker price", "Factory invoice", "Delivery", "Profit at sticker", "On your lot now"),
-            _order, _reason,
+            Ui.Row(8, Ui.Label("How many"), _count, _order), _reason,
             Ui.Text("New cars come straight from the factory: no previous owners, no wear and nothing to inspect. They can still have a fault the maker hasn't found yet.", 380, UiTheme.Muted, 13));
         Body.AddChild(Ui.ListAndDetails(_list, details, 400, 470));
     }
@@ -74,7 +85,7 @@ public partial class FactoryStockWindow : HudWindow
     {
         var sim = _session.Sim;
         var spec = _selected.Length > 0 ? sim.State.Catalog.FindSpec(_selected) : null;
-        _order.Visible = _reason.Visible = spec is not null;
+        _order.Visible = _reason.Visible = _count.Visible = spec is not null;
         if (spec is null)
         {
             _title.Text = "Nothing to order"; _advice.Text = sim.CanOrderNewCars ? "No makers are building cars this year." : "Factory-new cars are not part of this dealership.";
@@ -102,8 +113,16 @@ public partial class FactoryStockWindow : HudWindow
             : !sim.CanAfford(OrderNewCarCommand.DeliveryFee) ? $"You need {Ui.Money(OrderNewCarCommand.DeliveryFee)} cash for delivery."
             : sim.BestFreeStall() is null ? "No free parking space. Build more spaces or sell a car first."
             : null;
-        _order.Text = $"Order one for {Ui.Money(total)}";
-        Ui.Allow(_order, why, "The car arrives on your lot right away, priced at its sticker.");
-        _reason.Text = why ?? "";
+        int count = (int)_count.Value;
+        int freeSpaces = sim.World.Floors.SelectMany(f => f.Stalls).Count(s => s.IsFree);
+        _order.Text = count == 1 ? $"Order one for {Ui.Money(total)}" : $"Order {count} for {Ui.Money(total * count)}";
+        Ui.Allow(_order, why, count == 1
+            ? "The car arrives on your lot right away, priced at its sticker."
+            : "They arrive on your lot right away, priced at the sticker. If the car loan, cash or parking runs out partway, you get as many as fit.");
+        int byLoan = sim.State.Rules.Sandbox ? count : (int)Math.Min(count, sim.Ledger.FloorplanAvailable / Math.Max(1, invoice));
+        int fits = Math.Min(byLoan, freeSpaces);
+        _reason.Text = why ?? (fits >= count ? ""
+            : freeSpaces < byLoan ? $"You'd get {fits}: only {freeSpaces} free parking space{(freeSpaces == 1 ? "" : "s")}."
+            : $"You'd get {fits}: the car loan covers {byLoan}.");
     }
 }

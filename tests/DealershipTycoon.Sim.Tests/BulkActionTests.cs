@@ -1,3 +1,4 @@
+using DealershipTycoon.Sim.Building;
 using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Dev;
 using DealershipTycoon.Sim.Events;
@@ -159,5 +160,83 @@ public class BulkActionTests
         Assert.Equal(1_025, PlaceBidsCommand.MaxBidFor(1_030, 1.0));
         Assert.Equal(100, PlaceBidsCommand.MaxBidFor(50, 1.0));
         Assert.False(new PlaceBidsCommand([1], 5).Execute(TestContent.NewGame()).Succeeded);
+    }
+
+    [Fact]
+    public void Inspecting_several_lots_charges_each_once_and_skips_ones_already_inspected()
+    {
+        var sim = TestContent.NewGame();
+        sim.DrainEvents([]);
+        var lots = sim.State.Auction.Lots.Where(l => l.Status == LotStatus.Open).Take(3).ToList();
+        lots[0].Inspected = true;
+        long cash = sim.Ledger.Cash;
+
+        new InspectLotsCommand(lots.Select(l => l.Id).ToList()).Execute(sim);
+
+        var events = Drain(sim);
+        var finished = events.OfType<BulkActionFinished>().Single();
+        Assert.Equal(2, finished.Done);
+        Assert.Equal(lots[0].Id, Assert.Single(finished.Skipped).Id);
+        Assert.Equal(2, events.OfType<LotInspected>().Count());
+        Assert.All(lots, l => Assert.True(l.Inspected));
+        Assert.Equal(cash - 2 * sim.Content.Balance.Auction.InspectionCost, sim.Ledger.Cash);
+    }
+
+    [Fact]
+    public void Jump_starting_several_only_counts_flat_batteries()
+    {
+        var sim = Demo();
+        var cars = sim.Cars.Values.Take(3).ToList();
+        cars[0].BatteryFlat = true;
+        cars[1].BatteryFlat = true;
+        cars[2].BatteryFlat = false;
+
+        new JumpStartCarsCommand(cars.Select(c => c.Id).ToList()).Execute(sim);
+
+        var finished = Drain(sim).OfType<BulkActionFinished>().Single();
+        Assert.Equal(2, finished.Done);
+        Assert.Contains("battery is fine", Assert.Single(finished.Skipped).Reason);
+        Assert.All(cars, c => Assert.False(c.BatteryFlat));
+    }
+
+    [Fact]
+    public void Taking_several_back_from_the_auction_returns_only_consigned_cars()
+    {
+        var sim = Demo();
+        var cars = sim.Cars.Values.Where(c => c.Status == CarStatus.OnStall).Take(3).ToList();
+        new ConsignCarsCommand([cars[0].Id, cars[1].Id], NoMinimum: true).Execute(sim);
+        Assert.All(cars.Take(2), c => Assert.Equal(CarStatus.Consigned, c.Status));
+        Drain(sim);
+
+        new WithdrawConsignmentsCommand(cars.Select(c => c.Id).ToList()).Execute(sim);
+
+        var finished = Drain(sim).OfType<BulkActionFinished>().Single();
+        Assert.Equal(2, finished.Done);
+        Assert.Equal(cars[2].Id, Assert.Single(finished.Skipped).Id);
+        Assert.All(cars.Take(2), c => Assert.NotEqual(CarStatus.Consigned, c.Status));
+    }
+
+    [Fact]
+    public void Ordering_several_factory_cars_stops_when_the_parking_runs_out()
+    {
+        var sim = PlayableScenarios.Create(TestContent.Database, "crossroads_mid", 8);
+        sim.DrainEvents([]);
+        var spec = sim.CurrentFactoryLineup().First();
+        int free = sim.World.Floors.SelectMany(f => f.Stalls).Count(s => s.IsFree);
+        int before = sim.Cars.Count;
+        long loanRoom = sim.Ledger.FloorplanAvailable / OrderNewCarCommand.Invoice(spec);
+        int expected = (int)Math.Min(free, loanRoom);
+        Assert.True(expected > 0, "the scenario should have room for at least one factory car");
+        int asked = Math.Min(OrderNewCarsCommand.MaxCount, expected + 2);
+
+        Assert.True(new OrderNewCarsCommand(spec.Id, asked).Execute(sim).Succeeded);
+
+        var finished = Drain(sim).OfType<BulkActionFinished>().Single();
+        Assert.Equal(BulkAction.FactoryOrder, finished.Action);
+        Assert.Equal(Math.Min(asked, expected), finished.Done);
+        Assert.Equal(asked - finished.Done, finished.Skipped.Count);
+        Assert.Equal(before + finished.Done, sim.Cars.Count);
+        Assert.All(sim.Cars.Values.Skip(before), c => Assert.True(c.IsFactoryNew));
+        Assert.False(new OrderNewCarsCommand(spec.Id, 0).Execute(sim).Succeeded);
     }
 }

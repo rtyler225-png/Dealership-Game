@@ -950,3 +950,17 @@ Owner bug report: holding Shift and clicking the top and bottom car did nothing.
   picked and the panel shown; Ctrl toggles; plain click resets). Headless viewports don't route pushed mouse input,
   so drive `GuiInput` directly in such probes.
 
+## Build 55: More bulk actions
+
+Owner: keep working (on bulk actions where they make sense).
+
+- Auction: with two or more cars picked, Inspect N ($total) inspects every picked car not yet inspected
+  (`InspectLotsCommand`). The summary says how many turned up problems nobody announced.
+- Cars: the bulk panel adds Jump-start N (only when some picked cars have a flat battery; `JumpStartCarsCommand`
+  skips good batteries with "Its battery is fine") and Take back N from the auction (only when some are consigned;
+  `WithdrawConsignmentsCommand`).
+- Factory: a How many box (1-20) next to Order. `OrderNewCarsCommand` places that many single orders and keeps the
+  ones that fit; the screen says ahead of time when parking or the car loan covers fewer ("You'd get 3: only 3 free
+  parking spaces.").
+- HUD summaries for each. `BulkActionTests` cover all four.
+

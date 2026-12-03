@@ -128,6 +128,8 @@ The systems run underneath either way. Unlocking only decides when the screens a
 - **Build 53: bulk bidding at the auction** (owner request). Tick cars and leave a max bid on each at a % of what
   dealers usually pay.
 - **Build 54: Shift/Ctrl-click picking** (owner: no tick boxes). Click, Ctrl-click and Shift-click pick cars like a file list.
+- **Build 55: more bulk actions.** Inspect several auction cars, jump-start or take back several cars, order
+  several factory cars of one model. Still to consider: moving several cars between parking spaces, parts restocking.
 - **Later (owner request): trims and options.** Several trims per model year with factory equipment; design in full-game-plan.md section 4.7, roadmap Phase 1b.
 - **Later (owner request): Buy Here Pay Here.** In-house customer loans, collections and repossessions; turns the
   Route 9 Motors scenario into a true BHPH lot. Design in [full-game-plan.md section 10.1](full-game-plan.md), roadmap Phase 5b.

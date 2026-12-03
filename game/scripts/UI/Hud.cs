@@ -60,7 +60,7 @@ public partial class Hud : Control, ISessionView
     /// <summary>Inside a bulk action: per-car alerts are folded into one summary (wholesale totals add up here).</summary>
     private bool _inBulk;
     private long _bulkPrice, _bulkProfit;
-    private int _bulkWon;
+    private int _bulkWon, _bulkFlagged;
     private Label _debugLabel = null!;
     private Label _previewLabel = null!;
     private BuildCatalog _catalog = null!;
@@ -524,7 +524,7 @@ public partial class Hud : Control, ISessionView
             case BulkActionStarted:
                 _inBulk = true;
                 _bulkPrice = _bulkProfit = 0;
-                _bulkWon = 0;
+                _bulkWon = _bulkFlagged = 0;
                 return;
             case BulkActionFinished finished:
                 _inBulk = false;
@@ -537,6 +537,9 @@ public partial class Hud : Control, ISessionView
             case AuctionWon won when _inBulk:
                 _bulkWon++;
                 _bulkPrice += won.Price;
+                return;
+            case LotInspected inspected when _inBulk:
+                _bulkFlagged += inspected.Found + inspected.SymptomsFound > 0 ? 1 : 0;
                 return;
             case not CommandRejected when _inBulk:
                 return;
@@ -615,6 +618,11 @@ public partial class Hud : Control, ISessionView
                 ? $"Left max bids on {cars}: other dealers outbid you on all of them."
                 : $"Left max bids on {cars}: you won {_bulkWon} for {Ui.Money(_bulkPrice)}"
                   + (done.Done > _bulkWon ? $", other dealers outbid you on {done.Done - _bulkWon}." : "."),
+            DealershipTycoon.Sim.Commands.BulkAction.Inspect => $"Inspected {cars}: "
+                + (_bulkFlagged == 0 ? "nothing new turned up." : $"{_bulkFlagged} turned up problems nobody announced. Check them before you bid."),
+            DealershipTycoon.Sim.Commands.BulkAction.JumpStart => $"Jump-started {cars}.",
+            DealershipTycoon.Sim.Commands.BulkAction.TakeBack => $"Took {cars} back from the auction.",
+            DealershipTycoon.Sim.Commands.BulkAction.FactoryOrder => $"Ordered {done.Done} new car{(done.Done == 1 ? string.Empty : "s")} from the factory.",
             _ => $"Done for {cars}.",
         };
         if (done.Done > 0 && done.Action is DealershipTycoon.Sim.Commands.BulkAction.Recon or DealershipTycoon.Sim.Commands.BulkAction.FullInspection

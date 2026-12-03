@@ -26,7 +26,7 @@ public partial class AuctionWindow : HudWindow
     private PanelContainer _bulk = null!;
     private Label _bulkTitle = null!, _bulkTotal = null!;
     private SpinBox _bulkPct = null!;
-    private Button _bulkBid = null!;
+    private Button _bulkBid = null!, _bulkInspect = null!;
     private bool _devPick;
 
     private GameSession _session = null!;
@@ -137,6 +137,13 @@ public partial class AuctionWindow : HudWindow
     /// <summary>The panel under the list that leaves a max bid on every picked car. Hidden until two or more are picked.</summary>
     private Control BuildBulk()
     {
+        _bulkInspect = Ui.Button(string.Empty, () =>
+        {
+            _session.Issue(new InspectLotsCommand(PickedOpen().Where(l => !l.Inspected).Select(l => l.Id).ToList()));
+            _session.Sim.ProcessCommands();
+            _signature = string.Empty;
+            Refresh();
+        });
         _bulkTitle = Ui.Label(string.Empty, UiTheme.Accent, 14);
         _bulkTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _bulkPct = new SpinBox { MinValue = 30, MaxValue = 200, Step = 5, Value = 100, Suffix = "%", CustomMinimumSize = new Vector2(90, 0) };
@@ -155,7 +162,7 @@ public partial class AuctionWindow : HudWindow
             Ui.Row(8, _bulkTitle, SmallGhost("Clear", () => PickWhere(_ => false), "Clear the picked cars")),
             Ui.Row(6, Ui.Label("Max bid on each:"), _bulkPct, Ui.Label("of what dealers usually pay")),
             _bulkTotal,
-            _bulkBid);
+            Ui.Row(6, _bulkBid, _bulkInspect));
         _bulk = Ui.Callout(column, UiTheme.Accent);
         _bulk.Visible = false;
         return _bulk;
@@ -190,6 +197,13 @@ public partial class AuctionWindow : HudWindow
         _bulkTitle.Text = $"{count} picked";
         _bulkTotal.Text = $"If you win every one at your max: {Ui.Money(total)} on the car loan plus about {Ui.Money(fees)} in auction fees. "
                           + $"You can spend {Ui.Money(sim.Ledger.FloorplanAvailable)} on the car loan. You usually pay less: one step over the next-best dealer.";
+        var uninspected = lots.Count(l => !l.Inspected);
+        long inspectCost = _session.Content.Balance.Auction.InspectionCost;
+        _bulkInspect.Visible = uninspected > 0;
+        _bulkInspect.Text = $"Inspect {uninspected}: {Ui.Money(inspectCost * uninspected)}";
+        Ui.Allow(_bulkInspect, liveRunning ? "Finish the car on the block first." : null,
+            $"A mechanic looks each one over before the sale ({Ui.Money(inspectCost)} a car) and finds most problems the auction didn't announce. "
+            + "The other dealers don't see your reports.");
         _bulkBid.Text = $"Leave max bids on {count}";
         Ui.Allow(_bulkBid,
             liveRunning ? "Finish the car on the block first." : sim.State.Rules.Bankrupt ? "The bank has stopped lending you money for cars." : null,

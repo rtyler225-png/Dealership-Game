@@ -18,6 +18,10 @@ public static class BulkAction
     public const string Wholesale = "wholesale";
     public const string Auction = "auction";
     public const string Bid = "bid";
+    public const string Inspect = "inspect";
+    public const string JumpStart = "jump_start";
+    public const string TakeBack = "take_back";
+    public const string FactoryOrder = "factory_order";
 
     internal static CommandResult Run(Simulation sim, string action, IReadOnlyList<int> ids, Func<int, CommandResult> each)
     {
@@ -125,5 +129,49 @@ public sealed record PlaceBidsCommand(IReadOnlyList<int> LotIds, double PctOfDea
 
     /// <summary>The max bid left on a car dealers usually pay <paramref name="dealerPrice"/> for.</summary>
     public static long MaxBidFor(long dealerPrice, double pct) => Math.Max(100, (long)Math.Round(dealerPrice * pct / 25.0) * 25);
+}
+
+/// <summary>Pays for a pre-sale inspection on several auction lots.</summary>
+public sealed record InspectLotsCommand(IReadOnlyList<int> LotIds) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim) =>
+        BulkAction.Run(sim, BulkAction.Inspect, LotIds, sim.InspectLot);
+}
+
+/// <summary>Jump-starts every car in the list whose battery went flat.</summary>
+public sealed record JumpStartCarsCommand(IReadOnlyList<int> CarIds) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim) =>
+        BulkAction.Run(sim, BulkAction.JumpStart, CarIds, id => sim.FindCar(id) switch
+        {
+            null => CommandResult.Fail("That car isn't in stock."),
+            { BatteryFlat: false } => CommandResult.Fail("Its battery is fine."),
+            _ => sim.JumpStartCar(id),
+        });
+}
+
+/// <summary>Brings several consigned cars back from the auction before their sale.</summary>
+public sealed record WithdrawConsignmentsCommand(IReadOnlyList<int> CarIds) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim) =>
+        BulkAction.Run(sim, BulkAction.TakeBack, CarIds, sim.WithdrawConsignment);
+}
+
+/// <summary>Orders <see cref="Count"/> of one factory model; stops being able to once the car loan, cash or parking runs out.</summary>
+public sealed record OrderNewCarsCommand(string SpecId, int Count) : ISimCommand
+{
+    public const int MaxCount = 20;
+
+    public CommandResult Execute(Simulation sim)
+    {
+        if (Count is < 1 or > MaxCount)
+        {
+            return CommandResult.Fail($"Order between 1 and {MaxCount} cars at a time.");
+        }
+
+        // The ids here just number the cars in the order (1, 2, 3...); each one is a separate factory order.
+        return BulkAction.Run(sim, BulkAction.FactoryOrder, Enumerable.Range(1, Count).ToList(),
+            _ => new OrderNewCarCommand(SpecId).Execute(sim));
+    }
 }
 
