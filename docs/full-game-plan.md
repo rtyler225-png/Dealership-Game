@@ -724,7 +724,7 @@ auction, balance, new HUD). Depth on top of a loop that isn't fun yet is wasted.
 | Phase | Theme | Main pieces | Depends on |
 | --- | --- | --- | --- |
 | 0 | Decide foundations | Time scale (3.1), pool size, region scale; record in `decisions.md` | Owner |
-| 1 | Vehicles & procedural industry (Builds 25–28) | Procedural `WorldCatalog` (1970–85 history), engineering physics, 30-part `Car`, prior-life `CarFactory`, symptoms & misdiagnosis, repair tiers & Recon Policies, lot wear, 10k-car realism audit (see [vehicle-simulation.md](vehicle-simulation.md)) | — |
+| 1 | Vehicles & procedural industry (Builds 26–29) | Procedural `WorldCatalog` (1970–85 history), engineering physics, 30-part `Car`, prior-life `CarFactory`, symptoms & misdiagnosis, repair tiers & Recon Policies, lot wear, 10k-car realism audit (see [vehicle-simulation.md](vehicle-simulation.md)) | — |
 | 2 | The market moves | Calendar (short months), segments, demand index, timeline 1985-87, monthly book, Market screen, news ticker, depreciation curves | 1 |
 | 3 | Parts and recon | Parts categories and price index, sources and lead times, recon plan with value-add, tech specialties, sublet shops, new equipment, fix-or-wholesale | 1, 2 |
 | 4 | Auctions and trade-ins | Auction types and schedule, run lists, lanes, arbitration, transport, selling at auction with reserves, private sellers, wholesalers, ACV vs allowance, customer's own number, liens | 1-3 |

@@ -85,7 +85,7 @@ public sealed record SetTradeInCommand(int DealId, TradeInPlan Plan) : ISimComma
 {
     public CommandResult Execute(Simulation sim)
     {
-        if (sim.FindDeal(DealId) is not { Status: DealStatus.Open } deal || deal.TradeIn is null)
+        if (sim.FindDeal(DealId) is not { Status: DealStatus.Open } deal || !deal.HasTradeIn)
         {
             return CommandResult.Fail("There's no trade-in on that deal.");
         }

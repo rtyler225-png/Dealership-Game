@@ -38,6 +38,8 @@ internal static partial class SaveMapper
                 Height = world.Height,
                 MaxFloors = world.MaxFloors,
                 LotBounds = new RectSave(world.LotBounds.X, world.LotBounds.Y, world.LotBounds.Width, world.LotBounds.Height),
+                VehicleEntry = new CoordSave(world.VehicleEntry.X, world.VehicleEntry.Y),
+                VehicleExit = new CoordSave(world.VehicleExit.X, world.VehicleExit.Y),
                 Floors = world.Floors.Select(f => EncodeFloor(f, content)).ToList(),
             },
             Ledger = new LedgerSave
@@ -86,7 +88,9 @@ internal static partial class SaveMapper
 
             var ws = save.World;
             var lot = new TileRect(ws.LotBounds.X, ws.LotBounds.Y, ws.LotBounds.Width, ws.LotBounds.Height);
-            var world = new World(ws.Width, ws.Height, ws.MaxFloors, lot);
+            TileCoord? entry = ws.VehicleEntry is { } ve ? new TileCoord(ve.X, ve.Y) : null;
+            TileCoord? exit = ws.VehicleExit is { } vx ? new TileCoord(vx.X, vx.Y) : null;
+            var world = new World(ws.Width, ws.Height, ws.MaxFloors, lot, entry, exit);
             if (ws.Floors.Count == 0 || ws.Floors.Count > ws.MaxFloors)
             {
                 throw new SaveLoadException($"The save has {ws.Floors.Count} floors; expected 1 to {ws.MaxFloors}.");
@@ -116,7 +120,7 @@ internal static partial class SaveMapper
                 Enum.TryParse<LedgerCategory>(e.Category, out var category) ? category : LedgerCategory.Other,
                 e.Amount,
                 e.Memo)));
-            ledger.Disposals.AddRange(ls.Disposals.Select(d => new CarDisposal(
+            ledger.MutableDisposals.AddRange(ls.Disposals.Select(d => new CarDisposal(
                 d.Day,
                 Enum.TryParse<DisposalKind>(d.Kind, out var kind) ? kind : DisposalKind.Retail,
                 d.Description,
@@ -209,7 +213,7 @@ internal static partial class SaveMapper
                 .ToList(),
             Stalls = grid.Stalls
                 .OrderBy(s => s.Id)
-                .Select(s => new StallSave(s.Id, s.Rect.X, s.Rect.Y, (int)s.Rotation, s.CarId))
+                .Select(s => new StallSave(s.Id, s.Rect.X, s.Rect.Y, (int)s.Rotation, s.CarId, s.Role.ToString()))
                 .ToList(),
         };
     }
@@ -296,7 +300,8 @@ internal static partial class SaveMapper
         {
             var rotation = (GridRotation)(s.Rotation & 3);
             var (w, h) = rotation.RotateSize(Building.BuildRules.StallWidth, Building.BuildRules.StallLength);
-            grid.AddStall(new ParkingStall(s.Id, grid.Level, new TileRect(s.X, s.Y, w, h), rotation) { CarId = s.CarId });
+            var role = Enum.TryParse<StallRole>(s.Role, out var parsedRole) ? parsedRole : StallRole.Display;
+            grid.AddStall(new ParkingStall(s.Id, grid.Level, new TileRect(s.X, s.Y, w, h), rotation, role) { CarId = s.CarId });
         }
     }
 }

@@ -90,3 +90,22 @@ during open hours, cars that were mid-move or on a test drive are back on their 
 - **A command:** a record implementing `ISimCommand`; validate first, change nothing on failure.
 - **A content type:** a record in `Definitions.cs`, a file wrapper, loading in `ContentDatabase.Load`,
   checks in `ContentValidator`, and a test that the shipped file loads.
+
+## Enforced rules (multi-AI guardrails)
+
+Automated tests in `CoreTests.cs` and `ArchitectureTests.cs` keep these rules enforced in CI rather than docs alone:
+
+1. **Zero Godot references in the sim** (`Sim_assembly_never_references_godot`).
+2. **Compiler-enforced read-only boundary** (`Sim_domain_types_have_no_public_mutators`): domain state setters and mutating
+   helpers are `internal`, and public collections are `IReadOnlyList` / `IReadOnlyDictionary` / `IReadOnlySet`. Presentation
+   scripts in `game/` can only read sim state and issue `ISimCommand`s.
+3. **IDs over direct cross-entity references** (`Entity_types_use_ids_not_direct_cross_entity_references`): entities such as
+   `AuctionLot` (`CarId`), `AuctionRun` (`LotId`, `LeaderBidderIndex`), `Deal` (`TradeInCarId`), `Vehicle` (`CarId`,
+   `TargetStallId`, `VehicleTripKind`), and `ParkingStall` (`CarId`, `ReservedForCarId`) link by ID rather than object
+   references or closures.
+4. **Explicit slot roles, entry/exit nodes & aisle avoidance** (`Driving_path_avoids_occupied_stalls_when_aisle_exists`):
+   stalls carry a `StallRole`, maps declare `VehicleEntry` / `VehicleExit` nodes, and `NavGrid` avoids occupied/reserved
+   stalls when an open driving aisle exists.
+5. **Deterministic RNG & save/load round-trip** (`Sim_code_never_uses_system_random`,
+   `Populated_save_load_roundtrip_is_exact_and_deterministic`): all sim randomness goes through `SimRandom`, and saving/loading
+   a populated store produces identical state and future ticks.

@@ -98,7 +98,7 @@ public class DealTests
             {
                 sim.Tick();
                 sim.DrainEvents([]);
-                if (sim.OpenDeals.FirstOrDefault(d => d.TradeIn is not null) is { } deal)
+                if (sim.OpenDeals.FirstOrDefault(d => d.HasTradeIn) is { } deal)
                 {
                     return (sim, deal);
                 }
@@ -115,7 +115,7 @@ public class DealTests
     public void The_trade_in_plan_decides_where_the_old_car_ends_up(TradeInPlan plan)
     {
         var (sim, deal) = RunUntilTradeInDeal();
-        int tradeId = deal.TradeIn!.Id;
+        int tradeId = deal.TradeInCarId;
         InventoryTests.Run(sim, new TakeOverDealCommand(deal.Id));
         Assert.Empty(InventoryTests.Run(sim, new SetTradeInCommand(deal.Id, plan)).OfType<CommandRejected>());
         var events = InventoryTests.Run(sim, new AcceptOfferCommand(deal.Id));

@@ -70,15 +70,12 @@ internal static class PorterWork
                 mind.Task = StaffTask.Driving;
                 person.OnMap = false;
                 person.StopMoving();
-                sim.AddVehicle(new Vehicle(car, path)
+                sim.AddVehicle(new Vehicle(car.Id, new VehicleVisual(car.ModelId, car.PaintId), VehicleTripKind.PorterMove, path)
                 {
+                    Position = car.Position,
+                    Heading = car.Heading,
                     DriverId = person.Id,
-                    OnArrive = () =>
-                    {
-                        sim.ParkCar(car, stall);
-                        person.Position = sim.ViewingSpot(car, car.Position)?.Center ?? car.Position;
-                        StaffSystem.BackToPost(sim, person, mind);
-                    },
+                    TargetStallId = stall.Id,
                 });
                 break;
 
@@ -152,7 +149,7 @@ internal static class ReconWork
                     // Picking up where yesterday left off: the remaining known problems, then the detail.
                     foreach (var defect in car.Defects.Where(d => d.Known))
                     {
-                        mind.RepairsLeft.Enqueue(defect.DefectId);
+                        mind.MutableRepairsLeft.Enqueue(defect.DefectId);
                     }
 
                     person.Think("Back to it", now + SimTime.TicksPerMinute * 10);
@@ -188,7 +185,7 @@ internal static class ReconWork
                 car.ReconInspected = true;
                 foreach (var defect in car.Defects.Where(d => d.Known))
                 {
-                    mind.RepairsLeft.Enqueue(defect.DefectId);
+                    mind.MutableRepairsLeft.Enqueue(defect.DefectId);
                 }
 
                 NextRepair(sim, mind, car, now, skillTime);
@@ -200,12 +197,12 @@ internal static class ReconWork
                     break;
                 }
 
-                string id = mind.RepairsLeft.Dequeue();
+                string id = mind.MutableRepairsLeft.Dequeue();
                 if (sim.Content.Defects.TryGet(id, out var def) && sim.CanAfford(def.RepairCost))
                 {
                     sim.Pay(LedgerCategory.Recon, def.RepairCost, $"Parts: {def.Name}, {sim.Describe(car)}");
                     car.ReconSpent += def.RepairCost;
-                    car.Defects.RemoveAll(d => d.DefectId == id);
+                    car.MutableDefects.RemoveAll(d => d.DefectId == id);
                     mind.DefectsFixed++;
                 }
 
@@ -238,7 +235,7 @@ internal static class ReconWork
 
     private static void NextRepair(Simulation sim, StaffMind mind, Car car, long now, double skillTime)
     {
-        if (mind.RepairsLeft.TryPeek(out string? next) && sim.Content.Defects.TryGet(next, out var def))
+        if (mind.MutableRepairsLeft.TryPeek(out string? next) && sim.Content.Defects.TryGet(next, out var def))
         {
             mind.Task = StaffTask.Repairing;
             mind.TaskStarted = now;
@@ -246,7 +243,7 @@ internal static class ReconWork
         }
         else
         {
-            mind.RepairsLeft.Clear();
+            mind.MutableRepairsLeft.Clear();
             mind.Task = StaffTask.Detailing;
             mind.TaskStarted = now;
             mind.TaskUntil = now + (long)(SimTime.TicksPerMinute * 45 * skillTime);

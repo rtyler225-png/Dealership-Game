@@ -73,7 +73,7 @@ public sealed class FloorGrid
 
     public FloorTypeHandle GetFloor(TileCoord tile) => _floors[IndexOf(tile)];
 
-    public void SetFloor(TileCoord tile, FloorTypeHandle floor)
+    internal void SetFloor(TileCoord tile, FloorTypeHandle floor)
     {
         int index = IndexOf(tile);
         if (_floors[index] == floor)
@@ -85,7 +85,7 @@ public sealed class FloorGrid
         Revision++;
     }
 
-    public void Fill(TileRect rect, FloorTypeHandle floor)
+    internal void Fill(TileRect rect, FloorTypeHandle floor)
     {
         if (!Bounds.Contains(rect))
         {
@@ -113,7 +113,7 @@ public sealed class FloorGrid
         ? _horizontalEdges[HorizontalIndex(edge)]
         : _verticalEdges[VerticalIndex(edge)];
 
-    public void SetEdge(EdgeCoord edge, EdgeKind kind)
+    internal void SetEdge(EdgeCoord edge, EdgeKind kind)
     {
         ref var slot = ref edge.Axis == EdgeAxis.Horizontal
             ? ref _horizontalEdges[HorizontalIndex(edge)]
@@ -180,7 +180,7 @@ public sealed class FloorGrid
 
     public bool IsOccupied(TileCoord tile) => ObjectIdAt(tile) != 0 || StallIdAt(tile) != 0;
 
-    public void AddObject(PlacedObject placed)
+    internal void AddObject(PlacedObject placed)
     {
         foreach (var tile in placed.Footprint.Tiles())
         {
@@ -199,7 +199,7 @@ public sealed class FloorGrid
         Revision++;
     }
 
-    public bool RemoveObject(int id)
+    internal bool RemoveObject(int id)
     {
         if (!_objects.Remove(id, out var placed))
         {
@@ -215,7 +215,7 @@ public sealed class FloorGrid
         return true;
     }
 
-    public void AddStall(ParkingStall stall)
+    internal void AddStall(ParkingStall stall)
     {
         foreach (var tile in stall.Rect.Tiles())
         {
@@ -234,7 +234,7 @@ public sealed class FloorGrid
         Revision++;
     }
 
-    public bool RemoveStall(int id)
+    internal bool RemoveStall(int id)
     {
         if (!_stalls.Remove(id, out var stall))
         {
@@ -284,15 +284,24 @@ public sealed class FloorGrid
 /// <summary>An object placed on the grid. <see cref="Footprint"/> is already rotated.</summary>
 public sealed record PlacedObject(int Id, string DefId, int Level, TileRect Footprint, GridRotation Rotation);
 
+/// <summary>How a parking stall slot is used in the dealership layout.</summary>
+public enum StallRole
+{
+    Display = 0,
+    ServiceQueue = 1,
+    DeliveryDropoff = 2,
+}
+
 /// <summary>A painted parking stall where one car is displayed. <see cref="CarId"/> is 0 when empty.</summary>
 public sealed class ParkingStall
 {
-    public ParkingStall(int id, int level, TileRect rect, GridRotation rotation)
+    public ParkingStall(int id, int level, TileRect rect, GridRotation rotation, StallRole role = StallRole.Display)
     {
         Id = id;
         Level = level;
         Rect = rect;
         Rotation = rotation;
+        Role = role;
     }
 
     public int Id { get; }
@@ -304,10 +313,12 @@ public sealed class ParkingStall
     /// <summary>R0: the stall runs north-south and the car faces north. Each step turns it 90° clockwise.</summary>
     public GridRotation Rotation { get; }
 
-    public int CarId { get; set; }
+    public StallRole Role { get; internal set; }
+
+    public int CarId { get; internal set; }
 
     /// <summary>Also counts a car on its way to this stall.</summary>
-    public int ReservedForCarId { get; set; }
+    public int ReservedForCarId { get; internal set; }
 
     public bool IsFree => CarId == 0 && ReservedForCarId == 0;
 

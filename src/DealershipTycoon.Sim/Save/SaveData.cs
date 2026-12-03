@@ -7,10 +7,10 @@ namespace DealershipTycoon.Sim.Save;
 public sealed record SaveData
 {
     public const string FormatId = "dealership-tycoon-save";
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 3;
 
     /// <summary>Saves older than this can't be migrated (prototype builds changed the format freely).</summary>
-    public const int OldestSupportedVersion = 2;
+    public const int OldestSupportedVersion = 3;
 
     public required string Format { get; init; }
     public required int Version { get; init; }
@@ -52,7 +52,9 @@ public sealed record LedgerEntrySave(long Tick, int Day, string Category, long A
 
 public sealed record PlacedObjectSave(int Id, string DefId, int X, int Y, int Rotation);
 
-public sealed record StallSave(int Id, int X, int Y, int Rotation, int CarId);
+public sealed record StallSave(int Id, int X, int Y, int Rotation, int CarId, string Role = nameof(Grid.StallRole.Display));
+
+public sealed record CoordSave(int X, int Y);
 
 public sealed record ClockSave
 {
@@ -79,6 +81,8 @@ public sealed record WorldSave
     public required int Height { get; init; }
     public required int MaxFloors { get; init; }
     public required RectSave LotBounds { get; init; }
+    public CoordSave? VehicleEntry { get; init; }
+    public CoordSave? VehicleExit { get; init; }
     public required IReadOnlyList<FloorSave> Floors { get; init; }
 }
 

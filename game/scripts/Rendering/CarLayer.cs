@@ -133,9 +133,9 @@ public partial class CarLayer : Node2D, ISessionView
         // Sold cars driving off the lot are no longer in stock.
         foreach (var vehicle in sim.Vehicles)
         {
-            if (sim.FindCar(vehicle.Car.Id) is null)
+            if (sim.FindCar(vehicle.CarId) is null)
             {
-                DrawCar(vehicle.Car, content, selected: false);
+                DrawCarVisual(vehicle.Visual.ModelId, vehicle.Visual.PaintId, vehicle.Position, vehicle.Heading, content, selected: false);
             }
         }
 
@@ -159,15 +159,18 @@ public partial class CarLayer : Node2D, ISessionView
         DrawDragPreview();
     }
 
-    private void DrawCar(Car car, ContentDatabase content, bool selected)
+    private void DrawCar(Car car, ContentDatabase content, bool selected) =>
+        DrawCarVisual(car.ModelId, car.PaintId, car.Position, car.Heading, content, selected);
+
+    private void DrawCarVisual(string modelId, string paintId, WorldPos position, double heading, ContentDatabase content, bool selected)
     {
-        var model = content.CarModels.Get(car.ModelId);
+        var model = content.CarModels.Get(modelId);
         float ppm = WorldProjection.PixelsPerMeter;
         float length = (float)model.LengthM * ppm;
         float width = (float)model.WidthM * ppm;
-        var center = _session!.Projection.ToCanvas(car.Position);
-        var paint = _paint.GetValueOrDefault(car.PaintId, Colors.Gray);
-        CarArt.Draw(this, center, (float)car.Heading, length, width, paint, model.BodyType, selected);
+        var center = _session!.Projection.ToCanvas(position);
+        var paint = _paint.GetValueOrDefault(paintId, Colors.Gray);
+        CarArt.Draw(this, center, (float)heading, length, width, paint, model.BodyType, selected);
     }
 
     private void DrawDragPreview()

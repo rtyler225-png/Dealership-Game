@@ -137,7 +137,7 @@ public partial class AuctionWindow : HudWindow
         _dropButton = Ui.Button("Drop out  (X)", Drop, "Stop bidding on this car; the room settles it");
         _doneButton = Ui.Button("Back to the list", () =>
         {
-            _shownResultFor = _session.Sim.LiveAuction?.Lot.Id ?? 0;
+            _shownResultFor = _session.Sim.LiveAuction?.LotId ?? 0;
             Refresh();
         }, "Pick another car");
         _limit = Ui.Label(string.Empty, UiTheme.Muted);
@@ -164,9 +164,9 @@ public partial class AuctionWindow : HudWindow
     private void SelectLot(int lotId)
     {
         _selectedLotId = lotId;
-        if (FindLot(lotId) is { } lot)
+        if (FindLot(lotId) is { } lot && _session.Sim.FindAnyCar(lot.CarId) is { } car)
         {
-            _absentee.Value = _session.Sim.Guide.AuctionWholesale(lot.Car);
+            _absentee.Value = _session.Sim.Guide.AuctionWholesale(car);
         }
 
         Refresh();
@@ -215,7 +215,7 @@ public partial class AuctionWindow : HudWindow
 
         if (_session.Sim.LiveAuction is { } last)
         {
-            _shownResultFor = last.Lot.Id; // don't greet the player with an old result next time
+            _shownResultFor = last.LotId; // don't greet the player with an old result next time
         }
 
         if (_speedBeforeAuction is { } speed)
@@ -303,7 +303,7 @@ public partial class AuctionWindow : HudWindow
         }
 
         var run = sim.LiveAuction;
-        bool showBlock = run is not null && (!run.Finished || _shownResultFor != run.Lot.Id) && house.Lots.Contains(run.Lot);
+        bool showBlock = run is not null && (!run.Finished || _shownResultFor != run.LotId) && house.Lots.Any(l => l.Id == run.LotId);
         _block.Visible = showBlock;
         _details.Visible = !showBlock;
         _tree.MouseFilter = run is { Finished: false } ? MouseFilterEnum.Ignore : MouseFilterEnum.Stop;
@@ -328,7 +328,15 @@ public partial class AuctionWindow : HudWindow
             return;
         }
 
-        var car = lot.Car;
+        var car = sim.FindAnyCar(lot.CarId);
+        if (car is null)
+        {
+            _lotTitle.Text = "Pick a car from the list.";
+            _lotFacts.Text = string.Empty;
+            _inspectButton.Disabled = _liveButton.Disabled = _absenteeButton.Disabled = true;
+            return;
+        }
+
         var content = _session.Content;
         var known = car.KnownDefects.Select(d => content.Defects.TryGet(d.DefectId, out var def) ? $"{def.Name} (~{Ui.Money(def.RepairCost)})" : d.DefectId).ToList();
         _lotTitle.Text = $"{sim.Describe(car)}  ·  grade {lot.Grade.ToString("0.0", Ui.Culture)}  ·  {Ui.Miles(car.Mileage)}";
@@ -353,15 +361,18 @@ public partial class AuctionWindow : HudWindow
     private void RefreshBlock(AuctionRun run)
     {
         var sim = _session.Sim;
-        _blockTitle.Text = sim.Describe(run.Lot.Car) + (run.Lot.Inspected ? "  (inspected)" : string.Empty);
+        var lot = sim.FindLot(run.LotId);
+        var car = lot is not null ? sim.FindAnyCar(lot.CarId) : null;
+        string carTitle = car is not null ? sim.Describe(car) : "Car";
+        _blockTitle.Text = carTitle + (lot is { Inspected: true } ? "  (inspected)" : string.Empty);
         _price.Text = Ui.Money(run.Price);
         (_leader.Text, _leader.Modulate) = run switch
         {
             { Finished: true, PlayerLeads: true } => ("You bought it!", UiTheme.Positive),
-            { Finished: true, HasBid: true } => ($"Sold to {run.Leader!.Rival.Name}", UiTheme.Muted),
+            { Finished: true, HasBid: true } => ($"Sold to {run.LeaderName}", UiTheme.Muted),
             { Finished: true } => ("No sale", UiTheme.Muted),
             { PlayerLeads: true } => ("You have the high bid", UiTheme.Positive),
-            { HasBid: true } => ($"{run.Leader!.Rival.Name} has it", UiTheme.Negative),
+            { HasBid: true } => ($"{run.LeaderName} has it", UiTheme.Negative),
             _ => ("Asking price: nobody has bid yet", UiTheme.Muted),
         };
         _calls.Text = run.Finished ? "SOLD" : run.Calls switch
@@ -425,9 +436,9 @@ public partial class AuctionWindow : HudWindow
         _dropButton.Disabled = run.Finished || run.PlayerOut;
         _dropButton.Visible = !run.Finished;
         _doneButton.Visible = run.Finished;
-        _limit.Text = run.Finished
+        _limit.Text = run.Finished || car is null
             ? string.Empty
-            : $"Book wholesale {Ui.Money(sim.Guide.AuctionWholesale(run.Lot.Car))}  ·  you can spend {Ui.Money(sim.Ledger.FloorplanAvailable)}";
+            : $"Book wholesale {Ui.Money(sim.Guide.AuctionWholesale(car))}  ·  you can spend {Ui.Money(sim.Ledger.FloorplanAvailable)}";
     }
 
     private void RebuildList(DealershipTycoon.Sim.Simulation sim, AuctionHouse house)
@@ -438,8 +449,13 @@ public partial class AuctionWindow : HudWindow
         var root = _tree.CreateItem();
         foreach (var lot in house.Lots)
         {
+            var car = sim.FindAnyCar(lot.CarId);
+            if (car is null)
+            {
+                continue;
+            }
+
             var item = _tree.CreateItem(root);
-            var car = lot.Car;
             item.SetText(0, sim.Describe(car));
             item.SetMetadata(0, lot.Id);
             item.SetText(1, lot.Grade.ToString("0.0", Ui.Culture));

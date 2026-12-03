@@ -20,49 +20,55 @@ public sealed record AuctionRival(string Name, long MaxBid, double Nerve);
 /// </summary>
 public sealed class AuctionLot
 {
-    public AuctionLot(int id, Car car, double grade, IReadOnlyList<AuctionRival> rivals, long openingBid)
+    private readonly List<AuctionRival> _rivals;
+
+    public AuctionLot(int id, int carId, double grade, IReadOnlyList<AuctionRival> rivals, long openingBid)
     {
         Id = id;
-        Car = car;
+        CarId = carId;
         Grade = grade;
-        Rivals = rivals;
+        _rivals = rivals.ToList();
         OpeningBid = openingBid;
     }
 
     public int Id { get; }
 
-    public Car Car { get; }
+    public int CarId { get; }
 
     /// <summary>Auction condition grade, 1.0 (rough) to 5.0 (like new), in half steps.</summary>
     public double Grade { get; }
 
-    public IReadOnlyList<AuctionRival> Rivals { get; }
+    public IReadOnlyList<AuctionRival> Rivals => _rivals;
 
     /// <summary>The most any other dealer will pay.</summary>
-    public long RivalTopBid => Rivals.Count == 0 ? 0 : Rivals.Max(r => r.MaxBid);
+    public long RivalTopBid => _rivals.Count == 0 ? 0 : _rivals.Max(r => r.MaxBid);
 
     /// <summary>Where the auctioneer starts the bidding.</summary>
     public long OpeningBid { get; }
 
     /// <summary>True once the player paid for an inspection (hidden problems may now be known).</summary>
-    public bool Inspected { get; set; }
+    public bool Inspected { get; internal set; }
 
-    public LotStatus Status { get; set; } = LotStatus.Open;
+    public LotStatus Status { get; internal set; } = LotStatus.Open;
 
-    /// <summary>The hammer price once the lot is sold to anyone (0 if it passed with no bids).</summary>
-    public long SoldFor { get; set; }
+    /// <summary>The hammer price once the lot is sold to anyone (0 if passed with no bids).</summary>
+    public long SoldFor { get; internal set; }
 
     /// <summary>Who bought it when it went to another dealer.</summary>
-    public string? SoldTo { get; set; }
+    public string? SoldTo { get; internal set; }
 }
 
 /// <summary>The weekly wholesale auction. A new list comes out every Monday.</summary>
 public sealed class AuctionHouse
 {
-    public List<AuctionLot> Lots { get; } = [];
+    private readonly List<AuctionLot> _lots = [];
+
+    public IReadOnlyList<AuctionLot> Lots => _lots;
+
+    internal List<AuctionLot> MutableLots => _lots;
 
     /// <summary>Day index of the Monday the current list came out, or -1 before the first list.</summary>
-    public int ListDay { get; set; } = -1;
+    public int ListDay { get; internal set; } = -1;
 
     /// <summary>The bid step at a given price: $25 under $1,000, $50 under $3,000, $100 under $6,000, then $250.</summary>
     public static long Step(long price) => price switch
@@ -105,42 +111,53 @@ public sealed class AuctionRun
     {
         public required AuctionRival Rival { get; init; }
 
-        public RivalMood Mood { get; set; } = RivalMood.Eager;
+        public RivalMood Mood { get; internal set; } = RivalMood.Eager;
 
         /// <summary>The beat they'll bid on (or drop out on), or -1 when they haven't decided.</summary>
-        public int ActAt { get; set; } = -1;
+        public int ActAt { get; internal set; } = -1;
 
-        public bool WillBid { get; set; }
+        public bool WillBid { get; internal set; }
     }
 
-    public required AuctionLot Lot { get; init; }
+    private readonly List<Bidder> _bidders = [];
+    private readonly List<string> _log = [];
 
-    public required List<Bidder> Bidders { get; init; }
+    public required int LotId { get; init; }
+
+    public IReadOnlyList<Bidder> Bidders => _bidders;
+
+    internal List<Bidder> MutableBidders => _bidders;
 
     /// <summary>The high bid, or the opening ask while nobody has bid.</summary>
-    public long Price { get; set; }
+    public long Price { get; internal set; }
 
     /// <summary>True once anyone has bid; until then <see cref="Price"/> is the asking price.</summary>
-    public bool HasBid { get; set; }
+    public bool HasBid { get; internal set; }
 
-    /// <summary>Who holds the high bid: null for the player (when <see cref="HasBid"/>), otherwise that bidder.</summary>
-    public Bidder? Leader { get; set; }
+    /// <summary>Index into <see cref="Bidders"/> of the leading rival, or -1 if the player leads or nobody has bid.</summary>
+    public int LeaderBidderIndex { get; internal set; } = -1;
 
-    public bool PlayerLeads => HasBid && Leader is null;
+    public bool PlayerLeads => HasBid && LeaderBidderIndex < 0;
 
-    public bool PlayerOut { get; set; }
+    public string? LeaderName => LeaderBidderIndex >= 0 && LeaderBidderIndex < _bidders.Count
+        ? _bidders[LeaderBidderIndex].Rival.Name
+        : null;
 
-    public int Beat { get; set; }
+    public bool PlayerOut { get; internal set; }
 
-    public int LastBidBeat { get; set; }
+    public int Beat { get; internal set; }
+
+    public int LastBidBeat { get; internal set; }
 
     /// <summary>0 = bidding, 1 = going once, 2 = going twice.</summary>
     public int Calls => Math.Min(2, (Beat - LastBidBeat) / BeatsPerCall);
 
-    public bool Finished { get; set; }
+    public bool Finished { get; internal set; }
 
     /// <summary>The auctioneer's calls and the bids, newest last.</summary>
-    public List<string> Log { get; } = [];
+    public IReadOnlyList<string> Log => _log;
+
+    internal List<string> MutableLog => _log;
 
     /// <summary>What the next bid would be.</summary>
     public long NextBid => HasBid ? Price + AuctionHouse.Step(Price) : Price;

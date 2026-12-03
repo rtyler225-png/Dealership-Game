@@ -15,9 +15,9 @@ public sealed record HireCommand(int CandidateId) : ISimCommand
             return CommandResult.Fail("That candidate isn't available anymore.");
         }
 
-        sim.State.Candidates.Remove(candidate);
+        sim.State.MutableCandidates.Remove(candidate);
         candidate.HiredDay = sim.Today;
-        sim.State.Staff.Add(candidate);
+        sim.State.MutableStaff.Add(candidate);
         sim.Publish(new StaffHired(sim.Clock.Tick, candidate.Id, candidate.Name, candidate.Role));
         if (sim.IsStoreOpen)
         {
@@ -62,7 +62,7 @@ public sealed record FireCommand(int StaffId) : ISimCommand
             sim.RemovePerson(person);
         }
 
-        sim.State.Staff.Remove(staff);
+        sim.State.MutableStaff.Remove(staff);
         sim.Publish(new StaffLeft(sim.Clock.Tick, staff.Id, staff.Name, false, "Let go"));
         return CommandResult.Ok;
     }

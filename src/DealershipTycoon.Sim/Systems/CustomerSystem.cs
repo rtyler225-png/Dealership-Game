@@ -301,7 +301,7 @@ internal sealed class CustomerSystem : ISimSystem
             return (0.15 + visibility) * (0.15 + visibility) * match;
         });
 
-        mind.SeenCars.Add(car.Id);
+        mind.MutableSeenCars.Add(car.Id);
         mind.TargetCarId = car.Id;
         if (sim.ViewingSpot(car, person.Position) is { } spot && sim.WalkTo(person, spot))
         {
@@ -357,7 +357,7 @@ internal sealed class CustomerSystem : ISimSystem
         }
 
         double score = (maxPay - car.StickerPrice) / (double)Math.Max(1, guide) + appeal;
-        mind.Shortlist.Add(new ShortlistEntry(car.Id, Math.Min(maxPay, (long)(mind.Budget * 1.1)), score));
+        mind.MutableShortlist.Add(new ShortlistEntry(car.Id, Math.Min(maxPay, (long)(mind.Budget * 1.1)), score));
         person.Think(car.StickerPrice <= maxPay * 0.95 ? $"Love that {paint} {body}!" : $"That {model.Name} looks nice", now + ThoughtTicks, true);
     }
 

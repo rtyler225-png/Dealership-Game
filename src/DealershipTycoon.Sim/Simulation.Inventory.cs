@@ -16,6 +16,12 @@ public sealed partial class Simulation
 
     public Car? FindCar(int carId) => State.Cars.GetValueOrDefault(carId);
 
+    /// <summary>Looks up a car across store stock, weekly auction listings, and active trade-in negotiations.</summary>
+    public Car? FindAnyCar(int carId) =>
+        State.Cars.GetValueOrDefault(carId)
+        ?? State.AuctionCars.GetValueOrDefault(carId)
+        ?? _tradeInCars.GetValueOrDefault(carId);
+
     public string Describe(Car car)
     {
         var model = Content.CarModels.Get(car.ModelId);
@@ -31,7 +37,7 @@ public sealed partial class Simulation
         car.AcquiredDay = Today;
         car.StickerPrice = MarketGuide.StickerFor(Guide.Retail(car), Content.Balance.Inventory.DefaultMarkup);
         car.Status = CarStatus.AwaitingStall;
-        State.Cars.Add(car.Id, car);
+        State.MutableCars.Add(car.Id, car);
         Ledger.FloorplanBalance += cost;
         Publish(new CarAcquired(Clock.Tick, car.Id, how));
 
@@ -95,14 +101,14 @@ public sealed partial class Simulation
             }
         }
 
-        State.Cars.Remove(car.Id);
+        State.MutableCars.Remove(car.Id);
         var kind = category switch
         {
             LedgerCategory.CarSales => DisposalKind.Retail,
             LedgerCategory.Wholesale => DisposalKind.Wholesale,
             _ => DisposalKind.Stolen,
         };
-        Ledger.Disposals.Add(new CarDisposal(Today, kind, Describe(car), proceeds, car.TotalInvested, car.DaysInStock(Today)));
+        Ledger.MutableDisposals.Add(new CarDisposal(Today, kind, Describe(car), proceeds, car.TotalInvested, car.DaysInStock(Today)));
         Receive(category, proceeds, memo);
         if (car.FloorplanOwed > 0)
         {
@@ -112,11 +118,12 @@ public sealed partial class Simulation
         }
     }
 
-    /// <summary>The free stall with the best visibility, or null.</summary>
-    public ParkingStall? BestFreeStall() =>
+    /// <summary>The free stall matching <paramref name="role"/> (falling back to any free stall) with the best visibility, or null.</summary>
+    public ParkingStall? BestFreeStall(StallRole? role = StallRole.Display) =>
         World.Floors.SelectMany(f => f.Stalls)
             .Where(s => s.IsFree)
-            .OrderByDescending(StallVisibility)
+            .OrderByDescending(s => role is null || s.Role == role)
+            .ThenByDescending(StallVisibility)
             .ThenBy(s => s.Id)
             .FirstOrDefault();
 

@@ -53,6 +53,7 @@ public readonly record struct TileCoord(int X, int Y)
     };
 
     /// <summary>The world position of the tile's center.</summary>
+    [JsonIgnore]
     public WorldPos Center => new(X + 0.5, Y + 0.5);
 
     /// <summary>The tile that contains a world position.</summary>

@@ -42,7 +42,7 @@ public class PerformanceSoakTests(ITestOutputHelper output)
         string[] roles = ["salesperson", "porter", "recon_tech"];
         for (int i = 0; i < 15; i++)
         {
-            sim.State.Staff.Add(new StaffMember(sim.State.NewId(), $"Staff {i + 1}", roles[i % 3], 0.6, [], 60));
+            sim.State.MutableStaff.Add(new StaffMember(sim.State.NewId(), $"Staff {i + 1}", roles[i % 3], 0.6, [], 60));
         }
 
         // Open the store so staff clock in, then fill it with customers.

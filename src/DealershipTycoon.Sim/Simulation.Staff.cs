@@ -115,7 +115,7 @@ public sealed partial class Simulation
         }
 
         car.Status = CarStatus.InRecon;
-        State.ReconQueue.Add(car.Id);
+        State.MutableReconQueue.Add(car.Id);
         return CommandResult.Ok;
     }
 
@@ -123,7 +123,7 @@ public sealed partial class Simulation
     internal void ReleaseCarFromWork(Car car)
     {
         _porterJobs.RemoveAll(j => j.CarId == car.Id);
-        State.ReconQueue.Remove(car.Id);
+        State.MutableReconQueue.Remove(car.Id);
         foreach (var lift in _carOnLift.Where(kv => kv.Value == car.Id).Select(kv => kv.Key).ToList())
         {
             _carOnLift.Remove(lift);
@@ -165,7 +165,7 @@ public sealed partial class Simulation
                 double progress = mind.Task == StaffTask.GoingToLift || mind.TaskUntil <= mind.TaskStarted
                     ? 0
                     : Math.Clamp((now - mind.TaskStarted) / (double)(mind.TaskUntil - mind.TaskStarted), 0, 1);
-                string? repair = mind.Task == StaffTask.Repairing && mind.RepairsLeft.TryPeek(out var defectId)
+                string? repair = mind.Task == StaffTask.Repairing && mind.MutableRepairsLeft.TryPeek(out var defectId)
                     && Content.Defects.TryGet(defectId, out var def) ? def.Name : null;
                 result.Add(new ReconStatus(carId, (ReconStage)mind.Task, progress, FindStaff(mind.StaffId)?.Name, repair,
                     mind.Task == StaffTask.Repairing ? mind.RepairsLeft.Count : 0));
@@ -185,7 +185,7 @@ public sealed partial class Simulation
     /// <summary>Brings a car back from recon to its stall, or the best free one, or off-site.</summary>
     internal void ReturnFromRecon(Car car)
     {
-        State.ReconQueue.Remove(car.Id);
+        State.MutableReconQueue.Remove(car.Id);
         if (World.FindStall(car.StallId) is { } stall && stall.CarId == car.Id)
         {
             ParkCar(car, stall);

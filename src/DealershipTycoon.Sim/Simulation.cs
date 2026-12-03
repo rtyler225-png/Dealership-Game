@@ -63,7 +63,7 @@ public sealed partial class Simulation : ITickable
         var scenario = content.Scenarios.Get(scenarioId);
         var map = scenario.Map;
 
-        var world = new World(map.Width, map.Height, map.MaxFloors, map.LotBounds);
+        var world = new World(map.Width, map.Height, map.MaxFloors, map.LotBounds, map.VehicleEntry, map.VehicleExit);
         foreach (var fill in map.Terrain)
         {
             world.Ground.Fill(fill.Rect, content.FloorHandle(fill.Floor));

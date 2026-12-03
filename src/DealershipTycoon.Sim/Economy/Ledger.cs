@@ -41,6 +41,7 @@ public sealed record CarDisposal(int DayIndex, DisposalKind Kind, string Descrip
 public sealed class Ledger
 {
     private readonly List<LedgerEntry> _entries = [];
+    private readonly List<CarDisposal> _disposals = [];
 
     public Ledger(long cash, long floorplanLimit)
     {
@@ -51,22 +52,24 @@ public sealed class Ledger
     public long Cash { get; private set; }
 
     /// <summary>The most the bank will lend against inventory.</summary>
-    public long FloorplanLimit { get; set; }
+    public long FloorplanLimit { get; internal set; }
 
     /// <summary>Principal currently owed on floored cars. Kept in sync by the inventory code.</summary>
-    public long FloorplanBalance { get; set; }
+    public long FloorplanBalance { get; internal set; }
 
     public long FloorplanAvailable => Math.Max(0, FloorplanLimit - FloorplanBalance);
 
     /// <summary>Consecutive midnights with negative cash. Career games end at the limit in balance.json.</summary>
-    public int DaysNegativeCash { get; set; }
+    public int DaysNegativeCash { get; internal set; }
 
     public IReadOnlyList<LedgerEntry> Entries => _entries;
 
     /// <summary>Every car sold, wholesaled or stolen, for the finances screen.</summary>
-    public List<CarDisposal> Disposals { get; } = [];
+    public IReadOnlyList<CarDisposal> Disposals => _disposals;
 
-    public void Post(long tick, int dayIndex, LedgerCategory category, long amount, string memo)
+    internal List<CarDisposal> MutableDisposals => _disposals;
+
+    internal void Post(long tick, int dayIndex, LedgerCategory category, long amount, string memo)
     {
         if (amount == 0)
         {

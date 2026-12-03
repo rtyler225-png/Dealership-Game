@@ -72,16 +72,16 @@ public class BalanceReport
     {
         var strategies = new (string Name, Action<Simulation, Inventory.AuctionLot> Play)[]
         {
-            ("absentee max = book", (sim, lot) => { sim.Commands.Enqueue(new Commands.PlaceBidCommand(lot.Id, sim.Guide.AuctionWholesale(lot.Car))); sim.ProcessCommands(); }),
-            ("live up to book", (sim, lot) => BidLive(sim, lot, sim.Guide.AuctionWholesale(lot.Car))),
-            ("live up to book, jumps", (sim, lot) => BidLive(sim, lot, sim.Guide.AuctionWholesale(lot.Car), jumpAtGoingOnce: true)),
+            ("absentee max = book", (sim, lot) => { sim.Commands.Enqueue(new Commands.PlaceBidCommand(lot.Id, sim.Guide.AuctionWholesale(sim.FindAnyCar(lot.CarId)!))); sim.ProcessCommands(); }),
+            ("live up to book", (sim, lot) => BidLive(sim, lot, sim.Guide.AuctionWholesale(sim.FindAnyCar(lot.CarId)!))),
+            ("live up to book, jumps", (sim, lot) => BidLive(sim, lot, sim.Guide.AuctionWholesale(sim.FindAnyCar(lot.CarId)!), jumpAtGoingOnce: true)),
             ("inspect, live up to book", (sim, lot) =>
             {
                 sim.Commands.Enqueue(new Commands.InspectLotCommand(lot.Id));
                 sim.ProcessCommands();
-                BidLive(sim, lot, sim.Guide.AuctionWholesale(lot.Car));
+                BidLive(sim, lot, sim.Guide.AuctionWholesale(sim.FindAnyCar(lot.CarId)!));
             }),
-            ("live up to book +10%", (sim, lot) => BidLive(sim, lot, (long)(sim.Guide.AuctionWholesale(lot.Car) * 1.1))),
+            ("live up to book +10%", (sim, lot) => BidLive(sim, lot, (long)(sim.Guide.AuctionWholesale(sim.FindAnyCar(lot.CarId)!) * 1.1))),
         };
 
         foreach (var (name, play) in strategies)
@@ -99,9 +99,10 @@ public class BalanceReport
                     if (lot.Status == Inventory.LotStatus.Won)
                     {
                         won++;
+                        var car = sim.FindAnyCar(lot.CarId)!;
                         // What the car is really worth once every problem is known, at retail.
-                        paidVsRetail += (double)lot.SoldFor / Math.Max(1, sim.Guide.TrueRetail(lot.Car));
-                        lemonsBought += lot.Car.Defects.Any(d => !d.Known) ? 1 : 0;
+                        paidVsRetail += (double)lot.SoldFor / Math.Max(1, sim.Guide.TrueRetail(car));
+                        lemonsBought += car.Defects.Any(d => !d.Known) ? 1 : 0;
                     }
                 }
             }
@@ -154,7 +155,7 @@ public class BalanceReport
                             break;
                         }
 
-                        BidLive(sim, lot, (long)(sim.Guide.AuctionWholesale(lot.Car) * 1.05), events: events);
+                        BidLive(sim, lot, (long)(sim.Guide.AuctionWholesale(sim.FindAnyCar(lot.CarId)!) * 1.05), events: events);
                     }
                 }
 

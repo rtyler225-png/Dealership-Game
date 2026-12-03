@@ -35,13 +35,14 @@ public sealed partial class Simulation
             return CommandResult.Fail("The bank has closed your floorplan line.");
         }
 
+        var car = State.AuctionCars[lot.CarId];
         var run = new AuctionRun
         {
-            Lot = lot,
-            Bidders = lot.Rivals.Select(r => new AuctionRun.Bidder { Rival = r }).ToList(),
+            LotId = lot.Id,
             Price = lot.OpeningBid,
         };
-        run.Log.Add($"Next up: {Describe(lot.Car)}. Who'll start me at ${lot.OpeningBid:N0}?");
+        run.MutableBidders.AddRange(lot.Rivals.Select(r => new AuctionRun.Bidder { Rival = r }));
+        run.MutableLog.Add($"Next up: {Describe(car)}. Who'll start me at ${lot.OpeningBid:N0}?");
         LiveAuction = run;
         DecideRivals(run);
         return CommandResult.Ok;
@@ -56,33 +57,39 @@ public sealed partial class Simulation
         }
 
         run.Beat++;
-        foreach (var bidder in run.Bidders
-                     .Where(b => b.Mood != RivalMood.Out && b != run.Leader && b.ActAt >= 0 && b.ActAt <= run.Beat)
-                     .OrderBy(b => b.ActAt).ToList())
+        foreach (var entry in run.Bidders
+                     .Select((b, idx) => (Bidder: b, Index: idx))
+                     .Where(x => x.Bidder.Mood != RivalMood.Out && x.Index != run.LeaderBidderIndex && x.Bidder.ActAt >= 0 && x.Bidder.ActAt <= run.Beat)
+                     .OrderBy(x => x.Bidder.ActAt)
+                     .ToList())
         {
+            var bidder = entry.Bidder;
             if (!bidder.WillBid || run.NextBid > bidder.Rival.MaxBid)
             {
                 bidder.Mood = RivalMood.Out;
                 bidder.ActAt = -1;
-                run.Log.Add($"{bidder.Rival.Name} shakes their head.");
+                run.MutableLog.Add($"{bidder.Rival.Name} shakes their head.");
                 continue;
             }
 
             // One bid per beat: the quickest hand wins it.
             run.Price = run.NextBid;
             run.HasBid = true;
-            if (run.Leader is { } previous)
+            if (run.LeaderBidderIndex >= 0)
             {
-                previous.Mood = RivalMood.Eager;
+                run.Bidders[run.LeaderBidderIndex].Mood = RivalMood.Eager;
             }
 
-            run.Leader = bidder;
+            run.LeaderBidderIndex = entry.Index;
             bidder.Mood = RivalMood.Leading;
             run.LastBidBeat = run.Beat;
-            run.Log.Add($"{bidder.Rival.Name}: ${run.Price:N0}");
-            foreach (var other in run.Bidders.Where(b => b != bidder && b.Mood != RivalMood.Out))
+            run.MutableLog.Add($"{bidder.Rival.Name}: ${run.Price:N0}");
+            for (int i = 0; i < run.Bidders.Count; i++)
             {
-                other.ActAt = -1;
+                if (i != entry.Index && run.Bidders[i].Mood != RivalMood.Out)
+                {
+                    run.Bidders[i].ActAt = -1;
+                }
             }
 
             break;
@@ -93,11 +100,11 @@ public sealed partial class Simulation
         int quiet = run.Beat - run.LastBidBeat;
         if (quiet == AuctionRun.BeatsPerCall)
         {
-            run.Log.Add(run.HasBid ? $"Going once at ${run.Price:N0}..." : $"${run.Price:N0}, anyone? Going once...");
+            run.MutableLog.Add(run.HasBid ? $"Going once at ${run.Price:N0}..." : $"${run.Price:N0}, anyone? Going once...");
         }
         else if (quiet == AuctionRun.BeatsPerCall * 2)
         {
-            run.Log.Add("Going twice...");
+            run.MutableLog.Add("Going twice...");
         }
         else if (quiet >= AuctionRun.BeatsPerCall * 3)
         {
@@ -142,14 +149,14 @@ public sealed partial class Simulation
 
         run.Price = price;
         run.HasBid = true;
-        if (run.Leader is { } previous)
+        if (run.LeaderBidderIndex >= 0)
         {
-            previous.Mood = RivalMood.Eager;
+            run.Bidders[run.LeaderBidderIndex].Mood = RivalMood.Eager;
         }
 
-        run.Leader = null;
+        run.LeaderBidderIndex = -1;
         run.LastBidBeat = run.Beat;
-        run.Log.Add(steps > 1 ? $"You jump to ${price:N0}!" : $"You: ${price:N0}");
+        run.MutableLog.Add(steps > 1 ? $"You jump to ${price:N0}!" : $"You: ${price:N0}");
 
         var rng = State.Random;
         foreach (var bidder in run.Bidders.Where(b => b.Mood != RivalMood.Out))
@@ -158,7 +165,7 @@ public sealed partial class Simulation
             if (steps > 1 && price <= bidder.Rival.MaxBid && rng.Chance((1 - bidder.Rival.Nerve) * 0.6))
             {
                 bidder.Mood = RivalMood.Out;
-                run.Log.Add($"{bidder.Rival.Name} folds.");
+                run.MutableLog.Add($"{bidder.Rival.Name} folds.");
             }
         }
 
@@ -177,7 +184,7 @@ public sealed partial class Simulation
         if (!run.PlayerOut)
         {
             run.PlayerOut = true;
-            run.Log.Add("You drop out.");
+            run.MutableLog.Add("You drop out.");
         }
 
         for (int i = 0; i < 2000 && !run.Finished; i++)
@@ -191,9 +198,10 @@ public sealed partial class Simulation
     {
         var rng = State.Random;
         long next = run.NextBid;
-        foreach (var bidder in run.Bidders)
+        for (int i = 0; i < run.Bidders.Count; i++)
         {
-            if (bidder.Mood == RivalMood.Out || bidder == run.Leader || bidder.ActAt >= 0)
+            var bidder = run.Bidders[i];
+            if (bidder.Mood == RivalMood.Out || i == run.LeaderBidderIndex || bidder.ActAt >= 0)
             {
                 continue;
             }
@@ -222,12 +230,12 @@ public sealed partial class Simulation
     private void Hammer(AuctionRun run)
     {
         run.Finished = true;
-        var lot = run.Lot;
+        var lot = FindLot(run.LotId)!;
         if (!run.HasBid)
         {
             lot.Status = LotStatus.Lost;
             lot.SoldFor = 0;
-            run.Log.Add("No bids. The car is pulled from the sale.");
+            run.MutableLog.Add("No bids. The car is pulled from the sale.");
             Publish(new AuctionLost(Clock.Tick, lot.Id, 0));
             return;
         }
@@ -236,17 +244,19 @@ public sealed partial class Simulation
         if (run.PlayerLeads)
         {
             lot.Status = LotStatus.Won;
+            var car = State.AuctionCars[lot.CarId];
+            State.MutableAuctionCars.Remove(car.Id);
             long fee = Content.Balance.Auction.BuyerFee;
-            Pay(LedgerCategory.AuctionFees, fee, $"Buyer fee: {Describe(lot.Car)}");
-            AcquireCar(lot.Car, run.Price, "auction");
-            run.Log.Add($"SOLD to you for ${run.Price:N0}!");
-            Publish(new AuctionWon(Clock.Tick, lot.Id, lot.Car.Id, run.Price));
+            Pay(LedgerCategory.AuctionFees, fee, $"Buyer fee: {Describe(car)}");
+            AcquireCar(car, run.Price, "auction");
+            run.MutableLog.Add($"SOLD to you for ${run.Price:N0}!");
+            Publish(new AuctionWon(Clock.Tick, lot.Id, car.Id, run.Price));
         }
         else
         {
             lot.Status = LotStatus.Lost;
-            lot.SoldTo = run.Leader!.Rival.Name;
-            run.Log.Add($"SOLD to {lot.SoldTo} for ${run.Price:N0}.");
+            lot.SoldTo = run.LeaderName;
+            run.MutableLog.Add($"SOLD to {lot.SoldTo} for ${run.Price:N0}.");
             Publish(new AuctionLost(Clock.Tick, lot.Id, run.Price));
         }
     }
@@ -270,10 +280,11 @@ public sealed partial class Simulation
             return CommandResult.Fail($"An inspection costs ${cost:N0}.");
         }
 
-        Pay(LedgerCategory.AuctionFees, cost, $"Inspection: {Describe(lot.Car)}");
+        var car = State.AuctionCars[lot.CarId];
+        Pay(LedgerCategory.AuctionFees, cost, $"Inspection: {Describe(car)}");
         lot.Inspected = true;
         int found = 0;
-        foreach (var defect in lot.Car.Defects.Where(d => !d.Known))
+        foreach (var defect in car.Defects.Where(d => !d.Known))
         {
             if (State.Random.Chance(0.8))
             {

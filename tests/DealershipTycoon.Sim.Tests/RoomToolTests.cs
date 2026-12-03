@@ -154,7 +154,7 @@ public class RoomToolTests
         var stall = sim.World.Ground.Stalls.First();
         var lot = sim.State.Auction.Lots[0];
         Run(sim, new PlaceBidCommand(lot.Id, lot.RivalTopBid + 500));
-        var car = sim.FindCar(lot.Car.Id)!;
+        var car = sim.FindCar(lot.CarId)!;
         Assert.Equal(stall.Id, car.StallId);
         long cash = sim.Ledger.Cash;
 

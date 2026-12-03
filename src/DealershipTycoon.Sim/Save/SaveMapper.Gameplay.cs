@@ -9,6 +9,7 @@ namespace DealershipTycoon.Sim.Save;
 public sealed record GameplaySave
 {
     public IReadOnlyList<CarSave> Cars { get; init; } = [];
+    public IReadOnlyList<CarSave> AuctionCars { get; init; } = [];
     public int AuctionListDay { get; init; } = -1;
     public IReadOnlyList<AuctionLotSave> AuctionLots { get; init; } = [];
     public double Reputation { get; init; } = 0.5;
@@ -57,9 +58,8 @@ public sealed record CarSave
     public int StallId { get; init; }
 }
 
-public sealed record AuctionLotSave(int Id, CarSave Car, double Grade, long RivalTopBid, string Status, long SoldFor)
+public sealed record AuctionLotSave(int Id, int CarId, double Grade, long RivalTopBid, string Status, long SoldFor)
 {
-    /// <summary>Missing in saves from before the live auction: then one rival at <see cref="RivalTopBid"/> is assumed.</summary>
     public IReadOnlyList<AuctionRivalSave>? Rivals { get; init; }
 
     public long OpeningBid { get; init; }
@@ -76,13 +76,14 @@ internal static partial class SaveMapper
     private static GameplaySave SaveExtra(SimState state, ContentDatabase content) => new()
     {
         Cars = state.Cars.Values.OrderBy(c => c.Id).Select(SaveCar).ToList(),
+        AuctionCars = state.AuctionCars.Values.OrderBy(c => c.Id).Select(SaveCar).ToList(),
         AuctionListDay = state.Auction.ListDay,
         Reputation = state.Reputation,
         Staff = state.Staff.Select(SaveStaff).ToList(),
         Candidates = state.Candidates.Select(SaveStaff).ToList(),
         ReconQueue = state.ReconQueue.ToList(),
         AuctionLots = state.Auction.Lots
-            .Select(l => new AuctionLotSave(l.Id, SaveCar(l.Car), l.Grade, l.RivalTopBid, l.Status.ToString(), l.SoldFor)
+            .Select(l => new AuctionLotSave(l.Id, l.CarId, l.Grade, l.RivalTopBid, l.Status.ToString(), l.SoldFor)
             {
                 Rivals = l.Rivals.Select(r => new AuctionRivalSave(r.Name, r.MaxBid, r.Nerve)).ToList(),
                 OpeningBid = l.OpeningBid,
@@ -97,7 +98,7 @@ internal static partial class SaveMapper
         foreach (var carSave in save.Cars)
         {
             var car = LoadCar(content, carSave);
-            state.Cars.Add(car.Id, car);
+            state.MutableCars.Add(car.Id, car);
 
             // People aren't saved, so anything a person was doing with a car is undone: the car goes back to its stall.
             var stall = car.StallId != 0 ? state.World.FindStall(car.StallId) : null;
@@ -118,6 +119,12 @@ internal static partial class SaveMapper
             }
         }
 
+        foreach (var carSave in save.AuctionCars)
+        {
+            var car = LoadCar(content, carSave);
+            state.MutableAuctionCars.Add(car.Id, car);
+        }
+
         // Stalls pointing at cars that no longer exist are freed.
         foreach (var stall in state.World.Floors.SelectMany(f => f.Stalls))
         {
@@ -129,11 +136,11 @@ internal static partial class SaveMapper
 
         state.Auction.ListDay = save.AuctionListDay;
         state.Reputation = Math.Clamp(save.Reputation, 0, 1);
-        state.Staff.AddRange(save.Staff.Where(s => content.Roles.Contains(s.Role)).Select(LoadStaff));
-        state.Candidates.AddRange(save.Candidates.Where(s => content.Roles.Contains(s.Role)).Select(LoadStaff));
+        state.MutableStaff.AddRange(save.Staff.Where(s => content.Roles.Contains(s.Role)).Select(LoadStaff));
+        state.MutableCandidates.AddRange(save.Candidates.Where(s => content.Roles.Contains(s.Role)).Select(LoadStaff));
 
         // Cars in recon stay queued; their work starts over. Cars marked in recon but not queued go back to their stall.
-        state.ReconQueue.AddRange(save.ReconQueue.Where(id => state.Cars.TryGetValue(id, out var c) && c.Status == CarStatus.InRecon));
+        state.MutableReconQueue.AddRange(save.ReconQueue.Where(id => state.Cars.TryGetValue(id, out var c) && c.Status == CarStatus.InRecon));
         foreach (var car in state.Cars.Values.Where(c => c.Status == CarStatus.InRecon && !state.ReconQueue.Contains(c.Id)))
         {
             car.Status = car.StallId != 0 ? CarStatus.OnStall : CarStatus.AwaitingStall;
@@ -148,14 +155,21 @@ internal static partial class SaveMapper
                 car.Heading = stall.Rotation.Degrees() * Math.PI / 180.0;
             }
         }
+
         foreach (var lot in save.AuctionLots)
         {
+            var status = Enum.TryParse<LotStatus>(lot.Status, out var parsed) ? parsed : LotStatus.Lost;
+            if (status == LotStatus.Open && !state.AuctionCars.ContainsKey(lot.CarId))
+            {
+                throw new SaveLoadException($"Auction lot {lot.Id} references missing car {lot.CarId}.");
+            }
+
             var rivals = lot.Rivals?.Select(r => new AuctionRival(r.Name, r.MaxBid, r.Nerve)).ToList()
                          ?? [new AuctionRival("Another dealer", lot.RivalTopBid, 0.6)];
             long opening = lot.OpeningBid > 0 ? lot.OpeningBid : Math.Max(100, MarketGuide.RoundTo(lot.RivalTopBid * 0.55, 25));
-            state.Auction.Lots.Add(new AuctionLot(lot.Id, LoadCar(content, lot.Car), lot.Grade, rivals, opening)
+            state.Auction.MutableLots.Add(new AuctionLot(lot.Id, lot.CarId, lot.Grade, rivals, opening)
             {
-                Status = Enum.TryParse<LotStatus>(lot.Status, out var status) ? status : LotStatus.Lost,
+                Status = status,
                 SoldFor = lot.SoldFor,
                 Inspected = lot.Inspected,
                 SoldTo = lot.SoldTo,

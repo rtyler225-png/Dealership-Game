@@ -291,3 +291,17 @@ Each Build is one committed step. Newest last.
 - The car card is a window like the others. A live auction waits while its window is rolled up, and the
   auction's keys ignore Ctrl (so Ctrl+X doesn't drop you out).
 - Developer flag: `--rolled-up` rolls up the windows opened with `--window=`.
+
+## Build 25 — Architecture hardening
+
+- Compiler-enforced read-only sim boundary: locked domain setters and collection mutators across `Car`, `ParkingStall`,
+  `FloorGrid`, `World`, `StaffMember`, `Person`, `CustomerMind`, `StaffMind`, `Ledger`, `SimState`, `GameRules`,
+  `AuctionHouse`, `AuctionLot`, `AuctionRun`, and `Deal` to `internal`, exposing `IReadOnly*` collections publicly.
+- Replaced remaining direct cross-entity object references and closures with IDs: `SimState.AuctionCars` + `Simulation._tradeInCars`
+  + `FindAnyCar(int)`, `AuctionLot.CarId`, `AuctionRun.LotId` / `LeaderBidderIndex`, `Deal.TradeInCarId`, and
+  `Vehicle` (`CarId`, `VehicleVisual`, `VehicleTripKind`, `TargetStallId`). Save format bumped to version 3 (`AuctionCars` saved cleanly).
+- Explicit lot slots and road nodes: added `StallRole` (`Display`, `ServiceQueue`, `DeliveryDropoff`), explicit
+  `VehicleEntry` / `VehicleExit` nodes on `ScenarioMapDef` / `World` / `WorldSave`, and occupied-stall avoidance with
+  aisle fallback in `NavGrid.FindPath(..., NavMode.Drive)`.
+- Added `ArchitectureTests.cs` enforcing no `System.Random` in sim, no public mutators/mutable collections, IDs-only
+  cross-entity links, deterministic populated save/load round-trip, and occupied-stall avoidance. All 136 tests pass.

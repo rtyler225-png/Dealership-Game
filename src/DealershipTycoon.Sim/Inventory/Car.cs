@@ -32,12 +32,14 @@ public sealed class CarDefect
 
     public string DefectId { get; }
 
-    public bool Known { get; set; }
+    public bool Known { get; internal set; }
 }
 
 /// <summary>A car the store owns (or one listed at auction, before it's bought).</summary>
 public sealed class Car
 {
+    private readonly List<CarDefect> _defects;
+
     public Car(int id, string modelId, int year, int mileage, int condition, string paintId, IEnumerable<CarDefect> defects)
     {
         Id = id;
@@ -46,7 +48,7 @@ public sealed class Car
         Mileage = mileage;
         Condition = condition;
         PaintId = paintId;
-        Defects = defects.ToList();
+        _defects = defects.ToList();
     }
 
     public int Id { get; }
@@ -58,45 +60,47 @@ public sealed class Car
     public int Mileage { get; }
 
     /// <summary>Visible wear, 0 to 100. Detailing raises it a little.</summary>
-    public int Condition { get; set; }
+    public int Condition { get; internal set; }
 
     public string PaintId { get; }
 
-    public List<CarDefect> Defects { get; }
+    public IReadOnlyList<CarDefect> Defects => _defects;
 
-    public IEnumerable<CarDefect> KnownDefects => Defects.Where(d => d.Known);
+    internal List<CarDefect> MutableDefects => _defects;
+
+    public IEnumerable<CarDefect> KnownDefects => _defects.Where(d => d.Known);
 
     /// <summary>What the store paid, before fees.</summary>
-    public long PurchaseCost { get; set; }
+    public long PurchaseCost { get; internal set; }
 
     /// <summary>What is still owed to the bank on this car.</summary>
-    public long FloorplanOwed { get; set; }
+    public long FloorplanOwed { get; internal set; }
 
     /// <summary>Interest charged on this car so far, for the car card.</summary>
-    public long InterestPaid { get; set; }
+    public long InterestPaid { get; internal set; }
 
     /// <summary>Recon money spent on this car so far.</summary>
-    public long ReconSpent { get; set; }
+    public long ReconSpent { get; internal set; }
 
-    public bool CurtailmentPaid { get; set; }
+    public bool CurtailmentPaid { get; internal set; }
 
     /// <summary>A recon tech has inspected it during this recon visit, so work resumes with the repairs after closing time.</summary>
-    public bool ReconInspected { get; set; }
+    public bool ReconInspected { get; internal set; }
 
     /// <summary>The day (scenario day index) the store got the car.</summary>
-    public int AcquiredDay { get; set; }
+    public int AcquiredDay { get; internal set; }
 
-    public long StickerPrice { get; set; }
+    public long StickerPrice { get; internal set; }
 
-    public CarStatus Status { get; set; } = CarStatus.AwaitingStall;
+    public CarStatus Status { get; internal set; } = CarStatus.AwaitingStall;
 
     /// <summary>The stall the car is on or heading to, or 0.</summary>
-    public int StallId { get; set; }
+    public int StallId { get; internal set; }
 
     /// <summary>Where it is on the map (meters) and which way it faces (radians, 0 = north, clockwise).</summary>
-    public WorldPos Position { get; set; }
+    public WorldPos Position { get; internal set; }
 
-    public double Heading { get; set; }
+    public double Heading { get; internal set; }
 
     public int DaysInStock(int today) => Math.Max(0, today - AcquiredDay);
 

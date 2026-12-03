@@ -353,6 +353,16 @@ internal sealed partial class ContentValidator
             Error(file, $"lotBounds {map.LotBounds} is empty or outside the {map.Width}x{map.Height} map.");
         }
 
+        if (map.VehicleEntry is { } entry && !bounds.Contains(entry))
+        {
+            Error(file, $"vehicleEntry {entry} is outside the {map.Width}x{map.Height} map.");
+        }
+
+        if (map.VehicleExit is { } exit && !bounds.Contains(exit))
+        {
+            Error(file, $"vehicleExit {exit} is outside the {map.Width}x{map.Height} map.");
+        }
+
         if (map.Terrain.Count == 0)
         {
             Error(file, "map.terrain is empty; the ground would have no floor.");

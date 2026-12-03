@@ -20,7 +20,7 @@ public sealed record PlaceBidCommand(int LotId, long MaxBid) : ISimCommand
             return CommandResult.Fail("That lot isn't up for bidding anymore.");
         }
 
-        if (sim.LiveAuction is { Finished: false } live && live.Lot == lot)
+        if (sim.LiveAuction is { Finished: false } live && live.LotId == lot.Id)
         {
             return CommandResult.Fail("That car is on the block right now.");
         }
@@ -66,9 +66,11 @@ public sealed record PlaceBidCommand(int LotId, long MaxBid) : ISimCommand
 
         lot.Status = LotStatus.Won;
         lot.SoldFor = price;
-        sim.Pay(LedgerCategory.AuctionFees, fee, $"Buyer fee: {sim.Describe(lot.Car)}");
-        sim.AcquireCar(lot.Car, price, "auction");
-        sim.Publish(new AuctionWon(sim.Clock.Tick, lot.Id, lot.Car.Id, price));
+        var car = sim.State.AuctionCars[lot.CarId];
+        sim.State.MutableAuctionCars.Remove(car.Id);
+        sim.Pay(LedgerCategory.AuctionFees, fee, $"Buyer fee: {sim.Describe(car)}");
+        sim.AcquireCar(car, price, "auction");
+        sim.Publish(new AuctionWon(sim.Clock.Tick, lot.Id, car.Id, price));
         return CommandResult.Ok;
     }
 }

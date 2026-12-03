@@ -36,7 +36,7 @@ public class InventoryTests
         var lot = sim.State.Auction.Lots.Where(l => l.Status == LotStatus.Open).ElementAt(lotIndex);
         var events = Run(sim, new PlaceBidCommand(lot.Id, lot.RivalTopBid + 500));
         Assert.Contains(events, e => e is AuctionWon);
-        return sim.FindCar(lot.Car.Id)!;
+        return sim.FindCar(lot.CarId)!;
     }
 
     [Fact]
@@ -48,9 +48,10 @@ public class InventoryTests
         Assert.Equal(12, lots.Count);
         foreach (var lot in lots)
         {
-            Assert.InRange(lot.Car.Year, 1975, 1985);
+            var car = sim.FindAnyCar(lot.CarId)!;
+            Assert.InRange(car.Year, 1975, 1985);
             Assert.InRange(lot.Grade, 1.0, 5.0);
-            Assert.InRange(sim.Guide.Retail(lot.Car), 300, 15_000);
+            Assert.InRange(sim.Guide.Retail(car), 300, 15_000);
             Assert.InRange(lot.RivalTopBid, 100, 12_000);
         }
     }
@@ -70,7 +71,7 @@ public class InventoryTests
         Assert.Equal(won.Price, sim.Ledger.FloorplanBalance);
         Assert.Equal(cash - sim.Content.Balance.Auction.BuyerFee, sim.Ledger.Cash);
 
-        var car = sim.FindCar(lot.Car.Id)!;
+        var car = sim.FindCar(lot.CarId)!;
         Assert.Equal(CarStatus.OnStall, car.Status);
         Assert.NotEqual(0, car.StallId);
         Assert.True(car.StickerPrice > sim.Guide.Retail(car));

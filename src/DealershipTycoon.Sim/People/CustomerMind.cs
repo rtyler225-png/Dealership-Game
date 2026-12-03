@@ -46,6 +46,9 @@ public sealed record ShortlistEntry(int CarId, long MaxPay, double Score);
 /// <summary>What a customer wants and where they are in their visit.</summary>
 public sealed class CustomerMind
 {
+    private readonly HashSet<int> _seenCars = [];
+    private readonly List<ShortlistEntry> _shortlist = [];
+
     public required long Budget { get; init; }
 
     /// <summary>Body type they came for, or null if they're open to anything.</summary>
@@ -64,29 +67,33 @@ public sealed class CustomerMind
     /// <summary>Where they came in from the street, and where they'll leave.</summary>
     public required TileCoord Entrance { get; init; }
 
-    public CustomerState State { get; set; } = CustomerState.Arriving;
+    public CustomerState State { get; internal set; } = CustomerState.Arriving;
 
     /// <summary>When the current timed state (looking, signing) ends.</summary>
-    public long StateUntil { get; set; }
+    public long StateUntil { get; internal set; }
 
-    public long WaitStarted { get; set; }
+    public long WaitStarted { get; internal set; }
 
-    public HashSet<int> SeenCars { get; } = [];
+    public IReadOnlySet<int> SeenCars => _seenCars;
 
-    public List<ShortlistEntry> Shortlist { get; } = [];
+    internal HashSet<int> MutableSeenCars => _seenCars;
+
+    public IReadOnlyList<ShortlistEntry> Shortlist => _shortlist;
+
+    internal List<ShortlistEntry> MutableShortlist => _shortlist;
 
     /// <summary>The car they're walking to or looking at, or the one they want to buy.</summary>
-    public int TargetCarId { get; set; }
+    public int TargetCarId { get; internal set; }
 
-    public long TargetMaxPay { get; set; }
+    public long TargetMaxPay { get; internal set; }
 
-    public int SalespersonId { get; set; }
+    public int SalespersonId { get; internal set; }
 
     /// <summary>0 (furious) to 1 (delighted). Drops while waiting; affects reviews.</summary>
-    public double Mood { get; set; } = 0.7;
+    public double Mood { get; internal set; } = 0.7;
 
-    public bool Bought { get; set; }
+    public bool Bought { get; internal set; }
 
     /// <summary>Set once they leave unhappy: they won't be counted twice.</summary>
-    public bool Unhappy { get; set; }
+    public bool Unhappy { get; internal set; }
 }

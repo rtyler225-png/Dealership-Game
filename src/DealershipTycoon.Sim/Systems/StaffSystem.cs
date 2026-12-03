@@ -400,7 +400,7 @@ internal static class StaffPayroll
             staff.BadDays = bad ? staff.BadDays + 1 : Math.Max(0, staff.BadDays - 1);
             if (staff.BadDays >= balance.BadDaysBeforeQuitting)
             {
-                sim.State.Staff.Remove(staff);
+                sim.State.MutableStaff.Remove(staff);
                 sim.Publish(new StaffLeft(sim.Clock.Tick, staff.Id, staff.Name, true, "Fed up with working conditions"));
             }
             else if (bad)
@@ -417,13 +417,13 @@ internal static class StaffPayroll
         var rng = sim.State.Random;
         var content = sim.Content;
         int count = content.Balance.Staff.CandidatesPerWeek;
-        sim.State.Candidates.Clear();
+        sim.State.MutableCandidates.Clear();
         var roles = content.Roles.ToList();
         for (int i = 0; i < count; i++)
         {
             // At least one of each role, then salespeople are the most common.
             var role = i < roles.Count ? roles[i] : CarFactory.PickWeighted(rng, roles, r => r.Id == "salesperson" ? 3 : r.Id == "porter" ? 2 : 1.5);
-            sim.State.Candidates.Add(CreateCandidate(sim, role));
+            sim.State.MutableCandidates.Add(CreateCandidate(sim, role));
         }
 
         sim.Publish(new CandidatesPosted(sim.Clock.Tick, sim.State.Candidates.Count));

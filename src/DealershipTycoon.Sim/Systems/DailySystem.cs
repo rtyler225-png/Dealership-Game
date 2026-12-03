@@ -150,7 +150,8 @@ internal static class AuctionSystem
         var balance = sim.Content.Balance;
         int year = sim.Content.Scenarios.Get(sim.State.ScenarioId).Year;
 
-        house.Lots.Clear();
+        house.MutableLots.Clear();
+        sim.State.MutableAuctionCars.Clear();
         house.ListDay = sim.Today;
         for (int i = 0; i < balance.Auction.LotsPerWeek; i++)
         {
@@ -161,6 +162,8 @@ internal static class AuctionSystem
             {
                 defect.Known = rng.Chance(0.5);
             }
+
+            sim.State.MutableAuctionCars.Add(car.Id, car);
 
             double grade = Math.Clamp(Math.Round((car.Condition / 20.0 + CarFactory.Normal(rng, 0, 0.3)) * 2) / 2, 1, 5);
 
@@ -185,7 +188,7 @@ internal static class AuctionSystem
             // Open where the room will take it: never above what the keenest-to-start dealer would pay.
             double cap = rivals.Count == 0 ? announced : rivals.Min(r => r.MaxBid) * 0.85;
             long opening = Math.Max(100, MarketGuide.RoundTo(Math.Min(announced * balance.Auction.OpeningShare, cap), 25));
-            house.Lots.Add(new AuctionLot(sim.State.NewId(), car, grade, rivals, opening));
+            house.MutableLots.Add(new AuctionLot(sim.State.NewId(), car.Id, grade, rivals, opening));
         }
 
         sim.Publish(new AuctionListPosted(sim.Clock.Tick, house.Lots.Count));

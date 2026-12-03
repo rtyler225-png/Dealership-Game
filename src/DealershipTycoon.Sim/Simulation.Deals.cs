@@ -11,6 +11,7 @@ namespace DealershipTycoon.Sim;
 public sealed partial class Simulation
 {
     private readonly Dictionary<int, Deal> _deals = [];
+    private readonly Dictionary<int, Car> _tradeInCars = [];
 
     public IReadOnlyCollection<Deal> OpenDeals => _deals.Values.Where(d => d.Status == DealStatus.Open).ToList();
 
@@ -28,18 +29,20 @@ public sealed partial class Simulation
         long walkaway = (long)(mind.TargetMaxPay * (0.97 + 0.06 * mind.Mood) * style);
 
         // About a third of buyers bring a trade. The salesperson's skill decides how much of what's wrong with it they spot.
-        Car? tradeIn = null;
+        int tradeInCarId = 0;
         long allowance = 0;
         if (rng.Chance(0.35))
         {
             int year = Content.Scenarios.Get(State.ScenarioId).Year;
-            tradeIn = CarFactory.Create(Content, rng, State.NewId(), year);
+            var tradeIn = CarFactory.Create(Content, rng, State.NewId(), year);
             tradeIn.Condition = Math.Max(10, tradeIn.Condition - 10);
             foreach (var defect in tradeIn.Defects)
             {
                 defect.Known = rng.Chance(0.3 + 0.5 * staff.Skill);
             }
 
+            _tradeInCars[tradeIn.Id] = tradeIn;
+            tradeInCarId = tradeIn.Id;
             allowance = MarketGuide.RoundTo(Guide.AuctionWholesale(tradeIn) * 0.95, 25);
         }
 
@@ -59,16 +62,23 @@ public sealed partial class Simulation
             MaxRounds = rng.Range(3, 5),
             CustomerOffer = Math.Min(car.StickerPrice, MarketGuide.RoundTo(walkaway * opening, 25)),
             Mood = mind.Mood,
-            TradeIn = tradeIn,
+            TradeInCarId = tradeInCarId,
             TradeInAllowance = allowance,
-            TradeInPlan = tradeIn is not null && State.Rules.AcceptTradeIns ? TradeInPlan.Keep : TradeInPlan.Decline,
+            TradeInPlan = tradeInCarId != 0 && State.Rules.AcceptTradeIns ? TradeInPlan.Keep : TradeInPlan.Decline,
         };
         _deals[deal.Id] = deal;
         Publish(new DealStarted(Clock.Tick, deal.Id, car.Id));
         return deal;
     }
 
-    internal void CloseDeal(Deal deal) => _deals.Remove(deal.Id);
+    internal void CloseDeal(Deal deal)
+    {
+        _deals.Remove(deal.Id);
+        if (deal.TradeInCarId != 0)
+        {
+            _tradeInCars.Remove(deal.TradeInCarId);
+        }
+    }
 
     /// <summary>
     /// The customer answers a counter-offer from the player: take it if it's within their limit, otherwise
@@ -107,7 +117,7 @@ public sealed partial class Simulation
     /// </summary>
     internal void TakeTradeIn(Deal deal)
     {
-        if (deal.TradeIn is not { } car)
+        if (deal.TradeInCarId == 0 || !_tradeInCars.Remove(deal.TradeInCarId, out var car))
         {
             return;
         }
@@ -117,7 +127,7 @@ public sealed partial class Simulation
         car.AcquiredDay = Today;
         car.StickerPrice = MarketGuide.StickerFor(Guide.Retail(car), Content.Balance.Inventory.DefaultMarkup);
         car.Status = CarStatus.AwaitingStall;
-        State.Cars.Add(car.Id, car);
+        State.MutableCars.Add(car.Id, car);
         Pay(LedgerCategory.CarPurchases, deal.TradeInAllowance, $"Trade-in: {Describe(car)}");
         Publish(new CarAcquired(Clock.Tick, car.Id, "trade-in"));
         if (BestFreeStall() is { } stall)

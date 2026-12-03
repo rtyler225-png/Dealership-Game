@@ -81,7 +81,7 @@ public class AuctionTests
         Assert.Equal(lot.SoldFor, won.Price);
         Assert.Equal(won.Price, sim.Ledger.FloorplanBalance);
         Assert.Equal(cash - sim.Content.Balance.Auction.BuyerFee, sim.Ledger.Cash);
-        Assert.NotNull(sim.FindCar(lot.Car.Id));
+        Assert.NotNull(sim.FindCar(lot.CarId));
 
         // The top rival shows nerves near their limit (they then drop out, or hesitate past the hammer).
         var top = lot.Rivals.MaxBy(r => r.MaxBid)!;
@@ -154,15 +154,16 @@ public class AuctionTests
     public void An_inspection_costs_cash_can_turn_up_hidden_problems_and_happens_once()
     {
         var sim = TestContent.NewGame();
-        var lot = sim.State.Auction.Lots.OrderByDescending(l => l.Car.Defects.Count(d => !d.Known)).First();
-        int hidden = lot.Car.Defects.Count(d => !d.Known);
+        var lot = sim.State.Auction.Lots.OrderByDescending(l => sim.FindAnyCar(l.CarId)!.Defects.Count(d => !d.Known)).First();
+        var car = sim.FindAnyCar(lot.CarId)!;
+        int hidden = car.Defects.Count(d => !d.Known);
         Assert.True(hidden > 0);
         long cash = sim.Ledger.Cash;
 
         var events = InventoryTests.Run(sim, new InspectLotCommand(lot.Id));
 
         var inspected = Assert.Single(events.OfType<LotInspected>());
-        Assert.Equal(hidden - lot.Car.Defects.Count(d => !d.Known), inspected.Found);
+        Assert.Equal(hidden - car.Defects.Count(d => !d.Known), inspected.Found);
         Assert.True(lot.Inspected);
         Assert.Equal(cash - sim.Content.Balance.Auction.InspectionCost, sim.Ledger.Cash);
         Assert.Single(InventoryTests.Run(sim, new InspectLotCommand(lot.Id)).OfType<CommandRejected>());

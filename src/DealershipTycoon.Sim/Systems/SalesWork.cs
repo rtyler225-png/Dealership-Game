@@ -129,7 +129,7 @@ internal static class SalesWork
                         break;
                     }
 
-                    if (openDeal is { TradeIn: not null, TradeInAccepted: false } && sim.State.Random.Chance(0.25))
+                    if (openDeal is { HasTradeIn: true, TradeInAccepted: false } && sim.State.Random.Chance(0.25))
                     {
                         (agreed, price, reason) = (false, 0, "They wouldn't take my trade");
                     }

@@ -57,12 +57,25 @@ public sealed class NavGrid
     public bool IsOpen(TileCoord tile, NavMode mode) => mode == NavMode.Walk ? IsWalkable(tile) : IsDrivable(tile);
 
     /// <summary>True if one step from <paramref name="from"/> in <paramref name="dir"/> is allowed.</summary>
-    public bool CanStep(TileCoord from, Direction dir, NavMode mode)
+    public bool CanStep(TileCoord from, Direction dir, NavMode mode) =>
+        CanStepCore(from, dir, mode, avoidOccupiedStalls: false, startStallId: 0, goalStallId: 0);
+
+    private bool CanStepCore(TileCoord from, Direction dir, NavMode mode, bool avoidOccupiedStalls, int startStallId, int goalStallId)
     {
         var to = from.Neighbor(dir);
         if (!IsOpen(to, mode))
         {
             return false;
+        }
+
+        if (avoidOccupiedStalls && mode == NavMode.Drive)
+        {
+            int stallId = _grid.StallIdAt(to);
+            if (stallId != 0 && stallId != startStallId && stallId != goalStallId
+                && _grid.FindStall(stallId) is { IsFree: false })
+            {
+                return false;
+            }
         }
 
         var edge = _grid.EdgeBetween(from, dir);
@@ -80,9 +93,21 @@ public sealed class NavGrid
     /// <summary>
     /// The shortest path of tiles from <paramref name="start"/> to <paramref name="goal"/> (both included),
     /// or null if there is none. The start tile itself doesn't need to be open, so someone standing in a
-    /// doorway or on a just-built object can always walk out.
+    /// doorway or on a just-built object can always walk out. For <see cref="NavMode.Drive"/>, occupied or
+    /// reserved stalls are avoided unless no open aisle exists.
     /// </summary>
     public List<TileCoord>? FindPath(TileCoord start, TileCoord goal, NavMode mode, int maxExpanded = 20_000)
+    {
+        if (mode == NavMode.Drive)
+        {
+            return FindPathCore(start, goal, mode, maxExpanded, avoidOccupiedStalls: true)
+                   ?? FindPathCore(start, goal, mode, maxExpanded, avoidOccupiedStalls: false);
+        }
+
+        return FindPathCore(start, goal, mode, maxExpanded, avoidOccupiedStalls: false);
+    }
+
+    private List<TileCoord>? FindPathCore(TileCoord start, TileCoord goal, NavMode mode, int maxExpanded, bool avoidOccupiedStalls)
     {
         if (!_grid.InBounds(start) || !IsOpen(goal, mode))
         {
@@ -94,6 +119,8 @@ public sealed class NavGrid
             return [start];
         }
 
+        int startStallId = _grid.StallIdAt(start);
+        int goalStallId = _grid.StallIdAt(goal);
         int width = _grid.Width;
         var cost = new Dictionary<int, double> { [Key(start)] = 0 };
         var cameFrom = new Dictionary<int, int>();
@@ -117,7 +144,7 @@ public sealed class NavGrid
             for (int d = 0; d < 4; d++)
             {
                 var dir = (Direction)d;
-                if (CanStep(current, dir, mode))
+                if (CanStepCore(current, dir, mode, avoidOccupiedStalls, startStallId, goalStallId))
                 {
                     Relax(current, current.Neighbor(dir), baseCost + 1);
                 }
@@ -126,8 +153,10 @@ public sealed class NavGrid
             foreach (var (dx, dy, a, b) in Diagonals)
             {
                 // Only cut a corner when both straight moves around it are open.
-                if (CanStep(current, a, mode) && CanStep(current, b, mode)
-                    && CanStep(current.Neighbor(a), b, mode) && CanStep(current.Neighbor(b), a, mode))
+                if (CanStepCore(current, a, mode, avoidOccupiedStalls, startStallId, goalStallId)
+                    && CanStepCore(current, b, mode, avoidOccupiedStalls, startStallId, goalStallId)
+                    && CanStepCore(current.Neighbor(a), b, mode, avoidOccupiedStalls, startStallId, goalStallId)
+                    && CanStepCore(current.Neighbor(b), a, mode, avoidOccupiedStalls, startStallId, goalStallId))
                 {
                     Relax(current, current.Offset(dx, dy), baseCost + Diagonal);
                 }

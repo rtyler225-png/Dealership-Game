@@ -1,45 +1,59 @@
 using DealershipTycoon.Sim.Grid;
-using DealershipTycoon.Sim.Inventory;
 
 namespace DealershipTycoon.Sim.People;
 
+public enum VehicleTripKind
+{
+    ExitRoad,
+    PorterMove,
+}
+
+/// <summary>Immutable visual appearance for a moving vehicle so exited cars can render without a live Car reference.</summary>
+public sealed record VehicleVisual(string ModelId, string PaintId);
+
 /// <summary>
 /// A car being driven on the map: a sold car leaving for the road, or a porter moving stock. Live only,
-/// never saved. Follows a tile path at driving speed.
+/// never saved. Follows a tile path at driving speed and references its car and destination by ID.
 /// </summary>
 public sealed class Vehicle
 {
-    public Vehicle(Car car, List<TileCoord> path)
+    private readonly List<TileCoord> _path;
+
+    public Vehicle(int carId, VehicleVisual visual, VehicleTripKind tripKind, List<TileCoord> path)
     {
-        Car = car;
-        Path = path;
-        Position = car.Position;
-        Heading = car.Heading;
+        CarId = carId;
+        Visual = visual;
+        TripKind = tripKind;
+        _path = path;
     }
 
-    public Car Car { get; }
+    public int CarId { get; }
 
-    public List<TileCoord> Path { get; }
+    public VehicleVisual Visual { get; }
 
-    public int PathIndex { get; set; }
+    public VehicleTripKind TripKind { get; }
 
-    public WorldPos Position { get; set; }
+    public IReadOnlyList<TileCoord> Path => _path;
 
-    public double Heading { get; set; }
+    public int PathIndex { get; internal set; }
 
-    /// <summary>Called when the path is done. Null for cars that just drive away.</summary>
-    public Action? OnArrive { get; init; }
+    public WorldPos Position { get; internal set; }
+
+    public double Heading { get; internal set; }
 
     /// <summary>The person driving, hidden while they drive (0 for a customer driving away).</summary>
     public int DriverId { get; init; }
 
-    public bool Done { get; set; }
+    /// <summary>Destination stall id for <see cref="VehicleTripKind.PorterMove"/>, or 0.</summary>
+    public int TargetStallId { get; init; }
 
-    public bool Advance(double distance)
+    public bool Done { get; internal set; }
+
+    internal bool Advance(double distance)
     {
-        while (distance > 0 && PathIndex < Path.Count)
+        while (distance > 0 && PathIndex < _path.Count)
         {
-            var target = Path[PathIndex].Center;
+            var target = _path[PathIndex].Center;
             var delta = target - Position;
             double length = Math.Sqrt(delta.X * delta.X + delta.Y * delta.Y);
             if (length > 1e-6)
@@ -63,6 +77,6 @@ public sealed class Vehicle
             }
         }
 
-        return PathIndex >= Path.Count;
+        return PathIndex >= _path.Count;
     }
 }

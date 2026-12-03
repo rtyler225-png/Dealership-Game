@@ -112,22 +112,26 @@ public sealed partial class Simulation
     {
         var start = TileCoord.FromWorld(car.Position);
         var nav = NavOn(0);
-        var lot = World.LotBounds;
-        int roadY = Math.Min(World.Height - 1, lot.Bottom + 2);
-        var roadTile = new TileCoord(Math.Clamp(start.X, 0, World.Width - 1), roadY);
+        var exit = World.VehicleExit;
+        var roadTile = new TileCoord(Math.Clamp(start.X, 0, World.Width - 1), exit.Y);
         var path = nav.FindPath(start, roadTile, NavMode.Drive);
         if (path is null)
         {
             return;
         }
 
-        // Then along the road and off the east edge.
-        for (int x = roadTile.X + 1; x < World.Width; x++)
+        // Then along the road to the explicit vehicle exit node.
+        int step = exit.X >= roadTile.X ? 1 : -1;
+        for (int x = roadTile.X + step; step > 0 ? x <= exit.X : x >= exit.X; x += step)
         {
-            path.Add(new TileCoord(x, roadY));
+            path.Add(new TileCoord(x, exit.Y));
         }
 
-        _vehicles.Add(new Vehicle(car, path));
+        _vehicles.Add(new Vehicle(car.Id, new VehicleVisual(car.ModelId, car.PaintId), VehicleTripKind.ExitRoad, path)
+        {
+            Position = car.Position,
+            Heading = car.Heading,
+        });
     }
 
     internal void AddVehicle(Vehicle vehicle) => _vehicles.Add(vehicle);
@@ -142,13 +146,39 @@ public sealed partial class Simulation
             {
                 _vehicles.RemoveAt(i);
                 vehicle.Done = true;
-                vehicle.OnArrive?.Invoke();
+                if (vehicle.TripKind == VehicleTripKind.PorterMove)
+                {
+                    CompletePorterDrive(vehicle);
+                }
             }
-            else
+            else if (FindCar(vehicle.CarId) is { } car)
             {
-                vehicle.Car.Position = vehicle.Position;
-                vehicle.Car.Heading = vehicle.Heading;
+                car.Position = vehicle.Position;
+                car.Heading = vehicle.Heading;
             }
+        }
+    }
+
+    private void CompletePorterDrive(Vehicle vehicle)
+    {
+        if (FindCar(vehicle.CarId) is { } car && World.FindStall(vehicle.TargetStallId) is { } stall)
+        {
+            ParkCar(car, stall);
+            if (FindPerson(vehicle.DriverId) is { } driver)
+            {
+                driver.Position = ViewingSpot(car, car.Position)?.Center ?? car.Position;
+                if (driver.Staff is { } mind)
+                {
+                    Systems.StaffSystem.BackToPost(this, driver, mind);
+                }
+            }
+
+            return;
+        }
+
+        if (FindPerson(vehicle.DriverId) is { Staff: { } fallbackMind } person)
+        {
+            Systems.StaffSystem.BackToPost(this, person, fallbackMind);
         }
     }
 

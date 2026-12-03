@@ -136,8 +136,9 @@ public partial class DealWindow : HudWindow
             _car["Profit at their offer"].Modulate = profit >= 0 ? UiTheme.Positive : UiTheme.Negative;
         }
 
-        _tradeBox.Visible = deal.TradeIn is not null;
-        if (deal.TradeIn is { } trade)
+        var trade = deal.HasTradeIn ? sim.FindAnyCar(deal.TradeInCarId) : null;
+        _tradeBox.Visible = trade is not null;
+        if (trade is not null)
         {
             var issues = trade.KnownDefects.Select(d => _session.Content.Defects.TryGet(d.DefectId, out var def) ? def.Name : d.DefectId).ToList();
             _tradeText.Text = $"{sim.Describe(trade)}, {Ui.Miles(trade.Mileage)}, condition {trade.Condition}\n"
@@ -222,7 +223,7 @@ public partial class DealsTray : PanelContainer
         {
             string seller = sim.Staff.FirstOrDefault(s => s.PersonId == deal.SalespersonPersonId)?.Name.Split(' ')[0] ?? "Staff";
             int id = deal.Id;
-            var label = Ui.Label($"{seller}: {sim.Describe(sim.FindCar(deal.CarId)!)}{(deal.TradeIn is null ? string.Empty : " + trade")}");
+            var label = Ui.Label($"{seller}: {sim.Describe(sim.FindCar(deal.CarId)!)}{(deal.HasTradeIn ? " + trade" : string.Empty)}");
             label.AddThemeFontSizeOverride("font_size", 14);
             label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             _list.AddChild(Ui.Row(8, label, UiTheme.Primary(Ui.Button(deal.PlayerControlled ? "Open" : "Take over", () => TakeOver?.Invoke(id), "Negotiate this deal yourself"))));

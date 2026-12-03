@@ -10,16 +10,16 @@ namespace DealershipTycoon.Sim.State;
 public sealed class GameRules
 {
     /// <summary>Unlimited cash and no bankruptcy. Once turned on, the game no longer counts as a career.</summary>
-    public bool Sandbox { get; set; }
+    public bool Sandbox { get; internal set; }
 
     /// <summary>Set when a career game ends in bankruptcy.</summary>
-    public bool Bankrupt { get; set; }
+    public bool Bankrupt { get; internal set; }
 
     /// <summary>True once sandbox has been used, so the save no longer counts as a career.</summary>
-    public bool EverSandbox { get; set; }
+    public bool EverSandbox { get; internal set; }
 
     /// <summary>Store policy: salespeople take customers' trade-ins on deals.</summary>
-    public bool AcceptTradeIns { get; set; } = true;
+    public bool AcceptTradeIns { get; internal set; } = true;
 }
 
 /// <summary>
@@ -28,6 +28,12 @@ public sealed class GameRules
 /// </summary>
 public sealed class SimState
 {
+    private readonly Dictionary<int, Car> _cars = [];
+    private readonly Dictionary<int, Car> _auctionCars = [];
+    private readonly List<StaffMember> _staff = [];
+    private readonly List<StaffMember> _candidates = [];
+    private readonly List<int> _reconQueue = [];
+
     public SimState(string scenarioId, GameClock clock, SimRandom random, StoreHours storeHours, World world, Ledger ledger)
     {
         ScenarioId = scenarioId;
@@ -53,21 +59,34 @@ public sealed class SimState
     public GameRules Rules { get; } = new();
 
     /// <summary>Cars the store owns, by id.</summary>
-    public Dictionary<int, Car> Cars { get; } = [];
+    public IReadOnlyDictionary<int, Car> Cars => _cars;
+
+    internal Dictionary<int, Car> MutableCars => _cars;
+
+    /// <summary>Cars currently listed on the weekly auction, by id.</summary>
+    public IReadOnlyDictionary<int, Car> AuctionCars => _auctionCars;
+
+    internal Dictionary<int, Car> MutableAuctionCars => _auctionCars;
 
     public AuctionHouse Auction { get; } = new();
 
     /// <summary>People on the payroll.</summary>
-    public List<StaffMember> Staff { get; } = [];
+    public IReadOnlyList<StaffMember> Staff => _staff;
+
+    internal List<StaffMember> MutableStaff => _staff;
 
     /// <summary>This week's hiring candidates.</summary>
-    public List<StaffMember> Candidates { get; } = [];
+    public IReadOnlyList<StaffMember> Candidates => _candidates;
+
+    internal List<StaffMember> MutableCandidates => _candidates;
 
     /// <summary>Cars waiting for (or in) the recon bay, in order.</summary>
-    public List<int> ReconQueue { get; } = [];
+    public IReadOnlyList<int> ReconQueue => _reconQueue;
+
+    internal List<int> MutableReconQueue => _reconQueue;
 
     /// <summary>How the public sees the store, 0 to 1. Sales and happy customers raise it; walkouts lower it.</summary>
-    public double Reputation { get; set; } = 0.5;
+    public double Reputation { get; internal set; } = 0.5;
 
     /// <summary>The next id handed out to a placed object, stall, car or person. Ids are never reused.</summary>
     public int NextId { get; internal set; } = 1;

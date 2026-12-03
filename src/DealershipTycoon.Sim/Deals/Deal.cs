@@ -30,33 +30,35 @@ public sealed class Deal
 
     public required int MaxRounds { get; init; }
 
-    public long CustomerOffer { get; set; }
+    public long CustomerOffer { get; internal set; }
 
-    public long LastCounter { get; set; }
+    public long LastCounter { get; internal set; }
 
-    public int Round { get; set; }
+    public int Round { get; internal set; }
 
     /// <summary>0 (about to walk) to 1. Pushing too hard drops it.</summary>
-    public double Mood { get; set; }
+    public double Mood { get; internal set; }
 
-    public bool PlayerControlled { get; set; }
+    public bool PlayerControlled { get; internal set; }
 
-    public DealStatus Status { get; set; } = DealStatus.Open;
+    public DealStatus Status { get; internal set; } = DealStatus.Open;
 
-    public long AgreedPrice { get; set; }
+    public long AgreedPrice { get; internal set; }
 
-    public string? LastReply { get; set; }
+    public string? LastReply { get; internal set; }
 
-    /// <summary>The customer's old car, if they have one to trade. Not yet owned by the store.</summary>
-    public Car? TradeIn { get; init; }
+    /// <summary>Id of the customer's trade-in car in the live trade-in pool, or 0 if none.</summary>
+    public int TradeInCarId { get; init; }
+
+    public bool HasTradeIn => TradeInCarId != 0;
 
     /// <summary>What the store offers for the trade-in, taken off the price.</summary>
     public long TradeInAllowance { get; init; }
 
     /// <summary>What happens to the trade-in if the deal closes.</summary>
-    public TradeInPlan TradeInPlan { get; set; }
+    public TradeInPlan TradeInPlan { get; internal set; }
 
-    public bool TradeInAccepted => TradeIn is not null && TradeInPlan != TradeInPlan.Decline;
+    public bool TradeInAccepted => HasTradeIn && TradeInPlan != TradeInPlan.Decline;
 }
 
 /// <summary>What the store does with a customer's trade-in (choices from the Gemini Edition).</summary>

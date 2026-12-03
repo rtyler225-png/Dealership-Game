@@ -404,6 +404,8 @@ public sealed record ScenarioMapDef
     public required int Height { get; init; }
     public required int MaxFloors { get; init; }
     public required TileRect LotBounds { get; init; }
+    public TileCoord? VehicleEntry { get; init; }
+    public TileCoord? VehicleExit { get; init; }
 
     /// <summary>Applied in order, so later fills paint over earlier ones.</summary>
     public required IReadOnlyList<TerrainFillDef> Terrain { get; init; }

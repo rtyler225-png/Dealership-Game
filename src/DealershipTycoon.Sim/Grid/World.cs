@@ -8,7 +8,7 @@ public sealed class World
 {
     private readonly List<FloorGrid> _floors = [];
 
-    public World(int width, int height, int maxFloors, TileRect lotBounds)
+    public World(int width, int height, int maxFloors, TileRect lotBounds, TileCoord? vehicleEntry = null, TileCoord? vehicleExit = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
@@ -22,7 +22,22 @@ public sealed class World
             throw new ArgumentOutOfRangeException(nameof(lotBounds), $"Lot {lotBounds} is outside the map {Bounds}.");
         }
 
+        int defaultRoadY = Math.Min(height - 1, lotBounds.Bottom + 2);
+        var entry = vehicleEntry ?? new TileCoord(0, defaultRoadY);
+        var exit = vehicleExit ?? new TileCoord(width - 1, defaultRoadY);
+        if (!Bounds.Contains(entry))
+        {
+            throw new ArgumentOutOfRangeException(nameof(vehicleEntry), $"Vehicle entry {entry} is outside the map {Bounds}.");
+        }
+
+        if (!Bounds.Contains(exit))
+        {
+            throw new ArgumentOutOfRangeException(nameof(vehicleExit), $"Vehicle exit {exit} is outside the map {Bounds}.");
+        }
+
         LotBounds = lotBounds;
+        VehicleEntry = entry;
+        VehicleExit = exit;
         _floors.Add(new FloorGrid(0, width, height));
     }
 
@@ -37,6 +52,12 @@ public sealed class World
 
     /// <summary>The property the player owns and may build on. Everything outside is road, sidewalk or neighbors.</summary>
     public TileRect LotBounds { get; }
+
+    /// <summary>Road node where vehicles enter the map.</summary>
+    public TileCoord VehicleEntry { get; }
+
+    /// <summary>Road node where sold/departing vehicles exit the map.</summary>
+    public TileCoord VehicleExit { get; }
 
     public IReadOnlyList<FloorGrid> Floors => _floors;
 
@@ -70,7 +91,7 @@ public sealed class World
         return null;
     }
 
-    public FloorGrid AddFloor()
+    internal FloorGrid AddFloor()
     {
         if (!CanAddFloor)
         {

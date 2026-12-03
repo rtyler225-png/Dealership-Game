@@ -1,6 +1,6 @@
 # Vehicle & Industry Simulation Specification
 
-Written 2026-12-02. This is the implementation-ready specification for the procedural automotive industry, engineering physics, component wear, symptoms, diagnostics, repair tiers, and recon policies (Builds 25–28, implementing Phase 1 of [full-game-plan.md](full-game-plan.md)).
+Written 2026-12-02. This is the implementation-ready specification for the procedural automotive industry, engineering physics, component wear, symptoms, diagnostics, repair tiers, and recon policies (Builds 26–29, implementing Phase 1 of [full-game-plan.md](full-game-plan.md), following Build 25's architecture hardening).
 
 The goal is a grounded, deeply interconnected mechanical and industrial simulation that remains readable, deterministic, and fast enough to simulate thousands of vehicles across decades.
 
@@ -15,15 +15,14 @@ The goal is a grounded, deeply interconnected mechanical and industrial simulati
 7. [Symptoms, Diagnostics & Misdiagnosis Risk](#7-symptoms-diagnostics--misdiagnosis-risk)
 8. [Repair Quality Tiers, Bulletproofing & Recon Policies](#8-repair-quality-tiers-bulletproofing--recon-policies)
 9. [Content JSON Schema & Sim Codebase Map](#9-content-json-schema--sim-codebase-map)
-10. [Phased Build Plan (Builds 25–28) & Verification](#10-phased-build-plan-builds-2528--verification)
+10. [Phased Build Plan (Builds 26–29) & Verification](#10-phased-build-plan-builds-2629--verification)
 
 ---
 
 ## 1. Overview & Principles
 
-- **Why this comes first:** Every downstream system (parts market, recon, auctions, trade-ins, warranties, comebacks, manufacturer franchises, and saves) depends on `Car` and its manufacturer/drivetrain identity. Locking in the vehicle and industry foundation in Builds 25–28 prevents rewriting those systems later.
-- **Engineering & stress physics, NOT 60Hz driving physics:** All mechanical physics runs at **design time** (when `ModelYearSpec` calculates horsepower, torque, MPG, curb weight, and physical stress multipliers) and at **discrete lifecycle events** (prior-life generation, test drives, lot-sitting days, monthly pool aging, and comeback checks). Top-down lot driving remains simple pathfinding (`NavGrid` / `Vehicle`).
-- **Pure C# sim, zero Godot references:** Everything in `src/DealershipTycoon.Sim` stays engine-agnostic (enforced by tests). Presentation in `game/scripts` only reads state and issues `ISimCommand`s.
+- **Why this comes first:** Every downstream system (parts market, recon, auctions, trade-ins, warranties, comebacks, manufacturer franchises, and saves) depends on `Car` and its manufacturer/drivetrain identity. Locking in the vehicle and industry foundation in Builds 26–29 prevents rewriting those systems later.
+- **Pure C# sim & multi-AI guardrails:** Everything in `src/DealershipTycoon.Sim` stays engine-agnostic and must satisfy `ArchitectureTests.cs`: zero Godot references, `internal set` / `IReadOnly*` collections (presentation reads only and mutates via `ISimCommand`), IDs-only cross-entity references (no direct entity pointers or closures), deterministic `SimRandom` only (no `System.Random`), and full `SaveMapper` round-trip parity.
 - **Deterministic simulation:** Every procedural roll uses `SimRandom` streams seeded from `CareerSeed`. `--demo` and unit tests pin a deterministic `CareerSeed` so `BalanceReport` and regression tests stay reproducible.
 - **Statistical realism gating:** Procedural generation is gated by an automated 10,000-car Monte Carlo test in `BalanceReport` (20 seeds × 15-year histories × 500 cars) rather than guesswork.
 
@@ -337,7 +336,7 @@ New template/rule files validated on load in `ContentDatabase` + `ContentValidat
 | `quirk_templates.json` | Hardware-gated procedural flaw templates (prerequisites, target part, failure curve, mileage window, revision fix chance) |
 | `engineering_rules.json` | Physics formula coefficients (HP/torque/MPG curves, thermal/torque/load stress multipliers, cascade probabilities) |
 
-*(Existing `cars.json` and `defects.json` remain during Build 25 migration for backward compatibility and are phased out once `WorldCatalog` + `parts.json` cover all references.)*
+*(Existing `cars.json` and `defects.json` remain during Build 26 migration for backward compatibility and are phased out once `WorldCatalog` + `parts.json` cover all references.)*
 
 ### 9.2 Sim Codebase Architecture (`src/DealershipTycoon.Sim/`)
 
@@ -350,24 +349,24 @@ New template/rule files validated on load in `ContentDatabase` + `ContentValidat
 
 ---
 
-## 10. Phased Build Plan (Builds 25–28) & Verification
+## 10. Phased Build Plan (Builds 26–29) & Verification
 
-Each Build commits locally when finished and passes `./tools/dev.ps1 check`:
+Each Build commits locally when finished, passes `./tools/dev.ps1 check`, and satisfies `ArchitectureTests.cs` (`internal set`, `IReadOnly*`, IDs-only links, no `System.Random`, deterministic save/load):
 
-1. **Build 25 — Procedural Industry, Engineering Physics & 30-Part Car Core (Sim):**
-   - Add JSON rule/template files (`nations.json`, `company_names.json`, `body_archetypes.json`, `parts.json`, `quirk_templates.json`, `engineering_rules.json`).
+1. **Build 26 — Procedural Industry, Engineering Physics & 30-Part Car Core (Sim):**
+   - Add JSON rule/template files (`nations.json`, `company_names.json`, `body_archetypes.json`, `parts.json`, `symptoms.json`, `quirk_templates.json`, `engineering_rules.json`).
    - Implement `WorldCatalog` + 1970–1985 pre-game industry generator + `EngineeringPhysics` + 3-layer constrained procedural quirks.
    - Replace flat `Car.Condition`/`Defects` internals with `PartState[30]` + prior-life `CarFactory` + derived `Condition` bridge so existing gameplay/UI keep working.
    - Add the **10,000-car `BalanceReport` Vehicle Realism Audit** (20 seeds × 15 years × 500 cars).
-2. **Build 26 — Symptoms, Valuation & Lot Degradation (Sim):**
+2. **Build 27 — Symptoms, Valuation & Lot Degradation (Sim):**
    - Implement `symptoms.json` + symptom emission on test drives, appraisals, and auction previews.
    - Upgrade `MarketGuide` to price from component health, mileage bands/rollover, known vs. unknown faults, orphan-brand parts scarcity, and `Upgraded/Bulletproof` premiums.
    - Add daily lot-sitting degradation (battery drain, stall puddles, outdoor weathering).
-3. **Build 27 — Diagnostics, Misdiagnosis, Repair Tiers & Recon Policies (Sim + Saves):**
+3. **Build 28 — Diagnostics, Misdiagnosis, Repair Tiers & Recon Policies (Sim + Saves):**
    - Implement tech diagnostic rolls, misdiagnosis ("parts cannon"), Deep Teardown inspection, and shop diagnostic equipment (`objects.json`).
    - Implement failure cascades, all 7 repair options (`Salvage` → `Bulletproof` → `Hack/Patch`), store/price-band `ReconPolicies`, Auto-Wholesale cutoff, and `KnownIssues` discovery.
    - Update `SaveData` version & `SaveMapper` for full persistence.
-4. **Build 28 — Vehicle Inspector, Recon Plan & Industry UI (Godot):**
+4. **Build 29 — Vehicle Inspector, Recon Plan & Industry UI (Godot):**
    - Two-tier vehicle inspector card (7 system bars + symptoms → expandable 30-part breakdown with spec badge: engine layout, HP, MPG, drivetrain).
    - Recon Plan approval & per-part repair-tier override screen + Policy selector.
    - Dealership "Known Issues" notebook and procedural Manufacturer/Model Encyclopedia window.
