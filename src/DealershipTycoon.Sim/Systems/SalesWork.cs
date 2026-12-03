@@ -292,6 +292,7 @@ internal static class SalesWork
         }
 
         var observedSymptoms = SymptomEngine.ObserveOnTestDrive(sim.Content, car, sim.State.Random);
+        CascadeEngine.RollTestDriveCascade(sim.Content, sim.State.Catalog, car, sim.State.Random);
         if (found is null && observedSymptoms.Count > 0)
         {
             var top = observedSymptoms.OrderByDescending(s => s.Severity).First();

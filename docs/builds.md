@@ -356,3 +356,24 @@ Each Build is one committed step. Newest last.
   `company_names.json`, synced `ReconWork` repairs into `PartState` + `SymptomEngine.PruneResolvedSymptoms`, and
   upgraded `ArchitectureTests` to auto-discover domain types and verify full JSON save round-trip (`145/145` tests +
   6/6 `BalanceReport` + headless Godot demo pass).
+
+## Build 28 — Diagnostics, misdiagnosis, bay tools, repair tiers, recon policies & Save v5
+
+- **Bay diagnostic tools (`game/data/objects.json`):** Added 4 buildable indoor recon bay tools (`compression_tester`,
+  `timing_light`, `exhaust_analyzer`, `obd_scanner`) with `diag_*` tags that boost `DiagnosticEngine` symptom
+  accuracy when placed inside a recognized `recon_bay`.
+- **Diagnostics, misdiagnosis & repair execution (`DiagnosticEngine`, `CascadeEngine`):** Added `DiagnosticEngine`
+  computing per-symptom accuracy from clarity, tech skill/traits, bay equipment tags, `WorldCatalog.IsKnownIssue`, and
+  optional `DeepTeardown` (+2h lift time, near-98% precision), plus "parts cannon" misdiagnosis replacing an innocent
+  candidate while leaving the true failing root part broken. Implemented all 7 `RepairTier`s (`Skip`, `HackPatch`,
+  `Salvage`, `BudgetAftermarket`, `Oem`, `Upgraded` with permanent `QuirkCured` flag, and `Rebuild`), `KnownIssues`
+  discovery from genuine shop repairs, and non-exploitable `CarDefect` bridge synchronization. Centralized the 6-rule
+  physical failure cascade graph in `CascadeEngine` (shared across `CarFactory` prior life, `SalesWork` live test-drive
+  cascades, and daily `HackPatch` 2x decay/unmasking after 45 days or `ExactHealth <= 10`).
+- **Store policies, commands & Save v5 (`ReconPolicies`, `ReconPlan`):** Added `ReconPolicies` across `Budget`
+  (`< $4,000`), `Retail` (`$4,000–$10,000`), and `Premium` (`> $10,000`) bands with presets (`QuickFlip`,
+  `StandardRetail`, `QualityBulletproof`, `ShadyBandAid`) and configurable auto-wholesale cutoffs (`ReconApprovalNeeded`,
+  `SetReconPolicyCommand`, `SetReconPartTierCommand`, `ApproveReconPlanCommand`, `SendToReconCommand(DeepTeardown)`).
+  Bumped `SaveData.CurrentVersion` / `OldestSupportedVersion` to `5` persisting `ReconPolicies`, `PatchedDay`,
+  `DeepTeardownRequested`, and `ActiveReconPlan`. Verified with `150/150` tests (5 new Build 28 tests + expanded
+  `ArchitectureTests`), `6/6` `BalanceReport` runs, and headless Godot demo (`19 objects`).

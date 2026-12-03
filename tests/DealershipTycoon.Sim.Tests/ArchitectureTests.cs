@@ -148,6 +148,9 @@ public partial class ArchitectureTests
             typeof(VehicleModel),
             typeof(ModelYearSpec),
             typeof(CatalogQuirk),
+            typeof(ReconPolicyRule),
+            typeof(ReconPlanItem),
+            typeof(ReconPlan),
         ];
 
         HashSet<Type> forbiddenTargetEntities =
@@ -223,6 +226,24 @@ public partial class ArchitectureTests
             sim.DrainEvents([]);
         }
 
+        var firstCar = sim.Cars.Values.First();
+        firstCar.ActiveReconPlan = new DealershipTycoon.Sim.Vehicles.ReconPlan
+        {
+            DeepTeardown = true,
+            AwaitingApproval = true,
+            EstimatedTotalCost = 650,
+            ProjectedRetailGain = 820,
+            DiagnosedCount = 1,
+        };
+        firstCar.ActiveReconPlan.MutableItems.Add(new DealershipTycoon.Sim.Vehicles.ReconPlanItem(
+            DealershipTycoon.Sim.Vehicles.PartId.Brakes,
+            DealershipTycoon.Sim.Vehicles.RepairTier.Oem,
+            155,
+            2.0,
+            240));
+        firstCar.Part(DealershipTycoon.Sim.Vehicles.PartId.OilPumpSeals).ApplyHackPatch(sim.Today);
+        sim.State.ReconPolicies.ForBand(DealershipTycoon.Sim.Vehicles.ReconPolicyBand.Budget).EnableAutoCutoff = true;
+
         string originalJson = SaveSerializer.Serialize(sim.CreateSave() with { SavedAtUtc = DateTime.UnixEpoch });
         var loadedA = Simulation.FromSave(TestContent.Database, SaveSerializer.Deserialize(originalJson));
         var loadedB = Simulation.FromSave(TestContent.Database, SaveSerializer.Deserialize(originalJson));
@@ -233,6 +254,8 @@ public partial class ArchitectureTests
         Assert.Equal(sim.State.Catalog.Manufacturers.Count, loadedA.State.Catalog.Manufacturers.Count);
         Assert.Equal(sim.State.Catalog.ModelYearSpecs.Count, loadedA.State.Catalog.ModelYearSpecs.Count);
         Assert.Equal(sim.State.Catalog.Quirks.Count, loadedA.State.Catalog.Quirks.Count);
+        Assert.Equal(sim.State.ReconPolicies.Rules.Select(r => (r.Band, r.Preset, r.EnableAutoCutoff, r.AutoCutoffMaxPctOfRetail)),
+                     loadedA.State.ReconPolicies.Rules.Select(r => (r.Band, r.Preset, r.EnableAutoCutoff, r.AutoCutoffMaxPctOfRetail)));
         Assert.Equal(sim.Clock.Tick, loadedA.Clock.Tick);
         Assert.Equal(sim.Ledger.Cash, loadedA.Ledger.Cash);
         Assert.Equal(sim.Ledger.FloorplanBalance, loadedA.Ledger.FloorplanBalance);
@@ -251,10 +274,13 @@ public partial class ArchitectureTests
             Assert.Equal(car.BatteryFlat, restored.BatteryFlat);
             Assert.Equal(car.LotPuddleType, restored.LotPuddleType);
             Assert.Equal(car.DaysSinceStarted, restored.DaysSinceStarted);
+            Assert.Equal(car.DeepTeardownRequested, restored.DeepTeardownRequested);
+            Assert.Equal(car.ActiveReconPlan?.Items.Select(i => (i.PartId, i.Tier, i.EstimatedCost, i.Completed)),
+                         restored.ActiveReconPlan?.Items.Select(i => (i.PartId, i.Tier, i.EstimatedCost, i.Completed)));
             Assert.Equal(car.Defects.Select(d => (d.DefectId, d.Known)),
                          restored.Defects.Select(d => (d.DefectId, d.Known)));
-            Assert.Equal(car.Parts.Select(p => (p.PartId, p.Health, p.ExactHealth, p.FaultState, p.QualityTier, p.InstalledMileage, p.LastServicedMileage, p.Knowledge, p.QuirkCured)),
-                         restored.Parts.Select(p => (p.PartId, p.Health, p.ExactHealth, p.FaultState, p.QualityTier, p.InstalledMileage, p.LastServicedMileage, p.Knowledge, p.QuirkCured)));
+            Assert.Equal(car.Parts.Select(p => (p.PartId, p.Health, p.ExactHealth, p.FaultState, p.QualityTier, p.InstalledMileage, p.LastServicedMileage, p.Knowledge, p.QuirkCured, p.PatchedDay)),
+                         restored.Parts.Select(p => (p.PartId, p.Health, p.ExactHealth, p.FaultState, p.QualityTier, p.InstalledMileage, p.LastServicedMileage, p.Knowledge, p.QuirkCured, p.PatchedDay)));
         }
         Assert.Equal(sim.State.AuctionCars.Keys.Order(), loadedA.State.AuctionCars.Keys.Order());
         Assert.Equal(sim.State.Auction.Lots.Select(l => (l.Id, l.CarId, l.Status)), loadedA.State.Auction.Lots.Select(l => (l.Id, l.CarId, l.Status)));

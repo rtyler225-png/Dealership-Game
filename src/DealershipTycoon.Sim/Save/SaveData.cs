@@ -7,10 +7,10 @@ namespace DealershipTycoon.Sim.Save;
 public sealed record SaveData
 {
     public const string FormatId = "dealership-tycoon-save";
-    public const int CurrentVersion = 4;
+    public const int CurrentVersion = 5;
 
     /// <summary>Saves older than this can't be migrated (prototype builds changed the format freely).</summary>
-    public const int OldestSupportedVersion = 4;
+    public const int OldestSupportedVersion = 5;
 
     public required string Format { get; init; }
     public required int Version { get; init; }

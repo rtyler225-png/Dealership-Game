@@ -143,62 +143,7 @@ public static class CarFactory
                     car.Part(partId).ApplyWear(wear);
                 }
 
-                // Cascade 1: suspension/alignment trouble accelerates tire wear.
-                if (car.Part(PartId.ShocksBushings).FaultState >= PartFaultState.Failing
-                    || car.Part(PartId.SteeringAlignment).FaultState >= PartFaultState.Failing)
-                {
-                    car.Part(PartId.Tires).ApplyWear(content.VehicleParts[(int)PartId.Tires].BaseWearPer10kMiles * chunkFactor * (rules.CascadeSuspensionToTiresMultiplier - 1.0));
-                }
-
-                // Cascade 2: failed cooling -> overheating -> head gasket -> bearings/pistons.
-                bool coolingFailed = car.Part(PartId.Radiator).FaultState == PartFaultState.Failed
-                                     || car.Part(PartId.WaterPump).FaultState == PartFaultState.Failed
-                                     || car.Part(PartId.ThermostatHoses).FaultState == PartFaultState.Failed;
-                if (coolingFailed && rng.Chance(rules.CascadeCoolingToGasketChance * (1.05 - owner.MaintenanceCompliance * 0.6)))
-                {
-                    double overheatDamage = engine.BlockMaterial == EngineMaterial.CastIron && engine.HeadMaterial == EngineMaterial.Aluminum
-                        ? 18.0 * rules.IronAluOverheatMultiplier * 0.5
-                        : 18.0;
-                    car.Part(PartId.CylinderHeadGasket).ApplyWear(overheatDamage);
-                    cascades++;
-                }
-
-                if (car.Part(PartId.CylinderHeadGasket).FaultState == PartFaultState.Failed
-                    && rng.Chance(rules.CascadeGasketToBearingsChance * (1.0 - owner.MaintenanceCompliance * 0.7)))
-                {
-                    car.Part(PartId.RodMainBearings).ApplyWear(24.0);
-                    car.Part(PartId.BlockPistonsRings).ApplyWear(16.0);
-                    cascades++;
-                }
-
-                // Cascade 3: overdue interference timing belt snap -> valvetrain & head damage.
-                if (engine.IsInterference
-                    && engine.TimingDrive == TimingDriveKind.Belt
-                    && car.Part(PartId.TimingSystem).Health <= 20
-                    && rng.Chance(rules.CascadeTimingSnapChance * (1.0 - owner.MaintenanceCompliance * 0.75)))
-                {
-                    car.Part(PartId.TimingSystem).ApplyWear(25.0);
-                    car.Part(PartId.Valvetrain).ApplyWear(45.0);
-                    car.Part(PartId.CylinderHeadGasket).ApplyWear(32.0);
-                    cascades++;
-                }
-
-                // Cascade 4: failed oil pump/seals -> bearing starvation.
-                if (car.Part(PartId.OilPumpSeals).FaultState == PartFaultState.Failed
-                    && rng.Chance(rules.CascadeOilToBearingsChance * (1.0 - owner.MaintenanceCompliance * 0.6)))
-                {
-                    car.Part(PartId.RodMainBearings).ApplyWear(26.0);
-                    cascades++;
-                }
-
-                // Cascade 5: cooked trans cooler/fluid -> converter & core transmission damage.
-                if (car.Part(PartId.TransCoolerFluid).FaultState == PartFaultState.Failed
-                    && rng.Chance(rules.CascadeTransFluidToTransChance * (1.0 - owner.MaintenanceCompliance * 0.55)))
-                {
-                    car.Part(PartId.ClutchTorqueConverter).ApplyWear(22.0);
-                    car.Part(PartId.TransmissionCore).ApplyWear(18.0);
-                    cascades++;
-                }
+                cascades += CascadeEngine.ApplyPriorLifeCascades(content, car, engine, owner, chunkFactor, rng);
 
                 // Preventive / necessary replacements by the owner.
                 ApplyOwnerMaintenance(content, car, owner, actualMiles, rng);

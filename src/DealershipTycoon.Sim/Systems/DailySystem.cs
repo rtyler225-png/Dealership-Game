@@ -127,6 +127,8 @@ internal sealed class DailySystem : ISimSystem
 
             car.DaysSinceStarted++;
 
+            CascadeEngine.TickPatchedParts(sim.Content, car, sim.Today);
+
             var battery = car.Part(PartId.Battery);
             if (!car.BatteryFlat && battery.Health < 45 && car.DaysSinceStarted >= 14)
             {

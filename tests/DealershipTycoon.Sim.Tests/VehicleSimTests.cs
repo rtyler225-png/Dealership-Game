@@ -4,6 +4,7 @@ using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Events;
 using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.People;
 using DealershipTycoon.Sim.Save;
 using DealershipTycoon.Sim.Systems;
 using DealershipTycoon.Sim.Vehicles;
@@ -211,5 +212,215 @@ public class VehicleSimTests
         var roughRollover = new Car(4, spec.ModelId, 1982, 115_000, 44, "blue", []) { ModelYearSpecId = spec.Id };
         Assert.True(sim.Guide.Retail(freshRollover) > sim.Guide.Retail(roughRollover));
         Assert.True(sim.Guide.Wholesale(roughRollover) >= 250);
+    }
+
+    [Fact]
+    public void DiagnosticEngine_misdiagnosis_parts_cannon_replaces_wrong_part_leaving_root_broken()
+    {
+        var sim = TestContent.NewGame(seed: 88);
+        var spec = sim.State.Catalog.ModelYearSpecs.First();
+        var rookTech = new StaffMember(99, "Rookie", "recon_tech", skill: 0.12, [], 60);
+        var emptyTools = new HashSet<string>(StringComparer.Ordinal);
+        var policy = new ReconPolicyRule(ReconPolicyBand.Retail, ReconPreset.StandardRetail);
+
+        ReconPlan? misdiagPlan = null;
+        Car? victimCar = null;
+        for (int attempt = 1; attempt <= 60; attempt++)
+        {
+            var car = new Car(attempt, spec.ModelId, spec.Year, 68_000, 62, "red", []) { ModelYearSpecId = spec.Id };
+            car.Part(PartId.CylinderHeadGasket).ExactHealth = 22;
+            car.Part(PartId.CylinderHeadGasket).FaultState = PartFaultState.Failing;
+
+            var plan = DiagnosticEngine.BuildReconPlan(
+                sim.Content,
+                sim.State.Catalog,
+                car,
+                rookTech,
+                emptyTools,
+                policy,
+                deepTeardown: false,
+                sim.Guide.Retail(car),
+                new SimRandom((ulong)attempt * 97UL));
+
+            if (plan.MisdiagnosedCount > 0)
+            {
+                misdiagPlan = plan;
+                victimCar = car;
+                break;
+            }
+        }
+
+        Assert.NotNull(misdiagPlan);
+        Assert.NotNull(victimCar);
+        var wrongItem = misdiagPlan!.Items.First(i => i.IsMisdiagnosis);
+        Assert.NotEqual(PartId.CylinderHeadGasket, wrongItem.PartId);
+        Assert.Equal(PartId.CylinderHeadGasket, wrongItem.ActualRootPartId);
+
+        DiagnosticEngine.ApplyPartRepair(sim.Content, sim.State.Catalog, victimCar!, wrongItem, new SimRandom(5), today: 1);
+        // Parts cannon replaced the innocent part, while the real blown head gasket stays failing.
+        Assert.Equal(PartFaultState.Failing, victimCar!.Part(PartId.CylinderHeadGasket).FaultState);
+        Assert.Equal(PartFaultState.Healthy, victimCar.Part(wrongItem.PartId).FaultState);
+
+        // Deep Teardown + full bay diagnostic equipment pinpoints the gasket directly.
+        var fullTools = new HashSet<string>(["diag_engine", "diag_exhaust", "diag_ignition", "diag_electrical"], StringComparer.Ordinal);
+        var teardownCar = new Car(200, spec.ModelId, spec.Year, 68_000, 62, "red", []) { ModelYearSpecId = spec.Id };
+        teardownCar.Part(PartId.CylinderHeadGasket).ExactHealth = 22;
+        teardownCar.Part(PartId.CylinderHeadGasket).FaultState = PartFaultState.Failing;
+        var accurateTech = new StaffMember(100, "Ace", "recon_tech", skill: 0.85, ["careful"], 120);
+
+        var accuratePlan = DiagnosticEngine.BuildReconPlan(
+            sim.Content, sim.State.Catalog, teardownCar, accurateTech, fullTools, policy, deepTeardown: true, sim.Guide.Retail(teardownCar), new SimRandom(7));
+        Assert.Contains(accuratePlan.Items, i => i.PartId == PartId.CylinderHeadGasket && !i.IsMisdiagnosis);
+        Assert.Equal(PartKnowledge.Verified, teardownCar.Part(PartId.CylinderHeadGasket).Knowledge);
+    }
+
+    [Fact]
+    public void Repair_tiers_apply_correct_health_bulletproof_clears_quirk_and_hack_patch_decays_and_unmasks()
+    {
+        var sim = TestContent.NewGame(seed: 55);
+        var spec = sim.State.Catalog.ModelYearSpecs.First();
+
+        var car = new Car(10, spec.ModelId, spec.Year, 75_000, 58, "silver", []) { ModelYearSpecId = spec.Id };
+        car.Part(PartId.CylinderHeadGasket).ExactHealth = 20;
+        car.Part(PartId.CylinderHeadGasket).FaultState = PartFaultState.Failing;
+        car.Part(PartId.OilPumpSeals).ExactHealth = 24;
+        car.Part(PartId.OilPumpSeals).FaultState = PartFaultState.Failing;
+
+        DiagnosticEngine.ApplyPartRepair(
+            sim.Content, sim.State.Catalog, car,
+            new ReconPlanItem(PartId.CylinderHeadGasket, RepairTier.Upgraded, 400, 7.5, 500),
+            new SimRandom(1), today: 3);
+        Assert.Equal(100, car.Part(PartId.CylinderHeadGasket).Health);
+        Assert.Equal(PartQualityTier.Upgraded, car.Part(PartId.CylinderHeadGasket).QualityTier);
+        Assert.True(car.Part(PartId.CylinderHeadGasket).QuirkCured);
+
+        // Hack/Patch temporarily hides OilPumpSeals from active symptoms while accelerating decay until unmasked.
+        DiagnosticEngine.ApplyPartRepair(
+            sim.Content, sim.State.Catalog, car,
+            new ReconPlanItem(PartId.OilPumpSeals, RepairTier.HackPatch, 40, 1.4, 60),
+            new SimRandom(2), today: 3);
+        Assert.Equal(PartFaultState.Patched, car.Part(PartId.OilPumpSeals).FaultState);
+        Assert.DoesNotContain(SymptomEngine.EvaluateActiveSymptoms(sim.Content, car), s => s.Id == "oil_puddle");
+
+        bool unmasked = false;
+        for (int day = 4; day <= 60; day++)
+        {
+            if (CascadeEngine.TickPatchedParts(sim.Content, car, day))
+            {
+                unmasked = true;
+                break;
+            }
+        }
+
+        Assert.True(unmasked);
+        Assert.True(car.Part(PartId.OilPumpSeals).FaultState is PartFaultState.Failing or PartFaultState.Failed);
+    }
+
+    [Fact]
+    public void Recon_policies_auto_wholesale_cutoff_pauses_expensive_car_until_approved_or_overridden()
+    {
+        var sim = CustomerTests.StockedLot(cars: 4, markup: 0.05, seed: 21);
+        StaffTests.BuildStore(sim);
+        StaffTests.Hire(sim, "recon_tech");
+
+        // Enable aggressive auto-cutoff across all bands (any recon > 10% of retail pauses for sign-off).
+        InventoryTests.Run(sim,
+            new SetReconPolicyCommand(ReconPolicyBand.Budget, ReconPreset.QualityBulletproof, EnableAutoCutoff: true, AutoCutoffMaxPctOfRetail: 0.10),
+            new SetReconPolicyCommand(ReconPolicyBand.Retail, ReconPreset.QualityBulletproof, EnableAutoCutoff: true, AutoCutoffMaxPctOfRetail: 0.10),
+            new SetReconPolicyCommand(ReconPolicyBand.Premium, ReconPreset.QualityBulletproof, EnableAutoCutoff: true, AutoCutoffMaxPctOfRetail: 0.10));
+
+        var car = sim.Cars.Values.First();
+        car.Part(PartId.TransmissionCore).ExactHealth = 12;
+        car.Part(PartId.TransmissionCore).FaultState = PartFaultState.Failed;
+        car.Part(PartId.CylinderHeadGasket).ExactHealth = 18;
+        car.Part(PartId.CylinderHeadGasket).FaultState = PartFaultState.Failing;
+
+        InventoryTests.Run(sim, new SendToReconCommand(car.Id, DeepTeardown: true));
+        var events = new List<SimEvent>();
+        for (int i = 0; i < SimTime.TicksPerHour * 10; i++)
+        {
+            sim.Tick();
+            sim.DrainEvents(events);
+        }
+
+        Assert.Contains(events, e => e is ReconApprovalNeeded app && app.CarId == car.Id);
+        Assert.NotNull(car.ActiveReconPlan);
+        Assert.True(car.ActiveReconPlan!.AwaitingApproval);
+        Assert.NotEqual(CarStatus.InRecon, car.Status);
+
+        // Player overrides TransmissionCore to Salvage and approves the plan -> finishes recon cleanly!
+        InventoryTests.Run(sim,
+            new SetReconPartTierCommand(car.Id, PartId.TransmissionCore, RepairTier.Salvage),
+            new ApproveReconPlanCommand(car.Id));
+        Assert.Equal(CarStatus.InRecon, car.Status);
+        Assert.False(car.ActiveReconPlan!.AwaitingApproval);
+    }
+
+    [Fact]
+    public void Shop_repairs_discover_known_issues_and_boost_future_diagnosis_accuracy()
+    {
+        var sim = TestContent.NewGame(seed: 33);
+        var (spec, quirk) = sim.State.Catalog.ModelYearSpecs
+            .SelectMany(s => sim.State.Catalog.QuirksForSpec(s).Select(q => (Spec: s, Quirk: q)))
+            .First(x => x.Quirk.Scope == QuirkScope.Engine);
+
+        var car = new Car(50, spec.ModelId, spec.Year, 70_000, 65, "green", []) { ModelYearSpecId = spec.Id };
+        car.MutableActiveQuirkIds.Add(quirk.Id);
+        car.Part(quirk.TargetPartId).ExactHealth = 20;
+        car.Part(quirk.TargetPartId).FaultState = PartFaultState.Failing;
+
+        Assert.False(sim.State.Catalog.IsKnownIssue(quirk.Id));
+        string? discovered = DiagnosticEngine.ApplyPartRepair(
+            sim.Content,
+            sim.State.Catalog,
+            car,
+            new ReconPlanItem(quirk.TargetPartId, RepairTier.Oem, 200, 3.0, 260, isMisdiagnosis: false),
+            new SimRandom(9),
+            today: 4);
+
+        Assert.Equal(quirk.Id, discovered);
+        Assert.True(sim.State.Catalog.IsKnownIssue(quirk.Id));
+    }
+
+    [Fact]
+    public void CascadeEngine_triggers_live_cascades_and_syncs_legacy_defects_without_multi_part_exploit()
+    {
+        var sim = TestContent.NewGame(seed: 66);
+        var spec = sim.State.Catalog.ModelYearSpecs.First();
+
+        var car = new Car(90, spec.ModelId, spec.Year, 80_000, 60, "white", [new CarDefect("rough_engine", true)])
+        {
+            ModelYearSpecId = spec.Id,
+        };
+        car.Part(PartId.CylinderHeadGasket).ExactHealth = 18;
+        car.Part(PartId.CylinderHeadGasket).FaultState = PartFaultState.Failing;
+        car.Part(PartId.CarbEfi).ExactHealth = 22;
+        car.Part(PartId.CarbEfi).FaultState = PartFaultState.Failing;
+        car.Part(PartId.Radiator).ExactHealth = 10;
+        car.Part(PartId.Radiator).FaultState = PartFaultState.Failed;
+
+        // Fixing only CarbEfi must NOT wipe out the shared rough_engine bridge defect while the head gasket is still failing!
+        DiagnosticEngine.ApplyPartRepair(
+            sim.Content, sim.State.Catalog, car,
+            new ReconPlanItem(PartId.CarbEfi, RepairTier.Oem, 200, 3.0, 250),
+            new SimRandom(1), today: 2);
+        Assert.Contains(car.Defects, d => d.DefectId == "rough_engine");
+
+        DiagnosticEngine.ApplyPartRepair(
+            sim.Content, sim.State.Catalog, car,
+            new ReconPlanItem(PartId.CylinderHeadGasket, RepairTier.Oem, 350, 6.5, 450),
+            new SimRandom(2), today: 2);
+        Assert.DoesNotContain(car.Defects, d => d.DefectId == "rough_engine");
+
+        // Driving on a failed radiator causes live overheat cascades eventually.
+        int totalCascades = 0;
+        for (int i = 0; i < 40; i++)
+        {
+            car.Part(PartId.Radiator).ExactHealth = 8;
+            car.Part(PartId.Radiator).FaultState = PartFaultState.Failed;
+            totalCascades += CascadeEngine.RollTestDriveCascade(sim.Content, sim.State.Catalog, car, new SimRandom((ulong)(i + 1)));
+        }
+
+        Assert.True(totalCascades > 0);
     }
 }

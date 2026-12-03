@@ -145,6 +145,12 @@ public sealed class Car
     /// <summary>A recon tech has inspected it during this recon visit, so work resumes with the repairs after closing time.</summary>
     public bool ReconInspected { get; internal set; }
 
+    /// <summary>When true, the next recon visit runs a slower Deep Teardown push (~98% accuracy).</summary>
+    public bool DeepTeardownRequested { get; internal set; }
+
+    /// <summary>Current per-car diagnostic findings & repair tier plan, or null before lift inspection.</summary>
+    public ReconPlan? ActiveReconPlan { get; internal set; }
+
     /// <summary>The day (scenario day index) the store got the car.</summary>
     public int AcquiredDay { get; internal set; }
 

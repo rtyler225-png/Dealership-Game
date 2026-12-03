@@ -38,6 +38,9 @@ public sealed class PartState
     /// <summary>True once repaired with an Upgraded/Bulletproof component that eliminates factory quirks on this part.</summary>
     public bool QuirkCured { get; internal set; }
 
+    /// <summary>Scenario day when a shady Hack/Patch repair was applied, or 0 if not patched.</summary>
+    public int PatchedDay { get; internal set; }
+
     internal static PartFaultState FaultForHealth(int health) => health switch
     {
         <= 15 => PartFaultState.Failed,
@@ -65,6 +68,7 @@ public sealed class PartState
         QualityTier = tier;
         ExactHealth = Math.Clamp(health, 0, 100);
         FaultState = FaultForHealth(Health);
+        PatchedDay = 0;
         InstalledMileage = mileage;
         LastServicedMileage = mileage;
         Knowledge = PartKnowledge.Verified;
@@ -72,5 +76,12 @@ public sealed class PartState
         {
             QuirkCured = true;
         }
+    }
+
+    internal void ApplyHackPatch(int today)
+    {
+        FaultState = PartFaultState.Patched;
+        PatchedDay = Math.Max(1, today);
+        Knowledge = PartKnowledge.Verified;
     }
 }

@@ -19,7 +19,29 @@ public sealed record GameplaySave
     public IReadOnlyList<StaffSave> Candidates { get; init; } = [];
     public IReadOnlyList<int> ReconQueue { get; init; } = [];
     public IReadOnlyList<KnownIssueSave> KnownIssues { get; init; } = [];
+    public IReadOnlyList<ReconPolicySave> ReconPolicies { get; init; } = [];
 }
+
+public sealed record ReconPolicySave(string Band, string Preset, bool EnableAutoCutoff, double AutoCutoffMaxPctOfRetail);
+
+public sealed record ReconPlanItemSave(
+    string PartId,
+    string Tier,
+    long EstimatedCost,
+    double LaborHours,
+    long ProjectedRetailGain,
+    bool IsMisdiagnosis,
+    string? ActualRootPartId,
+    bool Completed);
+
+public sealed record ReconPlanSave(
+    IReadOnlyList<ReconPlanItemSave> Items,
+    bool DeepTeardown,
+    bool AwaitingApproval,
+    long EstimatedTotalCost,
+    long ProjectedRetailGain,
+    int DiagnosedCount,
+    int MisdiagnosedCount);
 
 public sealed record KnownIssueSave(string QuirkId, string Source, int DiscoveredDay, int ObservedCases);
 
@@ -32,7 +54,8 @@ public sealed record PartStateSave(
     string Knowledge,
     bool QuirkCured,
     string PartId = "",
-    double ExactHealth = -1);
+    double ExactHealth = -1,
+    int PatchedDay = 0);
 
 public sealed record StaffSave
 {
@@ -78,6 +101,8 @@ public sealed record CarSave
     public long ReconSpent { get; init; }
     public bool CurtailmentPaid { get; init; }
     public bool ReconInspected { get; init; }
+    public bool DeepTeardownRequested { get; init; }
+    public ReconPlanSave? ActiveReconPlan { get; init; }
     public int AcquiredDay { get; init; }
     public long StickerPrice { get; init; }
     public string Status { get; init; } = nameof(CarStatus.AwaitingStall);
@@ -111,6 +136,9 @@ internal static partial class SaveMapper
         KnownIssues = state.Catalog.KnownIssues.Values
             .OrderBy(k => k.QuirkId, StringComparer.Ordinal)
             .Select(k => new KnownIssueSave(k.QuirkId, k.Source.ToString(), k.DiscoveredDay, k.ObservedCases))
+            .ToList(),
+        ReconPolicies = state.ReconPolicies.Rules
+            .Select(r => new ReconPolicySave(r.Band.ToString(), r.Preset.ToString(), r.EnableAutoCutoff, r.AutoCutoffMaxPctOfRetail))
             .ToList(),
         AuctionLots = state.Auction.Lots
             .Select(l => new AuctionLotSave(l.Id, l.CarId, l.Grade, l.RivalTopBid, l.Status.ToString(), l.SoldFor)
@@ -163,6 +191,21 @@ internal static partial class SaveMapper
             for (int i = 0; i < Math.Max(1, issue.ObservedCases); i++)
             {
                 state.Catalog.RecordKnownIssue(issue.QuirkId, source, issue.DiscoveredDay);
+            }
+        }
+
+        foreach (var ruleSave in save.ReconPolicies)
+        {
+            if (Enum.TryParse<ReconPolicyBand>(ruleSave.Band, out var band))
+            {
+                var rule = state.ReconPolicies.ForBand(band);
+                if (Enum.TryParse<ReconPreset>(ruleSave.Preset, out var preset))
+                {
+                    rule.Preset = preset;
+                }
+
+                rule.EnableAutoCutoff = ruleSave.EnableAutoCutoff;
+                rule.AutoCutoffMaxPctOfRetail = Math.Clamp(ruleSave.AutoCutoffMaxPctOfRetail, 0.05, 1.0);
             }
         }
 
@@ -266,7 +309,8 @@ internal static partial class SaveMapper
             p.Knowledge.ToString(),
             p.QuirkCured,
             VehicleComponentCatalog.ToContentId(p.PartId),
-            p.ExactHealth)).ToList(),
+            p.ExactHealth,
+            p.PatchedDay)).ToList(),
         OwnerHistory = car.OwnerHistory.Select(o => o.ToString()).ToList(),
         ObservedSymptoms = car.ObservedSymptoms.ToList(),
         ActiveQuirkIds = car.ActiveQuirkIds.ToList(),
@@ -280,6 +324,25 @@ internal static partial class SaveMapper
         ReconSpent = car.ReconSpent,
         CurtailmentPaid = car.CurtailmentPaid,
         ReconInspected = car.ReconInspected,
+        DeepTeardownRequested = car.DeepTeardownRequested,
+        ActiveReconPlan = car.ActiveReconPlan is { } plan
+            ? new ReconPlanSave(
+                plan.Items.Select(i => new ReconPlanItemSave(
+                    VehicleComponentCatalog.ToContentId(i.PartId),
+                    i.Tier.ToString(),
+                    i.EstimatedCost,
+                    i.LaborHours,
+                    i.ProjectedRetailGain,
+                    i.IsMisdiagnosis,
+                    i.ActualRootPartId is { } arp ? VehicleComponentCatalog.ToContentId(arp) : null,
+                    i.Completed)).ToList(),
+                plan.DeepTeardown,
+                plan.AwaitingApproval,
+                plan.EstimatedTotalCost,
+                plan.ProjectedRetailGain,
+                plan.DiagnosedCount,
+                plan.MisdiagnosedCount)
+            : null,
         AcquiredDay = car.AcquiredDay,
         StickerPrice = car.StickerPrice,
         Status = car.Status.ToString(),
@@ -310,6 +373,7 @@ internal static partial class SaveMapper
             ReconSpent = save.ReconSpent,
             CurtailmentPaid = save.CurtailmentPaid,
             ReconInspected = save.ReconInspected,
+            DeepTeardownRequested = save.DeepTeardownRequested,
             AcquiredDay = save.AcquiredDay,
             StickerPrice = save.StickerPrice,
             Status = Enum.TryParse<CarStatus>(save.Status, out var status) ? status : CarStatus.AwaitingStall,
@@ -335,6 +399,44 @@ internal static partial class SaveMapper
             part.LastServicedMileage = ps.LastServicedMileage;
             part.Knowledge = Enum.TryParse<PartKnowledge>(ps.Knowledge, out var kn) ? kn : PartKnowledge.Unknown;
             part.QuirkCured = ps.QuirkCured;
+            part.PatchedDay = ps.PatchedDay;
+        }
+
+        if (save.ActiveReconPlan is { } planSave)
+        {
+            var plan = new ReconPlan
+            {
+                DeepTeardown = planSave.DeepTeardown,
+                AwaitingApproval = planSave.AwaitingApproval,
+                EstimatedTotalCost = planSave.EstimatedTotalCost,
+                ProjectedRetailGain = planSave.ProjectedRetailGain,
+                DiagnosedCount = planSave.DiagnosedCount,
+                MisdiagnosedCount = planSave.MisdiagnosedCount,
+            };
+            foreach (var itemSave in planSave.Items)
+            {
+                if (!VehicleComponentCatalog.TryFromContentId(itemSave.PartId, out var pid))
+                {
+                    continue;
+                }
+
+                PartId? actualRoot = itemSave.ActualRootPartId is not null
+                                     && VehicleComponentCatalog.TryFromContentId(itemSave.ActualRootPartId, out var parsedActual)
+                    ? parsedActual
+                    : null;
+                var tier = Enum.TryParse<RepairTier>(itemSave.Tier, out var parsedTier) ? parsedTier : RepairTier.Oem;
+                plan.MutableItems.Add(new ReconPlanItem(
+                    pid,
+                    tier,
+                    itemSave.EstimatedCost,
+                    itemSave.LaborHours,
+                    itemSave.ProjectedRetailGain,
+                    itemSave.IsMisdiagnosis,
+                    actualRoot,
+                    itemSave.Completed));
+            }
+
+            car.ActiveReconPlan = plan;
         }
 
         foreach (string owner in save.OwnerHistory)

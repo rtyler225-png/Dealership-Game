@@ -89,6 +89,17 @@ public enum OwnerArchetype
     RustBeltStreetParker = 5,
 }
 
+public enum RepairTier
+{
+    Skip = 0,
+    HackPatch = 1,
+    Salvage = 2,
+    BudgetAftermarket = 3,
+    Oem = 4,
+    Upgraded = 5,
+    Rebuild = 6,
+}
+
 public static class VehicleComponentCatalog
 {
     public const int SystemCount = 7;

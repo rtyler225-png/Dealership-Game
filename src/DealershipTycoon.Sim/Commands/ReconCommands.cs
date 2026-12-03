@@ -1,7 +1,32 @@
+using DealershipTycoon.Sim.Vehicles;
+
 namespace DealershipTycoon.Sim.Commands;
 
-/// <summary>Queues a car for reconditioning: inspection, repairs of known defects, and a detail.</summary>
-public sealed record SendToReconCommand(int CarId) : ISimCommand
+/// <summary>Queues a car for reconditioning: inspection/diagnosis, planned repairs, and a detail.</summary>
+public sealed record SendToReconCommand(int CarId, bool DeepTeardown = false) : ISimCommand
 {
-    public CommandResult Execute(Simulation sim) => sim.QueueRecon(CarId);
+    public CommandResult Execute(Simulation sim) => sim.QueueRecon(CarId, DeepTeardown);
+}
+
+/// <summary>Configures default repair tiers and auto-wholesale cutoff for a price band.</summary>
+public sealed record SetReconPolicyCommand(
+    ReconPolicyBand Band,
+    ReconPreset Preset,
+    bool EnableAutoCutoff = false,
+    double AutoCutoffMaxPctOfRetail = 0.35) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim) =>
+        sim.SetReconPolicy(Band, Preset, EnableAutoCutoff, AutoCutoffMaxPctOfRetail);
+}
+
+/// <summary>Overrides a single part's planned repair tier on a car's active recon plan.</summary>
+public sealed record SetReconPartTierCommand(int CarId, PartId PartId, RepairTier Tier) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim) => sim.SetReconPartTier(CarId, PartId, Tier);
+}
+
+/// <summary>Approves an expensive recon plan that paused at the auto-cutoff threshold and re-queues work.</summary>
+public sealed record ApproveReconPlanCommand(int CarId) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim) => sim.ApproveReconPlan(CarId);
 }

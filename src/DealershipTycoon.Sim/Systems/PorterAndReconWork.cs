@@ -184,10 +184,20 @@ internal static class ReconWork
 
                 if (car.ReconInspected)
                 {
-                    // Picking up where yesterday left off: the remaining known problems, then the detail.
-                    foreach (var defect in car.Defects.Where(d => d.Known))
+                    // Picking up where yesterday left off (or resuming an approved plan): enqueue remaining work.
+                    if (car.ActiveReconPlan is { } existingPlan)
                     {
-                        mind.MutableRepairsLeft.Enqueue(defect.DefectId);
+                        foreach (var item in existingPlan.Items.Where(i => !i.Completed && i.Tier != RepairTier.Skip))
+                        {
+                            mind.MutableRepairsLeft.Enqueue(VehicleComponentCatalog.ToContentId(item.PartId));
+                        }
+                    }
+                    else
+                    {
+                        foreach (var defect in car.Defects.Where(d => d.Known))
+                        {
+                            mind.MutableRepairsLeft.Enqueue(defect.DefectId);
+                        }
                     }
 
                     person.Think("Back to it", now + SimTime.TicksPerMinute * 10);
@@ -197,8 +207,9 @@ internal static class ReconWork
                 {
                     mind.Task = StaffTask.Inspecting;
                     mind.TaskStarted = now;
-                    mind.TaskUntil = now + (long)(SimTime.TicksPerHour * skillTime);
-                    person.Think("Let's see what we've got", now + SimTime.TicksPerMinute * 10);
+                    double teardownHours = car.DeepTeardownRequested ? 3.0 : 1.0;
+                    mind.TaskUntil = now + (long)(SimTime.TicksPerHour * teardownHours * skillTime);
+                    person.Think(car.DeepTeardownRequested ? "Doing a deep teardown..." : "Let's see what we've got", now + SimTime.TicksPerMinute * 10);
                 }
 
                 break;
@@ -206,6 +217,44 @@ internal static class ReconWork
             case StaffTask.Inspecting:
                 if (now < mind.TaskUntil)
                 {
+                    break;
+                }
+
+                if (!string.IsNullOrEmpty(car.ModelYearSpecId))
+                {
+                    var bayTools = DiagnosticEngine.CollectBayToolTags(sim);
+                    long baseRetail = sim.Guide.Retail(car);
+                    var policy = sim.State.ReconPolicies.ForRetail(baseRetail);
+                    var plan = DiagnosticEngine.BuildReconPlan(
+                        sim.Content,
+                        sim.State.Catalog,
+                        car,
+                        staff,
+                        bayTools,
+                        policy,
+                        car.DeepTeardownRequested,
+                        baseRetail,
+                        sim.State.Random);
+
+                    mind.DefectsFound = plan.DiagnosedCount + plan.MisdiagnosedCount;
+                    car.ReconInspected = true;
+
+                    if (plan.AwaitingApproval)
+                    {
+                        sim.FreeLift(mind.LiftObjectId);
+                        sim.ReturnFromRecon(car);
+                        sim.Publish(new ReconApprovalNeeded(now, car.Id, plan.EstimatedTotalCost, baseRetail));
+                        person.Think("Estimate needs sign-off", now + SimTime.TicksPerMinute * 12, false);
+                        StaffSystem.BackToPost(sim, person, mind);
+                        return;
+                    }
+
+                    foreach (var item in plan.Items.Where(i => !i.Completed && i.Tier != RepairTier.Skip))
+                    {
+                        mind.MutableRepairsLeft.Enqueue(VehicleComponentCatalog.ToContentId(item.PartId));
+                    }
+
+                    NextRepair(sim, mind, car, now, skillTime);
                     break;
                 }
 
@@ -236,7 +285,25 @@ internal static class ReconWork
                 }
 
                 string id = mind.MutableRepairsLeft.Dequeue();
-                if (sim.Content.Defects.TryGet(id, out var def) && sim.CanAfford(def.RepairCost))
+                var plannedItem = car.ActiveReconPlan?.Items
+                    .FirstOrDefault(i => !i.Completed && VehicleComponentCatalog.ToContentId(i.PartId) == id);
+                if (plannedItem is not null)
+                {
+                    if (sim.CanAfford(plannedItem.EstimatedCost))
+                    {
+                        string partName = sim.Content.VehicleParts[(int)plannedItem.PartId].Name;
+                        sim.Pay(LedgerCategory.Recon, plannedItem.EstimatedCost, $"Recon ({plannedItem.Tier}): {partName}, {sim.Describe(car)}");
+                        car.ReconSpent += plannedItem.EstimatedCost;
+                        string? newQuirkId = DiagnosticEngine.ApplyPartRepair(sim.Content, sim.State.Catalog, car, plannedItem, sim.State.Random, sim.Today);
+                        if (newQuirkId is not null && sim.State.Catalog.FindQuirk(newQuirkId) is { } quirk)
+                        {
+                            sim.Publish(new KnownIssueDiscovered(now, newQuirkId, quirk.Name));
+                        }
+
+                        mind.DefectsFixed++;
+                    }
+                }
+                else if (sim.Content.Defects.TryGet(id, out var def) && sim.CanAfford(def.RepairCost))
                 {
                     sim.Pay(LedgerCategory.Recon, def.RepairCost, $"Parts: {def.Name}, {sim.Describe(car)}");
                     car.ReconSpent += def.RepairCost;
@@ -275,6 +342,8 @@ internal static class ReconWork
 
                 sim.FreeLift(mind.LiftObjectId);
                 car.ReconInspected = false;
+                car.DeepTeardownRequested = false;
+                car.ActiveReconPlan = null;
                 sim.ReturnFromRecon(car);
                 sim.Publish(new ReconFinished(now, car.Id, mind.DefectsFound, mind.DefectsFixed, car.ReconSpent));
                 person.Think("Good as new", now + SimTime.TicksPerMinute * 10, true);
@@ -285,18 +354,30 @@ internal static class ReconWork
 
     private static void NextRepair(Simulation sim, StaffMind mind, Car car, long now, double skillTime)
     {
-        if (mind.MutableRepairsLeft.TryPeek(out string? next) && sim.Content.Defects.TryGet(next, out var def))
+        if (mind.MutableRepairsLeft.TryPeek(out string? next))
         {
-            mind.Task = StaffTask.Repairing;
-            mind.TaskStarted = now;
-            mind.TaskUntil = now + (long)(def.RepairHours * SimTime.TicksPerHour * skillTime);
+            double hours = 0;
+            if (car.ActiveReconPlan?.Items.FirstOrDefault(i => VehicleComponentCatalog.ToContentId(i.PartId) == next) is { } planItem)
+            {
+                hours = Math.Max(0.25, planItem.LaborHours);
+            }
+            else if (sim.Content.Defects.TryGet(next, out var def))
+            {
+                hours = def.RepairHours;
+            }
+
+            if (hours > 0)
+            {
+                mind.Task = StaffTask.Repairing;
+                mind.TaskStarted = now;
+                mind.TaskUntil = now + (long)(hours * SimTime.TicksPerHour * skillTime);
+                return;
+            }
         }
-        else
-        {
-            mind.MutableRepairsLeft.Clear();
-            mind.Task = StaffTask.Detailing;
-            mind.TaskStarted = now;
-            mind.TaskUntil = now + (long)(SimTime.TicksPerMinute * 45 * skillTime);
-        }
+
+        mind.MutableRepairsLeft.Clear();
+        mind.Task = StaffTask.Detailing;
+        mind.TaskStarted = now;
+        mind.TaskUntil = now + (long)(SimTime.TicksPerMinute * 45 * skillTime);
     }
 }

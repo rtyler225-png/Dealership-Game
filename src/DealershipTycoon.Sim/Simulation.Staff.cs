@@ -3,6 +3,7 @@ using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.People;
+using DealershipTycoon.Sim.Vehicles;
 
 namespace DealershipTycoon.Sim;
 
@@ -92,7 +93,7 @@ public sealed partial class Simulation
     /// <summary>True when there's a recon bay and a recon tech on staff.</summary>
     public bool CanRecon => ReconLifts().Any() && State.Staff.Any(s => s.Role == "recon_tech");
 
-    internal CommandResult QueueRecon(int carId)
+    internal CommandResult QueueRecon(int carId, bool deepTeardown = false)
     {
         if (FindCar(carId) is not { } car)
         {
@@ -114,8 +115,76 @@ public sealed partial class Simulation
             return CommandResult.Fail("Hire a recon tech first (H).");
         }
 
+        car.DeepTeardownRequested = deepTeardown;
+        car.ReconInspected = false;
+        car.ActiveReconPlan = null;
         car.Status = CarStatus.InRecon;
         State.MutableReconQueue.Add(car.Id);
+        return CommandResult.Ok;
+    }
+
+    internal CommandResult SetReconPolicy(ReconPolicyBand band, ReconPreset preset, bool enableAutoCutoff, double autoCutoffMaxPctOfRetail)
+    {
+        if (autoCutoffMaxPctOfRetail is < 0.05 or > 1.0)
+        {
+            return CommandResult.Fail("Auto-cutoff threshold must be between 5% and 100% of retail.");
+        }
+
+        var rule = State.ReconPolicies.ForBand(band);
+        rule.Preset = preset;
+        rule.EnableAutoCutoff = enableAutoCutoff;
+        rule.AutoCutoffMaxPctOfRetail = autoCutoffMaxPctOfRetail;
+        return CommandResult.Ok;
+    }
+
+    internal CommandResult SetReconPartTier(int carId, PartId partId, RepairTier tier)
+    {
+        if (FindCar(carId) is not { } car || car.ActiveReconPlan is not { } plan)
+        {
+            return CommandResult.Fail("No active recon plan for that car.");
+        }
+
+        var item = plan.Items.FirstOrDefault(i => i.PartId == partId);
+        if (item is null)
+        {
+            if (tier == RepairTier.Skip)
+            {
+                return CommandResult.Ok;
+            }
+
+            item = new ReconPlanItem(partId, tier, 0, 0, 0);
+            plan.MutableItems.Add(item);
+        }
+        else if (item.Completed)
+        {
+            return CommandResult.Fail("That repair has already been completed.");
+        }
+        else
+        {
+            item.Tier = tier;
+        }
+
+        plan.RecalculateTotals(Content, State.Catalog, car);
+        return CommandResult.Ok;
+    }
+
+    internal CommandResult ApproveReconPlan(int carId)
+    {
+        if (FindCar(carId) is not { } car || car.ActiveReconPlan is not { } plan)
+        {
+            return CommandResult.Fail("No recon plan awaiting approval.");
+        }
+
+        plan.AwaitingApproval = false;
+        if (car.Status != CarStatus.InRecon)
+        {
+            car.Status = CarStatus.InRecon;
+            if (!State.ReconQueue.Contains(car.Id))
+            {
+                State.MutableReconQueue.Add(car.Id);
+            }
+        }
+
         return CommandResult.Ok;
     }
 
@@ -165,8 +234,13 @@ public sealed partial class Simulation
                 double progress = mind.Task == StaffTask.GoingToLift || mind.TaskUntil <= mind.TaskStarted
                     ? 0
                     : Math.Clamp((now - mind.TaskStarted) / (double)(mind.TaskUntil - mind.TaskStarted), 0, 1);
-                string? repair = mind.Task == StaffTask.Repairing && mind.MutableRepairsLeft.TryPeek(out var defectId)
-                    && Content.Defects.TryGet(defectId, out var def) ? def.Name : null;
+                string? repair = null;
+                if (mind.Task == StaffTask.Repairing && mind.MutableRepairsLeft.TryPeek(out var repairId))
+                {
+                    repair = VehicleComponentCatalog.TryFromContentId(repairId, out var partId)
+                        ? Content.VehicleParts[(int)partId].Name
+                        : Content.Defects.TryGet(repairId, out var def) ? def.Name : null;
+                }
                 result.Add(new ReconStatus(carId, (ReconStage)mind.Task, progress, FindStaff(mind.StaffId)?.Name, repair,
                     mind.Task == StaffTask.Repairing ? mind.RepairsLeft.Count : 0));
                 continue;

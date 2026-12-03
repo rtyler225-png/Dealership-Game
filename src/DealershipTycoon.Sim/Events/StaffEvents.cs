@@ -22,3 +22,9 @@ public sealed record StaffNeedUnmet(long Tick, int StaffId, string Name, string 
 
 /// <summary>A staff member ended the day worn out; after <paramref name="DaysLeft"/> more like it they quit.</summary>
 public sealed record StaffHadBadDay(long Tick, int StaffId, string Name, string Why, int DaysLeft) : SimEvent(Tick);
+
+/// <summary>Estimated recon cost exceeded the store's auto-wholesale cutoff; awaiting approval or wholesale.</summary>
+public sealed record ReconApprovalNeeded(long Tick, int CarId, long EstimatedCost, long RetailValue) : SimEvent(Tick);
+
+/// <summary>Shop diagnosis/repair verified and recorded a model-wide KnownIssue quirk.</summary>
+public sealed record KnownIssueDiscovered(long Tick, string QuirkId, string Name) : SimEvent(Tick);
