@@ -224,7 +224,8 @@ public partial class WindowManager : Control
             return;
         }
 
-        if (_session.Mode == InteractionMode.Build)
+        // The Desk is available as a reference while building, without resuming the clock.
+        if (name != "desk" && _session.Mode == InteractionMode.Build)
         {
             _session.SetMode(InteractionMode.Play);
         }

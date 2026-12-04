@@ -1245,3 +1245,14 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
   oldest and shows their dealership, date, cash and stock before loading.
 - An isolated headless session created two named saves and a quicksave, canceled and confirmed replacement,
   verified the quicksave was untouched, and resumed the newest valid save with a newer damaged file present.
+
+## Build 73: Keep the Dealership Desk within reach
+
+- The full **Dealership Desk** button sits beside Live and Build and stays clickable in both modes.
+  Opening it while building leaves the clock paused. The dock now reserves enough height for both rows
+  of time controls, keeping the buttons and windows clear of the bottom edge.
+- Jump-start a car directly from a Desk row or start every flat battery in the current queue results. Theft
+  alerts open the exact day in Trading history, repair alerts open the relevant plan in Shop, and parking
+  alerts open the affected car.
+- A headless check sent mouse clicks to the dock in Live and Build, verified Build kept the clock paused,
+  cleared flat batteries from the queue, and opened a real theft record from its alert.

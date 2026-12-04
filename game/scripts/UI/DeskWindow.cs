@@ -1,5 +1,6 @@
 using DealershipTycoon.Game.Core;
 using DealershipTycoon.Sim;
+using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Deals;
 using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Inventory;
@@ -20,7 +21,7 @@ public sealed partial class DeskWindow : HudWindow
     private Tree _workList = null!, _days = null!, _transactions = null!;
     private Label _summary = null!, _selectedWork = null!, _selectedDay = null!;
     private OptionButton _filter = null!;
-    private Button _review = null!, _locate = null!;
+    private Button _review = null!, _locate = null!, _jump = null!, _jumpAll = null!;
     private IReadOnlyList<Work> _work = [];
     private string _selectedKey = string.Empty;
     private int? _pastDay;
@@ -83,6 +84,7 @@ public sealed partial class DeskWindow : HudWindow
             if (FindWork(key) is not { } work) return;
             var options = new List<ContextOption> { new(ReviewLabel(work.Key.Kind), () => Review(work)) };
             if (MapAction(work) is { } locate) options.Add(new("Show on lot", locate));
+            if (work.Key.Kind == WorkKind.Battery) options.Add(new("Jump-start car", () => JumpStart(work.Key.Id)));
             if (work.Key.Kind == WorkKind.Deal && _session.Sim.FindDeal(work.Key.Id) is { Status: DealStatus.Open } deal)
                 options.Add(new("Show customer on lot", () => _session.LocatePerson(deal.CustomerPersonId)));
             _session.ShowContextMenu(position, options);
@@ -97,8 +99,17 @@ public sealed partial class DeskWindow : HudWindow
         {
             if (FindWork(_selectedKey) is { } work) MapAction(work)?.Invoke();
         });
-        var details = Ui.Column(8, _selectedWork, _review, _locate);
-        var page = Ui.Column(8, Ui.Row(6, _filter), Ui.Row(12, _workList, new VSeparator(), details));
+        _jump = Ui.Button("Jump-start car", () =>
+        {
+            if (FindWork(_selectedKey) is { Key.Kind: WorkKind.Battery } work) JumpStart(work.Key.Id);
+        });
+        _jumpAll = Ui.Button(string.Empty, () =>
+        {
+            int[] ids = _work.Where(item => item.Key.Kind == WorkKind.Battery && IsBatteryTask(item.Key.Id)).Select(item => item.Key.Id).ToArray();
+            if (ids.Length > 0) _session.Issue(new JumpStartCarsCommand(ids));
+        }, "Jump-start flat batteries in the current queue results.");
+        var details = Ui.Column(8, _selectedWork, _review, _locate, _jump);
+        var page = Ui.Column(8, Ui.Row(6, _filter, _jumpAll), Ui.Row(12, _workList, new VSeparator(), details));
         page.Name = "Needs attention";
         _pages.AddChild(page);
     }
@@ -122,6 +133,21 @@ public sealed partial class DeskWindow : HudWindow
         _pages.AddChild(page);
     }
 
+    public void ShowTradingDay(int day)
+    {
+        int today = _session.Sim.Today;
+        if (day < today - 6)
+        {
+            _session.Notify("That theft is outside the Desk’s seven-day history. Check Cars sold in Money for older records.");
+            return;
+        }
+        _pastDay = day < today ? day : null;
+        _historyKey = null;
+        _pages.CurrentTab = 1;
+        RefreshHistory();
+        _session.ShowWindow("desk");
+    }
+
     protected override void Refresh()
     {
         var sim = _session.Sim;
@@ -140,6 +166,9 @@ public sealed partial class DeskWindow : HudWindow
             .OrderBy(item => item.Key.Kind).ToArray();
         if (_work.SequenceEqual(work) && _workList.GetRoot() is not null) return;
         _work = work;
+        int flatBatteries = work.Count(item => item.Key.Kind == WorkKind.Battery);
+        _jumpAll.Text = $"Jump-start {flatBatteries} shown";
+        _jumpAll.Visible = flatBatteries > 1;
         var anchor = Ui.CaptureListPosition(_workList);
         _rebuilding = true;
         _workList.Clear();
@@ -202,11 +231,19 @@ public sealed partial class DeskWindow : HudWindow
         _selectedWork.Text = work?.Detail ?? "Nothing needs attention here.";
         _review.Visible = work is not null;
         _locate.Visible = work is not null && MapAction(work) is not null;
+        _jump.Visible = work?.Key.Kind == WorkKind.Battery;
         if (work is not null) _review.Text = ReviewLabel(work.Key.Kind);
     }
 
     private Work? FindWork(string key) => _work.FirstOrDefault(item => RowKey(item) == key);
     private static string RowKey(Work work) => $"{work.Key.Kind}:{work.Key.Id}";
+
+    private bool IsBatteryTask(int carId) => _session.Sim.FindCar(carId) is { Status: CarStatus.OnStall, BatteryFlat: true };
+
+    private void JumpStart(int carId)
+    {
+        if (IsBatteryTask(carId)) _session.Issue(new JumpStartCarCommand(carId));
+    }
 
     private static string ReviewLabel(WorkKind kind) => kind switch
     {

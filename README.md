@@ -67,9 +67,11 @@ After closing, **Next day** becomes available once customers, staff, and moving 
 It advances to the next scheduled opening. **Auto skip** does this each night while the game is running.
 Overnight events, including theft, still happen during the skip.
 
-Open **Desk** to review live deals, pending repair approvals, cars waiting for parking, flat batteries,
-ageing stock, staff issues, and cash warnings. Open a task to act on it or switch to **Trading history**
-for seven days of retail sales, gross profit on those sales, and cash movement.
+Click **Dealership Desk** beside **Live** and **Build** in the bottom dock. It opens in either mode and keeps
+the clock paused while building. Review live deals, repair approvals, parking, flat batteries, ageing stock,
+staff issues, and cash warnings. Jump-start cars from the Desk or switch to **Trading history** for seven days
+of retail sales, gross profit on those sales, and cash movement. Theft, repair, and parking alerts link to the
+relevant day, repair plan, or car.
 
 In **Cars**, search by year, maker, model, trim or body style. Use the stock filter to narrow the results further.
 **All shown** picks only the current results for bulk work. Opening an exact car from another panel clears any
@@ -98,7 +100,7 @@ use the separate quicksave slot. On the title screen, **Continue** opens the mos
 | Demolish (Build mode) | Hold Ctrl and click, or drag a box |
 | Leave Build mode by picking a speed | Space, 1–4 or a speed button |
 | Cars, Auction, Shop, Staff, Money, Wiki, Market | I, U, K, H, F, C, M |
-| Dealership Desk | O |
+| Dealership Desk | Bottom dock button or O |
 | Search stock while Cars is open | Ctrl+F |
 | Menu (save, load, new game, edge pan) | Esc |
 | Move / roll up / close a window | Drag its title bar / – or double-click the title / × (Esc closes the front one) |

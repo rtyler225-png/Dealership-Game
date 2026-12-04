@@ -23,13 +23,12 @@ public partial class Hud : Control, ISessionView
     private const int Margin = 10;
 
     /// <summary>Height of the bottom dock; panels open above it.</summary>
-    public const int DockHeight = 64;
+    public const int DockHeight = 92;
 
     private static readonly CultureInfo Culture = CultureInfo.GetCultureInfo("en-US");
 
     private static readonly (string Window, string Text, string Key, string Tip)[] Screens =
     [
-        ("desk", "Desk", "O", "See what needs attention and review recent trading days"),
         ("inventory", "Cars", "I", "Every car you own, its price and what you'd make"),
         ("auction", "Auction", "U", "Buy cars from the auction"),
         ("staff", "Staff", "H", "Hire and manage staff"),
@@ -68,6 +67,7 @@ public partial class Hud : Control, ISessionView
     private Label _previewLabel = null!;
     private BuildCatalog _catalog = null!;
     private WindowManager _windows = null!;
+    private DeskWindow _desk = null!;
     private ContextMenu _contextMenu = null!;
     private long _shownMinute = -1;
     private long _shownCash = long.MinValue;
@@ -216,18 +216,13 @@ public partial class Hud : Control, ISessionView
         row.AddChild(Ui.Row(2, _liveButton, _buildButton));
         row.AddChild(Spacer(14));
 
-        // Live: the management screens as tabs.
+        row.AddChild(ScreenTab("desk", "Dealership Desk", "See what needs attention and review recent trading days (O)"));
+
+        // The other management screens are tucked away while building.
         _liveTabs = Ui.Row(2);
         foreach (var (window, text, key, tip) in Screens)
         {
-            var tab = UiTheme.Tab(new Button { Text = text, TooltipText = $"{tip} ({key})" });
-            tab.Pressed += () =>
-            {
-                tab.SetPressedNoSignal(_windows.IsOpen(window)); // the open windows decide which tabs are lit
-                _session?.RequestWindow(window);
-            };
-            _screenTabs[window] = tab;
-            _liveTabs.AddChild(tab);
+            _liveTabs.AddChild(ScreenTab(window, text, $"{tip} ({key})"));
         }
 
         row.AddChild(_liveTabs);
@@ -235,9 +230,13 @@ public partial class Hud : Control, ISessionView
         // Build: a reminder of the keys (the tray above has everything else).
         _buildHint = Ui.Label("Click a thing to move it  ·  hold Ctrl to demolish  ·  R rotate  ·  right-click cancel", UiTheme.Muted, 14);
         _buildHint.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _buildHint.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _buildHint.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         row.AddChild(_buildHint);
 
-        row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        var liveSpacer = new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        row.AddChild(liveSpacer);
+        _liveTabs.VisibilityChanged += () => liveSpacer.Visible = _liveTabs.Visible;
 
         // The clock, then speed.
         _dateLabel = Ui.Label(string.Empty, UiTheme.Muted, 13);
@@ -261,6 +260,18 @@ public partial class Hud : Control, ISessionView
         _autoNight = new CheckBox { Text = "Auto skip", FocusMode = FocusModeEnum.None, TooltipText = "Skip to the next scheduled opening after everyone leaves." };
         _autoNight.Toggled += enabled => { if (_session is { } session) session.AutoSkipNight = enabled; };
         row.AddChild(Ui.Column(0, speeds, Ui.Row(4, _nextDay, _autoNight)));
+    }
+
+    private Button ScreenTab(string window, string text, string tooltip)
+    {
+        var tab = UiTheme.Tab(new Button { Text = text, TooltipText = tooltip });
+        tab.Pressed += () =>
+        {
+            tab.SetPressedNoSignal(_windows.IsOpen(window));
+            _session?.RequestWindow(window);
+        };
+        _screenTabs[window] = tab;
+        return tab;
     }
 
     /// <summary>Money, top left: cash big, then the floorplan line and reputation.</summary>
@@ -301,11 +312,11 @@ public partial class Hud : Control, ISessionView
 
     private static Control Spacer(float width) => new() { CustomMinimumSize = new Vector2(width, 0) };
 
-    private static IEnumerable<(string, HudWindow)> CreateWindows(GameSession session)
+    private IEnumerable<(string, HudWindow)> CreateWindows(GameSession session)
     {
-        var desk = new DeskWindow();
-        desk.Bind(session);
-        yield return ("desk", desk);
+        _desk = new DeskWindow();
+        _desk.Bind(session);
+        yield return ("desk", _desk);
 
         var inventory = new InventoryWindow();
         inventory.Bind(session);
@@ -406,6 +417,11 @@ public partial class Hud : Control, ISessionView
 
     private void RefreshAll()
     {
+        foreach (var toast in _toasts.GetChildren())
+        {
+            _toasts.RemoveChild(toast);
+            toast.QueueFree();
+        }
         _shownMinute = -1;
         _shownCash = long.MinValue;
         _shownFloorplan = long.MinValue;
@@ -607,7 +623,7 @@ public partial class Hud : Control, ISessionView
                     : $"Sold As Is and the {Ui.Money(back.Cost)} repair is over your goodwill limit, so you said no. Your reputation took a hit."),
                 back.StorePaid ? null : false),
             CarJumpStarted jumped => ($"Jump-started {Describe(jumped.CarId)}", true),
-            ReconApprovalNeeded app => ($"Your mechanic wants {Ui.Money(app.EstimatedCost)} to fix {Describe(app.CarId)} (worth {Ui.Money(app.RetailValue)}). Open the car to approve", false),
+            ReconApprovalNeeded app => ($"Your mechanic estimates {Ui.Money(app.EstimatedCost)} to fix {Describe(app.CarId)}. Its retail value is {Ui.Money(app.RetailValue)}.", false),
             KnownIssueDiscovered issue => ($"Your mechanics learned a common problem: {issue.Name}. They'll spot it more easily now", true),
             AuctionListPosted => ("A new auction list is out (U)", null),
             CarNeedsStall needs => ($"No parking space for {Describe(needs.CarId)}: build more spaces", false),
@@ -639,9 +655,21 @@ public partial class Hud : Control, ISessionView
 
         if (note is { } n)
         {
-            ShowToast(n.Text, n.Good);
+            ShowToast(n.Text, n.Good, ToastAction(simEvent));
         }
     }
+
+    private (string Label, Action Run)? ToastAction(SimEvent simEvent) => simEvent switch
+    {
+        CarStolen stolen => ("Review theft", () => _desk.ShowTradingDay((int)(stolen.Tick / SimTime.TicksPerDay))),
+        ReconApprovalNeeded approval => ("Review repairs", () =>
+        {
+            if (_session!.Sim.FindCar(approval.CarId)?.ActiveReconPlan is { AwaitingApproval: true }) _session.ShowRepairs(approval.CarId);
+            else _session.Notify("Those repairs no longer need approval.");
+        }),
+        CarNeedsStall waiting => ("Open car", () => CarActions.OpenInCars(_session!, waiting.CarId)),
+        _ => null,
+    };
 
     /// <summary>One line for a bulk action: what happened, then the cars it skipped grouped by reason.</summary>
     private string BulkSummary(BulkActionFinished done)
@@ -688,7 +716,7 @@ public partial class Hud : Control, ISessionView
     private string Describe(int carId) =>
         _session?.Sim.FindCar(carId) is { } car ? _session.Sim.Describe(car) : "A car";
 
-    private void ShowToast(string message, bool? good)
+    private void ShowToast(string message, bool? good, (string Label, Action Run)? action = null)
     {
         while (_toasts.GetChildCount() >= MaxToasts)
         {
@@ -709,7 +737,13 @@ public partial class Hud : Control, ISessionView
             CustomMinimumSize = new Vector2(300, 0),
         };
         label.AddThemeFontSizeOverride("font_size", 14);
-        panel.AddChild(label);
+        if (action is { } link)
+        {
+            var button = UiTheme.Ghost(Ui.Button(link.Label, link.Run));
+            button.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+            panel.AddChild(Ui.Column(3, label, button));
+        }
+        else panel.AddChild(label);
         _toasts.AddChild(panel);
         _toasts.MoveChild(panel, 0); // newest on top
 
