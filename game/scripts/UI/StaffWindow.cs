@@ -45,7 +45,7 @@ public partial class StaffWindow : HudWindow
         details.AddChild(Ui.Section("Personality and experience", false, out var extra));
         extra.AddChild(_traits);
         Body.AddChild(Ui.ListAndDetails(Ui.Column(8, _mode, _list), details, 400, 470));
-        Body.AddChild(Ui.Text("New candidates arrive on auction days. Employees need a restroom and a break room to stay productive.", 930, UiTheme.Muted, 13));
+        Body.AddChild(Ui.Text("New people apply on auction days; a bigger lot and more cars sold bring more of them. Employees need a restroom and a break room to stay productive.", 930, UiTheme.Muted, 13));
     }
 
     private void ShowPerson(int id)

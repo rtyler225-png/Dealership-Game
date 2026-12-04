@@ -109,6 +109,9 @@ public static class PlayableScenarios
             sim.AcquireCar(car,cost,"starting inventory");
         }
         sim.State.Reputation = layout == ScenarioLayout.UsedLot ? .5 : layout == ScenarioLayout.MixedDealer ? .7 : .85;
+        // The first lists were drawn up before the lot was built.
+        StaffPayroll.TopUpCandidates(sim);
+        AuctionSystem.TopUp(sim);
     }
 
     /// <summary>

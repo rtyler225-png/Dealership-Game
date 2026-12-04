@@ -78,7 +78,7 @@ public class StaffTests
     public void New_game_has_candidates_for_every_role()
     {
         var sim = TestContent.NewGame();
-        Assert.Equal(6, sim.State.Candidates.Count);
+        Assert.Equal(9, sim.State.Candidates.Count);
         foreach (string role in new[] { "salesperson", "porter", "recon_tech" })
         {
             Assert.Contains(sim.State.Candidates, c => c.Role == role);

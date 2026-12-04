@@ -281,7 +281,16 @@ public sealed record MarketBalanceDef
 
 public sealed record AuctionBalanceDef
 {
+    /// <summary>The shortest weekly list, for a small new store.</summary>
     public required int LotsPerWeek { get; init; }
+
+    /// <summary>The list grows by <see cref="LotsPerExtraSpace"/> cars for each for-sale space past this many.</summary>
+    public int SpacesBeforeMoreLots { get; init; } = 10;
+
+    public double LotsPerExtraSpace { get; init; } = 0.5;
+    public int SalesPerExtraLot { get; init; } = 10;
+    public int MaxExtraLotsFromSales { get; init; } = 30;
+    public int MaxLotsPerWeek { get; init; } = 90;
     public required int BuyerFee { get; init; }
     public required double RivalBidSpread { get; init; }
 
@@ -324,6 +333,14 @@ public sealed record CustomerBalanceDef
     public required double BaseArrivalsPerHour { get; init; }
 
     public required int MaxOnLot { get; init; }
+
+    /// <summary>A lot with more for-sale spaces than <see cref="MaxOnLot"/> holds that many shoppers, up to this.</summary>
+    public int MaxOnLargeLot { get; init; } = 70;
+
+    /// <summary>Extra walk-ins, as a share, once <see cref="SalesForFullWordOfMouth"/> cars have been sold.</summary>
+    public double WordOfMouthBonus { get; init; } = 0.5;
+
+    public int SalesForFullWordOfMouth { get; init; } = 300;
 
     /// <summary>Share of visitors who are only browsing today.</summary>
     public required double JustLookingShare { get; init; }
@@ -371,7 +388,12 @@ public sealed record StaffBalanceDef
     /// <summary>Days in a row ending with a need near zero before someone quits.</summary>
     public required int BadDaysBeforeQuitting { get; init; }
 
+    /// <summary>The shortest weekly hiring list; it grows with the lot and with cars sold.</summary>
     public required int CandidatesPerWeek { get; init; }
+
+    public int SpacesPerExtraCandidate { get; init; } = 10;
+    public int SalesPerExtraCandidate { get; init; } = 50;
+    public int MaxCandidatesPerWeek { get; init; } = 24;
 
     /// <summary>Most a salesperson will knock off the sticker, as a share of it.</summary>
     public required double MaxDiscount { get; init; }

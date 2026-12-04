@@ -350,9 +350,6 @@ internal static class AuctionSystem
     public static void PostList(Simulation sim)
     {
         var house = sim.State.Auction;
-        var rng = sim.State.Random;
-        var balance = sim.Content.Balance;
-        int year = sim.Clock.CurrentDate.Year;
 
         // The store's own consigned cars run first, in the sale that's starting today.
         sim.RunConsignmentSales();
@@ -361,39 +358,55 @@ internal static class AuctionSystem
         house.MutableLots.Clear();
         sim.State.MutableAuctionCars.Clear();
         house.ListDay = sim.Today;
-        for (int i = 0; i < balance.Auction.LotsPerWeek; i++)
-        {
-            var car = CarFactory.Create(sim.Content, sim.State.Catalog, rng, sim.State.NewId(), year);
-
-            // The auction announces some problems; the rest stay hidden. What it announced is remembered for
-            // arbitration: a serious problem it didn't announce lets the buyer send the car back.
-            foreach (var defect in car.Defects)
-            {
-                defect.Known = rng.Chance(0.5);
-                if (defect.Known)
-                {
-                    car.MutableAnnouncedAtSale.Add(defect.DefectId);
-                }
-            }
-
-            SymptomEngine.ObserveOnAuctionPreview(sim.Content, car, rng, inspectorSkill: 0.30);
-            sim.State.MutableAuctionCars.Add(car.Id, car);
-
-            double grade = Math.Clamp(Math.Round((car.Condition / 20.0 + CarFactory.Normal(rng, 0, 0.3)) * 2) / 2, 1, 5);
-
-            long announced = sim.Guide.AuctionWholesale(car);
-            var rivals = MakeRivals(sim, car, announced, rng);
-
-            // Open where the room will take it, while keeping salvage-floor opening + buyer fee >= salvage value.
-            long antiArbitrageFloor = Math.Max(100, MarketGuide.RoundTo(MarketGuide.SalvageFloor - sim.BuyerFeeFor(MarketGuide.SalvageFloor) + 25, 25));
-            double cap = rivals.Count == 0 ? announced : rivals.Min(r => r.MaxBid) * 0.85;
-            long rawOpening = MarketGuide.RoundTo(Math.Min(announced * balance.Auction.OpeningShare, cap), 25);
-            long maxAllowedByRivals = rivals.Count == 0 ? long.MaxValue : rivals.Min(r => r.MaxBid) - 25;
-            long opening = Math.Clamp(rawOpening, Math.Min(antiArbitrageFloor, maxAllowedByRivals), Math.Max(antiArbitrageFloor, maxAllowedByRivals));
-            house.MutableLots.Add(new AuctionLot(sim.State.NewId(), car.Id, grade, rivals, opening));
-        }
+        TopUp(sim);
 
         sim.Publish(new AuctionListPosted(sim.Clock.Tick, house.Lots.Count));
+    }
+
+    /// <summary>Adds cars until this week's list is as long as a store this size draws.</summary>
+    public static void TopUp(Simulation sim)
+    {
+        int wanted = sim.AuctionLotsPerWeek;
+        for (int i = sim.State.Auction.Lots.Count; i < wanted; i++)
+        {
+            AddLot(sim);
+        }
+    }
+
+    private static void AddLot(Simulation sim)
+    {
+        var house = sim.State.Auction;
+        var rng = sim.State.Random;
+        var balance = sim.Content.Balance;
+        int year = sim.Clock.CurrentDate.Year;
+        var car = CarFactory.Create(sim.Content, sim.State.Catalog, rng, sim.State.NewId(), year);
+
+        // The auction announces some problems; the rest stay hidden. What it announced is remembered for
+        // arbitration: a serious problem it didn't announce lets the buyer send the car back.
+        foreach (var defect in car.Defects)
+        {
+            defect.Known = rng.Chance(0.5);
+            if (defect.Known)
+            {
+                car.MutableAnnouncedAtSale.Add(defect.DefectId);
+            }
+        }
+
+        SymptomEngine.ObserveOnAuctionPreview(sim.Content, car, rng, inspectorSkill: 0.30);
+        sim.State.MutableAuctionCars.Add(car.Id, car);
+
+        double grade = Math.Clamp(Math.Round((car.Condition / 20.0 + CarFactory.Normal(rng, 0, 0.3)) * 2) / 2, 1, 5);
+
+        long announced = sim.Guide.AuctionWholesale(car);
+        var rivals = MakeRivals(sim, car, announced, rng);
+
+        // Open where the room will take it, while keeping salvage-floor opening + buyer fee >= salvage value.
+        long antiArbitrageFloor = Math.Max(100, MarketGuide.RoundTo(MarketGuide.SalvageFloor - sim.BuyerFeeFor(MarketGuide.SalvageFloor) + 25, 25));
+        double cap = rivals.Count == 0 ? announced : rivals.Min(r => r.MaxBid) * 0.85;
+        long rawOpening = MarketGuide.RoundTo(Math.Min(announced * balance.Auction.OpeningShare, cap), 25);
+        long maxAllowedByRivals = rivals.Count == 0 ? long.MaxValue : rivals.Min(r => r.MaxBid) - 25;
+        long opening = Math.Clamp(rawOpening, Math.Min(antiArbitrageFloor, maxAllowedByRivals), Math.Max(antiArbitrageFloor, maxAllowedByRivals));
+        house.MutableLots.Add(new AuctionLot(sim.State.NewId(), car.Id, grade, rivals, opening));
     }
 
     /// <summary>

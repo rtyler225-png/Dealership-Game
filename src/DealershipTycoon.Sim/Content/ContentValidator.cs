@@ -389,6 +389,9 @@ internal sealed partial class ContentValidator
         CheckRange(file, "market", "collectorAnnualAppreciation", _balance.Market.CollectorAnnualAppreciation, 0, 0.2);
         CheckRange(file, "market", "collectorMaxMultiplier", _balance.Market.CollectorMaxMultiplier, 1, 5);
         CheckRange(file, "auction", "lotsPerWeek", _balance.Auction.LotsPerWeek, 1, 100);
+        CheckRange(file, "auction", "lotsPerExtraSpace", _balance.Auction.LotsPerExtraSpace, 0, 5);
+        CheckRange(file, "auction", "salesPerExtraLot", _balance.Auction.SalesPerExtraLot, 1, 10_000);
+        CheckRange(file, "auction", "maxLotsPerWeek", _balance.Auction.MaxLotsPerWeek, 1, 500);
         CheckNotNegative(file, "auction", "buyerFee", _balance.Auction.BuyerFee);
         CheckRange(file, "auction", "rivalBidSpread", _balance.Auction.RivalBidSpread, 0, 0.5);
         CheckRange(file, "auction", "minRivals", _balance.Auction.MinRivals, 1, 8);
@@ -398,6 +401,8 @@ internal sealed partial class ContentValidator
         var c = _balance.Customers;
         CheckRange(file, "customers", "baseArrivalsPerHour", c.BaseArrivalsPerHour, 0, 100);
         CheckRange(file, "customers", "maxOnLot", c.MaxOnLot, 0, 500);
+        CheckRange(file, "customers", "wordOfMouthBonus", c.WordOfMouthBonus, 0, 5);
+        CheckRange(file, "customers", "salesForFullWordOfMouth", c.SalesForFullWordOfMouth, 1, 100_000);
         CheckRange(file, "customers", "justLookingShare", c.JustLookingShare, 0, 1);
         CheckRange(file, "customers", "medianBudget", c.MedianBudget, 100, 1_000_000);
         CheckRange(file, "customers", "budgetSpread", c.BudgetSpread, 0, 2);
@@ -417,6 +422,9 @@ internal sealed partial class ContentValidator
         CheckRange(file, "staff", "needThreshold", s.NeedThreshold, 0, 100);
         CheckRange(file, "staff", "badDaysBeforeQuitting", s.BadDaysBeforeQuitting, 1, 365);
         CheckRange(file, "staff", "candidatesPerWeek", s.CandidatesPerWeek, 1, 50);
+        CheckRange(file, "staff", "spacesPerExtraCandidate", s.SpacesPerExtraCandidate, 1, 10_000);
+        CheckRange(file, "staff", "salesPerExtraCandidate", s.SalesPerExtraCandidate, 1, 100_000);
+        CheckRange(file, "staff", "maxCandidatesPerWeek", s.MaxCandidatesPerWeek, 1, 200);
         CheckRange(file, "staff", "maxDiscount", s.MaxDiscount, 0, 0.5);
         CheckRange(file, "staff", "testDriveMinutes", s.TestDriveMinutes, 1, 240);
         CheckRange(file, "staff", "detailCost", s.DetailCost, 0, 10_000);

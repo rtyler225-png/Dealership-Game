@@ -590,17 +590,24 @@ internal static class StaffPayroll
     {
         var rng = sim.State.Random;
         var content = sim.Content;
-        int count = content.Balance.Staff.CandidatesPerWeek;
         sim.State.MutableCandidates.Clear();
-        var roles = content.Roles.ToList();
-        for (int i = 0; i < count; i++)
+        TopUpCandidates(sim);
+        sim.Publish(new CandidatesPosted(sim.Clock.Tick, sim.State.Candidates.Count));
+    }
+
+    /// <summary>Adds applicants until the list is as long as a store this size draws.</summary>
+    public static void TopUpCandidates(Simulation sim)
+    {
+        var rng = sim.State.Random;
+        var roles = sim.Content.Roles.ToList();
+        while (sim.State.Candidates.Count < sim.ApplicantsPerWeek)
         {
-            // At least one of each role, then salespeople are the most common.
-            var role = i < roles.Count ? roles[i] : CarFactory.PickWeighted(rng, roles, r => r.Id == "salesperson" ? 3 : r.Id == "porter" ? 2 : 1.5);
+            // At least three for each job where the list allows, then salespeople are the most common.
+            var fewest = roles.OrderBy(r => sim.State.Candidates.Count(c => c.Role == r.Id)).First();
+            var role = sim.State.Candidates.Count(c => c.Role == fewest.Id) < 3 ? fewest
+                : CarFactory.PickWeighted(rng, roles, r => r.Id == "salesperson" ? 3 : r.Id == "porter" ? 2 : 1.5);
             sim.State.MutableCandidates.Add(CreateCandidate(sim, role));
         }
-
-        sim.Publish(new CandidatesPosted(sim.Clock.Tick, sim.State.Candidates.Count));
     }
 
     private static StaffMember CreateCandidate(Simulation sim, RoleDef role)

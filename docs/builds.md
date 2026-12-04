@@ -1502,3 +1502,15 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - Ctrl+A picks every row shown in Cars and Auction, the two lists with group actions. Ctrl no longer pans.
 - A search box kept the keyboard until you clicked the map, so Space typed instead of pausing. A click anywhere
   else now leaves a text box, an empty box lets Space pause, and Enter leaves the Cars search.
+
+## Build 93: Supply grows with the store; shoppers seek help
+
+- Owner's requests. The auction list grows from 12 cars with for-sale spaces and cars sold (the Regional lot
+  starts at 71, cap 90). The hiring list grows from 9 applicants the same way (cap 24), at least three per job.
+  Walk-ins rise by up to half as cars are sold, and large lots hold up to 70 shoppers. All in `balance.json`;
+  the auction numbers are provisional until there are several auction houses.
+- A shopper who finds a car at a price they'll pay, or finishes looking, goes to a free salesperson, who comes
+  partway. With everyone busy they wait in the showroom (or sales office), and still catch whoever frees up on
+  the way. A lot with neither has them wait by the car, as before.
+- Ten-seed first month, before and after: Route 9 +$3.6k to +$4.9k (losing starts 2 of 10 to 0), Crossroads
+  +$13.2k to +$14.2k, Regional +$34.8k to +$32.4k.

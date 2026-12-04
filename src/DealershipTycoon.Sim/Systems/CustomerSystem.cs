@@ -41,7 +41,7 @@ internal sealed class CustomerSystem : ISimSystem
         int extraStock = Math.Max(0, onLot.Count - 24);
         double stock = onLot.Count == 0
             ? 0.2
-            : 0.4 + Math.Min(24, onLot.Count) / 20.0 + 0.8 * extraStock / (20 + extraStock);
+            : 0.4 + Math.Min(24, onLot.Count) / 20.0 + 1.4 * extraStock / (20 + extraStock);
         bool hasSign = sim.World.Ground.Objects.Any(o => o.DefId == "lot_sign");
         double sign = hasSign ? 1.3 : 1.0;
 
@@ -65,13 +65,13 @@ internal sealed class CustomerSystem : ISimSystem
             ? 1.0
             : Math.Clamp(sim.State.Market.ConsumerConfidence, 0.75, 1.25);
         return balance.BaseArrivalsPerHour * (sim.Scenario?.WalkInMultiplier ?? 1)
-            * stock * sign * price * light * reputation * macroConfidence;
+            * stock * sign * price * light * reputation * macroConfidence * sim.WordOfMouth;
     }
 
     private static void TrySpawn(Simulation sim)
     {
         var balance = sim.Content.Balance.Customers;
-        if (!sim.IsStoreOpen || sim.State.Rules.Bankrupt || Comebacks.Suspended(sim) || sim.CustomersOnLot >= balance.MaxOnLot)
+        if (!sim.IsStoreOpen || sim.State.Rules.Bankrupt || Comebacks.Suspended(sim) || sim.CustomersOnLot >= sim.MaxShoppers)
         {
             return;
         }
@@ -181,6 +181,7 @@ internal sealed class CustomerSystem : ISimSystem
                     if (sim.FindCar(mind.TargetCarId) is { } car && sim.IsForSale(car))
                     {
                         Evaluate(sim, person, mind, car);
+                        if (SeeksHelpNow(sim, person, mind, car)) break;
                     }
 
                     if (mind.SeenCars.Count >= mind.CarsToBrowse)
@@ -199,6 +200,10 @@ internal sealed class CustomerSystem : ISimSystem
                 if (TargetGone(sim, mind))
                 {
                     Decide(sim, person, mind);
+                }
+                else if (now % SimTime.TicksPerMinute == 0 && SalesWork.TryReceive(sim, person, mind))
+                {
+                    // Someone came free on the way over.
                 }
                 else if (person.Advance(walk))
                 {
@@ -436,11 +441,11 @@ internal sealed class CustomerSystem : ISimSystem
 
         if (sim.HasSalesStaffOnShift)
         {
-            // Go stand by the car and wait for a salesperson.
-            mind.State = CustomerState.GoingToWait;
-            if (sim.ViewingSpot(car, person.Position) is { } spot)
+            // Go to a free salesperson, or somewhere to wait for one.
+            if (!SalesWork.TryReceive(sim, person, mind))
             {
-                sim.WalkTo(person, spot);
+                mind.State = CustomerState.GoingToWait;
+                WalkSomewhereToWait(sim, person, mind, car);
             }
 
             return;
@@ -467,6 +472,56 @@ internal sealed class CustomerSystem : ISimSystem
         mind.StateUntil = now + SimTime.TicksPerMinute * 15;
         person.StopMoving();
         person.Think("Where do I sign?", now + ThoughtTicks, true);
+    }
+
+    /// <summary>
+    /// A car they'd pay the asking price for ends the browsing early if a salesperson is free to take them.
+    /// People only looking finish their look round.
+    /// </summary>
+    private static bool SeeksHelpNow(Simulation sim, Person person, CustomerMind mind, Car car)
+    {
+        if (mind.JustLooking || !sim.HasSalesStaffOnShift
+            || mind.Shortlist.FirstOrDefault(e => e.CarId == car.Id) is not { } liked || car.StickerPrice > liked.MaxPay)
+        {
+            return false;
+        }
+
+        mind.TargetCarId = car.Id;
+        mind.TargetMaxPay = liked.MaxPay;
+        return SalesWork.TryReceive(sim, person, mind);
+    }
+
+    /// <summary>
+    /// Waiting shoppers sit in the showroom, or the sales office if there's no showroom, near a sofa or chair when
+    /// one is free. A lot with neither has them stand by the car.
+    /// </summary>
+    private static void WalkSomewhereToWait(Simulation sim, Person person, CustomerMind mind, Car car)
+    {
+        var nav = sim.NavOn(0);
+        var rooms = sim.RoomsOn(0);
+        var room = rooms.RoomsOfType("showroom").Concat(rooms.RoomsOfType("sales_office")).FirstOrDefault();
+        if (room is not null)
+        {
+            // Where other shoppers already stand or are headed, so they don't pile onto one tile.
+            var taken = sim.People.Values.Where(p => p.Id != person.Id && p.Customer is not null)
+                .Select(p => p.IsMoving ? p.Path[^1] : TileCoord.FromWorld(p.Position)).ToHashSet();
+            var seats = sim.World.Ground.Objects.Where(o => sim.Content.Objects.TryGet(o.DefId, out var def)
+                    && (def.Tags.Contains("seating") || def.Tags.Contains("chair") || def.Tags.Contains("reception_desk")))
+                .Select(o => new WorldPos(o.Footprint.X + o.Footprint.Width / 2.0, o.Footprint.Y + o.Footprint.Height / 2.0))
+                .ToList();
+            if (room.Tiles.Where(t => nav.IsWalkable(t) && !taken.Contains(t))
+                    .OrderBy(t => seats.Count == 0 ? t.Center.DistanceSquaredTo(room.Center) : seats.Min(s => s.DistanceSquaredTo(t.Center)))
+                    .ThenBy(t => t.Y).ThenBy(t => t.X).Take(6).Any(t => sim.WalkTo(person, t)))
+            {
+                person.Think("I'll wait inside", sim.Clock.Tick + ThoughtTicks, null);
+                return;
+            }
+        }
+
+        if (sim.ViewingSpot(car, person.Position) is { } spot)
+        {
+            sim.WalkTo(person, spot);
+        }
     }
 
     internal static bool WantsToBuy(Simulation sim, CustomerMind mind) =>

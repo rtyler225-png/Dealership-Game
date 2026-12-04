@@ -48,7 +48,14 @@
     "collectorMaxMultiplier": 1.65
   },
   "auction": {
+    // The weekly list grows from lotsPerWeek with the lot and with cars sold. Provisional until there are
+    // several auction houses.
     "lotsPerWeek": 12,
+    "spacesBeforeMoreLots": 10,
+    "lotsPerExtraSpace": 0.5,
+    "salesPerExtraLot": 10,
+    "maxExtraLotsFromSales": 30,
+    "maxLotsPerWeek": 90,
     "buyerFee": 100,
     // Each rival dealer's limit is their own estimate of wholesale value times a random factor in 1 +- this.
     "rivalBidSpread": 0.08,
@@ -90,6 +97,11 @@
     // Walk-ins per open hour, before the sign, stock, prices, lighting and reputation adjust it.
     "baseArrivalsPerHour": 1.0,
     "maxOnLot": 25,
+    // Lots with more than maxOnLot for-sale spaces hold more shoppers, up to this.
+    "maxOnLargeLot": 70,
+    // Word of mouth: up to half again as many walk-ins once 300 cars have been sold.
+    "wordOfMouthBonus": 0.5,
+    "salesForFullWordOfMouth": 300,
     // Visitors only browsing today. They rarely buy, more often at a store with a good reputation.
     "justLookingShare": 0.5,
     "medianBudget": 4000,
@@ -112,7 +124,11 @@
     "bladderPerHour": 13,
     "needThreshold": 35,
     "badDaysBeforeQuitting": 5,
-    "candidatesPerWeek": 6,
+    // The weekly hiring list grows from candidatesPerWeek with the lot and with cars sold.
+    "candidatesPerWeek": 9,
+    "spacesPerExtraCandidate": 10,
+    "salesPerExtraCandidate": 50,
+    "maxCandidatesPerWeek": 24,
     // A salesperson never knocks more than this share off the sticker.
     "maxDiscount": 0.08,
     "testDriveMinutes": 15,

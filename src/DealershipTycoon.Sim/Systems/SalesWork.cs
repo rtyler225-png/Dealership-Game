@@ -39,6 +39,38 @@ internal static class SalesWork
         return false;
     }
 
+    /// <summary>
+    /// A shopper who wants a car goes up to the nearest salesperson with nothing to do, who steps out to meet them
+    /// partway. False when none is free.
+    /// </summary>
+    public static bool TryReceive(Simulation sim, Person customer, CustomerMind cm)
+    {
+        if (!sim.IsStoreOpen) return false;
+        foreach (var person in sim.People.Values.Where(p => p.OnMap
+                     && p.Staff is { Role: "salesperson", CustomerId: 0, Task: StaffTask.Idle or StaffTask.GoingToPost })
+                 .OrderBy(p => p.Position.DistanceSquaredTo(customer.Position)).ThenBy(p => p.Id).ToList())
+        {
+            var from = TileCoord.FromWorld(customer.Position);
+            if (sim.NavOn(0).FindPath(from, TileCoord.FromWorld(person.Position), NavMode.Walk) is not { } route) continue;
+
+            // Each covers the share of the way their pace allows, so neither stands waiting for the other.
+            double slow = sim.Content.Balance.Customers.WalkMetersPerTick;
+            double fast = StaffSystem.WalkSpeed(sim.Content, sim.FindStaff(person.Staff!.StaffId)!);
+            var meet = route.Count == 0 ? from : route[Math.Min(route.Count - 1, (int)(route.Count * slow / (slow + fast)))];
+            if (!sim.WalkTo(customer, meet)) continue;
+            var mind = person.Staff!;
+            if (!WalkToTalk(sim, person, meet)) person.StopMoving();
+            mind.CarId = cm.TargetCarId;
+            mind.CustomerId = customer.Id;
+            mind.Task = StaffTask.GoingToCustomer;
+            cm.SalespersonId = person.Id;
+            cm.State = CustomerState.WithSalesperson;
+            customer.Think("Can you help me?", sim.Clock.Tick + ThoughtTicks, true);
+            return true;
+        }
+        return false;
+    }
+
     public static void Update(Simulation sim, StaffMember staff, Person person, StaffMind mind, double walk, double speed)
     {
         long now = sim.Clock.Tick;
@@ -204,7 +236,8 @@ internal static class SalesWork
 
         if (mind.Task == StaffTask.GoingToCustomer)
         {
-            if (!person.Advance(walk)) return;
+            // Either of them may be the one walking over.
+            if (!person.Advance(walk) || customer.IsMoving) return;
             cm.GreetedBySalesperson = true;
             mind.Task = StaffTask.Talking;
             mind.TaskUntil = now + (long)(SimTime.TicksFromMinutes(5) / speed);
