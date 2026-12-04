@@ -1543,3 +1543,12 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
   manufacturers with real books that can fail, records and charts for your own and other companies, and VINs with
   ownership and damage history hidden as it was in the era.
 
+## Build 97: The auction lists more cars than the lot holds
+
+- Owner's rule: the weekly list is 125% of the store's parking spaces of every kind, rounded up, never under 12
+  and never over 500. It replaces Build 93's growth for the auction; cars sold no longer lengthens it. New spaces
+  count from the next weekly list.
+- Regional goes from 71 to 160 cars, Crossroads lists 45, Route 9 13.
+- Measured, not changed: nothing stops a bid when there is no space. Bidding on every car at the 110% starting bid
+  won all of them in 8 of 9 seeded starts (the ninth ran out of loan for one), and no car was outbid.
+

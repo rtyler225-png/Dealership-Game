@@ -34,8 +34,19 @@ public class GrowthTests
         }
     }
 
+    [Theory]
+    [InlineData("route9_early")]
+    [InlineData("crossroads_mid")]
+    [InlineData("regional_late")]
+    public void The_auction_lists_a_quarter_more_cars_than_the_lot_has_parking_spaces(string scenario)
+    {
+        var sim = PlayableScenarios.Create(TestContent.Database, scenario, 3);
+
+        Assert.Equal((int)Math.Ceiling(sim.ParkingSpaces * 1.25), sim.State.Auction.Lots.Count);
+    }
+
     [Fact]
-    public void Selling_cars_brings_more_of_everything_over_time()
+    public void Selling_cars_brings_more_applicants_and_shoppers_over_time()
     {
         var sim = TestContent.NewGame();
         int lots = sim.AuctionLotsPerWeek, applicants = sim.ApplicantsPerWeek;
@@ -48,7 +59,7 @@ public class GrowthTests
         sim.Ledger.MutableDisposals.Add(new CarDisposal(0, DisposalKind.Wholesale, "1980 Test Car", 1000, 800, 5));
 
         Assert.Equal(400, sim.CarsRetailed);
-        Assert.True(sim.AuctionLotsPerWeek > lots);
+        Assert.Equal(lots, sim.AuctionLotsPerWeek); // the auction follows the lot, not the sales
         Assert.True(sim.ApplicantsPerWeek > applicants);
         Assert.Equal(1 + sim.Content.Balance.Customers.WordOfMouthBonus, sim.WordOfMouth);
     }

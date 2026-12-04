@@ -284,13 +284,11 @@ public sealed record AuctionBalanceDef
     /// <summary>The shortest weekly list, for a small new store.</summary>
     public required int LotsPerWeek { get; init; }
 
-    /// <summary>The list grows by <see cref="LotsPerExtraSpace"/> cars for each for-sale space past this many.</summary>
-    public int SpacesBeforeMoreLots { get; init; } = 10;
+    /// <summary>Cars listed for each parking space the store has, so there are always more than it can hold.</summary>
+    public double LotsPerSpace { get; init; } = 1.25;
 
-    public double LotsPerExtraSpace { get; init; } = 0.5;
-    public int SalesPerExtraLot { get; init; } = 10;
-    public int MaxExtraLotsFromSales { get; init; } = 30;
-    public int MaxLotsPerWeek { get; init; } = 90;
+    /// <summary>A safety limit for very large lots.</summary>
+    public int MaxLotsPerWeek { get; init; } = 500;
     public required int BuyerFee { get; init; }
     public required double RivalBidSpread { get; init; }
 

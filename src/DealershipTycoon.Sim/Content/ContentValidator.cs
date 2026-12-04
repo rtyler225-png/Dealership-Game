@@ -389,9 +389,8 @@ internal sealed partial class ContentValidator
         CheckRange(file, "market", "collectorAnnualAppreciation", _balance.Market.CollectorAnnualAppreciation, 0, 0.2);
         CheckRange(file, "market", "collectorMaxMultiplier", _balance.Market.CollectorMaxMultiplier, 1, 5);
         CheckRange(file, "auction", "lotsPerWeek", _balance.Auction.LotsPerWeek, 1, 100);
-        CheckRange(file, "auction", "lotsPerExtraSpace", _balance.Auction.LotsPerExtraSpace, 0, 5);
-        CheckRange(file, "auction", "salesPerExtraLot", _balance.Auction.SalesPerExtraLot, 1, 10_000);
-        CheckRange(file, "auction", "maxLotsPerWeek", _balance.Auction.MaxLotsPerWeek, 1, 500);
+        CheckRange(file, "auction", "lotsPerSpace", _balance.Auction.LotsPerSpace, 0, 5);
+        CheckRange(file, "auction", "maxLotsPerWeek", _balance.Auction.MaxLotsPerWeek, 1, 2000);
         CheckNotNegative(file, "auction", "buyerFee", _balance.Auction.BuyerFee);
         CheckRange(file, "auction", "rivalBidSpread", _balance.Auction.RivalBidSpread, 0, 0.5);
         CheckRange(file, "auction", "minRivals", _balance.Auction.MinRivals, 1, 8);

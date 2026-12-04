@@ -4,8 +4,8 @@ using DealershipTycoon.Sim.Grid;
 namespace DealershipTycoon.Sim;
 
 /// <summary>
-/// What grows with the store: a bigger lot and more cars sold bring a longer auction list, more people applying
-/// for work and more shoppers. The numbers are in balance.json.
+/// What grows with the store: a bigger lot brings a longer auction list, and a bigger lot and more cars sold bring
+/// more people applying for work and more shoppers. The numbers are in balance.json.
 /// </summary>
 public sealed partial class Simulation
 {
@@ -35,15 +35,20 @@ public sealed partial class Simulation
         }
     }
 
-    /// <summary>Cars on the weekly auction list.</summary>
+    /// <summary>Parking spaces of every kind: the most cars the store can hold.</summary>
+    public int ParkingSpaces => World.Floors.Sum(f => f.Stalls.Count);
+
+    /// <summary>
+    /// Cars on the weekly auction list: more than the store can park, so it has to choose. A small store still gets
+    /// the shortest list.
+    /// </summary>
     public int AuctionLotsPerWeek
     {
         get
         {
             var balance = Content.Balance.Auction;
-            int forSize = (int)(Math.Max(0, SaleSpaces - balance.SpacesBeforeMoreLots) * balance.LotsPerExtraSpace);
-            int forName = Math.Min(balance.MaxExtraLotsFromSales, CarsRetailed / balance.SalesPerExtraLot);
-            return Math.Max(balance.LotsPerWeek, Math.Min(balance.MaxLotsPerWeek, balance.LotsPerWeek + forSize + forName));
+            int forSize = (int)Math.Ceiling(ParkingSpaces * balance.LotsPerSpace);
+            return Math.Max(balance.LotsPerWeek, Math.Min(balance.MaxLotsPerWeek, forSize));
         }
     }
 

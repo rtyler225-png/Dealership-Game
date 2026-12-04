@@ -48,14 +48,11 @@
     "collectorMaxMultiplier": 1.65
   },
   "auction": {
-    // The weekly list grows from lotsPerWeek with the lot and with cars sold. Provisional until there are
-    // several auction houses.
+    // The weekly list is lotsPerSpace cars for every parking space (owner: 25% more cars than spaces), never
+    // shorter than lotsPerWeek. Provisional until there are several auction houses.
     "lotsPerWeek": 12,
-    "spacesBeforeMoreLots": 10,
-    "lotsPerExtraSpace": 0.5,
-    "salesPerExtraLot": 10,
-    "maxExtraLotsFromSales": 30,
-    "maxLotsPerWeek": 90,
+    "lotsPerSpace": 1.25,
+    "maxLotsPerWeek": 500,
     "buyerFee": 100,
     // Each rival dealer's limit is their own estimate of wholesale value times a random factor in 1 +- this.
     "rivalBidSpread": 0.08,
