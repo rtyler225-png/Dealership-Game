@@ -39,7 +39,7 @@ public static class Glossary
                            + "30-day warranty. A warranty sells for a bit more, but you pay for what breaks in that month.",
         ["Comeback"] = "A buyer back with a problem soon after the sale. Problems you knew about were priced in and never come back.",
         ["Specialist"] = "An outside shop that handles one kind of job (body, transmission, engine, tires). It costs "
-                         + "more and takes a few days, but they fix everything they find in their area.",
+                         + "more and takes a few days, but they fix everything they find in their area. They don't check the rest of the car; a full fix-up in your own shop does.",
         ["Minimum price"] = "If no dealer at the auction bids at least this much, the car doesn't sell and comes back "
                             + "to your lot (you pay a small fee).",
         ["Worth to you"] = "What this car is worth to your store: about what another dealer would pay for it. Give "

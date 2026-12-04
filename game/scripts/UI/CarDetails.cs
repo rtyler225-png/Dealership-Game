@@ -233,7 +233,7 @@ public partial class CarDetails : VBoxContainer
     private void BuildOther(VBoxContainer other)
     {
         other.AddChild(Ui.Label("Send to an outside specialist", null, 14));
-        other.AddChild(Ui.Text("Pay up front. The car leaves your lot and cannot be sold while away. The specialist fixes problems they find in their repair area.", Width - 10, UiTheme.Muted, 13));
+        other.AddChild(Ui.Text("Pay up front. The car leaves your lot and cannot be sold while away. The specialist fixes problems they find in their repair area. Nothing else gets checked, so problems elsewhere can still bring the buyer back.", Width - 10, UiTheme.Muted, 13));
         foreach (var (shopId, label, covers) in new[]
         {
             ("body_shop", "Send for body repairs", "Body, paint, interior and glass."),

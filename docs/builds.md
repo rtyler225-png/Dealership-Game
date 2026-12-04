@@ -1375,4 +1375,12 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
   24 spaces, a bay and outsourcing finished within about $9k of each other and the bay won two of
   five comparable seeds, so a bay pays off at volume rather than as a first purchase. Outsourcing lots
   paid more for comebacks over those 176 days ($17k–$20k against $7k–$16k with a bay). This is
-  probably because a specialist only works on its own area, while a fix-up checks every part. Not yet confirmed.
+  because a specialist only works on its own area, while a fix-up checks every part (see Build 82).
+
+## Build 82: Say what a specialist doesn't check
+
+- Confirmed over ten 176-day careers: cars sent to a specialist came back about as often as untouched ones
+  ($104–$242 of comeback cost per sale, against $48–$136), while cars fixed up in your own bay almost never did
+  ($0–$8). Shocks and exhaust are the usual culprits. A specialist only repairs its own area.
+- The tradeoff against a mechanic's wages is intended, so no numbers changed. The car card and the Specialist
+  glossary entry now say that nothing else gets checked.
