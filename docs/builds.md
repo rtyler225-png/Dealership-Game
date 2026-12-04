@@ -1356,3 +1356,23 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - All nine managed 48-day runs across the three premade lots gained equity on their shipped starting
   balances. All 315 tests passed, and the Money screen and trade-in preview launched headless.
   No save-format change.
+
+## Build 81: Fair repair quotes for outsourcing and your own bay
+
+- A specialist's quote no longer prices every part that might cause a broad known symptom. "Engine
+  runs rough" was quoted as seven candidate parts ($3,522); it now uses one symptom estimate ($567)
+  unless the mechanic has diagnosed the exact part, which takes precedence. Hidden faults still never
+  affect the quote. Outside shops keep their labor charge and 35% markup.
+- Your own mechanic is paid through payroll, so in-house repair estimates now charge parts only
+  (previously parts plus $20 an hour on top of wages). A Parts Room kit is charged once. Repair plans
+  approved in an older save keep the bill they were approved at. No save-format change.
+- A successful outside repair completes the starter goal "Fix up a car", and the goal and car card
+  explain the specialist option.
+- 128-day starter careers that fund their own growth: all six outsourcing runs reached 12 spaces and
+  gained $8.6k–$43.1k book equity. Before the fix, three of six careers that built an early $6,940
+  bay were stuck at 6 spaces and lost $5.3k–$15.5k; afterwards all six reached 12 spaces and gained
+  $12.7k–$36.9k. Outsourcing still earned more in four of six seeds at 12 spaces. Over 176 days at
+  24 spaces, a bay and outsourcing finished within about $9k of each other and the bay won two of
+  five comparable seeds, so a bay pays off at volume rather than as a first purchase. Outsourcing lots
+  paid more for comebacks over those 176 days ($17k–$20k against $7k–$16k with a bay). This is
+  probably because a specialist only works on its own area, while a fix-up checks every part. Not yet confirmed.

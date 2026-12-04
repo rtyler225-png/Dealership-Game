@@ -8,6 +8,7 @@ using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.Parts;
 using DealershipTycoon.Sim.People;
 using DealershipTycoon.Sim.Save;
+using DealershipTycoon.Sim.Systems;
 using DealershipTycoon.Sim.Vehicles;
 
 namespace DealershipTycoon.Sim.Tests;
@@ -184,7 +185,7 @@ public class PartsAndSubletTests
         }
 
         // The engine kit came off the shelf (no wait for it), the unstocked transmission waited and arrived, and the
-        // repair that used the kit was billed once: labor plus anything over the kit, not the full parts price again.
+        // repair that used the kit was billed once: anything over the kit, not the full parts price again.
         Assert.Equal(1, sim.PartsMarket.StockCount("engine"));
         Assert.Contains(events, e => e is CarWaitingForParts w && w.CarId == car.Id);
         Assert.Contains(events, e => e is CarPartsArrived a && a.CarId == car.Id);
@@ -195,8 +196,7 @@ public class PartsAndSubletTests
         Assert.Equal(sim.Content.PartCategories.Get("engine").StockUnitCost, engineItem.StockKitCredit);
         Assert.Equal(0, repairPlan.Items.Single(i => i.PartId == PartId.TransmissionCore).StockKitCredit);
         // The kit was paid for when it was shelved, so the car carries its estimate once, not estimate + kit.
-        long labor = (long)Math.Round(engineItem.LaborHours * DiagnosticEngine.InternalShopLaborRatePerHour);
-        Assert.Equal(Math.Max(labor, engineItem.EstimatedCost - engineItem.StockKitCredit) + engineItem.StockKitCredit, engineRepairSpend);
+        Assert.Equal(Math.Max(engineItem.EstimatedCost, engineItem.StockKitCredit), engineRepairSpend);
     }
 
     [Fact]
@@ -271,12 +271,36 @@ public class PartsAndSubletTests
         }
 
         Assert.Contains(events, e => e is CarSubletReturned ret && ret.CarId == car.Id && ret.PartsFixed >= 1);
+        Assert.True(sim.IsGoalDone(Goals.FixOne));
         Assert.Equal(CarStatus.OnStall, car.Status);
         Assert.Equal(100, car.Part(PartId.BodyPanelsPaint).Health);
         Assert.Equal(PartKnowledge.Verified, car.Part(PartId.BodyPanelsPaint).Knowledge);
 
         var roi = sim.Guide.EstimateReconRoi(sim, car);
         Assert.True(roi.ImmediateWholesaleValue >= MarketGuide.SalvageFloor);
+    }
+
+    [Fact]
+    public void Specialist_quotes_one_known_symptom_and_prefers_a_part_diagnosis()
+    {
+        var sim = CustomerTests.StockedLot(cars: 1, seed: 44);
+        var car = sim.Cars.Values.Single();
+        car.MutableDefects.Clear();
+        foreach (var part in car.Parts)
+            part.Knowledge = PartKnowledge.Unknown;
+        car.MutableDefects.Add(new CarDefect("rough_engine", known: true));
+        car.Part(PartId.Valvetrain).Knowledge = PartKnowledge.Suspected;
+        car.Part(PartId.TimingSystem).Knowledge = PartKnowledge.Suspected;
+
+        double priceIndex = sim.PartsMarket.Categories.Values.Average(category => category.PriceIndex);
+        long symptomEstimate = (long)Math.Round(sim.Content.Defects.Get("rough_engine").RepairCost * priceIndex);
+        Assert.Equal((long)Math.Round(symptomEstimate * 1.35), SubletCarCommand.EstimateSubletCost(sim, car, "machine_shop"));
+
+        car.Part(PartId.CarbEfi).Knowledge = PartKnowledge.Diagnosed;
+        var (inHouseParts, hours, _) = DiagnosticEngine.EstimateItem(
+            sim.Content, sim.State.Catalog, car, PartId.CarbEfi, RepairTier.Oem, sim.PartsMarket);
+        long outsideLabor = (long)Math.Round(hours * 20);
+        Assert.Equal((long)Math.Round((inHouseParts + outsideLabor) * 1.35), SubletCarCommand.EstimateSubletCost(sim, car, "machine_shop"));
     }
 
     [Fact]

@@ -101,7 +101,7 @@ public sealed record SubletCarCommand(int CarId, string ShopType) : ISimCommand
         long est = EstimateSubletCost(sim, car, ShopType);
         if (est <= 0)
         {
-            return CommandResult.Fail("Nothing known to be wrong in that shop's area. Fix the car up first so your mechanic can find problems.");
+            return CommandResult.Fail("The specialist needs a known problem in their area before they can quote.");
         }
 
         if (!sim.CanAfford(est))
@@ -132,20 +132,30 @@ public sealed record SubletCarCommand(int CarId, string ShopType) : ISimCommand
 
     /// <summary>
     /// The shop's up-front quote, built only from what the dealership knows: parts in the shop's area that are
-    /// suspected or diagnosed, or verified as failing. Hidden faults never show up here (they would leak the
-    /// hidden inspection state); the shop still finds and fixes them when the car comes back.
+    /// suspected or diagnosed, or verified as failing. A named symptom without a part diagnosis
+    /// uses one repair estimate. Hidden faults never affect the quote.
     /// </summary>
     public static long EstimateSubletCost(Simulation sim, Car car, string shopType)
     {
+        const double markup = 1.35;
         long total = 0;
+        var knownDefects = car.KnownDefects.Select(defect => defect.DefectId).ToHashSet(StringComparer.Ordinal);
+        var supportedDefects = new HashSet<string>(StringComparer.Ordinal);
+        var pricedDefects = new HashSet<string>(StringComparer.Ordinal);
         for (int i = 0; i < VehicleComponentCatalog.PartCount; i++)
         {
             var pid = (PartId)i;
             var part = car.Parts[i];
-            if (!PartCategoryCatalog.MatchesSubletShop(pid, shopType) || !IsKnownProblem(sim, car, i, part))
+            if (!PartCategoryCatalog.MatchesSubletShop(pid, shopType))
             {
                 continue;
             }
+
+            string? defect = sim.Content.VehicleParts[i].LegacyDefectId;
+            if (defect is not null) supportedDefects.Add(defect);
+            if (!IsKnownProblem(part)) continue;
+            if (part.Knowledge == PartKnowledge.Suspected && defect is not null && knownDefects.Contains(defect)) continue;
+            if (defect is not null) pricedDefects.Add(defect);
 
             var (itemCost, _, _) = DiagnosticEngine.EstimateItem(
                 sim.Content,
@@ -153,8 +163,15 @@ public sealed record SubletCarCommand(int CarId, string ShopType) : ISimCommand
                 car,
                 pid,
                 RepairTier.Oem,
-                sim.State.PartsMarket);
-            total += (long)Math.Round(itemCost * 1.35);
+                sim.State.PartsMarket,
+                includeLabor: true);
+            total += (long)Math.Round(itemCost * markup);
+        }
+
+        foreach (string defect in knownDefects)
+        {
+            if (supportedDefects.Contains(defect) && !pricedDefects.Contains(defect))
+                total += (long)Math.Round(sim.Guide.EstimateLegacyRepair(defect) * markup);
         }
 
         return total;
@@ -163,20 +180,11 @@ public sealed record SubletCarCommand(int CarId, string ShopType) : ISimCommand
     /// <summary>Days the car spends off the lot at the given shop.</summary>
     public static int SubletDays(string shopType) => shopType == "body_shop" ? 3 : 2;
 
-    private static bool IsKnownProblem(Simulation sim, Car car, int partIndex, PartState part)
-    {
-        // A known defect on the car's legacy defect list (e.g. "Bald tires") counts as a known problem for its part.
-        if (sim.Content.VehicleParts[partIndex].LegacyDefectId is { } legacyId
-            && car.KnownDefects.Any(d => string.Equals(d.DefectId, legacyId, StringComparison.Ordinal)))
-        {
-            return true;
-        }
-
-        return part.Knowledge switch
+    private static bool IsKnownProblem(PartState part) =>
+        part.Knowledge switch
         {
             PartKnowledge.Suspected or PartKnowledge.Diagnosed => true,
             PartKnowledge.Verified => part.FaultState is PartFaultState.Failing or PartFaultState.Failed,
             _ => false,
         };
-    }
 }

@@ -115,11 +115,10 @@ public sealed class MarketGuide
     public IReadOnlyList<HiddenProblem> KnownProblems(Car car)
     {
         var problems = new List<HiddenProblem>();
-        double bridgeMult = _partsMarket is { Categories.Count: > 0 } ? _partsMarket.Categories.Values.Average(c => c.PriceIndex) : 1.0;
         foreach (var defect in car.KnownDefects)
         {
             string name = _content.Defects.TryGet(defect.DefectId, out var def) ? def.Name : defect.DefectId;
-            problems.Add(new HiddenProblem(name, (long)Math.Round(RepairCost(defect.DefectId) * bridgeMult), Concealed: true));
+            problems.Add(new HiddenProblem(name, EstimateLegacyRepair(defect.DefectId), Concealed: true));
         }
 
         var covered = car.Defects.Select(d => d.DefectId).ToHashSet(StringComparer.Ordinal);
@@ -167,6 +166,11 @@ public sealed class MarketGuide
     /// </summary>
     public long KnownRepairCost(Car car) => RepairCostOf(car, knownOnly: true);
 
+    internal long EstimateLegacyRepair(string defectId) => (long)Math.Round(RepairCost(defectId) * LegacyRepairPriceIndex);
+
+    private double LegacyRepairPriceIndex =>
+        _partsMarket is { Categories.Count: > 0 } ? _partsMarket.Categories.Values.Average(c => c.PriceIndex) : 1.0;
+
     /// <summary>What the car really needs: every defect and every failing part.</summary>
     private long TrueRepairCost(Car car) => RepairCostOf(car, knownOnly: false);
 
@@ -198,8 +202,7 @@ public sealed class MarketGuide
             extraParts += (long)Math.Round(def.BasePartsCost * partMult) + (long)Math.Round(def.BaseLaborHours * 25.0);
         }
 
-        double bridgeMult = _partsMarket is { Categories.Count: > 0 } ? _partsMarket.Categories.Values.Average(c => c.PriceIndex) : 1.0;
-        return (long)Math.Round(bridge * bridgeMult) + extraParts;
+        return (long)Math.Round(bridge * LegacyRepairPriceIndex) + extraParts;
     }
 
     /// <summary>

@@ -303,11 +303,8 @@ internal static class ReconWork
                     .FirstOrDefault(i => !i.Completed && VehicleComponentCatalog.ToContentId(i.PartId) == id);
                 if (plannedItem is not null)
                 {
-                    // A kit from the Parts Room was paid for when stocked: bill labor plus any parts cost above it.
-                    long laborOnly = (long)Math.Round(plannedItem.LaborHours * DiagnosticEngine.InternalShopLaborRatePerHour);
-                    long bill = plannedItem.StockKitCredit > 0
-                        ? Math.Max(laborOnly, plannedItem.EstimatedCost - plannedItem.StockKitCredit)
-                        : plannedItem.EstimatedCost;
+                    // A kit from the Parts Room has already been paid for. Bill only any parts cost above it.
+                    long bill = Math.Max(0, plannedItem.EstimatedCost - plannedItem.StockKitCredit);
                     if (sim.CanAfford(bill))
                     {
                         string partName = sim.Content.VehicleParts[(int)plannedItem.PartId].Name;

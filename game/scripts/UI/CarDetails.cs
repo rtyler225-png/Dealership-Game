@@ -458,7 +458,7 @@ public partial class CarDetails : VBoxContainer
             bool canSend = car.Status is CarStatus.OnStall or CarStatus.AwaitingStall or CarStatus.InRecon;
             int days = SubletCarCommand.SubletDays(shopId);
             string? whyNot = !canSend ? "Wait until the car is on your lot or in your repair shop."
-                : est <= 0 ? "No known problems in this area. Have your mechanic inspect the car first."
+                : est <= 0 ? "This specialist needs a known problem in their area to quote a repair."
                 : !sim.CanAfford(est) ? $"You need {Ui.Money(est)} cash to pay up front."
                 : null;
             row.Quote.Text = est > 0

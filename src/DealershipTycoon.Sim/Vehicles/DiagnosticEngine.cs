@@ -15,7 +15,7 @@ namespace DealershipTycoon.Sim.Vehicles;
 public static class DiagnosticEngine
 {
     public const double KnownIssueAccuracyBonus = 0.15;
-    internal const double InternalShopLaborRatePerHour = 20.0;
+    private const double RepairLaborRatePerHour = 20.0;
 
     /// <summary>Single source of truth for whether a repair tier is allowed on a given car part.</summary>
     public static bool IsRepairTierAllowed(ContentDatabase content, Car car, PartId partId, RepairTier tier)
@@ -256,7 +256,8 @@ public static class DiagnosticEngine
         PartId partId,
         RepairTier tier,
         PartsMarketState? partsMarket = null,
-        IReadOnlySet<string>? bayToolTags = null)
+        IReadOnlySet<string>? bayToolTags = null,
+        bool includeLabor = false)
     {
         if (tier == RepairTier.Skip)
         {
@@ -296,11 +297,14 @@ public static class DiagnosticEngine
         double equipLaborMult = hasEquip ? 0.75 : 1.0;
 
         double hours = Math.Round(def.BaseLaborHours * laborMult * equipLaborMult, 1);
-        long cost = Math.Max(20, (long)Math.Round((def.BasePartsCost * partsMult * nationPartsMult * marketPartsMult + hours * InternalShopLaborRatePerHour) * equipCostMult));
+        // The dealership's own mechanic is already paid through payroll. Outside shops bill labor per job.
+        double partsCost = def.BasePartsCost * partsMult * nationPartsMult * marketPartsMult;
+        double laborCost = includeLabor ? hours * RepairLaborRatePerHour : 0;
+        long cost = Math.Max(20, (long)Math.Round((partsCost + laborCost) * equipCostMult));
 
         long gain = tier == RepairTier.HackPatch
             ? (long)Math.Round(def.BasePartsCost * 0.45)
-            : (long)Math.Round(def.BasePartsCost * 1.15 + hours * InternalShopLaborRatePerHour * 1.05 + (tier == RepairTier.Upgraded && def.CanBulletproof ? 140 : 0));
+            : (long)Math.Round(def.BasePartsCost * 1.15 + hours * RepairLaborRatePerHour * 1.05 + (tier == RepairTier.Upgraded && def.CanBulletproof ? 140 : 0));
 
         return (cost, hours, gain);
     }
