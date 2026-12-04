@@ -1225,3 +1225,13 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
   seven days. Choose a day for sales, thefts and payments. History is read from the saved dealership ledger.
 - The game builds with zero warnings. Headless Godot checked live-deal and Money links, their return paths,
   and populated day and transaction tables.
+
+## Build 71: Find and work on matching stock
+
+- Cars can search by year, maker, model, trim and body style. Status filters cover stock that needs attention,
+  display cars, shop work, parking, off-site cars and ageing inventory. Ctrl+F focuses the search box.
+- All shown picks only matching rows. Cars leaving the results leave the bulk selection, and fleet-wide
+  pricing stays hidden while only part of the fleet is visible. Exact links still reveal their target, and
+  returning to Cars from a linked panel restores its original filters.
+- Headless Godot verified search focus, matching model years, bulk repricing only on visible results,
+  empty-result handling, and opening a won auction car through an incompatible filter.

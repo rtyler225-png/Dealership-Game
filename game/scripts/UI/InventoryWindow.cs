@@ -1,4 +1,5 @@
 using DealershipTycoon.Game.Core;
+using DealershipTycoon.Sim;
 using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Inventory;
 using Godot;
@@ -13,12 +14,17 @@ namespace DealershipTycoon.Game.UI;
 public partial class InventoryWindow : HudWindow
 {
     private static readonly string[] Columns = ["Car", "Asking", "Profit", "Next step"];
+    private static readonly string[] Filters = ["All stock", "Needs attention", "On display", "In the shop", "Waiting for parking", "Away from the lot", "Long time in stock"];
+    private enum StockFilter { All, Attention, Display, Shop, Parking, Away, Aging }
 
     private GameSession _session = null!;
     private Tree _tree = null!;
+    private LineEdit _search = null!;
+    private OptionButton _filter = null!;
     private ScrollContainer _detailScroll = null!;
     private Label _summary = null!;
     private Button _factory = null!;
+    private Control _fleetPricing = null!;
     private CarDetails _details = null!;
     private Label _empty = null!;
     private SpinBox _markup = null!;
@@ -26,6 +32,7 @@ public partial class InventoryWindow : HudWindow
     private bool _sortDescending;
     private bool _suppressSelect;
     private string _signature = string.Empty;
+    private HashSet<int> _visibleIds = [];
 
     // Bulk actions: the picked cars (Shift/Ctrl-click), and the buttons that act on all of them.
     private MultiPick _pick = null!;
@@ -47,6 +54,19 @@ public partial class InventoryWindow : HudWindow
         _factory = Ui.Button("Order factory-new cars", () => _session.ShowWindow("factory"));
         Body.AddChild(Ui.Row(12, _summary, _factory));
 
+        _search = new LineEdit
+        {
+            PlaceholderText = "Find a car",
+            ClearButtonEnabled = true,
+            TooltipText = "Search by year, maker, model, trim or body style (Ctrl+F).",
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        _search.TextChanged += _ => ApplyFilters();
+        _filter = new OptionButton { FocusMode = FocusModeEnum.None };
+        foreach (string name in Filters) _filter.AddItem(name);
+        _filter.Select((int)StockFilter.All);
+        _filter.ItemSelected += _ => ApplyFilters();
+
         _tree = Ui.List(Columns, [215, 72, 72, 120], new Vector2(520, 300));
         _tree.ColumnTitleClicked += (column, _) => SortBy((int)column);
         _tree.ItemSelected += OnItemSelected;
@@ -61,7 +81,7 @@ public partial class InventoryWindow : HudWindow
 
         var picks = Ui.Row(6,
             Ui.Label("Shift- or Ctrl-click to pick several cars. Pick:", UiTheme.Muted, 13),
-            SmallGhost("All", () => PickWhere(_ => true), "Pick every car"),
+            SmallGhost("All shown", () => PickWhere(_ => true), "Pick the cars in the current results"),
             SmallGhost("Not fixed up", () => PickWhere(c => CarDetails.Advise(_session.Sim, _session.Content, c).Tag == "Fix it up"),
                 "Pick the cars your mechanic hasn't been over yet"),
             SmallGhost("None", () => PickWhere(_ => false), "Clear the picked cars"));
@@ -69,12 +89,13 @@ public partial class InventoryWindow : HudWindow
         _markup = new SpinBox { MinValue = -20, MaxValue = 50, Step = 1, Value = 8, Suffix = "%", CustomMinimumSize = new Vector2(90, 0) };
         var pricing = Ui.Section("Price all your cars at once", false, out var pricingBody,
             "Set every asking price to the guide price plus a markup");
+        _fleetPricing = pricing;
         pricingBody.AddChild(Ui.Row(8,
             Ui.Label("Guide price +"),
             _markup,
             Ui.Button("Apply to every car", () => _session.Issue(new PriceAllAtGuideCommand(_markup.Value / 100.0)),
                 "Set every asking price to the guide price plus this much. Around +8% leaves room for haggling.")));
-        var left = Ui.Column(6, picks, _tree, BuildBulk(), pricing);
+        var left = Ui.Column(6, Ui.Row(6, _search, _filter), picks, _tree, BuildBulk(), pricing);
 
         _details = new CarDetails();
         _details.Bind(session, showName: true);
@@ -86,13 +107,17 @@ public partial class InventoryWindow : HudWindow
         {
             _signature = string.Empty;
             _fallbackId = 0;
+            _visibleIds.Clear();
+            ResetFilters();
             _pick.Set([]);
         };
         session.WindowShowRequested += name =>
         {
-            if (name != "inventory" || session.SelectedCarId == 0) return;
-            Refresh();
-            Ui.RevealListRow(_tree, session.SelectedCarId);
+            if (name == "inventory") RevealSelectedCar();
+        };
+        session.SelectionChanged += () =>
+        {
+            if (Visible && !Minimized && !_suppressSelect && !_visibleIds.Contains(session.SelectedCarId)) RevealSelectedCar();
         };
     }
 
@@ -101,6 +126,8 @@ public partial class InventoryWindow : HudWindow
         int carId = sourceRow ?? ShownCarId;
         int sort = _sortColumn;
         bool descending = _sortDescending;
+        string search = _search.Text;
+        int filter = _filter.Selected;
         int[] picked = PickedIds().ToArray();
         float listScroll = _tree.GetScroll().Y;
         int detailScroll = _detailScroll.ScrollVertical;
@@ -108,10 +135,14 @@ public partial class InventoryWindow : HudWindow
         {
             _sortColumn = sort;
             _sortDescending = descending;
+            _search.Text = search;
+            _filter.Select(filter);
+            _suppressSelect = true;
             _session.SelectCar(_session.Sim.FindCar(carId) is not null ? carId : 0);
+            _suppressSelect = false;
             _fallbackId = _session.SelectedCarId;
-            _pick.Set(picked);
             Refresh();
+            _pick.Set(picked.Where(_visibleIds.Contains));
             Ui.RestoreListScroll(_tree, listScroll);
             Ui.RestoreDetailScroll(_detailScroll, detailScroll);
         };
@@ -153,10 +184,10 @@ public partial class InventoryWindow : HudWindow
         return _bulk;
     }
 
-    /// <summary>Picks exactly the cars that match.</summary>
-    private void PickWhere(Func<Car, bool> match) => _pick.Set(_session.Sim.Cars.Values.Where(match).Select(c => c.Id));
+    /// <summary>Picks the matching cars in the current results.</summary>
+    private void PickWhere(Func<Car, bool> match) => _pick.Set(_session.Sim.Cars.Values.Where(c => _visibleIds.Contains(c.Id) && match(c)).Select(c => c.Id));
 
-    private List<int> PickedIds() => _pick.Picked.Where(id => _session.Sim.FindCar(id) is not null).Order().ToList();
+    private List<int> PickedIds() => _pick.Picked.Where(id => _visibleIds.Contains(id) && _session.Sim.FindCar(id) is not null).Order().ToList();
 
     private void BeginParkingMove()
     {
@@ -180,9 +211,9 @@ public partial class InventoryWindow : HudWindow
         Refresh();
     }
 
-    private void RefreshBulk(DealershipTycoon.Sim.Simulation sim)
+    private void RefreshBulk(Simulation sim)
     {
-        _pick.Picked.RemoveWhere(id => sim.FindCar(id) is null);
+        _pick.Picked.RemoveWhere(id => !_visibleIds.Contains(id) || sim.FindCar(id) is null);
         var cars = PickedIds().Select(id => sim.FindCar(id)!).ToList();
         _bulk.Visible = cars.Count >= 2;
         if (cars.Count < 2)
@@ -223,8 +254,58 @@ public partial class InventoryWindow : HudWindow
         }
     }
 
+    public override void _UnhandledInput(InputEvent input)
+    {
+        if (!Visible || Minimized || !IsFrontmost() || input is not InputEventKey { Pressed: true, Echo: false, CtrlPressed: true, PhysicalKeycode: Key.F }) return;
+        _search.GrabFocus();
+        _search.SelectAll();
+        GetViewport().SetInputAsHandled();
+    }
+
+    private void ApplyFilters()
+    {
+        _signature = string.Empty;
+        Refresh();
+    }
+
+    private void ResetFilters()
+    {
+        _search.Text = string.Empty;
+        _filter.Select((int)StockFilter.All);
+    }
+
+    private void RevealSelectedCar()
+    {
+        var sim = _session.Sim;
+        if (sim.FindCar(_session.SelectedCarId) is not { } car) return;
+        if (!Matches(sim, car, CarDetails.Advise(sim, _session.Content, car).Color, SearchTerms())) ResetFilters();
+        Refresh();
+        Ui.RevealListRow(_tree, car.Id);
+    }
+
+    private string[] SearchTerms() => _search.Text.Split(' ', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+
+    private bool Matches(Simulation sim, Car car, Color advice, string[] terms)
+    {
+        bool inFilter = (StockFilter)_filter.Selected switch
+        {
+            StockFilter.Attention => Urgency(advice) <= 1,
+            StockFilter.Display => car.Status == CarStatus.OnStall,
+            StockFilter.Shop => car.Status is CarStatus.InRecon or CarStatus.Sublet,
+            StockFilter.Parking => car.Status == CarStatus.AwaitingStall,
+            StockFilter.Away => car.Status is CarStatus.Consigned or CarStatus.Sublet or CarStatus.OnTestDrive,
+            StockFilter.Aging => car.DaysInStock(sim.Today) >= _session.Content.Balance.Inventory.AgedCarDays,
+            _ => true,
+        };
+        if (!inFilter || terms.Length == 0) return inFilter;
+        string body = sim.GetModelInfo(car.ModelId).BodyType;
+        string bodyName = _session.Content.BodyTypes.TryGet(body, out var type) ? type.Name : body;
+        string name = $"{sim.Describe(car)} {bodyName}";
+        return terms.All(term => name.Contains(term, StringComparison.OrdinalIgnoreCase));
+    }
+
     /// <summary>The car on the right: the one selected on the lot or in the list, else the top of the list.</summary>
-    private int ShownCarId => _session.Sim.FindCar(_session.SelectedCarId) is not null ? _session.SelectedCarId : _fallbackId;
+    private int ShownCarId => _visibleIds.Contains(_session.SelectedCarId) ? _session.SelectedCarId : _fallbackId;
 
     /// <summary>Cars that need the player first, then ones that are waiting, then ready ones.</summary>
     private static int Urgency(Color color) =>
@@ -233,30 +314,24 @@ public partial class InventoryWindow : HudWindow
     protected override void Refresh()
     {
         var sim = _session.Sim;
-        if (!_devPicked && OS.GetCmdlineUserArgs().Contains("--pick-cars") && sim.Cars.Count > 0)
-        {
-            _devPicked = true; // dev: pick every car so the bulk panel shows
-            PickWhere(_ => true);
-            return;
-        }
-
         _factory.Visible = sim.CanOrderNewCars;
         var content = _session.Content;
-        var cars = sim.Cars.Values
+        var stock = sim.Cars.Values
             .Select(c => (Car: c, Advice: CarDetails.Advise(sim, content, c)))
             .ToList();
-
+        var terms = SearchTerms();
+        var cars = stock.Where(c => Matches(sim, c.Car, c.Advice.Color, terms)).ToList();
+        _visibleIds = cars.Select(c => c.Car.Id).ToHashSet();
+        _fleetPricing.Visible = cars.Count == stock.Count;
         int needYou = cars.Count(c => Urgency(c.Advice.Color) <= 1);
-        _summary.Text = cars.Count == 0
+        string shownCount = cars.Count == stock.Count ? $"{cars.Count} car{(cars.Count == 1 ? string.Empty : "s")}" : $"{cars.Count} of {stock.Count} cars";
+        _summary.Text = stock.Count == 0
             ? "No cars yet. Click Auction at the bottom to buy some."
-            : $"{cars.Count} car{(cars.Count == 1 ? string.Empty : "s")}. "
+            : $"{shownCount}. "
               + (needYou == 0 ? "None need you right now. " : $"{needYou} need{(needYou == 1 ? "s" : string.Empty)} something from you. ")
               + $"You owe {Ui.Money(sim.Ledger.FloorplanBalance)} on the car loan.";
 
-        if (_fallbackId == 0 || sim.FindCar(_fallbackId) is null)
-        {
-            _fallbackId = 0;
-        }
+        if (!_visibleIds.Contains(_fallbackId)) _fallbackId = 0;
 
         // Rebuilding the list resets its scroll position, so only do it when something shown has changed.
         // The shown car is selected in place (not by rebuilding), so clicking a car low in the list keeps the scroll.
@@ -271,15 +346,19 @@ public partial class InventoryWindow : HudWindow
         }
 
         SelectShown();
-
+        if (!_devPicked && OS.GetCmdlineUserArgs().Contains("--pick-cars") && cars.Count > 0)
+        {
+            _devPicked = true;
+            PickWhere(_ => true);
+        }
         RefreshBulk(sim);
         _details.CarId = ShownCarId;
         bool shown = _details.Refresh();
         _details.Visible = shown;
         _empty.Visible = !shown;
-        _empty.Text = cars.Count == 0
+        _empty.Text = stock.Count == 0
             ? "Your cars show up here once you buy them. Each one tells you what it needs next."
-            : "Pick a car from the list.";
+            : "No cars match your search and filter.";
     }
 
     private void RebuildList(List<(Car Car, (string Tag, string Text, Color Color) Advice)> cars)

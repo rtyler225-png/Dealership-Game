@@ -71,6 +71,10 @@ Open **Desk** to review live deals, pending repair approvals, cars waiting for p
 ageing stock, staff issues, and cash warnings. Open a task to act on it or switch to **Trading history**
 for seven days of retail sales, gross profit on those sales, and cash movement.
 
+In **Cars**, search by year, maker, model, trim or body style. Use the stock filter to narrow the results further.
+**All shown** picks only the current results for bulk work. Opening an exact car from another panel clears any
+filters that would hide it.
+
 ## Controls
 
 | Action | Input |
@@ -91,6 +95,7 @@ for seven days of retail sales, gross profit on those sales, and cash movement.
 | Leave Build mode by picking a speed | Space, 1–4 or a speed button |
 | Cars, Auction, Shop, Staff, Money, Wiki, Market | I, U, K, H, F, C, M |
 | Dealership Desk | O |
+| Search stock while Cars is open | Ctrl+F |
 | Menu (save, load, new game, edge pan) | Esc |
 | Move / roll up / close a window | Drag its title bar / – or double-click the title / × (Esc closes the front one) |
 | Close every window | Ctrl+X |
