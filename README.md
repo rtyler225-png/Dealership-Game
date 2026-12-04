@@ -27,7 +27,7 @@ developer flags below, e.g. `"Play Dealership Tycoon.bat" --demo --fast`.
 Developer launch flags go after `--`, for example
 `.tools/Godot_v4.7.2-stable_mono_win64/Godot_v4.7.2-stable_mono_win64.exe --path game -- --demo --fast`:
 `--demo` (ready-made store with stock and staff), `--fast` (start at 4x), `--debug` (F3 overlay on),
-`--build` / `--build=N` (start in Build mode, optionally on tab N), `--empty-lot` (no starter trailer), `--no-edge-pan`, `--window=inventory|auction|recon|staff|finances`, `--select-car`, `--take-first-deal`, `--live-auction`.
+`--build` / `--build=N` (start in Build mode, optionally on tab N), `--empty-lot` (no starter trailer), `--no-edge-pan`, `--window=inventory|auction|recon|staff|finances|market|catalog|factory`, `--select-car`, `--take-first-deal`, `--live-auction`.
 
 ## How to play
 
@@ -44,7 +44,8 @@ A checklist on the left walks you through the first sale.
    Space or Enter bids, J jumps three steps at once (nervous dealers may fold), X drops out. Hesitant dealers can miss
    the hammer. **Inspect** first ($60) to find problems nobody announced: the other dealers don't know them, so you
    won't overpay for a lemon. Or leave an absentee max bid. The game pauses while you're at the auction.
-   Cars are bought on the floorplan: every day a car sits, interest eats into its profit.
+   Cars are bought on the floorplan. Every day a car sits, interest eats into its profit. From a won lot,
+   choose **Open bought car** to go straight to Cars.
 3. **Price.** Click a car for its card, or use the inventory (I) to price everything at guide plus a markup.
    Cheaper sells faster; the margin is yours to choose.
 4. **Sell.** Customers walk in while you're open (Mon–Sat, 9–7), browse, and think out loud. Alone, you sell at
@@ -55,6 +56,12 @@ A checklist on the left walks you through the first sale.
    Watch Finances (F). Old cars: cut the price, move them to a better stall, or wholesale them.
    Unlit lots get cars stolen at night. 30 days of negative cash ends a career game (Sandbox in Finances).
 
+Use **Actions** or right-click a car, list row, or placed object for relevant shortcuts. In Cars and Auction,
+Shift- or Ctrl-click to pick a group. To move several cars, choose **Move**, hover over an empty space to see the
+destinations, then click. For a mixed parts order, set quantities for different part types in **Market → Parts and
+stock** and buy the whole order. The title-bar **Back to…** buttons take you back to the car, auction lot, or Wiki
+view that opened the current screen.
+
 ## Controls
 
 | Action | Input |
@@ -63,12 +70,15 @@ A checklist on the left walks you through the first sale.
 | Pan | WASD / arrow keys, middle-mouse drag, window edge (can be turned off in the Menu) |
 | Zoom (4 levels) | Mouse wheel, `+` / `-` |
 | Pause / 1x / 2x / 4x | Space / 1 / 2 / 3 |
-| Select a car / move it / close its card | Click it / drag it onto another stall / right-click |
-| Build mode (pauses the game) / rotate / cancel | Tab (or B), or LIVE / BUILD at the bottom left / R / right-click or Esc |
+| Select a car / move it / close its card | Click it / drag it onto another stall / right-click empty ground |
+| Open contextual actions / dismiss the menu | Right-click an item or row / Esc |
+| Pick more than one car or auction lot | Shift-click a range, or Ctrl-click individual rows |
+| Build mode (pauses the game) / rotate | Tab (or B), or LIVE / BUILD at the bottom left / R |
+| Cancel an active placement or Build tool | Right-click. Esc also cancels tools in Build mode |
 | Move a stall or object (Build mode) | Click it with no tool selected, then click where it goes (free) |
 | Demolish (Build mode) | Hold Ctrl and click, or drag a box |
 | Leave Build mode by picking a speed | Space, 1, 2, 3 or a speed button |
-| Inventory, Auction, Recon, Staff, Finances | I, U, K, H, F |
+| Cars, Auction, Shop, Staff, Money, Wiki, Market | I, U, K, H, F, C, M |
 | Menu (save, load, new game, edge pan) | Esc |
 | Move / roll up / close a window | Drag its title bar / – or double-click the title / × (Esc closes the front one) |
 | Close every window | Ctrl+X |

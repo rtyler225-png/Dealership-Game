@@ -2,6 +2,9 @@
 
 Nov 24, 2026 · @Robert
 
+This document records the original prototype scope. See the [player guide](../README.md),
+[build history](builds.md), and [full-game roadmap](full-game-plan.md) for the current game.
+
 ## Overview
 
 Dealership Tycoon (working title) is a 2D top-down management sim where you build and run a car dealership, from a gravel used lot to a multi-store dealer group, across real automotive history. It takes the building and company sim of Software Inc., Sims-style staff and customers, and the top-down readability of Prison Architect.

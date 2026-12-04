@@ -41,6 +41,14 @@ game/  (Godot, C#)                      src/DealershipTycoon.Sim  (plain C#, no 
 - The sim publishes `SimEvent`s; `GameRoot` drains them each frame and the HUD turns them into toasts
   and alerts. Views never change state in response to events except by issuing commands.
 
+## Context actions and navigation
+
+- `GameSession` routes context requests to the single HUD `ContextMenu`. Screens provide actions for the item
+  under the pointer. Menu actions use the same simulation commands as visible buttons.
+- `GameSession.FollowLink` tells `WindowManager` which panel and row a link came from. The source window captures
+  the relevant state for the title-bar return link. Returning restores the view and any earlier return link.
+  These snapshots live in the current UI session. Loading or replacing the simulation clears them.
+
 ## Coordinates
 
 - 1 tile = 1 meter. X grows east, Y grows south. Tile (x, y) covers world `[x, x+1) × [y, y+1)`.

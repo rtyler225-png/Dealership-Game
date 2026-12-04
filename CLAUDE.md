@@ -10,9 +10,12 @@
   and must be mapped in `Save/SaveMapper*.cs`. People, deals and vehicles are live-only.
 - Work is tracked as numbered **Builds** (see `docs/builds.md`). Commit at the end of each Build with the
   title "Build N: ...". Local git only; don't push.
-- Verify with `./tools/dev.ps1 check` (build, tests, headless demo run). To look at the screen, render frames:
-  `.tools/.../Godot_v4.7.2-stable_mono_win64_console.exe --path game --write-movie <dir>/f.png --quit-after N -- --demo --fast --no-edge-pan`
-  (add `--debug`, `--window=...`, `--select-car`, `--take-first-deal`). `DemoSetup` in the sim builds the demo store.
+- Verify with `./tools/dev.ps1 check` (build, tests, headless demo run). Keep all Godot runs headless while
+  working unless the owner explicitly asks for a visible window at that time. This includes video and screenshot
+  capture. For a focused check, use the console executable with `--headless --path game --quit-after 900 --`
+  and add `--demo`, `--scenario=...`, `--window=...`, or `--seed=...`. `DemoSetup` builds the demo store.
+- For the current UI patterns and priorities, read `docs/approachability-plan.md`. Keep primary actions visible,
+  use the shared context menu for secondary actions, and preserve the originating view on cross-screen links.
 - `BalanceReport` tests print tuning numbers: `dotnet test --filter BalanceReport --logger "console;verbosity=detailed"`.
 - Godot C# gotchas: `using FileAccess = Godot.FileAccess;` where System.IO is also in scope; enum names like
   `LayoutPresetMode.Minsize`; use `SetAnchorsAndOffsetsPreset` (plain `SetAnchorsPreset` keeps the old rect);

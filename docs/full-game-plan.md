@@ -769,9 +769,11 @@ SimState (today: one store)          →    GameState
 
 ## 17. Phased roadmap
 
-Each phase is several Builds (numbered as usual in `builds.md` when they happen) and ends playable. Order follows
-dependencies; the owner can reorder within them. **Before Phase 1: the owner playtests the current game** (live
-auction, balance, new HUD). Depth on top of a loop that isn't fun yet is wasted.
+Each phase spans several playable Builds. See [builds.md](builds.md) for released slices. Phase 5 has started
+with Buyers Guides, comebacks, and consequences for hiding known defects. Basic trims from Phase 1b are also in
+the game. The owner's current priority is UI and navigation before adding more gameplay systems. See the
+[approachability plan](approachability-plan.md) for the current interaction work and use playtest feedback to
+choose the next gameplay slice.
 
 | Phase | Theme | Main pieces | Depends on |
 | --- | --- | --- | --- |
@@ -805,8 +807,8 @@ manufacturers' finance arms.
 - **The refactor.** The state split (16.1) touches saves, every system and many tests. Do it alone, early in
   Phase 6, with no features mixed in.
 - **Time scale.** Deciding short months late means retuning every rate twice. Decide in Phase 0.
-- **Save compatibility.** Each phase bumps the save version. Old saves either migrate or are refused clearly (as
-  format 1 was in Build 2). Decide per phase; don't let half-migrated saves crash.
+- **Save compatibility.** Bump the save version when persisted state changes. Keep seeded identities and naming
+  revisions reproducible for old saves. Unsupported formats receive a clear load error.
 - **Scope.** This plan is years of work for a solo project. The phases are ordered so the game is better and
   shippable-feeling after each one, not only at the end.
 

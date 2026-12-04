@@ -136,6 +136,11 @@ The systems run underneath either way. Unlocking only decides when the screens a
 - **Build 63: mixed parts orders.** Set quantities across part types in Market and buy all of them at once.
 - **Build 64: bulk parking moves.** Pick cars, then choose the first empty parking space on the lot. Nearby
   empty spaces fill with the other picked cars.
+- **Builds 65–66: contextual actions.** Right-click a car, list row, placed object, or other item with actions.
+  Keep primary controls visible and put secondary actions in the shared menu. Use a visible Actions button where
+  controls moved out of a panel. Confirm dealer sales, staff dismissal, demolition, and walking away from a deal.
+- **Build 67: return links.** Auction, Cars, Shop, and Wiki can link to a specific item. Returning restores the
+  source selection, sort or filter, and scroll position where applicable.
 - **Later (owner request): Buy Here Pay Here.** In-house customer loans, collections and repossessions; turns the
   Route 9 Motors scenario into a true BHPH lot. Design in [full-game-plan.md section 10.1](full-game-plan.md), roadmap Phase 5b.
 
