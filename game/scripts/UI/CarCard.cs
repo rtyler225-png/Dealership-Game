@@ -53,6 +53,17 @@ public partial class CarCard : HudWindow
         _keepSelection = false;
     }
 
+    public override Action CaptureReturn(int? sourceRow)
+    {
+        int carId = sourceRow ?? _session.SelectedCarId;
+        int scroll = _scroll.ScrollVertical;
+        return () =>
+        {
+            _session.SelectCar(_session.Sim.FindCar(carId) is not null ? carId : 0);
+            Ui.RestoreDetailScroll(_scroll, scroll);
+        };
+    }
+
     protected override void Refresh()
     {
         _details.CarId = _session.SelectedCarId;

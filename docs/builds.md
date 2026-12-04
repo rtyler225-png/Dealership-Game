@@ -1181,3 +1181,14 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - Selling to dealers, dismissing employees and removing placed items ask for confirmation. Market quick
   buys honor the displayed price, and quick adds go into the existing mixed order. Right-click still cancels
   an active placement or build tool. No save-format change.
+
+## Build 67: Return to the car or auction lot
+
+- A won auction lot can open its purchased car in Cars. Car details and context menus open the specific
+  repair plan or Wiki article. Auction lots also link to their Wiki specs, and owned-car articles link back
+  to Cars. The destination title bar has a return button for the panel you came from.
+- Returning restores the selected item, list and detail scroll, and the origin's sort, filters, picks or bid
+  draft where applicable. Links can be followed several steps deep, so returning from Shop to Cars still
+  leaves the original auction return link. An expired lot opens the current auction instead.
+- Headless Godot exercised the nested auction, car, Shop and Wiki links and restored a changed Wiki search
+  filter, row selection and nonzero scroll positions. Navigation state belongs to the open UI session.

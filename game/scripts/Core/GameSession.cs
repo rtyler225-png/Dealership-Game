@@ -245,6 +245,14 @@ public sealed class GameSession
     public event Action<string>? WindowShowRequested;
     public void ShowWindow(string name) => WindowShowRequested?.Invoke(name);
 
+    public event Action<string, string, int?, Action>? LinkedWindowRequested;
+
+    public void FollowLink(string source, string destination, Action open, int? sourceRow = null)
+    {
+        if (LinkedWindowRequested is { } navigate) navigate(source, destination, sourceRow, open);
+        else open();
+    }
+
     public event Action<Vector2, IReadOnlyList<ContextOption>>? ContextMenuRequested;
     public void ShowContextMenu(Vector2 position, IReadOnlyList<ContextOption> options) => ContextMenuRequested?.Invoke(position, options);
 

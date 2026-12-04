@@ -18,6 +18,8 @@ public partial class WindowManager : Control
 
     /// <summary>Open panels, back to front.</summary>
     private readonly List<HudWindow> _stack = [];
+    private readonly Dictionary<HudWindow, ReturnStep> _returnLinks = [];
+    private sealed record ReturnStep(HudWindow Source, string Label, Action Restore, ReturnStep? Previous, bool CloseDestination);
 
     private GameSession _session = null!;
     private CarCard _carCard = null!;
@@ -50,6 +52,7 @@ public partial class WindowManager : Control
         session.SelectionChanged += OnSelectionChanged;
         session.WindowRequested += Toggle;
         session.WindowShowRequested += name => { if (_windows.TryGetValue(name, out var window)) Show(window); };
+        session.LinkedWindowRequested += FollowLink;
         session.DealRequested += OpenDeal;
         session.SimulationReplaced += CloseAll;
         session.ModeChanged += () =>
@@ -64,13 +67,68 @@ public partial class WindowManager : Control
     private void Register(HudWindow window)
     {
         window.Visible = false;
+        window.IsFrontmost = () => _stack.LastOrDefault() == window;
         AddChild(window);
         window.Closed += () =>
         {
             _stack.Remove(window);
+            SetReturn(window, null);
             OpenChanged?.Invoke();
         };
         window.Focused += () => BringToFront(window);
+    }
+
+    private void FollowLink(string sourceName, string destinationName, int? sourceRow, Action open)
+    {
+        var source = sourceName == "car"
+            ? IsOpen("inventory") && !_windows["inventory"].Minimized ? _windows["inventory"] : _carCard
+            : _windows.GetValueOrDefault(sourceName);
+        if (source is null || !_windows.TryGetValue(destinationName, out var destination) || source == destination)
+        {
+            open();
+            return;
+        }
+
+        string label = sourceName switch
+        {
+            "auction" => "Back to auction lot",
+            "recon" => "Back to repair plan",
+            "catalog" => "Back to Wiki",
+            _ => "Back to car",
+        };
+        // A reverse link to the same panel keeps the earlier trail instead of pointing the two panels at each other.
+        var previous = _returnLinks.GetValueOrDefault(source);
+        if (previous?.Source == destination)
+        {
+            SetReturn(destination, previous.Previous);
+            open();
+            return;
+        }
+
+        SetReturn(destination, new(source, label, source.CaptureReturn(sourceRow), previous, !destination.Visible));
+        open();
+    }
+
+    private void SetReturn(HudWindow window, ReturnStep? step)
+    {
+        if (step is null)
+        {
+            if (_returnLinks.Remove(window)) window.SetReturnLink(string.Empty, null);
+            return;
+        }
+
+        _returnLinks[window] = step;
+        window.SetReturnLink(step.Label, () =>
+        {
+            SetReturn(window, null);
+            if (step.CloseDestination) window.Close();
+            SetReturn(step.Source, step.Previous);
+            step.Restore();
+            // Selecting an owned car can hand its floating card off to the already-open Cars panel.
+            var source = step.Source == _carCard && (_session.SelectedCarId == 0 || IsOpen("inventory") && !_windows["inventory"].Minimized)
+                ? _windows["inventory"] : step.Source;
+            Show(source);
+        });
     }
 
     private void BringToFront(HudWindow window)

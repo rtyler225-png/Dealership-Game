@@ -10,7 +10,7 @@ namespace DealershipTycoon.Game.UI;
 public static class CarActions
 {
     public static void OpenMenu(GameSession session, Vector2 position, int clickedId, IReadOnlyList<int> ids,
-        Action? closeForParking = null, bool showDetailsLink = true)
+        Action? closeForParking = null, bool showDetailsLink = true, string source = "car")
     {
         var sim = session.Sim;
         if (sim.FindCar(clickedId) is not { } clicked) return;
@@ -21,7 +21,8 @@ public static class CarActions
         var options = new List<ContextOption>();
         if (showDetailsLink) options.Add(new("Open in Cars", () => OpenInCars(session, clickedId)));
         if ((!group || showDetailsLink) && sim.State.Catalog.FindSpec(clicked.ModelYearSpecId) is { } spec)
-            options.Add(new("View factory specs in Wiki", () => session.ShowWikiPage("spec:" + spec.Id)));
+            options.Add(new("View factory specs in Wiki", () =>
+                session.FollowLink(source, "catalog", () => session.ShowWikiPage("spec:" + spec.Id), clickedId)));
 
         int movable = MoveCarsCommand.CountMovable(sim, ids);
         if (movable > 0)
@@ -41,22 +42,17 @@ public static class CarActions
             options.Add(new(group ? $"Fix up {Count(fixable)}" : "Fix it up", () =>
             {
                 if (group) session.Issue(new SendCarsToReconCommand(ids));
-                else SendForRepairs(session, clickedId, full: false);
+                else SendForRepairs(session, clickedId, full: false, source);
             }, noShop));
             options.Add(new(group ? $"Full inspection ({fixable})" : "Full inspection", () =>
             {
                 if (group) session.Issue(new SendCarsToReconCommand(ids, DeepTeardown: true));
-                else SendForRepairs(session, clickedId, full: true);
+                else SendForRepairs(session, clickedId, full: true, source);
             }, noShop));
         }
         if (!group && clicked is { Status: CarStatus.InRecon } or { ActiveReconPlan.AwaitingApproval: true })
         {
-            options.Add(new("Open Repair Shop", () =>
-            {
-                if (session.Sim.FindCar(clickedId) is null) return;
-                session.SelectCar(clickedId);
-                session.ShowRepairs(clickedId);
-            }));
+            options.Add(new("Open Repair Shop", () => OpenRepairs(session, clickedId, source)));
         }
 
         int[] flatIds = cars.Where(c => c.BatteryFlat && CanPark(c)).Select(c => c.Id).ToArray();
@@ -109,24 +105,38 @@ public static class CarActions
 
     private static bool CanPark(Car car) => car.Status is CarStatus.OnStall or CarStatus.AwaitingStall;
 
-    public static void OpenInCars(GameSession session, int id)
+    public static void OpenInCars(GameSession session, int id, string? source = null, int? sourceRow = null)
     {
         if (session.Sim.FindCar(id) is null) return;
-        session.SelectCar(id);
-        session.ShowWindow("inventory");
+        void Open()
+        {
+            session.SelectCar(id);
+            session.ShowWindow("inventory");
+        }
+        if (source is null) Open();
+        else session.FollowLink(source, "inventory", Open, sourceRow);
+    }
+
+    public static void OpenRepairs(GameSession session, int carId, string source)
+    {
+        if (session.Sim.FindCar(carId) is null) return;
+        session.FollowLink(source, "recon", () =>
+        {
+            session.SelectCar(carId);
+            session.ShowRepairs(carId);
+        }, carId);
     }
 
     public static bool CanQueueRepairs(Simulation sim, Car car) => CanPark(car)
         && car.ActiveReconPlan is not { AwaitingApproval: true } && car.WaitingForPartsUntilDay <= sim.Today;
 
-    public static void SendForRepairs(GameSession session, int carId, bool full)
+    public static void SendForRepairs(GameSession session, int carId, bool full, string source)
     {
         session.Issue(new SendToReconCommand(carId, full));
         session.Sim.ProcessCommands();
         if (session.Sim.FindCar(carId) is not { Status: CarStatus.InRecon }) return;
 
-        session.SelectCar(carId);
-        session.ShowRepairs(carId);
+        OpenRepairs(session, carId, source);
         if (session.Runner.Speed == GameSpeed.Paused)
             session.Notify("Repair queued. Time is paused: press Play for the mechanic to work.");
     }

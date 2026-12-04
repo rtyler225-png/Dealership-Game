@@ -16,6 +16,7 @@ public partial class InventoryWindow : HudWindow
 
     private GameSession _session = null!;
     private Tree _tree = null!;
+    private ScrollContainer _detailScroll = null!;
     private Label _summary = null!;
     private Button _factory = null!;
     private CarDetails _details = null!;
@@ -51,7 +52,7 @@ public partial class InventoryWindow : HudWindow
         _tree.ItemSelected += OnItemSelected;
         _pick = new MultiPick(_tree, id => _session.Sim.FindCar(id) is not null);
         Ui.OnRowContextClick(_tree, (id, position) =>
-            CarActions.OpenMenu(_session, position, id, _pick.Picked.Contains(id) ? PickedIds() : [id], Close));
+            CarActions.OpenMenu(_session, position, id, _pick.Picked.Contains(id) ? PickedIds() : [id], Close, source: "inventory"));
         _pick.Changed += () =>
         {
             RefreshBulk(_session.Sim);
@@ -79,8 +80,29 @@ public partial class InventoryWindow : HudWindow
         _empty = Ui.Text(string.Empty, CarDetails.Width, UiTheme.Muted);
         var right = Ui.Column(0, _empty, _details);
 
-        Body.AddChild(Ui.ListAndDetails(left, right, CarDetails.Width + 22, 540));
+        Body.AddChild(Ui.ListAndDetails(left, right, CarDetails.Width + 22, 540, out _detailScroll));
         session.SimulationReplaced += () => _pick.Set([]);
+    }
+
+    public override Action CaptureReturn(int? sourceRow)
+    {
+        int carId = sourceRow ?? ShownCarId;
+        int sort = _sortColumn;
+        bool descending = _sortDescending;
+        int[] picked = PickedIds().ToArray();
+        float listScroll = _tree.GetScroll().Y;
+        int detailScroll = _detailScroll.ScrollVertical;
+        return () =>
+        {
+            _sortColumn = sort;
+            _sortDescending = descending;
+            _session.SelectCar(_session.Sim.FindCar(carId) is not null ? carId : 0);
+            _fallbackId = _session.SelectedCarId;
+            _pick.Set(picked);
+            Refresh();
+            Ui.RestoreListScroll(_tree, listScroll);
+            Ui.RestoreDetailScroll(_detailScroll, detailScroll);
+        };
     }
 
     private static Button SmallGhost(string text, Action onPressed, string tooltip)
@@ -107,7 +129,7 @@ public partial class InventoryWindow : HudWindow
         {
             var ids = PickedIds();
             if (ids.Count >= 2)
-                CarActions.OpenMenu(_session, position, ids[0], ids, Close, showDetailsLink: false);
+                CarActions.OpenMenu(_session, position, ids[0], ids, Close, showDetailsLink: false, source: "inventory");
         });
 
         var column = Ui.Column(6,

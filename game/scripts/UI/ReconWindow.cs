@@ -45,6 +45,7 @@ public partial class ReconWindow : HudWindow
 
     private Label _progressSummary = null!;
     private Tree _queue = null!;
+    private ScrollContainer _detailScroll = null!;
     private readonly Dictionary<int, TreeItem> _queueItems = [];
     private int _selectedCar;
     private string _queueKey = "";
@@ -77,19 +78,32 @@ public partial class ReconWindow : HudWindow
         Ui.OnRowContextClick(_queue, OpenQueueMenu);
         session.RepairsRequested += id =>
         {
-            SelectRepair(id);
             session.ShowWindow("recon");
+            SelectRepair(id);
         };
         _plansBox = Ui.Column(8);
         _plansBox.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _progressSummary = Ui.Text("", 470, null, 14);
         var details = Ui.Column(8, Ui.Callout(_progressSummary, UiTheme.Accent), _plansBox);
-        Body.AddChild(Ui.ListAndDetails(_queue, details, 515, 470));
+        Body.AddChild(Ui.ListAndDetails(_queue, details, 515, 470, out _detailScroll));
         bool settings = OS.GetCmdlineUserArgs().Contains("--shop-settings");
         details.AddChild(Ui.Section("Shop tools and parts stock", settings, out var equipment));
         _toolsSummary = Ui.Text("", 470, UiTheme.Muted, 13);
         equipment.AddChild(_toolsSummary);
         details.AddChild(Ui.Section("Default repairs and spending limits", settings, out _policiesBox));
+    }
+
+    public override Action CaptureReturn(int? sourceRow)
+    {
+        int id = sourceRow ?? _selectedCar;
+        float listScroll = _queue.GetScroll().Y;
+        int detailScroll = _detailScroll.ScrollVertical;
+        return () =>
+        {
+            SelectRepair(id);
+            Ui.RestoreListScroll(_queue, listScroll);
+            Ui.RestoreDetailScroll(_detailScroll, detailScroll);
+        };
     }
 
     private void SelectRepair(int carId)
@@ -109,7 +123,7 @@ public partial class ReconWindow : HudWindow
         var options = new List<ContextOption>
         {
             new("Review repair work", () => SelectRepair(id)),
-            new("Open in Cars", () => CarActions.OpenInCars(_session, id)),
+            new("Open in Cars", () => CarActions.OpenInCars(_session, id, "recon", id)),
         };
         if (car.ActiveReconPlan is { AwaitingApproval: true } plan)
             options.Add(new($"Approve repairs · {Ui.Money(plan.EstimatedTotalCost)}", () => _session.Issue(new ApproveReconPlanCommand(id))));

@@ -186,9 +186,12 @@ public static class Ui
     /// The shape every list screen uses: the list on the left, the picked item's details on the right (scrolling if
     /// they run long), with a hairline between them.
     /// </summary>
-    public static HBoxContainer ListAndDetails(Control list, Control details, float detailsWidth, float height)
+    public static HBoxContainer ListAndDetails(Control list, Control details, float detailsWidth, float height) =>
+        ListAndDetails(list, details, detailsWidth, height, out _);
+
+    public static HBoxContainer ListAndDetails(Control list, Control details, float detailsWidth, float height, out ScrollContainer scroll)
     {
-        var scroll = new ScrollContainer
+        scroll = new ScrollContainer
         {
             CustomMinimumSize = new Vector2(detailsWidth, height),
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
@@ -200,6 +203,18 @@ public static class Ui
         row.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
         return row;
     }
+
+    public static void RestoreListScroll(Tree tree, float scroll) => Callable.From(() =>
+    {
+        if (!GodotObject.IsInstanceValid(tree) || !tree.IsInsideTree()) return;
+        if (tree.GetChildren(includeInternal: true).OfType<VScrollBar>().FirstOrDefault() is { } bar)
+            bar.Value = scroll;
+    }).CallDeferred();
+
+    public static void RestoreDetailScroll(ScrollContainer scroll, int position) => Callable.From(() =>
+    {
+        if (GodotObject.IsInstanceValid(scroll) && scroll.IsInsideTree()) scroll.ScrollVertical = position;
+    }).CallDeferred();
 
     /// <summary>
     /// A collapsible section: a header you click to open or close it ("▸ Title" / "▾ Title"), then its contents.
@@ -274,6 +289,8 @@ public abstract partial class HudWindow : PanelContainer
     private Vector2 _minSize;
     private HSeparator _separator = null!;
     private Button _minimizeButton = null!;
+    private Button _returnButton = null!;
+    private Action? _return;
     private bool _dragging;
 
     protected VBoxContainer Body { get; private set; } = null!;
@@ -290,6 +307,8 @@ public abstract partial class HudWindow : PanelContainer
 
     /// <summary>Clicked, dragged or opened: the window manager brings it to the front.</summary>
     public event Action? Focused;
+
+    internal Func<bool> IsFrontmost { get; set; } = () => true;
 
     protected void BuildFrame(string title, Vector2 minSize)
     {
@@ -309,7 +328,9 @@ public abstract partial class HudWindow : PanelContainer
         close.AddThemeFontSizeOverride("font_size", 22);
 
         // The title bar is the handle: drag to move, double-click to roll up.
-        var bar = Ui.Row(4, TitleLabel, _minimizeButton, close);
+        _returnButton = UiTheme.Ghost(new Button { Visible = false });
+        _returnButton.Pressed += () => _return?.Invoke();
+        var bar = Ui.Row(4, TitleLabel, _returnButton, _minimizeButton, close);
         bar.MouseFilter = MouseFilterEnum.Stop;
         bar.MouseDefaultCursorShape = CursorShape.Move;
         bar.GuiInput += OnTitleBarInput;
@@ -323,6 +344,15 @@ public abstract partial class HudWindow : PanelContainer
         Body.SizeFlagsVertical = SizeFlags.ExpandFill;
         column.AddChild(Body);
     }
+
+    public void SetReturnLink(string label, Action? goBack)
+    {
+        _return = goBack;
+        _returnButton.Text = label;
+        _returnButton.Visible = goBack is not null;
+    }
+
+    public virtual Action CaptureReturn(int? sourceRow) => () => { };
 
     private void OnTitleBarInput(InputEvent @event)
     {

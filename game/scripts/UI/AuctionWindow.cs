@@ -31,6 +31,7 @@ public partial class AuctionWindow : HudWindow
 
     private GameSession _session = null!;
     private Tree _tree = null!;
+    private ScrollContainer _detailScroll = null!;
     private Label _info = null!;
     private Label _consigned = null!;
     private Label _rules = null!;
@@ -48,6 +49,7 @@ public partial class AuctionWindow : HudWindow
     private HBoxContainer _actions = null!;
     private Button _inspectButton = null!;
     private Button _liveButton = null!;
+    private Button _openCar = null!, _openWonCar = null!;
     private VBoxContainer _absenteeSection = null!;
     private SpinBox _absentee = null!;
     private Button _absenteeButton = null!;
@@ -122,10 +124,37 @@ public partial class AuctionWindow : HudWindow
         BuildBlock();
         _empty = Ui.Text("Pick a car from the list.", Width, UiTheme.Muted);
         var right = Ui.Column(0, _empty, _details, _block);
-        Body.AddChild(Ui.ListAndDetails(left, right, Width + 22, 540));
+        Body.AddChild(Ui.ListAndDetails(left, right, Width + 22, 540, out _detailScroll));
         _autoStart = OS.GetCmdlineUserArgs().Contains("--live-auction");
         _devPick = OS.GetCmdlineUserArgs().Contains("--pick-cars");
         session.SimulationReplaced += () => _pick.Set([]);
+    }
+
+    public override Action CaptureReturn(int? sourceRow)
+    {
+        int lotId = sourceRow ?? _selectedLotId;
+        int dismissed = _shownResultFor;
+        var sim = _session.Sim;
+        int week = sim.State.Auction.ListDay;
+        int[] picked = PickedOpen().Select(lot => lot.Id).ToArray();
+        double bulkPct = _bulkPct.Value;
+        double? bid = lotId == _selectedLotId ? _absentee.Value : null;
+        float listScroll = _tree.GetScroll().Y;
+        int detailScroll = _detailScroll.ScrollVertical;
+        return () =>
+        {
+            if (sim.State.Auction.ListDay != week || FindLot(lotId) is null) return;
+            _selectedLotId = lotId;
+            _shownResultFor = dismissed;
+            _bulkPct.SetValueNoSignal(bulkPct);
+            if (bid is { } amount) _absentee.SetValueNoSignal(amount);
+            else if (FindLot(lotId) is { } lot && sim.FindAnyCar(lot.CarId) is { } car)
+                _absentee.SetValueNoSignal(sim.Guide.AuctionWholesale(car));
+            _pick.Set(picked);
+            Refresh();
+            Ui.RestoreListScroll(_tree, listScroll);
+            Ui.RestoreDetailScroll(_detailScroll, detailScroll);
+        };
     }
 
     private static Button SmallGhost(string text, Action onPressed, string tooltip)
@@ -225,6 +254,7 @@ public partial class AuctionWindow : HudWindow
         _calloutStyle = (StyleBoxFlat)_callout.GetThemeStylebox("panel");
 
         _liveButton = UiTheme.Primary(Ui.Button("Bid live", StartLive));
+        _openCar = Ui.Button("Open bought car", () => OpenBoughtCar(_selectedLotId));
         _inspectButton = Ui.Button("Inspect", () => _session.Issue(new InspectLotCommand(_selectedLotId)));
         _actions = Ui.Row(8, _liveButton, _inspectButton);
         foreach (var button in new[] { _liveButton, _inspectButton })
@@ -244,7 +274,7 @@ public partial class AuctionWindow : HudWindow
         _details = Ui.Column(6,
             _lotTitle, _lotSub, _picture, facts,
             Ui.Label("Known problems", UiTheme.Muted, 13), _problems,
-            _callout, _actions, _absenteeSection);
+            _callout, _actions, _openCar, _absenteeSection);
     }
 
     private void BuildBlock()
@@ -263,6 +293,7 @@ public partial class AuctionWindow : HudWindow
             _shownResultFor = _session.Sim.LiveAuction?.LotId ?? 0;
             Refresh();
         }, "Back to the car's details"));
+        _openWonCar = Ui.Button("Open bought car", () => OpenBoughtCar(_session.Sim.LiveAuction?.LotId ?? 0));
         foreach (var button in new[] { _bidButton, _jumpButton, _dropButton, _doneButton })
         {
             button.CustomMinimumSize = new Vector2(0, 40);
@@ -276,7 +307,7 @@ public partial class AuctionWindow : HudWindow
             _blockTitle,
             Ui.Row(16, _price, _calls),
             _leader,
-            Ui.Row(8, _bidButton, _jumpButton, _dropButton, _doneButton),
+            Ui.Row(8, _bidButton, _jumpButton, _dropButton, _doneButton, _openWonCar),
             _limit,
             new HSeparator(),
             Ui.Label("In the room", UiTheme.Muted, 13), _rivals,
@@ -287,12 +318,24 @@ public partial class AuctionWindow : HudWindow
 
     private AuctionLot? FindLot(int id) => _session.Sim.FindLot(id);
 
+    private void OpenBoughtCar(int lotId)
+    {
+        if (FindLot(lotId) is not { Status: LotStatus.Won } lot || _session.Sim.FindCar(lot.CarId) is null) return;
+        CarActions.OpenInCars(_session, lot.CarId, "auction", lotId);
+        RestoreSpeed();
+    }
+
     private void OpenLotMenu(int id, Vector2 position)
     {
         var sim = _session.Sim;
         if (sim.LiveAuction is { Finished: false } || FindLot(id) is not { } clicked) return;
 
         var options = new List<ContextOption> { new("View lot", () => SelectLot(id)) };
+        if (sim.FindAnyCar(clicked.CarId) is { } car && sim.State.Catalog.FindSpec(car.ModelYearSpecId) is { } spec)
+            options.Add(new("View factory specs in Wiki", () =>
+                _session.FollowLink("auction", "catalog", () => _session.ShowWikiPage("spec:" + spec.Id), id)));
+        if (clicked.Status == LotStatus.Won && sim.FindCar(clicked.CarId) is not null)
+            options.Add(new("Open bought car", () => OpenBoughtCar(id)));
         if (clicked.Status == LotStatus.Open)
         {
             var picked = _pick.Picked.Contains(id) ? PickedOpen() : [clicked];
@@ -384,6 +427,11 @@ public partial class AuctionWindow : HudWindow
             _shownResultFor = last.LotId; // don't greet the player with an old result next time
         }
 
+        RestoreSpeed();
+    }
+
+    private void RestoreSpeed()
+    {
         if (_speedBeforeAuction is { } speed)
         {
             _session.SetSpeed(speed);
@@ -417,6 +465,7 @@ public partial class AuctionWindow : HudWindow
 
         var run = _session.Sim.LiveAuction;
         bool running = run is { Finished: false };
+        if (!running && !IsFrontmost()) return;
         switch (key.PhysicalKeycode)
         {
             case Key.Space or Key.Enter or Key.KpEnter when running:
@@ -571,6 +620,7 @@ public partial class AuctionWindow : HudWindow
 
         bool isOpen = lot.Status == LotStatus.Open;
         _actions.Visible = isOpen;
+        _openCar.Visible = lot.Status == LotStatus.Won && sim.FindCar(lot.CarId) is not null;
         _absenteeSection.Visible = isOpen;
         _inspectButton.Visible = !lot.Inspected;
         _inspectButton.Text = $"Inspect: {Ui.Money(inspectCost)}";
@@ -662,6 +712,7 @@ public partial class AuctionWindow : HudWindow
         _dropButton.Visible = !run.Finished;
         _dropButton.Disabled = run.PlayerOut;
         _doneButton.Visible = run.Finished;
+        _openWonCar.Visible = run.Finished && lot is { Status: LotStatus.Won } && sim.FindCar(lot.CarId) is not null;
         _limit.Text = run.Finished || car is null
             ? string.Empty
             : $"Dealers usually pay about {Ui.Money(sim.Guide.AuctionWholesale(car))}. You can spend {Ui.Money(sim.Ledger.FloorplanAvailable)}.";

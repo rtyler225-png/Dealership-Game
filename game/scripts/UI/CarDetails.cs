@@ -35,6 +35,7 @@ public partial class CarDetails : VBoxContainer
     private sealed record SpecialistRow(Button Send, Label Quote, Label Unavailable);
 
     private GameSession _session = null!;
+    private string _source = null!;
     private Label _name = null!;
     private Label _subtitle = null!;
     private CarSideView _picture = null!;
@@ -86,6 +87,7 @@ public partial class CarDetails : VBoxContainer
     public void Bind(GameSession session, bool showName)
     {
         _session = session;
+        _source = showName ? "inventory" : "car";
         AddThemeConstantOverride("separation", 6);
         bool allOpen = OS.GetCmdlineUserArgs().Contains("--card-more");
 
@@ -105,7 +107,7 @@ public partial class CarDetails : VBoxContainer
         _arbitrate = UiTheme.Primary(Ui.Button("Return it", () => _session.Issue(new FileArbitrationCommand(CarId))));
         _approve = UiTheme.Primary(Ui.Button("Approve repairs", () => _session.Issue(new ApproveReconPlanCommand(CarId)),
             "Pay for the repairs and let the mechanic finish"));
-        _openShop = Ui.Button("Choose repairs", () => _session.ShowRepairs(CarId),
+        _openShop = Ui.Button("Choose repairs", () => CarActions.OpenRepairs(_session, CarId, _source),
             "Open the Repair Shop and pick which repairs to do, part by part");
         _calloutButtons = Ui.Row(6, _arbitrate, _approve, _openShop);
         _callout = Ui.Callout(Ui.Column(6, _nextStep, _calloutButtons), UiTheme.Accent);
@@ -116,7 +118,7 @@ public partial class CarDetails : VBoxContainer
         _jumpStart = Ui.Button("Jump-start", () => _session.Issue(new JumpStartCarCommand(CarId)),
             "Jump-start the dead battery so customers can test drive it");
         var actions = Ui.ActionsButton(position => CarActions.OpenMenu(_session, position, CarId, [CarId],
-            () => GetParentHudWindow()?.Close(), showDetailsLink: false));
+            () => GetParentHudWindow()?.Close(), showDetailsLink: false, source: _source));
         AddChild(Ui.Row(6, _recon, _jumpStart, actions));
         AddChild(new HSeparator());
 
@@ -274,7 +276,7 @@ public partial class CarDetails : VBoxContainer
 
     private void SendForRepairs(bool full)
     {
-        CarActions.SendForRepairs(_session, CarId, full);
+        CarActions.SendForRepairs(_session, CarId, full, _source);
         Refresh();
     }
 

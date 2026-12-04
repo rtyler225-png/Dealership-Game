@@ -23,7 +23,8 @@ public partial class WikiWindow : HudWindow
     private bool _descending, _restoring, _latestYear = true, _building;
     private DealershipTycoon.Sim.Simulation? _lastSim;
     private sealed record ViewState(string Address, WikiCategory Category, string Search, string Maker, string Body,
-        int Production, int From, int To, int Sort, bool Descending, int Page);
+        int Production, int From, int To, int Sort, bool Descending, int Page, bool LatestYear,
+        string SelectedRow, float ListScroll, double ArticleScroll);
 
     public override void _Ready()
     {
@@ -105,11 +106,22 @@ public partial class WikiWindow : HudWindow
         }
         if (address.StartsWith("car:", StringComparison.Ordinal) && int.TryParse(address.AsSpan(4), out int carId)
             && _session.Sim.FindCar(carId) is not null)
-            options.Add(new("Open in Cars", () => CarActions.OpenInCars(_session, carId)));
+            options.Add(new("Open in Cars", () =>
+            {
+                Navigate(address);
+                CarActions.OpenInCars(_session, carId, "catalog");
+            }));
         _session.ShowContextMenu(position, options);
     }
     private ViewState Capture() => new(_address, _category, _search.Text, Metadata(_maker), Metadata(_body), _production.Selected,
-        (int)_from.Value, (int)_to.Value, _sort, _descending, _pageIndex);
+        (int)_from.Value, (int)_to.Value, _sort, _descending, _pageIndex, _latestYear,
+        _table.GetSelected()?.GetMetadata(0).AsString() ?? string.Empty, _table.GetScroll().Y, _page.GetVScrollBar().Value);
+
+    public override Action CaptureReturn(int? sourceRow)
+    {
+        var state = Capture();
+        return () => Restore(state);
+    }
     private void FilterChanged() { if (_restoring) return; _pageIndex = 0; _signature = ""; Refresh(); }
     private void ResetFilters()
     {
@@ -140,12 +152,28 @@ public partial class WikiWindow : HudWindow
     }
     private void Back()
     {
-        if (!_history.TryPop(out var state)) return;
+        if (_history.TryPop(out var state)) Restore(state);
+    }
+
+    private void Restore(ViewState state)
+    {
         _restoring = true; _address = state.Address; _category = state.Category; _categoryPicker.Select((int)_category);
         _search.Text = state.Search; SelectMetadata(_maker, state.Maker); SelectMetadata(_body, state.Body); _production.Select(state.Production);
-        _from.SetValueNoSignal(state.From); _to.SetValueNoSignal(state.To); _latestYear = state.To == _year;
+        _from.SetValueNoSignal(state.From); _to.SetValueNoSignal(state.LatestYear ? _session.Sim.Clock.CurrentDate.Year : state.To);
+        _latestYear = state.LatestYear;
         _sort = state.Sort; _descending = state.Descending; _pageIndex = state.Page; _signature = ""; _restoring = false;
-        Refresh(); _page.ScrollToLine(0);
+        Refresh();
+        if (_items.GetValueOrDefault(state.Address) is null && _items.GetValueOrDefault(state.SelectedRow) is { } row)
+        {
+            _building = true;
+            row.Select(0);
+            _building = false;
+        }
+        Ui.RestoreListScroll(_table, state.ListScroll);
+        Callable.From(() =>
+        {
+            if (GodotObject.IsInstanceValid(_page) && _address == state.Address) _page.GetVScrollBar().Value = state.ArticleScroll;
+        }).CallDeferred();
     }
     private static void SelectMetadata(OptionButton picker, string value)
     {
