@@ -28,6 +28,8 @@ public partial class InventoryWindow : HudWindow
     private CarDetails _details = null!;
     private Label _empty = null!;
     private SpinBox _markup = null!;
+    private OptionButton _standard = null!;
+    private OptionButton _problems = null!;
     private int _sortColumn = 3;
     private bool _sortDescending;
     private bool _suppressSelect;
@@ -82,7 +84,7 @@ public partial class InventoryWindow : HudWindow
         var picks = Ui.Row(6,
             Ui.Label("Shift- or Ctrl-click to pick several cars. Pick:", UiTheme.Muted, 13),
             SmallGhost("All shown", () => PickWhere(_ => true), "Pick the cars in the current results"),
-            SmallGhost("Not fixed up", () => PickWhere(c => CarDetails.Advise(_session.Sim, _session.Content, c).Tag == "Fix it up"),
+            SmallGhost("Not fixed up", () => PickWhere(NotFixedUp),
                 "Pick the cars your mechanic hasn't been over yet"),
             SmallGhost("None", () => PickWhere(_ => false), "Clear the picked cars"));
 
@@ -95,7 +97,7 @@ public partial class InventoryWindow : HudWindow
             _markup,
             Ui.Button("Apply to every car", () => _session.Issue(new PriceAllAtGuideCommand(_markup.Value / 100.0)),
                 "Set every asking price to the guide price plus this much. Around +8% leaves room for haggling.")));
-        var left = Ui.Column(6, Ui.Row(6, _search, _filter), picks, _tree, BuildBulk(), pricing);
+        var left = Ui.Column(6, Ui.Row(6, _search, _filter), picks, _tree, BuildBulk(), pricing, BuildArrivals());
 
         _details = new CarDetails();
         _details.Bind(session, showName: true);
@@ -146,6 +148,42 @@ public partial class InventoryWindow : HudWindow
             Ui.RestoreListScroll(_tree, listScroll);
             Ui.RestoreDetailScroll(_detailScroll, detailScroll);
         };
+    }
+
+    private bool NotFixedUp(Car car)
+    {
+        string tag = CarDetails.Advise(_session.Sim, _session.Content, car).Tag;
+        return tag == "Fix it up" || tag == "Below standard" && !car.ReconInspected && CarActions.CanQueueRepairs(_session.Sim, car);
+    }
+
+    /// <summary>The conditions the owner can set as the bar for new arrivals, worst first.</summary>
+    private static readonly (int Min, string Label)[] Standards =
+        [(0, "Any condition"), (30, "Rough or better"), (50, "Fair or better"), (70, "Good or better"), (85, "Excellent only")];
+
+    private Control BuildArrivals()
+    {
+        var section = Ui.Section("New arrivals", false, out var body,
+            "Choose which cars go straight on sale when they arrive");
+        _standard = new OptionButton { FocusMode = FocusModeEnum.None };
+        foreach (var (min, label) in Standards) _standard.AddItem(min == 0 ? label : $"{label} ({min}+)");
+        _standard.ItemSelected += _ => SetStandard();
+        _problems = new OptionButton { FocusMode = FocusModeEnum.None };
+        _problems.AddItem("Sell cars with known problems");
+        _problems.AddItem("Hold cars with known problems");
+        _problems.ItemSelected += _ => SetStandard();
+        body.AddChild(Ui.Row(8, Ui.Label("Put on sale if"), _standard, _problems));
+        body.AddChild(Ui.Text("Cars below this are held off sale when they arrive. They go on sale by themselves once repairs "
+            + "bring them up to it, or put them on sale yourself. Factory-new cars always go on sale.", 560, UiTheme.Muted, 13));
+        return section;
+    }
+
+    private void SetStandard() => _session.Issue(new SetArrivalStandardCommand(Standards[_standard.Selected].Min, _problems.Selected == 1));
+
+    private void RefreshArrivals(Simulation sim)
+    {
+        int shown = Array.FindLastIndex(Standards, s => s.Min <= sim.State.Rules.MinSaleCondition);
+        if (!_standard.GetPopup().Visible) _standard.Select(Math.Max(0, shown));
+        if (!_problems.GetPopup().Visible) _problems.Select(sim.State.Rules.HoldKnownProblems ? 1 : 0);
     }
 
     private static Button SmallGhost(string text, Action onPressed, string tooltip)
@@ -244,7 +282,7 @@ public partial class InventoryWindow : HudWindow
         _bulkFix.Text = $"Fix up {canFix}";
         Ui.Allow(_bulkFix, noShop ?? noneFixable,
             "Inspection, repairs under your shop policy, and a detail, one car after another. Cars already in the shop are skipped. "
-            + "Cars stay on sale until a mechanic starts on them; one that sells first leaves the line.");
+            + "Cars are off sale while they wait and go back on sale when the work is done.");
     }
 
     private void SortBy(int column)
@@ -334,6 +372,7 @@ public partial class InventoryWindow : HudWindow
     protected override void Refresh()
     {
         var sim = _session.Sim;
+        RefreshArrivals(sim);
         _factory.Visible = sim.CanOrderNewCars;
         var content = _session.Content;
         var stock = sim.Cars.Values

@@ -277,6 +277,7 @@ internal sealed class DailySystem : ISimSystem
                 car.RecalculateCondition(sim.Content);
                 SymptomEngine.PruneResolvedSymptoms(sim.Content, car);
                 car.Status = CarStatus.AwaitingStall;
+                sim.ReleaseIfUpToStandard(car);
                 if (sim.FreeStallFor(car) is { } freeStall)
                 {
                     sim.ParkCar(car, freeStall);

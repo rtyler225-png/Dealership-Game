@@ -15,6 +15,7 @@ public static class BulkAction
     public const string Recon = "recon";
     public const string FullInspection = "full_inspection";
     public const string ApproveRepairs = "approve_repairs";
+    public const string SkipRepairs = "skip_repairs";
     public const string PriceAtGuide = "price_at_guide";
     public const string Wholesale = "wholesale";
     public const string Auction = "auction";
@@ -99,11 +100,18 @@ public sealed record SendCarsToReconCommand(IReadOnlyList<int> CarIds, bool Deep
         BulkAction.Run(sim, DeepTeardown ? BulkAction.FullInspection : BulkAction.Recon, CarIds, id => sim.QueueRecon(id, DeepTeardown));
 }
 
-/// <summary>Takes cars that no mechanic has started on out of the repair line, so they're on sale again.</summary>
+/// <summary>Takes cars that no mechanic has started on out of the repair line, so they can be sold again.</summary>
 public sealed record PullCarsFromRepairLineCommand(IReadOnlyList<int> CarIds) : ISimCommand
 {
     public CommandResult Execute(Simulation sim) =>
         BulkAction.Run(sim, BulkAction.LeaveRepairLine, CarIds, sim.PullFromRepairLine);
+}
+
+/// <summary>Drops the unfinished repair plans on several cars, so they can be sold as they are.</summary>
+public sealed record SkipRepairsOnCarsCommand(IReadOnlyList<int> CarIds) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim) =>
+        BulkAction.Run(sim, BulkAction.SkipRepairs, CarIds, sim.SkipRepairs);
 }
 
 /// <summary>Approves every repair plan that is waiting for the player's OK on these cars.</summary>

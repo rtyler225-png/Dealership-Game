@@ -78,7 +78,7 @@ public class RepairQueueFeedbackTests
     }
 
     [Fact]
-    public void A_waiting_car_stays_on_sale_through_a_save_and_an_older_unstarted_one_goes_back_on_sale()
+    public void A_waiting_car_stays_parked_through_a_save_and_so_does_an_older_unstarted_one()
     {
         var sim = TestContent.NewGame(3); DemoSetup.Build(sim); sim.ProcessCommands();
         var cars = sim.Cars.Values.Where(c => c.Status == CarStatus.OnStall).Take(2).ToList();

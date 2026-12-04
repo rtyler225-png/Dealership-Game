@@ -77,6 +77,9 @@ public sealed partial class Simulation
         return (old, car.StickerPrice);
     }
 
+    /// <summary>The lot a scenario hands the player is on sale as it stands.</summary>
+    internal const string StartingStock = "starting inventory";
+
     /// <summary>Takes ownership of a car bought for <paramref name="cost"/>, financed on the floorplan, and parks it.</summary>
     internal void AcquireCar(Car car, long cost, string how, long cashFees = 0)
     {
@@ -90,6 +93,10 @@ public sealed partial class Simulation
         State.MutableCars.Add(car.Id, car);
         Ledger.FloorplanBalance += cost;
         Publish(new CarAcquired(Clock.Tick, car.Id, how));
+        if (how != StartingStock)
+        {
+            HoldIfBelowStandard(car);
+        }
 
         if (FreeStallFor(car) is { } stall)
         {

@@ -127,7 +127,40 @@ public sealed partial class Simulation
 
         car.DeepTeardownRequested = false;
         State.MutableReconQueue.Remove(car.Id);
-        if (car.HeldOffSale)
+        MoveToFittingSpace(car);
+        return CommandResult.Ok;
+    }
+
+    /// <summary>
+    /// True for a car with a repair plan nobody is working on: it's waiting for the owner's OK or for parts.
+    /// </summary>
+    public bool CanSkipRepairs(Car car) => car.ActiveReconPlan is { } plan
+        && car.Status is not (CarStatus.Sublet or CarStatus.Consigned or CarStatus.Moving)
+        && (plan.AwaitingApproval || car.Status != CarStatus.InRecon);
+
+    /// <summary>Drops the rest of a repair plan, so the car can be sold as it is.</summary>
+    internal CommandResult SkipRepairs(int carId)
+    {
+        if (FindCar(carId) is not { } car)
+        {
+            return CommandResult.Fail("That car isn't in stock.");
+        }
+
+        if (!CanSkipRepairs(car))
+        {
+            return CommandResult.Fail("Only repairs waiting for your OK or for parts can be skipped.");
+        }
+
+        bool inShop = car.Status == CarStatus.InRecon;
+        ReleaseCarFromWork(car);
+        car.ActiveReconPlan = null;
+        car.WaitingForPartsUntilDay = 0;
+        car.DeepTeardownRequested = false;
+        if (inShop)
+        {
+            ReturnFromRecon(car);
+        }
+        else
         {
             MoveToFittingSpace(car);
         }
@@ -160,6 +193,11 @@ public sealed partial class Simulation
             return CommandResult.Fail("Wait until the car is parked.");
         }
 
+        if (IsBeingBought(car.Id))
+        {
+            return CommandResult.Fail("A shopper is in the middle of buying it.");
+        }
+
         if (!ReconLifts().Any())
         {
             return CommandResult.Fail("You need a repair shop: a room with a two-post lift and a toolbox.");
@@ -178,13 +216,10 @@ public sealed partial class Simulation
         car.ReconTicksLeft = 0;
         car.WaitingForPartsUntilDay = 0;
         car.ActiveReconPlan = null;
-        // It stays parked and on sale until a mechanic gets to it, unless the owner has taken it off sale.
+        // Off sale from now until it's repaired. It waits parked, in a repair space if there's one free.
         State.MutableReconQueue.Add(car.Id);
         Publish(new Events.ReconQueued(Clock.Tick, car.Id, deepTeardown));
-        if (car.HeldOffSale)
-        {
-            MoveToFittingSpace(car);
-        }
+        MoveToFittingSpace(car);
 
         return CommandResult.Ok;
     }
@@ -336,8 +371,8 @@ public sealed partial class Simulation
         State.MutableReconQueue.Remove(car.Id);
         if (World.FindStall(car.StallId) is { } stall && stall.CarId == car.Id)
         {
-            // A car that's off sale goes on to its own kind of space, freeing the repair space.
-            var better = car.HeldOffSale ? FreeStallFor(car) : null;
+            // It goes on to the kind of space that suits it now, freeing a repair space.
+            var better = FreeStallFor(car);
             ParkCar(car, better is not null && SpaceRank(car, better.Role) < SpaceRank(car, stall.Role) ? better : stall);
         }
         else if (FreeStallFor(car) is { } free)

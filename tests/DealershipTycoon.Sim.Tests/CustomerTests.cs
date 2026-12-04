@@ -14,6 +14,7 @@ public class CustomerTests
     {
         var sim = TestContent.NewGame(seed);
         sim.State.Rules.Sandbox = true;
+        sim.State.Rules.MinSaleCondition = 0; // every car bought here is meant to be on sale
         InventoryTests.Run(sim, new PaintFloorCommand(0, new TileRect(8, 20, 40, 15), "asphalt"));
         for (int i = 0; i < 12; i++)
         {

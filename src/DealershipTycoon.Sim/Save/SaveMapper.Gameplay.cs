@@ -187,6 +187,7 @@ public sealed record CarSave
     public long StickerPrice { get; init; }
     public long PricedAtValue { get; init; }
     public bool HeldOffSale { get; init; }
+    public bool HeldForStandard { get; init; }
     public string Status { get; init; } = nameof(CarStatus.AwaitingStall);
     public int StallId { get; init; }
 }
@@ -423,7 +424,7 @@ internal static partial class SaveMapper
         state.MutableStaff.AddRange(save.Staff.Where(s => content.Roles.Contains(s.Role)).Select(LoadStaff));
         state.MutableCandidates.AddRange(save.Candidates.Where(s => content.Roles.Contains(s.Role)).Select(LoadStaff));
 
-        // The line is kept. A half-done car stays in the shop; one nobody has started on waits parked and on sale
+        // The line is kept. A half-done car stays in the shop; one nobody has started on waits parked
         // (older saves marked those as in the shop), as does a car marked in recon but not queued.
         state.MutableReconQueue.AddRange(save.ReconQueue.Where(id => state.Cars.TryGetValue(id, out var c)
             && c.Status is CarStatus.InRecon or CarStatus.OnStall or CarStatus.AwaitingStall));
@@ -566,6 +567,7 @@ internal static partial class SaveMapper
         StickerPrice = car.StickerPrice,
         PricedAtValue = car.PricedAtValue,
         HeldOffSale = car.HeldOffSale,
+        HeldForStandard = car.HeldForStandard,
         Status = car.Status.ToString(),
         StallId = car.StallId,
     };
@@ -610,6 +612,7 @@ internal static partial class SaveMapper
             StickerPrice = save.StickerPrice,
             PricedAtValue = Math.Max(0, save.PricedAtValue),
             HeldOffSale = save.HeldOffSale,
+            HeldForStandard = save.HeldForStandard,
             Status = Enum.TryParse<CarStatus>(save.Status, out var status) ? status : CarStatus.AwaitingStall,
             StallId = save.StallId,
         };

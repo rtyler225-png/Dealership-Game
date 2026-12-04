@@ -136,6 +136,8 @@ public partial class ReconWindow : HudWindow
             options.Add(new("Take out of repair line", () => _session.Issue(new PullCarsFromRepairLineCommand([id]))));
         if (car.ActiveReconPlan is { AwaitingApproval: true } plan)
             options.Add(new($"Approve repairs · {Ui.Money(plan.EstimatedTotalCost)}", () => _session.Issue(new ApproveReconPlanCommand(id))));
+        if (sim.CanSkipRepairs(car))
+            options.Add(new("Skip repairs and sell as it is", () => _session.Issue(new SkipRepairsOnCarsCommand([id]))));
         _session.ShowContextMenu(position, options);
     }
 
@@ -222,7 +224,7 @@ public partial class ReconWindow : HudWindow
         string sig = string.Join(';', planCars.Select(c =>
         {
             var p = c.ActiveReconPlan!;
-            return $"{c.Id}:{p.AwaitingApproval}:{p.EstimatedTotalCost}:"
+            return $"{c.Id}:{sim.CanSkipRepairs(c)}:{p.AwaitingApproval}:{p.EstimatedTotalCost}:"
                    + string.Join(',', p.Items.Select(i => $"{(int)i.PartId}:{(int)i.Tier}:{i.Completed}"));
         }));
         if (sig == _plansSignature)
@@ -254,6 +256,13 @@ public partial class ReconWindow : HudWindow
             else if (plan.DeepTeardown)
             {
                 header.AddChild(Ui.Label("Full inspection", UiTheme.Positive, 13));
+            }
+
+            if (sim.CanSkipRepairs(car))
+            {
+                int skipId = car.Id;
+                header.AddChild(Ui.Button("Skip repairs", () => _session.Issue(new SkipRepairsOnCarsCommand([skipId])),
+                    "Drop the rest of this plan. The car can be sold as it is."));
             }
 
             _plansBox.AddChild(header);

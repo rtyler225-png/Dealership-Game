@@ -1514,3 +1514,16 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
   the way. A lot with neither has them wait by the car, as before.
 - Ten-seed first month, before and after: Route 9 +$3.6k to +$4.9k (losing starts 2 of 10 to 0), Crossroads
   +$13.2k to +$14.2k, Regional +$34.8k to +$32.4k.
+
+## Build 94: What may be on sale
+
+- Owner's requests. A car in the repair line, waiting for the owner's OK or waiting for parts is off sale and moves
+  to a repair space if one is free. This reverses Build 85, where queued cars stayed on sale.
+- **Skip repairs** drops a plan that is waiting for an OK or for parts, on one car or several.
+- New arrivals (auction, trade-in, factory excluded) below the store's standard are held off sale. The standard is
+  set in Cars under New arrivals: a minimum condition (starts at 50, "fair") and, optionally, no known problems.
+  Held cars go on sale by themselves once repairs bring them up to it, or when the standard is lowered.
+- A scenario's starting stock is on sale as it is. About 7% of auction cars fall below the default.
+- A car a shopper is in the middle of buying can't be sent to repairs.
+- Save version 21.
+

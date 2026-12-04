@@ -380,6 +380,7 @@ internal static class ReconWork
                 car.DeepTeardownRequested = false;
                 car.WaitingForPartsUntilDay = 0;
                 car.ActiveReconPlan = null;
+                sim.ReleaseIfUpToStandard(car);
                 sim.ReturnFromRecon(car);
                 var price = sim.FollowRepairWithPrice(car);
                 sim.Publish(new ReconFinished(now, car.Id, mind.DefectsFound, mind.DefectsFixed, car.ReconSpent, price.Old, price.New));

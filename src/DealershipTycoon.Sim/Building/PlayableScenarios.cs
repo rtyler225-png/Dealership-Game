@@ -106,7 +106,7 @@ public static class PlayableScenarios
             var car=CarFactory.Create(sim.Content,sim.State.Catalog,sim.State.Random,sim.State.NewId(),sim.Clock.CurrentDate.Year);
             long cost=sim.Guide.AuctionWholesale(car);
             if(cost>sim.Ledger.FloorplanAvailable) throw new InvalidOperationException("Scenario stock exceeds the car-loan limit.");
-            sim.AcquireCar(car,cost,"starting inventory");
+            sim.AcquireCar(car,cost,Simulation.StartingStock);
         }
         sim.State.Reputation = layout == ScenarioLayout.UsedLot ? .5 : layout == ScenarioLayout.MixedDealer ? .7 : .85;
         // The first lists were drawn up before the lot was built.

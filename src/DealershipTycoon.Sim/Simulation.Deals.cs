@@ -166,6 +166,11 @@ public sealed partial class Simulation
         string lien = deal.TradeInPayoff > 0 ? $" (incl. ${deal.TradeInPayoff:N0} lien payoff)" : string.Empty;
         Pay(LedgerCategory.CarPurchases, deal.TradeInAllowance, $"Trade-in: {Describe(car)}{lien}");
         Publish(new CarAcquired(Clock.Tick, car.Id, "trade-in"));
+        if (deal.TradeInPlan != TradeInPlan.Wholesale)
+        {
+            HoldIfBelowStandard(car);
+        }
+
         if (FreeStallFor(car) is { } stall)
         {
             ParkCar(car, stall);

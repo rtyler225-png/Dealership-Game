@@ -62,7 +62,8 @@ internal static partial class SaveMapper
                     .ToList(),
             },
             Rules = new RulesSave(state.Rules.Sandbox, state.Rules.Bankrupt, state.Rules.EverSandbox, state.Rules.AcceptTradeIns, state.Rules.FreezeMarket,
-                state.Rules.DefaultBuyersGuide.ToString(), state.Rules.AsIsGoodwillLimit),
+                state.Rules.DefaultBuyersGuide.ToString(), state.Rules.AsIsGoodwillLimit,
+                state.Rules.MinSaleCondition, state.Rules.HoldKnownProblems),
             NextId = state.NextId,
             Extra = SaveExtra(state, content),
         };
@@ -155,6 +156,8 @@ internal static partial class SaveMapper
             state.Rules.FreezeMarket = save.Rules.FreezeMarket;
             state.Rules.DefaultBuyersGuide = Enum.TryParse<BuyersGuide>(save.Rules.DefaultBuyersGuide, out var guide) ? guide : BuyersGuide.AsIs;
             state.Rules.AsIsGoodwillLimit = Math.Max(0, save.Rules.AsIsGoodwillLimit);
+            state.Rules.MinSaleCondition = Math.Clamp(save.Rules.MinSaleCondition, 0, 100);
+            state.Rules.HoldKnownProblems = save.Rules.HoldKnownProblems;
             LoadExtra(state, content, save.Extra);
             return state;
         }

@@ -48,3 +48,31 @@ public sealed record SetStallRoleCommand(IReadOnlyList<int> StallIds, StallRole 
         return CommandResult.Ok;
     }
 }
+
+/// <summary>Drops a repair plan that is waiting for the owner's OK or for parts, so the car can be sold as it is.</summary>
+public sealed record SkipRepairsCommand(int CarId) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim) => sim.SkipRepairs(CarId);
+}
+
+/// <summary>The condition a car needs to go straight on sale when it arrives.</summary>
+public sealed record SetArrivalStandardCommand(int MinCondition, bool HoldKnownProblems) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        if (MinCondition is < 0 or > 100)
+        {
+            return CommandResult.Fail("Pick a condition between 0 and 100.");
+        }
+
+        sim.State.Rules.MinSaleCondition = MinCondition;
+        sim.State.Rules.HoldKnownProblems = HoldKnownProblems;
+        // Cars already held for the old standard are judged by the new one. Cars on sale stay on sale.
+        foreach (var car in sim.State.Cars.Values.Where(c => c.HeldForStandard).OrderBy(c => c.Id).ToList())
+        {
+            sim.ReleaseIfUpToStandard(car);
+        }
+
+        return CommandResult.Ok;
+    }
+}

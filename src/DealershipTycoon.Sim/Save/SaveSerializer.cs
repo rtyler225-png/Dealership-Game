@@ -53,6 +53,7 @@ public static class SaveSerializer
                         $"The save is from an older prototype build (save format {version}) and can't be loaded by this one.");
                 }
 
+                // v20 -> v21: the arrival standard defaults to "fair or better"; no car already in stock is held by it.
                 // v19 -> v20: cars gained HeldOffSale (false), and spaces may be Off sale.
                 // v18 -> v19: older cars don't record their value when priced, so a repair leaves their price alone.
                 // v17 -> v18: queued repairs with no saved step start that step from the beginning.

@@ -49,6 +49,7 @@ public partial class CarDetails : VBoxContainer
     private Button _approve = null!;
     private Button _openShop = null!;
     private Button _leaveLine = null!;
+    private Button _skip = null!;
     private HBoxContainer _calloutButtons = null!;
     private Button _recon = null!;
     private Button _jumpStart = null!;
@@ -114,7 +115,9 @@ public partial class CarDetails : VBoxContainer
             "Open Repairs and pick which work to do, part by part");
         _leaveLine = Ui.Button("Take out of line", () => _session.Issue(new PullCarsFromRepairLineCommand([CarId])),
             "No mechanic has started on it yet. This cancels the repair; the car stays as it is.");
-        _calloutButtons = Ui.Row(6, _arbitrate, _approve, _openShop, _leaveLine);
+        _skip = Ui.Button("Skip repairs", () => _session.Issue(new SkipRepairsOnCarsCommand([CarId])),
+            "Drop the rest of the repair plan. The car can be sold as it is.");
+        _calloutButtons = Ui.Row(6, _arbitrate, _approve, _openShop, _leaveLine, _skip);
         _callout = Ui.Callout(Ui.Column(6, _nextStep, _calloutButtons), UiTheme.Accent);
         _calloutStyle = (StyleBoxFlat)_callout.GetThemeStylebox("panel");
         AddChild(_callout);
@@ -421,7 +424,8 @@ public partial class CarDetails : VBoxContainer
         _openShop.Visible = (awaitingApproval && arbitrable is null) || car.Status == CarStatus.InRecon || queued;
         _openShop.Text = awaitingApproval ? "Choose repairs" : "View repair progress";
         _leaveLine.Visible = sim.CanPullFromRepairLine(car);
-        _calloutButtons.Visible = _arbitrate.Visible || _approve.Visible || _openShop.Visible || _leaveLine.Visible;
+        _skip.Visible = sim.CanSkipRepairs(car);
+        _calloutButtons.Visible = _arbitrate.Visible || _approve.Visible || _openShop.Visible || _leaveLine.Visible || _skip.Visible;
 
         // The main buttons: only the ones that can apply to this car right now; the rest are hidden, not greyed.
         bool consigned = car.Status == CarStatus.Consigned;
@@ -548,7 +552,7 @@ public partial class CarDetails : VBoxContainer
             case CarStatus.Sublet:
                 return ("At specialist", $"At a specialist shop. Back in {Days(Math.Max(1, car.SubletReturnDay - sim.Today))}.", UiTheme.Muted);
             case CarStatus.InRecon when car.ActiveReconPlan is { AwaitingApproval: true }:
-                return ("Needs your OK", "Your mechanic needs your OK before spending more on repairs.", UiTheme.Accent);
+                return ("Needs your OK", "Your mechanic needs your OK before spending more on repairs. It's off sale until the work is done or you skip it.", UiTheme.Accent);
             case CarStatus.InRecon when car.WaitingForPartsUntilDay > sim.Today:
                 return ("Waiting for parts", $"In the repair shop, waiting {Days(car.WaitingForPartsUntilDay - sim.Today)} for parts.", UiTheme.Muted);
             case CarStatus.InRecon:
@@ -569,7 +573,7 @@ public partial class CarDetails : VBoxContainer
 
         if (car.WaitingForPartsUntilDay > sim.Today)
         {
-            return ("Waiting for parts", $"Waiting {Days(car.WaitingForPartsUntilDay - sim.Today)} for ordered parts, then it goes back to the shop.", UiTheme.Muted);
+            return ("Waiting for parts", $"Off sale. Waiting {Days(car.WaitingForPartsUntilDay - sim.Today)} for ordered parts, then it goes back to the shop.", UiTheme.Muted);
         }
 
         if (sim.ArbitrableDefect(car) is { } returnable)
@@ -580,18 +584,17 @@ public partial class CarDetails : VBoxContainer
 
         if (car.ActiveReconPlan is { AwaitingApproval: true })
         {
-            return ("Needs your OK", "Your mechanic needs your OK before spending more on repairs.", UiTheme.Accent);
+            return ("Needs your OK", "Your mechanic needs your OK before spending more on repairs. It's off sale until the work is done or you skip it.", UiTheme.Accent);
         }
 
         if (sim.ReconStatuses().FirstOrDefault(s => s.CarId == car.Id) is { } inLine)
         {
-            string meanwhile = sim.IsForSale(car) ? "Customers can still buy it until" : "It stays off sale until after";
             return inLine.Stage switch
             {
                 DealershipTycoon.Sim.People.ReconStage.NoBay => ("Needs repair bay", "In line, but there is no working repair bay. Build a room with a lift and a toolbox.", UiTheme.Negative),
                 DealershipTycoon.Sim.People.ReconStage.NoTech => ("Needs a mechanic", "In line, but you need to hire a mechanic.", UiTheme.Negative),
-                DealershipTycoon.Sim.People.ReconStage.AfterHours => ("Queued for repair", "In line for the shop. Your mechanic starts when it opens." + (sim.IsForSale(car) ? " Customers can still buy it until then." : " It's off sale."), UiTheme.Accent),
-                _ => ("Queued for repair", $"In line for the shop. {meanwhile} a mechanic starts on it.", UiTheme.Accent),
+                DealershipTycoon.Sim.People.ReconStage.AfterHours => ("Queued for repair", "In line for the shop, so it's off sale. Your mechanic starts when it opens.", UiTheme.Accent),
+                _ => ("Queued for repair", "In line for the shop, so it's off sale until the repairs are done.", UiTheme.Accent),
             };
         }
 
@@ -602,7 +605,9 @@ public partial class CarDetails : VBoxContainer
 
         if (car.Status == CarStatus.OnStall && !sim.IsForSale(car))
         {
-            return car.HeldOffSale
+            return car.HeldForStandard
+                ? ("Below standard", "It arrived below your standard for new arrivals, so it's off sale. Fix it up, or put it on sale as it is.", UiTheme.Accent)
+                : car.HeldOffSale
                 ? ("Off sale", "You took it off sale, so nobody can buy it. It still costs loan interest.", UiTheme.Muted)
                 : ("Not for sale here", $"Its space is marked \"{SpaceUse.Name(sim.World.FindStall(car.StallId)!.Role)}\", so nobody can buy it. Put it on sale, or take it off sale to keep it there.", UiTheme.Accent);
         }
@@ -645,7 +650,7 @@ public partial class CarDetails : VBoxContainer
 
     private static string WhereText(Simulation sim, Car car) => car.Status switch
     {
-        CarStatus.OnStall when sim.State.ReconQueue.Contains(car.Id) => sim.IsForSale(car) ? "On the lot, in line for the shop" : "Off sale, in line for the shop",
+        CarStatus.OnStall when sim.State.ReconQueue.Contains(car.Id) => "On the lot, in line for the shop",
         CarStatus.OnStall when !sim.IsForSale(car) => "On the lot, off sale",
         CarStatus.OnStall => "On the lot",
         CarStatus.AwaitingStall => "Waiting for a parking space",

@@ -266,7 +266,9 @@ public sealed partial class DeskWindow : HudWindow
                 yield return new(new(WorkKind.Repair, car.Id), "Approve repairs", name, $"The mechanic is waiting for approval on {Ui.Money(plan.EstimatedTotalCost)} in repairs.");
             if (car.Status == CarStatus.AwaitingStall)
                 yield return new(new(WorkKind.Parking, car.Id), "Waiting for parking", name, "Customers can't see this car until it has a space. Open Cars to move it when a space is available.");
-            if (!car.HeldOffSale && car.Status == CarStatus.OnStall && !sim.IsForSale(car))
+            if (car.HeldForStandard && !sim.IsAwaitingRepair(car) && car.Status is CarStatus.OnStall or CarStatus.AwaitingStall)
+                yield return new(new(WorkKind.Parking, car.Id), "Below standard", name, "It arrived below your standard for new arrivals, so it's off sale. Open Cars to fix it up or put it on sale.");
+            if (!car.HeldOffSale && !sim.IsAwaitingRepair(car) && car.Status == CarStatus.OnStall && !sim.IsForSale(car))
                 yield return new(new(WorkKind.Parking, car.Id), "Not for sale", name, "It's parked in a space shoppers don't look in. Open Cars to put it on sale, or take it off sale to keep it there.");
             if (sim.IsForSale(car) && car.BatteryFlat)
                 yield return new(new(WorkKind.Battery, car.Id), "Dead battery", name, "This car needs a jump start before customers can test-drive it.");

@@ -213,6 +213,12 @@ public sealed class Car
     /// <summary>The owner took this car off sale. See <see cref="Simulation.IsForSale"/>.</summary>
     public bool HeldOffSale { get; internal set; }
 
+    /// <summary>
+    /// Held off sale because it arrived below the store's standard, not by the owner's own choice: it goes on sale
+    /// by itself once it meets the standard.
+    /// </summary>
+    public bool HeldForStandard { get; internal set; }
+
     /// <summary>The stall the car is on or heading to, or 0.</summary>
     public int StallId { get; internal set; }
 

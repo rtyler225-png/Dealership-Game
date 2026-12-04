@@ -13,6 +13,9 @@ public sealed record CarParked(long Tick, int CarId, int StallId) : SimEvent(Tic
 /// </summary>
 public sealed record NoSpaceToMoveTo(long Tick, int CarId, bool ForSale) : SimEvent(Tick);
 
+/// <summary>A car that just arrived is below the store's standard, so it is held off sale.</summary>
+public sealed record ArrivalHeldOffSale(long Tick, int CarId) : SimEvent(Tick);
+
 /// <summary>A car was sold to a wholesaler. <paramref name="Profit"/> is price minus everything invested.</summary>
 public sealed record CarWholesaled(long Tick, int CarId, string Description, long Price, long Profit) : SimEvent(Tick);
 

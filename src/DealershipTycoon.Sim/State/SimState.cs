@@ -32,6 +32,12 @@ public sealed class GameRules
     /// <summary>Store policy: As Is buyers who come back get repairs up to this much paid for; above it, they're refused.</summary>
     public long AsIsGoodwillLimit { get; internal set; } = Systems.Comebacks.DefaultGoodwillLimit;
 
+    /// <summary>Cars below this condition (0-100) are held off sale when they arrive. 0 puts everything on sale.</summary>
+    public int MinSaleCondition { get; internal set; } = Simulation.DefaultMinSaleCondition;
+
+    /// <summary>Store policy: also hold arrivals that have problems the store knows about.</summary>
+    public bool HoldKnownProblems { get; internal set; }
+
     /// <summary>When true, macro and segment indexes remain frozen at 1.00 (for controlled baseline tests).</summary>
     public bool FreezeMarket { get; internal set; }
 }

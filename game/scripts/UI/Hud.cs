@@ -62,6 +62,7 @@ public partial class Hud : Control, ISessionView
     private bool _inBulk;
     private long _bulkPrice, _bulkProfit;
     private int _bulkNoSpace;
+    private int _bulkHeld;
     private int _bulkWon, _bulkFlagged;
     private Label _debugLabel = null!;
     private Label _previewLabel = null!;
@@ -572,7 +573,7 @@ public partial class Hud : Control, ISessionView
             case BulkActionStarted:
                 _inBulk = true;
                 _bulkPrice = _bulkProfit = 0;
-                _bulkWon = _bulkFlagged = _bulkNoSpace = 0;
+                _bulkWon = _bulkFlagged = _bulkNoSpace = _bulkHeld = 0;
                 return;
             case BulkActionFinished finished:
                 _inBulk = false;
@@ -591,6 +592,9 @@ public partial class Hud : Control, ISessionView
                 return;
             case NoSpaceToMoveTo when _inBulk:
                 _bulkNoSpace++;
+                return;
+            case ArrivalHeldOffSale when _inBulk:
+                _bulkHeld++;
                 return;
             case not CommandRejected when _inBulk:
                 return;
@@ -635,6 +639,7 @@ public partial class Hud : Control, ISessionView
             KnownIssueDiscovered issue => ($"Your mechanics learned a common problem: {issue.Name}. They'll spot it more easily now", true),
             AuctionListPosted => ("A new auction list is out (U)", null),
             CarNeedsStall needs => ($"No parking space for {Describe(needs.CarId)}: build more spaces", false),
+            ArrivalHeldOffSale held => ($"{Describe(held.CarId)} is below your standard for new arrivals, so it's off sale (Cars, I)", null),
             NoSpaceToMoveTo { ForSale: true } stuck => ($"No free For sale space for {Describe(stuck.CarId)}. Nobody can buy it until you move it to one.", false),
             NoSpaceToMoveTo stuck => ($"No free Off sale space for {Describe(stuck.CarId)}, so it stays where it is. It's off sale all the same.", null),
             CarWholesaled sold => ($"Sold {sold.Description} to a dealer for {Ui.Money(sold.Price)} ({Ui.SignedMoney(sold.Profit)})", sold.Profit >= 0),
@@ -706,12 +711,18 @@ public partial class Hud : Control, ISessionView
             DealershipTycoon.Sim.Commands.BulkAction.AsIs => $"Set {cars} to As Is.",
             DealershipTycoon.Sim.Commands.BulkAction.Move => $"Assigned new parking spaces to {cars}.",
             DealershipTycoon.Sim.Commands.BulkAction.LeaveRepairLine => $"Took {cars} out of the repair line.",
+            DealershipTycoon.Sim.Commands.BulkAction.SkipRepairs => $"Skipped repairs on {cars}.",
             DealershipTycoon.Sim.Commands.BulkAction.TakeOffSale => $"Took {cars} off sale."
                 + (_bulkNoSpace > 0 ? $" {_bulkNoSpace} had no free Off sale space and stayed put." : string.Empty),
             DealershipTycoon.Sim.Commands.BulkAction.PutOnSale => $"Put {cars} on sale."
                 + (_bulkNoSpace > 0 ? $" {_bulkNoSpace} had no free For sale space: nobody can buy those until you move them." : string.Empty),
             _ => $"Done for {cars}.",
         };
+        if (_bulkHeld > 0)
+        {
+            text += $" {_bulkHeld} below your standard for new arrivals, so held off sale.";
+        }
+
         if (done.Done > 0 && done.Action is DealershipTycoon.Sim.Commands.BulkAction.Recon or DealershipTycoon.Sim.Commands.BulkAction.FullInspection
             && _session?.Runner.Speed == GameSpeed.Paused)
         {

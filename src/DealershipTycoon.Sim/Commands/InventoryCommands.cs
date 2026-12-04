@@ -136,7 +136,7 @@ public sealed record MoveCarCommand(int CarId, int StallId) : ISimCommand
         // Moving a car into a For sale space is the player offering it again.
         if (stall.Role == Grid.StallRole.Display)
         {
-            car.HeldOffSale = false;
+            car.HeldOffSale = car.HeldForStandard = false;
         }
 
         sim.RequestCarMove(car, stall);

@@ -66,6 +66,12 @@ public static class CarActions
             options.Add(new(group ? $"Take {Count(inLine.Length)} out of repair line" : "Take out of repair line", () =>
                 session.Issue(new PullCarsFromRepairLineCommand(inLine))));
         }
+        int[] skippable = cars.Where(sim.CanSkipRepairs).Select(c => c.Id).ToArray();
+        if (skippable.Length > 0)
+        {
+            options.Add(new(group ? $"Skip repairs on {Count(skippable.Length)}" : "Skip repairs", () =>
+                session.Issue(new SkipRepairsOnCarsCommand(skippable))));
+        }
         if (!group && (clicked is { Status: CarStatus.InRecon } or { ActiveReconPlan.AwaitingApproval: true }
             || sim.State.ReconQueue.Contains(clickedId)))
         {
