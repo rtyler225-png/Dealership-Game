@@ -202,6 +202,12 @@ public sealed class Car
 
     public long StickerPrice { get; internal set; }
 
+    /// <summary>
+    /// What buyers thought the car was worth when <see cref="StickerPrice"/> was set, so a finished repair can keep
+    /// the same markup. 0 on cars priced before this was recorded.
+    /// </summary>
+    public long PricedAtValue { get; internal set; }
+
     public CarStatus Status { get; internal set; } = CarStatus.AwaitingStall;
 
     /// <summary>The stall the car is on or heading to, or 0.</summary>

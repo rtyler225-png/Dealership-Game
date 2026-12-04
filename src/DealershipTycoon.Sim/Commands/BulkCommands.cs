@@ -131,7 +131,7 @@ public sealed record PriceCarsAtGuideCommand(IReadOnlyList<int> CarIds, double M
                 return CommandResult.Fail("That car isn't in stock.");
             }
 
-            car.StickerPrice = MarketGuide.StickerFor(sim.Guide.Retail(car), Markup);
+            sim.SetSticker(car, MarketGuide.StickerFor(sim.Guide.Retail(car), Markup));
             return CommandResult.Ok;
         });
     }

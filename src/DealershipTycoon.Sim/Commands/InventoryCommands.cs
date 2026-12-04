@@ -86,7 +86,7 @@ public sealed record SetStickerPriceCommand(int CarId, long Price) : ISimCommand
             return CommandResult.Fail("Prices must be between $100 and $1,000,000.");
         }
 
-        car.StickerPrice = Price;
+        sim.SetSticker(car, Price);
         return CommandResult.Ok;
     }
 }
@@ -103,7 +103,7 @@ public sealed record PriceAllAtGuideCommand(double Markup) : ISimCommand
 
         foreach (var car in sim.State.Cars.Values)
         {
-            car.StickerPrice = MarketGuide.StickerFor(sim.Guide.Retail(car), Markup);
+            sim.SetSticker(car, MarketGuide.StickerFor(sim.Guide.Retail(car), Markup));
         }
 
         return CommandResult.Ok;

@@ -19,4 +19,4 @@ public sealed record CarPartsArrived(long Tick, int CarId) : SimEvent(Tick);
 
 public sealed record CarSubletStarted(long Tick, int CarId, string ShopType, int ReturnDay, long Cost) : SimEvent(Tick);
 
-public sealed record CarSubletReturned(long Tick, int CarId, string ShopType, int PartsFixed) : SimEvent(Tick);
+public sealed record CarSubletReturned(long Tick, int CarId, string ShopType, int PartsFixed, long OldPrice = 0, long NewPrice = 0) : SimEvent(Tick);

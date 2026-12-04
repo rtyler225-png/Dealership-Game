@@ -185,6 +185,7 @@ public sealed record CarSave
     public ReconPlanSave? ActiveReconPlan { get; init; }
     public int AcquiredDay { get; init; }
     public long StickerPrice { get; init; }
+    public long PricedAtValue { get; init; }
     public string Status { get; init; } = nameof(CarStatus.AwaitingStall);
     public int StallId { get; init; }
 }
@@ -562,6 +563,7 @@ internal static partial class SaveMapper
             : null,
         AcquiredDay = car.AcquiredDay,
         StickerPrice = car.StickerPrice,
+        PricedAtValue = car.PricedAtValue,
         Status = car.Status.ToString(),
         StallId = car.StallId,
     };
@@ -604,6 +606,7 @@ internal static partial class SaveMapper
             ArbitrationUntilDay = save.ArbitrationUntilDay,
             AcquiredDay = save.AcquiredDay,
             StickerPrice = save.StickerPrice,
+            PricedAtValue = Math.Max(0, save.PricedAtValue),
             Status = Enum.TryParse<CarStatus>(save.Status, out var status) ? status : CarStatus.AwaitingStall,
             StallId = save.StallId,
         };

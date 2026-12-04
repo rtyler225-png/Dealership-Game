@@ -282,7 +282,8 @@ internal sealed class DailySystem : ISimSystem
                     sim.ParkCar(car, freeStall);
                 }
 
-                sim.Publish(new CarSubletReturned(sim.Clock.Tick, car.Id, shop, fixedCount));
+                var price = sim.FollowRepairWithPrice(car);
+                sim.Publish(new CarSubletReturned(sim.Clock.Tick, car.Id, shop, fixedCount, price.Old, price.New));
                 if (fixedCount > 0) sim.CompleteGoal(Goals.FixOne);
             }
             else if (car.WaitingForPartsUntilDay > 0 && sim.Today >= car.WaitingForPartsUntilDay && car.ActiveReconPlan is not null)

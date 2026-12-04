@@ -1442,3 +1442,17 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - The alert, the line under cash in the HUD, the Desk and Money now say customers have stopped coming. The Desk
   item gives the ways on: load a save, start a new career, or turn on Sandbox in Money.
 - Text only. Checked headless with a saved bankrupt store. No rule or save-format change.
+
+## Build 88: A repaired car's price goes up with it
+
+- Owner's call. A finished repair left the old sticker in place, so most of the value it added was never asked for.
+  Now, when a repair finishes (our shop or a specialist), the price rises to keep the markup or markdown it was set
+  with, applied to what buyers think the car is worth now. It never comes down on its own, and factory-new cars are
+  left alone. The alert says "Price up from $X to $Y".
+- Each car records what it was worth when priced (`Car.PricedAtValue`, save v19). Older saves have no record, so a
+  car keeps its price after repair until it is priced again.
+- Measuring the markup when the shop started instead was tried and rejected: a fault found on a test drive leaves the
+  sticker high against the value, and multiplying that took a $1,595 car worth $1,775 to $9,395.
+- 24 seeds, 96 days, prices also refreshed to guide + 8% every 8 days, against no mechanics. Recommended repairs only:
+  Crossroads -$16k to +$21k (±$10k), Route 9 -$9k to -$1k (±$6k). Every used car: Crossroads -$9k to +$8k (±$14k),
+  Route 9 -$22k to -$4k (±$7k). About 4% of recommended repairs still end more than 12% over the guide.

@@ -605,7 +605,7 @@ public partial class Hud : Control, ISessionView
             DefectFoundOnTestDrive defect => ($"Test drive found a problem: {defect.DefectName.ToLowerInvariant()} ({Describe(defect.CarId)})", false),
             ReconQueued queued => ($"Queued {Describe(queued.CarId)} for {(queued.FullInspection ? "full inspection" : "inspection and repairs")}. "
                 + (_session?.Runner.Speed == GameSpeed.Paused ? "Time is paused: press Play to start work." : _session?.Sim.IsStoreOpen == false ? "Your mechanic starts when the store opens." : "Open Repairs to follow progress."), true),
-            ReconFinished recon => ($"{Describe(recon.CarId)} is fixed up: {recon.DefectsFound} problem{(recon.DefectsFound == 1 ? string.Empty : "s")} found, {recon.DefectsFixed} fixed", true),
+            ReconFinished recon => ($"{Describe(recon.CarId)} is fixed up: {recon.DefectsFound} problem{(recon.DefectsFound == 1 ? string.Empty : "s")} found, {recon.DefectsFixed} fixed{PriceRose(recon.OldPrice, recon.NewPrice)}", true),
             CandidatesPosted => ("New job candidates this week (H)", null),
             AuctionWon won => ($"You bought {Describe(won.CarId)} for {Ui.Money(won.Price)}", true),
             AuctionLost { Price: 0 } => ("No bids: the car was pulled from the sale", null),
@@ -645,7 +645,7 @@ public partial class Hud : Control, ISessionView
             CarWaitingForParts wait => ($"Waiting on a part for {Describe(wait.CarId)} ({wait.PartName}), arrives day {wait.ReadyDay + 1}", null),
             CarPartsArrived arrived => ($"Parts arrived for {Describe(arrived.CarId)}: back to the shop", true),
             CarSubletStarted sub => ($"{Describe(sub.CarId)} sent to the {sub.ShopType.Replace('_', ' ')} ({Ui.Money(sub.Cost)})", null),
-            CarSubletReturned ret => ($"{Describe(ret.CarId)} is back from the specialist ({ret.PartsFixed} fixed)", true),
+            CarSubletReturned ret => ($"{Describe(ret.CarId)} is back from the specialist ({ret.PartsFixed} fixed){PriceRose(ret.OldPrice, ret.NewPrice)}", true),
             CarConsigned consigned => ($"{Describe(consigned.CarId)} goes to the auction: sells in {Math.Max(1, consigned.SaleDay - (_session?.Sim.Today ?? consigned.SaleDay - 1))}d"
                                        + (consigned.Reserve > 0 ? $", minimum {Ui.Money(consigned.Reserve)}" : ", no minimum"), null),
             CarSoldAtAuction sold => ($"Sold {sold.Description} at auction to {sold.Buyer} for {Ui.Money(sold.Hammer)} "
@@ -717,6 +717,9 @@ public partial class Hud : Control, ISessionView
 
         return text;
     }
+
+    private static string PriceRose(long old, long now) =>
+        now > old ? $". Price up from {Ui.Money(old)} to {Ui.Money(now)}" : string.Empty;
 
     private string Describe(int carId) =>
         _session?.Sim.FindCar(carId) is { } car ? _session.Sim.Describe(car) : "A car";

@@ -158,7 +158,7 @@ public sealed partial class Simulation
         car.BookValueAtPurchase = Guide.Retail(car);
         car.FloorplanOwed = 0;
         car.AcquiredDay = Today;
-        car.StickerPrice = MarketGuide.StickerFor(Guide.Retail(car), Content.Balance.Inventory.DefaultMarkup);
+        SetSticker(car, MarketGuide.StickerFor(Guide.Retail(car), Content.Balance.Inventory.DefaultMarkup));
         car.Status = CarStatus.AwaitingStall;
         State.MutableCars.Add(car.Id, car);
         // The allowance covers the customer's loan first: the store pays the lender, the customer gets what's left

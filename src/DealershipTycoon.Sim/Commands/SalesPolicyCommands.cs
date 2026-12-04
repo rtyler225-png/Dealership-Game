@@ -59,7 +59,10 @@ public sealed record SetDisclosureCommand(int CarId, bool Disclose) : ISimComman
             return CommandResult.Fail("That car isn't in stock.");
         }
 
+        // Same price, but buyers now see a different car: keep the markup the price had.
+        long before = sim.Guide.BuyerValue(car);
         car.DiscloseProblems = Disclose;
+        car.PricedAtValue = (long)Math.Round(car.PricedAtValue * (double)sim.Guide.BuyerValue(car) / Math.Max(1, before));
         return CommandResult.Ok;
     }
 }

@@ -23,7 +23,7 @@ public sealed record OrderNewCarCommand(string SpecId) : ISimCommand
         var car = CarFactory.CreateNew(sim.Content, sim.State.Catalog, sim.State.Random, sim.State.NewId(), spec);
         sim.Pay(LedgerCategory.AuctionFees, DeliveryFee, "Factory delivery: " + sim.Describe(car));
         sim.AcquireCar(car, cost, "factory delivery", DeliveryFee);
-        car.StickerPrice = spec.Msrp;
+        sim.SetSticker(car, spec.Msrp);
         return CommandResult.Ok;
     }
 }

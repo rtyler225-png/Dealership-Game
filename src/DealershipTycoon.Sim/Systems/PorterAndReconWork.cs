@@ -381,7 +381,8 @@ internal static class ReconWork
                 car.WaitingForPartsUntilDay = 0;
                 car.ActiveReconPlan = null;
                 sim.ReturnFromRecon(car);
-                sim.Publish(new ReconFinished(now, car.Id, mind.DefectsFound, mind.DefectsFixed, car.ReconSpent));
+                var price = sim.FollowRepairWithPrice(car);
+                sim.Publish(new ReconFinished(now, car.Id, mind.DefectsFound, mind.DefectsFixed, car.ReconSpent, price.Old, price.New));
                 sim.CompleteGoal(Goals.FixOne);
                 person.Think("Good as new", now + SimTime.TicksPerMinute * 10, true);
                 StaffSystem.BackToPost(sim, person, mind);

@@ -48,6 +48,35 @@ public sealed partial class Simulation
         return (model.Name, model.BodyType, model.LengthM, model.WidthM, model.Popularity);
     }
 
+    /// <summary>Every asking price goes through here, so the car remembers what it was worth at the time.</summary>
+    internal void SetSticker(Car car, long price)
+    {
+        car.StickerPrice = price;
+        car.PricedAtValue = Guide.BuyerValue(car);
+    }
+
+    /// <summary>
+    /// A repair is done: raise the sticker to keep the markup (or markdown) it was set with, applied to what buyers
+    /// think the car is worth now. The price never comes down on its own. Returns the old and new price.
+    /// </summary>
+    internal (long Old, long New) FollowRepairWithPrice(Car car)
+    {
+        long old = car.StickerPrice;
+        if (car.PricedAtValue <= 0 || car.IsFactoryNew)
+        {
+            return (old, old);
+        }
+
+        long value = Guide.BuyerValue(car);
+        long target = MarketGuide.StickerFor((long)Math.Round(old * (double)value / car.PricedAtValue), 0);
+        if (value > car.PricedAtValue && target > old)
+        {
+            SetSticker(car, target);
+        }
+
+        return (old, car.StickerPrice);
+    }
+
     /// <summary>Takes ownership of a car bought for <paramref name="cost"/>, financed on the floorplan, and parks it.</summary>
     internal void AcquireCar(Car car, long cost, string how, long cashFees = 0)
     {
@@ -55,7 +84,7 @@ public sealed partial class Simulation
         car.BookValueAtPurchase = Guide.Retail(car);
         car.FloorplanOwed = cost;
         car.AcquiredDay = Today;
-        car.StickerPrice = MarketGuide.StickerFor(Guide.Retail(car), Content.Balance.Inventory.DefaultMarkup);
+        SetSticker(car, MarketGuide.StickerFor(Guide.Retail(car), Content.Balance.Inventory.DefaultMarkup));
         car.Status = CarStatus.AwaitingStall;
         car.BuyersGuide = State.Rules.DefaultBuyersGuide;
         State.MutableCars.Add(car.Id, car);

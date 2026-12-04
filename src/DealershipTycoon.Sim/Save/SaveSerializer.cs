@@ -53,6 +53,7 @@ public static class SaveSerializer
                         $"The save is from an older prototype build (save format {version}) and can't be loaded by this one.");
                 }
 
+                // v18 -> v19: older cars don't record their value when priced, so a repair leaves their price alone.
                 // v17 -> v18: queued repairs with no saved step start that step from the beginning.
                 // v16 -> v17: missing Naming defaults to Legacy so older names and auction records match.
                 // v15 -> v16: parts gained CheckedHealth (an inspection's reading); older parts have none.
