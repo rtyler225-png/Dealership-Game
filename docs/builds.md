@@ -1192,3 +1192,12 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
   leaves the original auction return link. An expired lot opens the current auction instead.
 - Headless Godot exercised the nested auction, car, Shop and Wiki links and restored a changed Wiki search
   filter, row selection and nonzero scroll positions. Navigation state belongs to the open UI session.
+
+## Build 68: Keep your place in live lists
+
+- Cars, Auction, Shop, and Wiki preserve the first visible row and its vertical position when their lists
+  refresh. At the top of a list, new top rows remain visible. A new auction week starts at the top.
+- Selecting another auction lot updates the details without rebuilding the list. Opening a linked car or
+  repair plan scrolls its selected row into view. Return links still restore the position you left.
+- Headless checks selected and inspected a lot without shifting the list, opened an off-screen car from
+  a won lot, and sold a car above the viewport while keeping the same Cars row in view.

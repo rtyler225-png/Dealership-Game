@@ -80,6 +80,7 @@ public partial class ReconWindow : HudWindow
         {
             session.ShowWindow("recon");
             SelectRepair(id);
+            Ui.RevealListRow(_queue, id);
         };
         _plansBox = Ui.Column(8);
         _plansBox.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -136,6 +137,7 @@ public partial class ReconWindow : HudWindow
         if (!ReferenceEquals(sim, _lastSim))
         {
             _lastSim = sim; _queueKey = "__init__"; _plansSignature = "__init__"; _policiesSignature = "__init__";
+            _selectedCar = _session.SelectedCarId;
         }
         var statuses = sim.ReconStatuses();
         int lifts = sim.World.Ground.Objects.Count(o => o.DefId == "vehicle_lift");
@@ -162,6 +164,7 @@ public partial class ReconWindow : HudWindow
         string queueKey = string.Join(',', cars.Select(c => c.Id));
         if (queueKey != _queueKey)
         {
+            var position = _queueKey == "__init__" ? default : Ui.CaptureListPosition(_queue);
             _queueKey = queueKey; _queue.Clear(); _queueItems.Clear(); var root = _queue.CreateItem();
             if (cars.All(c => c.Id != _selectedCar)) _selectedCar = cars.FirstOrDefault(c => c.Id == _session.SelectedCarId)?.Id ?? cars.FirstOrDefault()?.Id ?? 0;
             foreach (var car in cars)
@@ -169,6 +172,7 @@ public partial class ReconWindow : HudWindow
                 var item = _queue.CreateItem(root); item.SetMetadata(0, car.Id); _queueItems[car.Id] = item;
                 if (car.Id == _selectedCar) item.Select(0);
             }
+            Ui.RestoreListPosition(_queue, position);
             _plansSignature = "__init__";
         }
         foreach (var car in cars)

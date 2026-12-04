@@ -81,7 +81,18 @@ public partial class InventoryWindow : HudWindow
         var right = Ui.Column(0, _empty, _details);
 
         Body.AddChild(Ui.ListAndDetails(left, right, CarDetails.Width + 22, 540, out _detailScroll));
-        session.SimulationReplaced += () => _pick.Set([]);
+        session.SimulationReplaced += () =>
+        {
+            _signature = string.Empty;
+            _fallbackId = 0;
+            _pick.Set([]);
+        };
+        session.WindowShowRequested += name =>
+        {
+            if (name != "inventory" || session.SelectedCarId == 0) return;
+            Refresh();
+            Ui.RevealListRow(_tree, session.SelectedCarId);
+        };
     }
 
     public override Action CaptureReturn(int? sourceRow)
@@ -252,8 +263,10 @@ public partial class InventoryWindow : HudWindow
             + $"|{_sortColumn}{_sortDescending}";
         if (signature != _signature)
         {
+            var position = _signature.Length > 0 ? Ui.CaptureListPosition(_tree) : default;
             _signature = signature;
             RebuildList(cars);
+            Ui.RestoreListPosition(_tree, position);
         }
 
         SelectShown();

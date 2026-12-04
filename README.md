@@ -43,7 +43,7 @@ A checklist on the left walks you through the first sale.
    dealers bid against you, and each shows how close they are to their limit (eager, thinking, hesitating, out).
    Space or Enter bids, J jumps three steps at once (nervous dealers may fold), X drops out. Hesitant dealers can miss
    the hammer. **Inspect** first ($60) to find problems nobody announced: the other dealers don't know them, so you
-   won't overpay for a lemon. Or leave an absentee max bid. The game pauses while you're at the auction.
+   won't overpay for a lemon. Or leave an absentee max bid. A live sale pauses the dealership clock.
    Cars are bought on the floorplan. Every day a car sits, interest eats into its profit. From a won lot,
    choose **Open bought car** to go straight to Cars.
 3. **Price.** Click a car for its card, or use the inventory (I) to price everything at guide plus a markup.

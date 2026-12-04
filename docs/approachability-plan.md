@@ -141,6 +141,8 @@ The systems run underneath either way. Unlocking only decides when the screens a
   controls moved out of a panel. Confirm dealer sales, staff dismissal, demolition, and walking away from a deal.
 - **Build 67: return links.** Auction, Cars, Shop, and Wiki can link to a specific item. Returning restores the
   source selection, sort or filter, and scroll position where applicable.
+- **Build 68: stable live lists.** Keep the first visible row in place when the data changes, and reveal the
+  selected row when an action opens a linked car or repair plan.
 - **Later (owner request): Buy Here Pay Here.** In-house customer loans, collections and repossessions; turns the
   Route 9 Motors scenario into a true BHPH lot. Design in [full-game-plan.md section 10.1](full-game-plan.md), roadmap Phase 5b.
 

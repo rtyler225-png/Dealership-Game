@@ -207,9 +207,56 @@ public static class Ui
     public static void RestoreListScroll(Tree tree, float scroll) => Callable.From(() =>
     {
         if (!GodotObject.IsInstanceValid(tree) || !tree.IsInsideTree()) return;
+        SetListScroll(tree, scroll);
+    }).CallDeferred();
+
+    public readonly record struct ListPosition(Variant Anchor, float Offset, float Scroll);
+
+    /// <summary>Keep the first visible row at the same position when the rows above it change.</summary>
+    public static ListPosition CaptureListPosition(Tree tree)
+    {
+        float scroll = tree.GetScroll().Y;
+        var first = tree.GetRoot()?.GetFirstChild();
+        if (scroll <= 0 || first is null) return new(default, 0, scroll);
+
+        float top = tree.GetItemAreaRect(first, 0).Position.Y + scroll;
+        for (var row = first; row is not null; row = row.GetNext())
+        {
+            var rect = tree.GetItemAreaRect(row, 0);
+            if (rect.End.Y > top) return new(row.GetMetadata(0), rect.Position.Y, scroll);
+        }
+        return new(default, 0, scroll);
+    }
+
+    public static void RestoreListPosition(Tree tree, ListPosition position) => Callable.From(() =>
+    {
+        if (!GodotObject.IsInstanceValid(tree) || !tree.IsInsideTree()) return;
+
+        var row = FindListRow(tree, position.Anchor);
+        float scroll = row is null ? position.Scroll
+            : tree.GetScroll().Y + tree.GetItemAreaRect(row, 0).Position.Y - position.Offset;
+        SetListScroll(tree, scroll);
+    }).CallDeferred();
+
+    public static void RevealListRow(Tree tree, Variant key) => Callable.From(() =>
+    {
+        if (GodotObject.IsInstanceValid(tree) && tree.IsInsideTree() && FindListRow(tree, key) is { } row)
+            tree.ScrollToItem(row);
+    }).CallDeferred();
+
+    private static TreeItem? FindListRow(Tree tree, Variant key)
+    {
+        if (key.VariantType == Variant.Type.Nil) return null;
+        for (var row = tree.GetRoot()?.GetFirstChild(); row is not null; row = row.GetNext())
+            if (row.GetMetadata(0).Equals(key)) return row;
+        return null;
+    }
+
+    private static void SetListScroll(Tree tree, float scroll)
+    {
         if (tree.GetChildren(includeInternal: true).OfType<VScrollBar>().FirstOrDefault() is { } bar)
             bar.Value = scroll;
-    }).CallDeferred();
+    }
 
     public static void RestoreDetailScroll(ScrollContainer scroll, int position) => Callable.From(() =>
     {

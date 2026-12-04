@@ -212,7 +212,7 @@ public partial class WikiWindow : HudWindow
         string signature = $"{_category}|{_sort}|{_descending}|{_pageIndex}|" + string.Join('|', shown.Select(r => r.Address + string.Join('~', r.Cells)));
         if (signature != _signature)
         {
-            string? topAddress = _signature.Length > 0 ? _table.GetItemAtPosition(new Vector2(10, 40))?.GetMetadata(0).AsString() : null;
+            var position = _signature.Length > 0 ? Ui.CaptureListPosition(_table) : default;
             _signature = signature;
             _building = true; _table.Clear(); _items.Clear(); var root = _table.CreateItem();
             var headings = WikiDatabase.Columns(_category);
@@ -229,8 +229,7 @@ public partial class WikiWindow : HudWindow
                 if (row.Address == _address) item.Select(0);
             }
             _building = false;
-            var anchor = topAddress is not null && _items.TryGetValue(topAddress, out var previousTop) ? previousTop : root.GetFirstChild();
-            if (anchor is not null) _table.ScrollToItem(anchor);
+            Ui.RestoreListPosition(_table, position);
         }
         _results.Text = $"{rows.Count:N0} results. Page {_pageIndex + 1} of {pages}. Live as of {sim.Clock.CurrentDate.FormatMonthYear()}, day {sim.Clock.CurrentDate.DayOfMonth}.";
         if (_category == WikiCategory.Models) _results.Text += $" Specs through {Math.Min((int)_to.Value, year)}.";

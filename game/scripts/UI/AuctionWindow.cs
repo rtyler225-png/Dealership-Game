@@ -71,6 +71,7 @@ public partial class AuctionWindow : HudWindow
 
     private int _selectedLotId;
     private string _signature = string.Empty;
+    private int? _shownWeek;
     private bool _suppressSelect;
     private double _beatClock;
     private GameSpeed? _speedBeforeAuction;
@@ -127,7 +128,14 @@ public partial class AuctionWindow : HudWindow
         Body.AddChild(Ui.ListAndDetails(left, right, Width + 22, 540, out _detailScroll));
         _autoStart = OS.GetCmdlineUserArgs().Contains("--live-auction");
         _devPick = OS.GetCmdlineUserArgs().Contains("--pick-cars");
-        session.SimulationReplaced += () => _pick.Set([]);
+        session.SimulationReplaced += () =>
+        {
+            _signature = string.Empty;
+            _shownWeek = null;
+            _selectedLotId = _shownResultFor = 0;
+            _speedBeforeAuction = null;
+            _pick.Set([]);
+        };
     }
 
     public override Action CaptureReturn(int? sourceRow)
@@ -171,7 +179,6 @@ public partial class AuctionWindow : HudWindow
         {
             _session.Issue(new InspectLotsCommand(PickedOpen().Where(l => !l.Inspected).Select(l => l.Id).ToList()));
             _session.Sim.ProcessCommands();
-            _signature = string.Empty;
             Refresh();
         });
         _bulkTitle = Ui.Label(string.Empty, UiTheme.Accent, 14);
@@ -185,7 +192,6 @@ public partial class AuctionWindow : HudWindow
             _session.Issue(new PlaceBidsCommand(ids, _bulkPct.Value / 100.0));
             _session.Sim.ProcessCommands();
             _pick.Set([]);
-            _signature = string.Empty;
             Refresh();
         }));
         var column = Ui.Column(6,
@@ -541,12 +547,16 @@ public partial class AuctionWindow : HudWindow
             return;
         }
 
-        string signature = $"{house.ListDay}|{_selectedLotId}|" + string.Join(';', house.Lots.Select(l => $"{l.Id}{l.Status}{l.Inspected}"));
+        string signature = $"{house.ListDay}|" + string.Join(';', house.Lots.Select(l => $"{l.Id}{l.Status}{l.Inspected}"));
         if (signature != _signature)
         {
+            var position = _shownWeek == house.ListDay ? Ui.CaptureListPosition(_tree) : default;
+            _shownWeek = house.ListDay;
             _signature = signature;
             RebuildList(sim, house);
+            Ui.RestoreListPosition(_tree, position);
         }
+        SelectListRow();
 
         var run = sim.LiveAuction;
         RefreshBulk(sim, run is { Finished: false });
@@ -760,5 +770,19 @@ public partial class AuctionWindow : HudWindow
 
         _suppressSelect = false;
         _pick.Paint();
+    }
+
+    private void SelectListRow()
+    {
+        if (_tree.GetSelected()?.GetMetadata(0).AsInt32() == _selectedLotId) return;
+
+        _suppressSelect = true;
+        for (var item = _tree.GetRoot()?.GetFirstChild(); item is not null; item = item.GetNext())
+        {
+            if (item.GetMetadata(0).AsInt32() != _selectedLotId) continue;
+            item.Select(0);
+            break;
+        }
+        _suppressSelect = false;
     }
 }
