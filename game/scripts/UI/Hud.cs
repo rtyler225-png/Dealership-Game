@@ -280,7 +280,7 @@ public partial class Hud : Control, ISessionView
 
         _cashLabel = Ui.Label(string.Empty, UiTheme.TextPrimary, 22);
         _cashWarning = UiTheme.Ghost(Ui.Button("", () => _session?.RequestWindow("finances"),
-            "Open Money to see the next seven days of bills"));
+            "Open Money to see cash and the next seven days of bills"));
         _cashWarning.Alignment = HorizontalAlignment.Left;
         _cashWarning.Modulate = UiTheme.Accent;
         _cashWarning.Hide();
@@ -470,10 +470,11 @@ public partial class Hud : Control, ISessionView
         {
             _cashWarningRefresh = 0.25;
             var outlook = sim.GetCashOutlook();
-            _cashWarning.Visible = !sim.State.Rules.Sandbox && !sim.State.Rules.Bankrupt
-                && ledger.Cash >= 0 && outlook.CashAfterBills < 0;
+            bool bankrupt = sim.State.Rules.Bankrupt;
+            _cashWarning.Visible = !sim.State.Rules.Sandbox
+                && (bankrupt || ledger.Cash >= 0 && outlook.CashAfterBills < 0);
             if (_cashWarning.Visible)
-                _cashWarning.Text = $"Bills ahead · short {Ui.Money(-outlook.CashAfterBills)}";
+                _cashWarning.Text = bankrupt ? "Bankrupt · no more customers" : $"Bills ahead · short {Ui.Money(-outlook.CashAfterBills)}";
         }
 
         if (ledger.FloorplanBalance != _shownFloorplan)
@@ -633,7 +634,7 @@ public partial class Hud : Control, ISessionView
             CarWholesaled sold => ($"Sold {sold.Description} to a dealer for {Ui.Money(sold.Price)} ({Ui.SignedMoney(sold.Profit)})", sold.Profit >= 0),
             CarAged aged => ($"{Describe(aged.CarId)} has sat {aged.Days} days: drop the price or sell it to a dealer", false),
             CashNegative negative => ($"Cash is negative! Day {negative.Days} of {negative.DaysAllowed} before the bank pulls the plug", false),
-            WentBankrupt => ("BANKRUPT. The bank has stopped lending you money for cars. (Sandbox in Money lets you keep playing.)", false),
+            WentBankrupt => ("BANKRUPT. Customers have stopped coming and the bank won't lend for cars. Load a save, start over, or turn on Sandbox in Money.", false),
             MonthStarted month => ($"{new GameDate(month.PreviousYear, month.PreviousMonth, 1).FullMonthName} is over. Money (F) has the results", null),
             IndustryNoticePublished notice => ($"News: {notice.Headline} (C)", null),
             MarketNewsPublished news => ($"News: {news.Headline} (M)", null),

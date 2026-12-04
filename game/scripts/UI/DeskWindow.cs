@@ -240,7 +240,10 @@ public sealed partial class DeskWindow : HudWindow
 
     private static IEnumerable<Work> ReadWork(Simulation sim)
     {
-        if (sim.Ledger.Cash < 0)
+        if (sim.State.Rules.Bankrupt && !sim.State.Rules.Sandbox)
+            yield return new(new(WorkKind.Money, 1), "Bankrupt", "Your dealership",
+                "The bank pulled the plug after too long with negative cash. No more customers will come, and you can't borrow for cars. Load an earlier save or start a new career. To keep playing this one, turn on Sandbox in Money.");
+        else if (sim.Ledger.Cash < 0)
             yield return new(new(WorkKind.Money, 1), "Negative cash", "Store cash", $"The store has {Ui.Money(sim.Ledger.Cash)} in cash. Open Money to review recent payments and loan balances.");
         else if (!sim.State.Rules.Sandbox && !sim.State.Rules.Bankrupt && sim.GetCashOutlook() is { CashAfterBills: < 0 } outlook)
             yield return new(new(WorkKind.Money, 1), "Bills ahead", "Store cash",

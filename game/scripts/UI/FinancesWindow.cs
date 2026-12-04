@@ -118,7 +118,7 @@ public partial class FinancesWindow : HudWindow
         }
 
         string health = rules.Bankrupt
-            ? "  ·  BANKRUPT"
+            ? "  ·  BANKRUPT: no more customers"
             : ledger.DaysNegativeCash > 0 ? $"  ·  {ledger.DaysNegativeCash} days in the red" : string.Empty;
         int complaints = DealershipTycoon.Sim.Systems.Comebacks.ComplaintsThisYear(sim);
         string legal = DealershipTycoon.Sim.Systems.Comebacks.Suspended(sim)

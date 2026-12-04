@@ -1435,3 +1435,10 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
   $30k against $189k at Crossroads Auto (12 seeds) over 96 days. 105% gave $75k and $126k.
 - Both fields now start at 110% (`PlaceBidsCommand.DefaultPctOfDealerPrice`). The player can still change them,
   and a max bid still pays one step over the next-best dealer, not the limit. No save-format change.
+
+## Build 87: Say what bankruptcy does
+
+- A bankrupt store gets no more shoppers, but the only message said the bank had stopped lending for cars.
+- The alert, the line under cash in the HUD, the Desk and Money now say customers have stopped coming. The Desk
+  item gives the ways on: load a save, start a new career, or turn on Sandbox in Money.
+- Text only. Checked headless with a saved bankrupt store. No rule or save-format change.
