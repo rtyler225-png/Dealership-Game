@@ -34,7 +34,7 @@ internal sealed class CustomerSystem : ISimSystem
     public static double ArrivalsPerHour(Simulation sim)
     {
         var balance = sim.Content.Balance.Customers;
-        var onLot = sim.Cars.Values.Where(c => c.Status == CarStatus.OnStall).ToList();
+        var onLot = sim.Cars.Values.Where(sim.IsForSale).ToList();
 
         // The first few rows draw most of the traffic. Beyond 24 cars, each additional
         // car draws progressively less traffic while still incurring its full carrying cost.
@@ -132,7 +132,7 @@ internal sealed class CustomerSystem : ISimSystem
         var person = sim.AddPerson(PersonKind.Customer, door.Center);
         person.Customer = mind;
         sim.Publish(new CustomerArrived(sim.Clock.Tick, person.Id));
-        if (sim.HasSalesStaffOnShift && !sim.Cars.Values.Any(c => c.Status == CarStatus.OnStall))
+        if (sim.HasSalesStaffOnShift && !sim.Cars.Values.Any(sim.IsForSale))
             mind.StateUntil = sim.Clock.Tick + SimTime.TicksFromMinutes(5);
         else
             PickNextCar(sim, person, mind);
@@ -178,7 +178,7 @@ internal sealed class CustomerSystem : ISimSystem
             case CustomerState.Looking:
                 if (now >= mind.StateUntil)
                 {
-                    if (sim.FindCar(mind.TargetCarId) is { Status: CarStatus.OnStall } car)
+                    if (sim.FindCar(mind.TargetCarId) is { } car && sim.IsForSale(car))
                     {
                         Evaluate(sim, person, mind, car);
                     }
@@ -309,19 +309,19 @@ internal sealed class CustomerSystem : ISimSystem
     }
 
     private static bool TargetGone(Simulation sim, CustomerMind mind) =>
-        mind.TargetCarId != 0 && sim.FindCar(mind.TargetCarId) is not { Status: CarStatus.OnStall };
+        mind.TargetCarId != 0 && !(sim.FindCar(mind.TargetCarId) is { } car && sim.IsForSale(car));
 
     private static void PickNextCar(Simulation sim, Person person, CustomerMind mind)
     {
         var rng = sim.State.Random;
         var candidates = sim.Cars.Values
-            .Where(c => c.Status == CarStatus.OnStall && !mind.SeenCars.Contains(c.Id))
+            .Where(c => sim.IsForSale(c) && !mind.SeenCars.Contains(c.Id))
             .OrderBy(c => c.Id)
             .ToList();
 
         if (candidates.Count == 0)
         {
-            if (sim.Cars.Values.All(c => c.Status != CarStatus.OnStall))
+            if (!sim.Cars.Values.Any(sim.IsForSale))
             {
                 person.Think("Where are all the cars?", sim.Clock.Tick + ThoughtTicks, false);
             }
@@ -407,7 +407,7 @@ internal sealed class CustomerSystem : ISimSystem
     {
         long now = sim.Clock.Tick;
         var choice = mind.Shortlist
-            .Where(e => sim.FindCar(e.CarId) is { Status: CarStatus.OnStall })
+            .Where(e => sim.FindCar(e.CarId) is { } listed && sim.IsForSale(listed))
             .OrderByDescending(e => e.Score)
             .FirstOrDefault();
 

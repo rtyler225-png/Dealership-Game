@@ -210,6 +210,9 @@ public sealed class Car
 
     public CarStatus Status { get; internal set; } = CarStatus.AwaitingStall;
 
+    /// <summary>The owner took this car off sale. See <see cref="Simulation.IsForSale"/>.</summary>
+    public bool HeldOffSale { get; internal set; }
+
     /// <summary>The stall the car is on or heading to, or 0.</summary>
     public int StallId { get; internal set; }
 

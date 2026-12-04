@@ -158,7 +158,7 @@ public sealed record MoveStallCommand(int Level, int StallId, TileCoord Origin, 
         }
 
         grid.RemoveStall(stall.Id);
-        var moved = new ParkingStall(stall.Id, Level, BuildRules.StallFootprint(Origin, Rotation), Rotation) { CarId = stall.CarId };
+        var moved = new ParkingStall(stall.Id, Level, BuildRules.StallFootprint(Origin, Rotation), Rotation, stall.Role) { CarId = stall.CarId };
         grid.AddStall(moved);
         if (car is not null)
         {

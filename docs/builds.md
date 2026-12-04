@@ -1478,3 +1478,16 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
   People have no picture, so their names still find them.
 - Finding something no longer minimizes the windows. The camera aims at a part of the screen they do not cover.
 - Presentation only; no rule or save-format change. Checked headless with injected input.
+
+## Build 91: Take cars off sale
+
+- Owner's request. Parking spaces are now marked For sale (every existing space), Waiting for repair, or Off sale.
+  Shoppers and salespeople only deal in cars parked in a For sale space and not taken off sale
+  (`Simulation.IsForSale`). Off-sale cars draw no visitors and still cost loan interest.
+- "Take off sale" and "Put back on sale" work on one car or a group, from the car card, car menu and Cars window.
+  A porter moves the car to a space that fits if one is free. If none is, it stays and an alert says so.
+  A car someone is already buying cannot be taken off sale. Moving a car into a For sale space puts it on sale.
+- A car off sale and in line for the shop waits in a repair space. Other queued cars stay on sale, as before.
+- Build mode's Lot tab marks spaces by click or drag. The map tints repair and off-sale spaces and tags their cars.
+  The Desk lists cars sitting in a space where they cannot be sold although nobody took them off sale.
+- Moving a parking space now keeps what it is for. Save v20; older saves load with every car on sale.

@@ -204,8 +204,15 @@ public partial class WorldView : Node2D, ISessionView
                 DrawRect(r, ShowroomStallFill);
             }
 
+            var use = UI.SpaceUse.Of(stall.Role);
+            if (use is { } marked)
+            {
+                DrawRect(r, new Color(marked.Color, 0.30f));
+                DrawPill(ThemeDB.FallbackFont, r.GetCenter(), marked.Tag, 11, new Color(marked.Color, 0.92f), Colors.White);
+            }
+
             // Painted lines on the two long sides and the back; the open end faces the aisle.
-            var color = showroom ? theme.ShowroomStallLine : theme.StallLine;
+            var color = use?.Color ?? (showroom ? theme.ShowroomStallLine : theme.StallLine);
             var (back, sideA, sideB) = StallLines(r, stall.Rotation);
             DrawLine(back.A, back.B, color, 2f);
             DrawLine(sideA.A, sideA.B, color, 2f);

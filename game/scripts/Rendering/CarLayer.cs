@@ -16,6 +16,7 @@ namespace DealershipTycoon.Game.Rendering;
 public partial class CarLayer : Node2D, ISessionView
 {
     private static readonly Color SelectedOutline = new(1f, 0.85f, 0.3f);
+    private static readonly Color OffSaleTagColor = new(0.25f, 0.36f, 0.55f, 0.94f);
     private static readonly Color TagColor = new(0.08f, 0.11f, 0.15f, 0.82f);
     private static readonly Color AgedTagColor = new(0.82f, 0.62f, 0.12f, 0.92f);
     private static readonly Color CurtailedTagColor = new(0.82f, 0.18f, 0.18f, 0.92f);
@@ -182,6 +183,12 @@ public partial class CarLayer : Node2D, ISessionView
             {
                 if (car.Status != CarStatus.OnStall)
                 {
+                    continue;
+                }
+
+                if (!sim.IsForSale(car))
+                {
+                    WorldView.DrawPill(this, font, _session.Projection.ToCanvas(car.Position), "Off sale", 11, OffSaleTagColor, Colors.White);
                     continue;
                 }
 

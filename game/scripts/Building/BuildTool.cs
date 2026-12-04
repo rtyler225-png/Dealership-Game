@@ -8,6 +8,9 @@ public enum BuildToolKind
     Window,
     Object,
     Stall,
+
+    /// <summary>Drag over parking spaces to set what they're for. <see cref="BuildTool.Id"/> is the StallRole name.</summary>
+    SpaceUse,
     Demolish,
 
     /// <summary>Drag a box: floor, walls all around and a door. <see cref="BuildTool.Id"/> is the floor type.</summary>

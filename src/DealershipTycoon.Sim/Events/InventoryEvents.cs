@@ -7,6 +7,12 @@ public sealed record CarNeedsStall(long Tick, int CarId) : SimEvent(Tick);
 
 public sealed record CarParked(long Tick, int CarId, int StallId) : SimEvent(Tick);
 
+/// <summary>
+/// A car stays where it is because no suitable space is free. <paramref name="ForSale"/>: it was put on sale but is
+/// not in a For sale space, so nobody can buy it yet. Otherwise it was taken off sale and stays in its sale space.
+/// </summary>
+public sealed record NoSpaceToMoveTo(long Tick, int CarId, bool ForSale) : SimEvent(Tick);
+
 /// <summary>A car was sold to a wholesaler. <paramref name="Profit"/> is price minus everything invested.</summary>
 public sealed record CarWholesaled(long Tick, int CarId, string Description, long Price, long Profit) : SimEvent(Tick);
 

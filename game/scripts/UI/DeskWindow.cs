@@ -265,15 +265,17 @@ public sealed partial class DeskWindow : HudWindow
                 yield return new(new(WorkKind.Repair, car.Id), "Approve repairs", name, $"The mechanic is waiting for approval on {Ui.Money(plan.EstimatedTotalCost)} in repairs.");
             if (car.Status == CarStatus.AwaitingStall)
                 yield return new(new(WorkKind.Parking, car.Id), "Waiting for parking", name, "Customers can't see this car until it has a space. Open Cars to move it when a space is available.");
-            if (car.Status == CarStatus.OnStall && car.BatteryFlat)
+            if (!car.HeldOffSale && car.Status == CarStatus.OnStall && !sim.IsForSale(car))
+                yield return new(new(WorkKind.Parking, car.Id), "Not for sale", name, "It's parked in a space shoppers don't look in. Open Cars to put it on sale, or take it off sale to keep it there.");
+            if (sim.IsForSale(car) && car.BatteryFlat)
                 yield return new(new(WorkKind.Battery, car.Id), "Dead battery", name, "This car needs a jump start before customers can test-drive it.");
             // One pricing item per car: a price that has drifted high is the more useful thing to say than its age.
-            bool pricedHigh = car.Status == CarStatus.OnStall && !car.IsFactoryNew && sim.Guide.IsPricedHigh(car);
+            bool pricedHigh = sim.IsForSale(car) && !car.IsFactoryNew && sim.Guide.IsPricedHigh(car);
             if (pricedHigh)
                 yield return new(new(WorkKind.Pricing, car.Id), "Priced above market", name,
                     $"Asking {Ui.Money(car.StickerPrice)} against a guide of {Ui.Money(sim.Guide.Retail(car))}. "
                     + $"In stock {car.DaysInStock(sim.Today)} days. Most customers walk past a price this high.");
-            if (!pricedHigh && car.Status == CarStatus.OnStall && car.DaysInStock(sim.Today) >= aged)
+            if (!pricedHigh && sim.IsForSale(car) && car.DaysInStock(sim.Today) >= aged)
                 yield return new(new(WorkKind.Aging, car.Id), "Long time in stock", name, $"This car has been in stock for {car.DaysInStock(sim.Today)} days. Review its price and selling options.");
         }
 
@@ -300,7 +302,7 @@ public sealed partial class DeskWindow : HudWindow
     private Work? FindWork(string key) => _work.FirstOrDefault(item => RowKey(item) == key);
     private static string RowKey(Work work) => $"{work.Key.Kind}:{work.Key.Id}";
 
-    private bool IsBatteryTask(int carId) => _session.Sim.FindCar(carId) is { Status: CarStatus.OnStall, BatteryFlat: true };
+    private bool IsBatteryTask(int carId) => _session.Sim.FindCar(carId) is { BatteryFlat: true } car && _session.Sim.IsForSale(car);
 
     private void JumpStart(int carId)
     {

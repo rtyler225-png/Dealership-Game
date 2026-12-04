@@ -14,8 +14,8 @@ namespace DealershipTycoon.Game.UI;
 public partial class InventoryWindow : HudWindow
 {
     private static readonly string[] Columns = ["Car", "Asking", "Profit", "Next step"];
-    private static readonly string[] Filters = ["All stock", "Needs attention", "On display", "In the shop", "Waiting for parking", "Away from the lot", "Long time in stock"];
-    private enum StockFilter { All, Attention, Display, Shop, Parking, Away, Aging }
+    private static readonly string[] Filters = ["All stock", "Needs attention", "On sale", "In the shop", "Waiting for parking", "Away from the lot", "Long time in stock", "Off sale"];
+    private enum StockFilter { All, Attention, Display, Shop, Parking, Away, Aging, OffSale }
 
     private GameSession _session = null!;
     private Tree _tree = null!;
@@ -39,7 +39,7 @@ public partial class InventoryWindow : HudWindow
     private bool _devPicked;
     private PanelContainer _bulk = null!;
     private Label _bulkTitle = null!;
-    private Button _bulkFix = null!, _bulkMove = null!;
+    private Button _bulkFix = null!, _bulkMove = null!, _bulkOff = null!, _bulkOn = null!;
     private SpinBox _bulkMarkup = null!;
 
     /// <summary>The car shown when nothing on the lot is selected: the top of the list.</summary>
@@ -167,6 +167,10 @@ public partial class InventoryWindow : HudWindow
             "Set the picked cars' asking prices to the guide price plus this much. Around +8% leaves room for haggling.");
 
         _bulkMove = Ui.Button("Move cars", BeginParkingMove);
+        _bulkOff = Ui.Button("Take off sale", () => IssueBulk(ids => new TakeCarsOffSaleCommand(ids)),
+            "Nobody can buy them until you put them back. Porters move them to Off sale spaces where there's room.");
+        _bulkOn = Ui.Button("Put on sale", () => IssueBulk(ids => new PutCarsOnSaleCommand(ids)),
+            "Shoppers can buy them again. Porters move them to For sale spaces where there's room.");
         var actions = Ui.ActionsButton(position =>
         {
             var ids = PickedIds();
@@ -177,6 +181,7 @@ public partial class InventoryWindow : HudWindow
         var column = Ui.Column(6,
             Ui.Row(8, _bulkTitle, actions, clear),
             Ui.Row(6, _bulkFix, _bulkMove),
+            Ui.Row(6, _bulkOff, _bulkOn),
             Ui.Row(6, Ui.Label("Guide price +"), _bulkMarkup, bulkPrice));
         _bulk = Ui.Callout(column, UiTheme.Accent);
         _bulk.Visible = false;
@@ -224,6 +229,11 @@ public partial class InventoryWindow : HudWindow
         _bulkTitle.Text = $"{Count(cars.Count)} picked";
 
         int movable = MoveCarsCommand.CountMovable(sim, cars.Select(c => c.Id));
+        int canOff = cars.Count(sim.CanTakeOffSale), canOn = cars.Count(sim.CanPutOnSale);
+        _bulkOff.Visible = canOff > 0;
+        _bulkOff.Text = $"Take {Count(canOff)} off sale";
+        _bulkOn.Visible = canOn > 0;
+        _bulkOn.Text = $"Put {Count(canOn)} on sale";
         _bulkMove.Text = $"Move {Count(movable)}";
         Ui.Allow(_bulkMove, movable == 0 ? "Wait until at least one of these cars is parked." : null,
             "Choose the first empty parking space on the lot. The cars use nearby empty spaces on that floor.");
@@ -290,7 +300,8 @@ public partial class InventoryWindow : HudWindow
         bool inFilter = (StockFilter)_filter.Selected switch
         {
             StockFilter.Attention => Urgency(advice) <= 1,
-            StockFilter.Display => car.Status == CarStatus.OnStall,
+            StockFilter.Display => sim.IsForSale(car),
+            StockFilter.OffSale => car.HeldOffSale || car.Status == CarStatus.OnStall && !sim.IsForSale(car),
             StockFilter.Shop => car.Status is CarStatus.InRecon or CarStatus.Sublet || _session.Sim.State.ReconQueue.Contains(car.Id),
             StockFilter.Parking => car.Status == CarStatus.AwaitingStall,
             StockFilter.Away => car.Status is CarStatus.Consigned or CarStatus.Sublet or CarStatus.OnTestDrive,

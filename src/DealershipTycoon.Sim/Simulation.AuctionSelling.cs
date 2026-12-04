@@ -104,7 +104,7 @@ public sealed partial class Simulation
     {
         car.AuctionReserve = 0;
         car.Status = CarStatus.AwaitingStall;
-        if (BestFreeStall() is { } stall)
+        if (FreeStallFor(car) is { } stall)
         {
             ParkCar(car, stall);
         }

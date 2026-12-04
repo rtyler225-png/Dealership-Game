@@ -36,6 +36,15 @@ public static class CarActions
             }));
         }
 
+        int[] takeOff = cars.Where(sim.CanTakeOffSale).Select(c => c.Id).ToArray();
+        if (takeOff.Length > 0)
+            options.Add(new(group ? $"Take {Count(takeOff.Length)} off sale" : "Take off sale",
+                () => session.Issue(group ? new TakeCarsOffSaleCommand(takeOff) : new TakeCarOffSaleCommand(clickedId))));
+        int[] putOn = cars.Where(sim.CanPutOnSale).Select(c => c.Id).ToArray();
+        if (putOn.Length > 0)
+            options.Add(new(group ? $"Put {Count(putOn.Length)} on sale" : "Put back on sale",
+                () => session.Issue(group ? new PutCarsOnSaleCommand(putOn) : new PutCarOnSaleCommand(clickedId))));
+
         int fixable = cars.Count(c => CanQueueRepairs(sim, c));
         if (fixable > 0)
         {

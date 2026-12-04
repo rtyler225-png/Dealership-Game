@@ -62,7 +62,7 @@ internal sealed class StaffSystem : ISimSystem
         {
             foreach (var car in sim.Cars.Values.Where(c => c.Status == CarStatus.AwaitingStall).OrderBy(c => c.Id).ToList())
             {
-                if (sim.BestFreeStall() is not { } stall)
+                if (sim.FreeStallFor(car) is not { } stall)
                 {
                     break;
                 }

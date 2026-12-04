@@ -216,7 +216,7 @@ internal static class SalesWork
         var car = sim.FindCar(mind.CarId);
         if (mind.Task == StaffTask.ShowingCar)
         {
-            if (car is not { Status: CarStatus.OnStall } || car.StallId != mind.TargetStallId)
+            if (car is null || !sim.IsForSale(car) || car.StallId != mind.TargetStallId)
             {
                 if (!TryShowCar(sim, person, mind, customer, cm)) FinishGreeting(sim, person, mind, customer, cm);
                 return;
@@ -241,7 +241,7 @@ internal static class SalesWork
             }
             cm.TargetMaxPay = choice.MaxPay;
         }
-        else if (car is not { Status: CarStatus.OnStall })
+        else if (car is null || !sim.IsForSale(car))
         {
             if (!TryShowCar(sim, person, mind, customer, cm)) FinishGreeting(sim, person, mind, customer, cm, noMatch: true);
             return;
@@ -256,7 +256,7 @@ internal static class SalesWork
         var choices = cm.Shortlist.ToDictionary(item => item.CarId, item => item.Score);
         var occupied = sim.People.Values.Where(p => p.Id != person.Id && p.Staff is { Role: "salesperson", CarId: not 0 })
             .Select(p => p.Staff!.CarId).ToHashSet();
-        foreach (var car in sim.Cars.Values.Where(c => c.Status == CarStatus.OnStall && !c.BatteryFlat && !occupied.Contains(c.Id)
+        foreach (var car in sim.Cars.Values.Where(c => sim.IsForSale(c) && !c.BatteryFlat && !occupied.Contains(c.Id)
                      && (!cm.SeenCars.Contains(c.Id) || choices.ContainsKey(c.Id)) && c.Id != mind.CarId && c.StickerPrice <= cm.Budget * 1.1
                      && (cm.WantedBody is null || sim.GetModelInfo(c.ModelId).BodyType == cm.WantedBody))
                  .OrderByDescending(c => choices.GetValueOrDefault(c.Id, double.NegativeInfinity))

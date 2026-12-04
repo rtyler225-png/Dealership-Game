@@ -229,6 +229,7 @@ public partial class BuildCatalog : PanelContainer
             BuildToolKind.Walls => "Drag along the grid: a wall, or a box for a whole room",
             BuildToolKind.Door or BuildToolKind.Window => "Click a wall to fit it",
             BuildToolKind.Object or BuildToolKind.Stall => $"Click to place. R rotates ({_session.BuildRotation.Degrees()}°)",
+            BuildToolKind.SpaceUse => "Click a parking space, or drag a box over several",
             BuildToolKind.Demolish => "Click one thing, or drag a box to clear an area",
             _ => "Pick something to build",
         };
@@ -320,6 +321,9 @@ public partial class BuildCatalog : PanelContainer
         lot.Add(new Item("Parking Stall", building.StallCost, "", "3×6 tiles  ·  on paving",
             "Cars for sale park here. Stalls near the road, under a light pole or inside a showroom get noticed first.",
             new BuildTool(BuildToolKind.Stall), Swatch(DrawStalls)));
+        lot.Add(SpaceItem("For Sale Spaces", StallRole.Display, "Shoppers look at and buy cars parked here. Every new space starts like this."));
+        lot.Add(SpaceItem("Repair Spaces", StallRole.ServiceQueue, "Where a car you've taken off sale waits for a mechanic. Nobody can buy cars here."));
+        lot.Add(SpaceItem("Off Sale Spaces", StallRole.OffSale, "For cars you're holding back. Nobody can buy them here."));
         lot.AddRange(content.Objects.Where(o => o.Category == "lot").Select(ObjectItem));
         _categories.Add(new Category("Lot", "Outside, between your building and the road. Customers walk in from the road.", null, lot));
 
@@ -364,6 +368,20 @@ public partial class BuildCatalog : PanelContainer
             new Item("Demolish", 0, "", "Gives back half of what it cost", "Click an object, stall, wall, door or window to remove it, or an empty tile to take up its floor. Drag a box to clear everything in it at once (stalls with cars stay). You get half of what it cost back.",
                 new BuildTool(BuildToolKind.Demolish), Swatch(DrawCross), "50% back"),
         ]));
+    }
+
+    private static Item SpaceItem(string name, StallRole role, string description) =>
+        new(name, 0, "", "Click a space or drag over several", description,
+            new BuildTool(BuildToolKind.SpaceUse, role.ToString()),
+            Swatch(img => DrawSpaceUse(img, SpaceUse.Of(role)?.Color ?? new Color(0.95f, 0.82f, 0.42f))));
+
+    private static void DrawSpaceUse(Image image, Color color)
+    {
+        var lot = Centered(60, 40);
+        image.FillRect(lot, Asphalt);
+        var space = Centered(22, 34);
+        image.FillRect(space, color);
+        image.FillRect(space.Grow(-3), Asphalt.Lerp(color, 0.45f));
     }
 
     private static Item RoomItem(ContentDatabase content, string name, string floorId, string description)

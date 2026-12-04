@@ -89,6 +89,9 @@ Use **Menu → Save game** for a named checkpoint. Replacing a named save asks f
 use the separate quicksave slot. On the title screen, **Continue** opens the most recent readable save and
 **Load Game** lets you choose an older one.
 
+To hold a car back, open it and choose **Take off sale**. A porter moves it to an **Off sale** space if there is one.
+Mark spaces in Build mode under **Lot** (click one, or drag over several). Only cars in **For sale** spaces can be sold.
+
 ## Controls
 
 | Action | Input |

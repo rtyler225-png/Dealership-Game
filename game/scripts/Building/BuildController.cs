@@ -175,6 +175,11 @@ public partial class BuildController : Node2D, ISessionView
                 if (StillThere()) session.Issue(new DemolishAtCommand(grid.Level, tile));
             }, demolition.Reason, $"Remove this {name}?"),
         };
+        if (stall is not null && placed is null)
+        {
+            foreach (var (role, use) in UI.SpaceUse.All.Where(u => u.Role != stall.Role))
+                options.Add(new($"Mark space \"{use}\"", () => session.Issue(new SetStallRoleCommand([stall.Id], role))));
+        }
         if (!buildMode && stall is { IsFree: true }
             && sim.FindCar(session.SelectedCarId) is { Status: DealershipTycoon.Sim.Inventory.CarStatus.OnStall or DealershipTycoon.Sim.Inventory.CarStatus.AwaitingStall } car)
             options.Insert(0, new("Move selected car here", () => session.Issue(new MoveCarCommand(car.Id, stall.Id))));
@@ -231,7 +236,17 @@ public partial class BuildController : Node2D, ISessionView
         }
     }
 
-    private static bool IsDragTool(BuildToolKind kind) => kind is BuildToolKind.Floor or BuildToolKind.Walls or BuildToolKind.Room or BuildToolKind.Demolish;
+    private static bool IsDragTool(BuildToolKind kind) =>
+        kind is BuildToolKind.Floor or BuildToolKind.Walls or BuildToolKind.Room or BuildToolKind.Demolish or BuildToolKind.SpaceUse;
+
+    /// <summary>The parking spaces a box from one corner to the other touches.</summary>
+    private List<ParkingStall> StallsIn(WorldPos a, WorldPos b)
+    {
+        var box = TileSpan(a, b);
+        return _session!.CurrentFloorGrid.Stalls
+            .Where(s => s.Rect.X < box.Right && box.X < s.Rect.Right && s.Rect.Y < box.Bottom && box.Y < s.Rect.Bottom)
+            .ToList();
+    }
 
     /// <summary>A demolish drag that covers more than one tile clears the whole box.</summary>
     private static bool IsAreaDrag(WorldPos from, WorldPos to) => TileCoord.FromWorld(from) != TileCoord.FromWorld(to);
@@ -271,6 +286,9 @@ public partial class BuildController : Node2D, ISessionView
                 break;
             case BuildToolKind.Stall:
                 session.Issue(new PlaceStallCommand(level, StallOrigin(to), session.BuildRotation));
+                break;
+            case BuildToolKind.SpaceUse:
+                session.Issue(new SetStallRoleCommand(StallsIn(from, to).Select(s => s.Id).ToList(), Enum.Parse<StallRole>(tool.Id!)));
                 break;
             case BuildToolKind.Move when tool.Target is { } target:
             {
@@ -472,6 +490,17 @@ public partial class BuildController : Node2D, ISessionView
                 var footprint = BuildRules.StallFootprint(origin, session.BuildRotation);
                 _previewRects.Add(projection.RectToCanvas(footprint));
                 AddFacingLine(footprint, session.BuildRotation);
+                break;
+            }
+
+            case BuildToolKind.SpaceUse:
+            {
+                var spaces = StallsIn(from, _mouse);
+                foreach (var space in spaces) _previewRects.Add(projection.RectToCanvas(space.Rect));
+                string use = UI.SpaceUse.Name(Enum.Parse<StallRole>(tool.Id!));
+                check = spaces.Count > 0 ? new BuildCheck(true, 0, null) : BuildCheck.Fail("Click a parking space, or drag a box over several.");
+                if (spaces.Count > 0) hint = $"{use}: {spaces.Count} space{(spaces.Count == 1 ? string.Empty : "s")}  ·  free";
+                if (_dragStart is not null || spaces.Count == 0) _previewRects.Add(projection.RectToCanvas(TileSpan(from, _mouse)));
                 break;
             }
 

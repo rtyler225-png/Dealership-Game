@@ -27,6 +27,8 @@ public static class BulkAction
     public const string AsIs = "as_is";
     public const string Move = "move";
     public const string LeaveRepairLine = "leave_repair_line";
+    public const string TakeOffSale = "take_off_sale";
+    public const string PutOnSale = "put_on_sale";
 
     internal static CommandResult Run(Simulation sim, string action, IReadOnlyList<int> ids, Func<int, CommandResult> each)
     {

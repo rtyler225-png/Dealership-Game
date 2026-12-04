@@ -234,6 +234,16 @@ public sealed class FloorGrid
         Revision++;
     }
 
+    /// <summary>Changes what a space is for, and tells the views to redraw it.</summary>
+    internal void SetStallRole(ParkingStall stall, StallRole role)
+    {
+        if (stall.Role != role)
+        {
+            stall.Role = role;
+            Revision++;
+        }
+    }
+
     internal bool RemoveStall(int id)
     {
         if (!_stalls.Remove(id, out var stall))
@@ -287,12 +297,20 @@ public sealed record PlacedObject(int Id, string DefId, int Level, TileRect Foot
 /// <summary>How a parking stall slot is used in the dealership layout.</summary>
 public enum StallRole
 {
+    /// <summary>For sale. Shoppers only look at cars parked in these.</summary>
     Display = 0,
+
+    /// <summary>Waiting for repair: where a car taken off sale waits for a mechanic.</summary>
     ServiceQueue = 1,
+
+    /// <summary>Not used. Kept so the numbers don't move.</summary>
     DeliveryDropoff = 2,
+
+    /// <summary>Held back from sale.</summary>
+    OffSale = 3,
 }
 
-/// <summary>A painted parking stall where one car is displayed. <see cref="CarId"/> is 0 when empty.</summary>
+/// <summary>A painted parking stall for one car. <see cref="CarId"/> is 0 when empty.</summary>
 public sealed class ParkingStall
 {
     public ParkingStall(int id, int level, TileRect rect, GridRotation rotation, StallRole role = StallRole.Display)

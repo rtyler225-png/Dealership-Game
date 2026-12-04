@@ -91,7 +91,7 @@ public sealed partial class Simulation
         Ledger.FloorplanBalance += cost;
         Publish(new CarAcquired(Clock.Tick, car.Id, how));
 
-        if (BestFreeStall() is { } stall)
+        if (FreeStallFor(car) is { } stall)
         {
             ParkCar(car, stall);
         }

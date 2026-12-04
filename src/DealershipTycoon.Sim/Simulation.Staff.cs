@@ -127,6 +127,11 @@ public sealed partial class Simulation
 
         car.DeepTeardownRequested = false;
         State.MutableReconQueue.Remove(car.Id);
+        if (car.HeldOffSale)
+        {
+            MoveToFittingSpace(car);
+        }
+
         return CommandResult.Ok;
     }
 
@@ -173,9 +178,14 @@ public sealed partial class Simulation
         car.ReconTicksLeft = 0;
         car.WaitingForPartsUntilDay = 0;
         car.ActiveReconPlan = null;
-        // It stays parked and on sale until a mechanic gets to it.
+        // It stays parked and on sale until a mechanic gets to it, unless the owner has taken it off sale.
         State.MutableReconQueue.Add(car.Id);
         Publish(new Events.ReconQueued(Clock.Tick, car.Id, deepTeardown));
+        if (car.HeldOffSale)
+        {
+            MoveToFittingSpace(car);
+        }
+
         return CommandResult.Ok;
     }
 
@@ -326,9 +336,11 @@ public sealed partial class Simulation
         State.MutableReconQueue.Remove(car.Id);
         if (World.FindStall(car.StallId) is { } stall && stall.CarId == car.Id)
         {
-            ParkCar(car, stall);
+            // A car that's off sale goes on to its own kind of space, freeing the repair space.
+            var better = car.HeldOffSale ? FreeStallFor(car) : null;
+            ParkCar(car, better is not null && SpaceRank(car, better.Role) < SpaceRank(car, stall.Role) ? better : stall);
         }
-        else if (BestFreeStall() is { } free)
+        else if (FreeStallFor(car) is { } free)
         {
             car.StallId = 0;
             ParkCar(car, free);
