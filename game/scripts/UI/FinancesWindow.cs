@@ -297,6 +297,7 @@ public partial class GameMenuWindow : HudWindow
     public void Bind(GameSession session)
     {
         BuildFrame("Game", new Vector2(320, 0));
+        Body.AddChild(UiTheme.Primary(Ui.Button("Save game", () => session.ShowWindow("save"))));
         Body.AddChild(Ui.Button("Quicksave (F5)", () => session.RequestAction(GameAction.QuickSave)));
         Body.AddChild(Ui.Button("Quickload (F9)", () => session.RequestAction(GameAction.QuickLoad)));
         Body.AddChild(Ui.Button("Settings", () => session.ShowWindow("settings")));

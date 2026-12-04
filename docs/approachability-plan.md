@@ -147,6 +147,8 @@ The systems run underneath either way. Unlocking only decides when the screens a
   skip to the next opening once the lot clears.
 - **Build 70: Dealership Desk.** See outstanding work across the whole store and open the relevant record.
   Review the last seven trading days from the same panel.
+- **Build 71: stock search and filters.** Find stock by name or status and limit bulk work to the displayed results.
+- **Build 72: named saves.** Keep separate checkpoints and use Continue to resume the most recent readable save.
 - **Later (owner request): Buy Here Pay Here.** In-house customer loans, collections and repossessions; turns the
   Route 9 Motors scenario into a true BHPH lot. Design in [full-game-plan.md section 10.1](full-game-plan.md), roadmap Phase 5b.
 

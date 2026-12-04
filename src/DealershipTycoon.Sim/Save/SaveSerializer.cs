@@ -29,12 +29,14 @@ public static class SaveSerializer
                 var root = doc.RootElement;
                 if (root.ValueKind != JsonValueKind.Object
                     || !root.TryGetProperty("format", out var format)
+                    || format.ValueKind != JsonValueKind.String
                     || format.GetString() != SaveData.FormatId)
                 {
                     throw new SaveLoadException("This file is not a Dealership Tycoon save.");
                 }
 
-                if (!root.TryGetProperty("version", out var versionElement) || !versionElement.TryGetInt32(out int version))
+                if (!root.TryGetProperty("version", out var versionElement) || versionElement.ValueKind != JsonValueKind.Number
+                    || !versionElement.TryGetInt32(out int version))
                 {
                     throw new SaveLoadException("The save has no version number.");
                 }

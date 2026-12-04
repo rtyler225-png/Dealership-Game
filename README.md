@@ -75,6 +75,10 @@ In **Cars**, search by year, maker, model, trim or body style. Use the stock fil
 **All shown** picks only the current results for bulk work. Opening an exact car from another panel clears any
 filters that would hide it.
 
+Use **Menu → Save game** for a named checkpoint. Replacing a named save asks for confirmation. **F5** and **F9**
+use the separate quicksave slot. On the title screen, **Continue** opens the most recent readable save and
+**Load Game** lets you choose an older one.
+
 ## Controls
 
 | Action | Input |

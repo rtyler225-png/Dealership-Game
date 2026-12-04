@@ -70,7 +70,9 @@ game/  (Godot, C#)                      src/DealershipTycoon.Sim  (plain C#, no 
 
 ## Saves
 
-- Saves hold `SimState` only, as JSON under `user://saves` (F5 quicksave, F9 quickload).
+- Saves hold `SimState` as JSON under `user://saves`. Named checkpoints and the F5/F9 quicksave use separate
+  files. `SaveFiles` writes each to a temporary file in the same directory before committing it to its slot.
+  Continue uses the newest readable save. Load Game lists the slots in file modification order.
 - `SaveData` is a separate set of records from the live state, versioned by `SaveData.CurrentVersion`.
   Content is stored by id, never by index. Anything not in `SimState` must be rebuildable on load.
 

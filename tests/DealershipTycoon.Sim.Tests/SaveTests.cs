@@ -6,6 +6,13 @@ namespace DealershipTycoon.Sim.Tests;
 public class SaveTests
 {
     [Fact]
+    public void Save_header_rejects_wrong_json_types()
+    {
+        Assert.Throws<SaveLoadException>(() => SaveSerializer.Deserialize("""{"format": 17, "version": 17}"""));
+        Assert.Throws<SaveLoadException>(() => SaveSerializer.Deserialize("""{"format": "dealership-tycoon-save", "version": "17"}"""));
+    }
+
+    [Fact]
     public void Save_round_trip_restores_time_world_and_random_sequence()
     {
         var sim = TestContent.NewGame(seed: 99);

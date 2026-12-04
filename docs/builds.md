@@ -1235,3 +1235,13 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
   returning to Cars from a linked panel restores its original filters.
 - Headless Godot verified search focus, matching model years, bulk repricing only on visible results,
   empty-result handling, and opening a won auction car through an incompatible filter.
+
+## Build 72: Named saves and Continue
+
+- Menu → Save game creates a named checkpoint. Existing names prompt before replacement, including case
+  variants. F5 and F9 keep a separate quicksave slot. Save writes stage a temporary file next to the target
+  and move it into place only after the write completes. Existing save formats still load.
+- The title screen's Continue button opens the newest readable save. Load Game lists saves from newest to
+  oldest and shows their dealership, date, cash and stock before loading.
+- An isolated headless session created two named saves and a quicksave, canceled and confirmed replacement,
+  verified the quicksave was untouched, and resumed the newest valid save with a newer damaged file present.

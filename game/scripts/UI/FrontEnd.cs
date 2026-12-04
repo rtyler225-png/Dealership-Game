@@ -29,11 +29,16 @@ public partial class FrontEnd : Control
         var title=Ui.Label("CAR DEALERSHIP TYCOON",UiTheme.Accent,36);
         var subtitle=Ui.Label("Start small, or take over an established dealership.",UiTheme.Muted,16);
         var nav=Ui.Column(10);
-        void Nav(string name,Action action)
+        Button Nav(string name,Action action)
         {
             var button=Ui.Button(name,()=>{if(!_busy)action();}); button.CustomMinimumSize=new Vector2(250,48);
             nav.AddChild(button);_navigation.Add(button);
+            return button;
         }
+        string? latest = LatestReadableSave();
+        var resume = Nav("Continue", () => { if (latest is not null) Launch(new("used_lot_1985", 1, latest)); });
+        resume.Visible = latest is not null;
+        resume.TooltipText = latest is null ? string.Empty : $"Resume “{latest}”, your most recent save.";
         Nav("New Game",ShowNewGame); Nav("Load Game",ShowLoad); Nav("Scenarios",ShowScenarios); Nav("Settings",ShowSettings); Nav("Quit to Desktop",()=>GetTree().Quit());
         nav.AddChild(Ui.Spacer(18)); nav.AddChild(Ui.Text("1985\nA procedural car world and a dealership of your own.",245,UiTheme.Muted,14));
         var panel=new PanelContainer { CustomMinimumSize=new Vector2(670,480) };
@@ -89,14 +94,14 @@ public partial class FrontEnd : Control
     }
     private void ShowNewGame()
     {
-        Clear("New Game",0);var scenario=_content.Scenarios.Get("used_lot_1985");
+        Clear("New Game",1);var scenario=_content.Scenarios.Get("used_lot_1985");
         _page.AddChild(Ui.Text(scenario.Description,600,null,16));
         _page.AddChild(Ui.Text("Starts with a small sales office, restroom and three parking spaces. No cars or employees yet.",600,UiTheme.Muted,14));
         var seed=SeedBox();_page.AddChild(UiTheme.Primary(Ui.Button("Start new game",()=>Start(scenario.Id,seed))));
     }
     private void ShowScenarios()
     {
-        Clear("Choose a starting dealership",2);
+        Clear("Choose a starting dealership",3);
         var scenarios=_content.Scenarios.Where(s=>s.Layout!=ScenarioLayout.Starter).OrderBy(s=>s.Layout).ToArray();
         var pick=new OptionButton {FocusMode=FocusModeEnum.None};
         foreach(var s in scenarios)pick.AddItem((s.Layout==ScenarioLayout.UsedLot?"Early: ":s.Layout==ScenarioLayout.MixedDealer?"Mid: ":"Late: ")+s.Name);
@@ -113,8 +118,8 @@ public partial class FrontEnd : Control
     }
     private void ShowLoad()
     {
-        Clear("Load Game",1);var names=SaveFiles.ListNames();
-        if(names.Count==0){_page.AddChild(Ui.Text("No saved games yet. In a game, use Menu > Quicksave or press F5. Saved games will appear here.",600,null,16));return;}
+        Clear("Load Game",2);var names=SaveFiles.ListNames();
+        if(names.Count==0){_page.AddChild(Ui.Text("No saved games yet. Use Save game in the game menu to name a save, or press F5 for a quicksave.",600,null,16));return;}
         var pick=new OptionButton {FocusMode=FocusModeEnum.None};foreach(string name in names)pick.AddItem(name);
         var details=Ui.Text("",600,null,15);_page.AddChild(pick);_page.AddChild(details);
         var load=UiTheme.Primary(Ui.Button("Load selected game",()=>Launch(new("used_lot_1985",1,names[pick.Selected]))));
@@ -122,17 +127,40 @@ public partial class FrontEnd : Control
         {
             try
             {
-                var save=SaveFiles.ReadInfo(names[pick.Selected]);
-                if(!_content.Scenarios.TryGet(save.ScenarioId,out var scenario))throw new SaveLoadException("This save's scenario is not installed.");
-                var calendar=new SimCalendar(DateOnly.ParseExact(save.Clock.StartDate,"yyyy-MM-dd"),save.Clock.DaysPerMonth);
-                details.Text=$"{scenario.Name}\n{calendar.DateOf((int)(save.Clock.Tick/SimTime.TicksPerDay)).FormatMonthYear()}\nCash: {Ui.Money(save.Ledger.Cash)}. Cars: {save.Extra.Cars.Count}.\nSaved {save.SavedAtUtc:yyyy-MM-dd HH:mm} UTC.";load.Disabled=false;
+                details.Text = DescribeSave(names[pick.Selected]);
+                load.Disabled = false;
             }
             catch(Exception ex) when(ex is SaveLoadException or IOException or FormatException)
             {details.Text="Cannot load this save: "+ex.Message;load.Disabled=true;}
         }
         pick.ItemSelected+=_=>ShowSelected();pick.Select(0);ShowSelected();_page.AddChild(load);
     }
-    private void ShowSettings(){Clear("Settings",3);_page.AddChild(SettingsPanel.Create(590));}
+
+    private string DescribeSave(string name)
+    {
+        var save = SaveFiles.ReadInfo(name);
+        if (string.IsNullOrEmpty(save.ScenarioId) || save.Clock is null || save.Ledger is null || save.Extra?.Cars is null)
+            throw new SaveLoadException("The saved game is missing dealership information.");
+        if (!_content.Scenarios.TryGet(save.ScenarioId, out var scenario)) throw new SaveLoadException("This save's scenario is not installed.");
+        if (!DateOnly.TryParseExact(save.Clock.StartDate, "yyyy-MM-dd", out var start) || save.Clock.Tick < 0
+            || save.Clock.Tick / SimTime.TicksPerDay > int.MaxValue)
+            throw new SaveLoadException("The saved game has an invalid date.");
+        var calendar = new SimCalendar(start, save.Clock.DaysPerMonth);
+        int day = (int)(save.Clock.Tick / SimTime.TicksPerDay);
+        return $"{scenario.Name}\n{calendar.DateOf(day).FormatCompact(calendar.DaysPerMonth)}\nCash: {Ui.Money(save.Ledger.Cash)}. Cars: {save.Extra.Cars.Count}.\nSaved {save.SavedAtUtc:yyyy-MM-dd HH:mm} UTC.";
+    }
+
+    private string? LatestReadableSave()
+    {
+        foreach (string name in SaveFiles.ListNames())
+        {
+            try { DescribeSave(name); return name; }
+            catch (Exception ex) when (ex is SaveLoadException or IOException or FormatException) { }
+        }
+        return null;
+    }
+
+    private void ShowSettings(){Clear("Settings",4);_page.AddChild(SettingsPanel.Create(590));}
     private void Launch(GameLaunchRequest request)
     {
         if(_busy)return;_busy=true;foreach(var b in _navigation)b.Disabled=true;

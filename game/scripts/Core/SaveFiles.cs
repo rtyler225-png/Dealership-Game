@@ -14,31 +14,39 @@ public static class SaveFiles
 
     public static string PathFor(string name) => $"{Directory}/{name}.json";
 
-    /// <summary>Writes atomically: to a temp file first, then renamed over the old save.</summary>
-    public static void Save(Simulation sim, string name)
+    /// <summary>Commits a complete file by moving it into place from the same directory.</summary>
+    public static void Save(Simulation sim, string name, bool overwrite = true)
     {
-        DirAccess.MakeDirRecursiveAbsolute(Directory);
-        string path = PathFor(name);
-        string temp = path + ".tmp";
-
-        using (var file = FileAccess.Open(temp, FileAccess.ModeFlags.Write))
+        string path = ProjectSettings.GlobalizePath(PathFor(name));
+        System.IO.Directory.CreateDirectory(GlobalDirectory);
+        string temp = $"{path}.{Guid.NewGuid():N}.tmp";
+        try
         {
-            if (file is null)
-            {
-                throw new IOException($"Could not write {temp}: {FileAccess.GetOpenError()}");
-            }
-
-            file.StoreString(SaveSerializer.Serialize(sim.CreateSave()));
+            System.IO.File.WriteAllText(temp, SaveSerializer.Serialize(sim.CreateSave()));
+            System.IO.File.Move(temp, path, overwrite);
         }
-
-        var error = DirAccess.RenameAbsolute(temp, path);
-        if (error != Error.Ok)
+        finally
         {
-            throw new IOException($"Could not replace {path}: {error}");
+            try { System.IO.File.Delete(temp); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { GD.PushWarning(ex.Message); }
         }
     }
 
     public static bool Exists(string name) => FileAccess.FileExists(PathFor(name));
+
+    public static string? NameError(string name)
+    {
+        if (name.Length == 0) return "Enter a save name.";
+        if (name.Length > 48 || !char.IsLetterOrDigit(name[0]) || name.Any(c => !char.IsLetterOrDigit(c) && c is not (' ' or '-' or '_')))
+            return "Use up to 48 letters, numbers, spaces, hyphens or underscores. Start with a letter or number.";
+
+        string upper = name.ToUpperInvariant();
+        if (upper == "QUICKSAVE") return "Quicksave is reserved for F5.";
+        if (upper is "CON" or "PRN" or "AUX" or "NUL" || upper.Length == 4
+            && (upper.StartsWith("COM", StringComparison.Ordinal) || upper.StartsWith("LPT", StringComparison.Ordinal))
+            && upper[^1] is >= '1' and <= '9') return "Choose a different save name.";
+        return null;
+    }
 
     /// <summary>Throws <see cref="SaveLoadException"/> if the file is damaged or doesn't fit the content.</summary>
     public static Simulation Load(ContentDatabase content, string name)
@@ -53,9 +61,22 @@ public static class SaveFiles
         return Simulation.FromSave(content, SaveSerializer.Deserialize(file.GetAsText()));
     }
 
-    public static IReadOnlyList<string> ListNames() => DirAccess.DirExistsAbsolute(Directory)
-        ? DirAccess.GetFilesAt(Directory).Where(f=>f.EndsWith(".json",StringComparison.OrdinalIgnoreCase)).Select(f=>f[..^5]).OrderBy(f=>f).ToList()
-        : [];
+    public static IReadOnlyList<string> ListNames()
+    {
+        var directory = new DirectoryInfo(GlobalDirectory);
+        if (!directory.Exists) return [];
+        try
+        {
+            return directory.EnumerateFiles().Where(file => file.Extension.Equals(".json", StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(file => file.LastWriteTimeUtc).ThenBy(file => file.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(file => System.IO.Path.GetFileNameWithoutExtension(file.Name)).ToArray();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            GD.PushWarning($"Could not list saved games: {ex.Message}");
+            return [];
+        }
+    }
 
     public static SaveData ReadInfo(string name)
     {

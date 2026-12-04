@@ -164,7 +164,7 @@ public partial class GameRoot : Node
 
         var scenario = content.Scenarios.Get(ScenarioId);
         GD.Print(
-            $"Dealership Tycoon: started '{scenario.Name}' (seed {seed}). Catalog: {sim.State.Catalog.Manufacturers.Count} makers, "
+            $"Dealership Tycoon: started '{scenario.Name}' (seed {sim.State.CareerSeed}). Catalog: {sim.State.Catalog.Manufacturers.Count} makers, "
             + $"{sim.State.Catalog.Models.Count} models; content: {content.Objects.Count} objects, {content.FloorTypes.Count} floor types, {content.Rooms.Count} room types.");
     }
 
@@ -346,10 +346,11 @@ public partial class GameRoot : Node
 
         try
         {
+            _session.Sim.ProcessCommands();
             SaveFiles.Save(_session.Sim, SaveFiles.QuickSaveName);
             _session.Notify("Game saved");
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             GD.PushError(ex.Message);
             _session.Notify("Save failed: " + ex.Message);

@@ -337,6 +337,7 @@ public partial class Hud : Control, ISessionView
 
         var factory = new FactoryStockWindow(); factory.Bind(session); yield return ("factory", factory);
         var settings = new SettingsWindow(); settings.Bind(session); yield return ("settings", settings);
+        var save = new SaveWindow(); save.Bind(session); yield return ("save", save);
         var controls = new ControlsWindow();
         controls.Bind(session);
         yield return ("controls", controls);
