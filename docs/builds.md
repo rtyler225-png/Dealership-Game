@@ -1425,3 +1425,13 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - Repairing only recommended cars showed no clear change (Route 9, 48 seeds: +$1.4k ± $5k; Crossroads,
   24 seeds: -$9k ± $11k). More cars now sell before their repair (Route 9: 31% of those sent, up from 20%).
 - 48 random-action careers found no new problems.
+
+## Build 86: Start auction bids at 110% of the dealer price
+
+- Owner's call. The bulk "max bid on each" field and the single "Leave max bid" field started at what dealers
+  usually pay. A limit there mostly wins the cars other dealers passed on: 31% of lots, paying 127% of true
+  retail, against 99% and 95% for live bidding up to 10% over (`BalanceReport.Auction_strategies`).
+- A scripted owner leaving max bids at 100% instead of 110% gained $36k against $77k at Route 9 (24 seeds) and
+  $30k against $189k at Crossroads Auto (12 seeds) over 96 days. 105% gave $75k and $126k.
+- Both fields now start at 110% (`PlaceBidsCommand.DefaultPctOfDealerPrice`). The player can still change them,
+  and a max bid still pays one step over the next-best dealer, not the limit. No save-format change.

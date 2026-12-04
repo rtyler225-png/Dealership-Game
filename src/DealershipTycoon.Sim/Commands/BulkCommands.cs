@@ -160,6 +160,12 @@ public sealed record ConsignCarsCommand(IReadOnlyList<int> CarIds, bool NoMinimu
 /// </summary>
 public sealed record PlaceBidsCommand(IReadOnlyList<int> LotIds, double PctOfDealerPrice) : ISimCommand
 {
+    /// <summary>
+    /// Where the auction screen starts a max bid. A limit at the dealer price mostly wins the cars other dealers
+    /// passed on (see <c>BalanceReport.Auction_strategies</c>).
+    /// </summary>
+    public const double DefaultPctOfDealerPrice = 1.1;
+
     public CommandResult Execute(Simulation sim)
     {
         if (PctOfDealerPrice is < 0.3 or > 2)

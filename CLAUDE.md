@@ -5,8 +5,9 @@
 Builds 82–84 came from headless balancing and playtest passes. The specialist text now says nothing outside
 their repair area gets checked (82). The Desk flags used cars priced more than 12% over the guide and can
 reprice them in bulk (83). A car still waiting for a mechanic can be taken out of the repair line (84), and
-waiting cars now stay on sale until a mechanic reaches them (85, owner's call). Random-action soak runs and random
-UI clicking found no crashes.
+waiting cars now stay on sale until a mechanic reaches them (85, owner's call). Auction bid fields start at
+110% of the dealer price, because a limit at 100% mostly won the cars others passed on (86, owner's call).
+Random-action soak runs and random UI clicking found no crashes.
 
 Open balance questions for the owner, measured but deliberately unchanged:
 - Mechanics roughly break even when only the recommended repairs are done, and fixing every used car still earns
@@ -15,9 +16,6 @@ Open balance questions for the owner, measured but deliberately unchanged:
   runs low for cars that get cleaned.
 - Late-game stores that keep prices current pile up millions with nothing to spend it on.
 - Under the default $250 As Is goodwill limit the store still pays for most shock and exhaust comebacks.
-- Auction bid fields start at the dealer price. A max bid left there wins 31% of lots and pays 127% of true
-  retail; live bidding up to 110% wins 99% at 95% (`BalanceReport.Auction_strategies`). A scripted owner leaving
-  bids at 100% instead of 110% gained $36k against $77k at Route 9 and $30k against $189k at Crossroads (96 days).
 - Opening hours cannot be changed in the UI. If they ever can, wages need to scale with them: 8–21 daily earned
   $22k–$41k more over 96 days at no extra cost.
 

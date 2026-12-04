@@ -1,4 +1,5 @@
 using DealershipTycoon.Game.Core;
+using DealershipTycoon.Sim;
 using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Inventory;
@@ -150,6 +151,9 @@ public partial class AuctionWindow : HudWindow
         };
     }
 
+    private static long SuggestedMaxBid(Simulation sim, Car car) =>
+        PlaceBidsCommand.MaxBidFor(sim.Guide.AuctionWholesale(car), PlaceBidsCommand.DefaultPctOfDealerPrice);
+
     public override Action CaptureReturn(int? sourceRow)
     {
         int lotId = sourceRow ?? _selectedLotId;
@@ -169,7 +173,7 @@ public partial class AuctionWindow : HudWindow
             _bulkPct.SetValueNoSignal(bulkPct);
             if (bid is { } amount) _absentee.SetValueNoSignal(amount);
             else if (FindLot(lotId) is { } lot && sim.FindAnyCar(lot.CarId) is { } car)
-                _absentee.SetValueNoSignal(sim.Guide.AuctionWholesale(car));
+                _absentee.SetValueNoSignal(SuggestedMaxBid(sim, car));
             _pick.Set(picked);
             Refresh();
             Ui.RestoreListScroll(_tree, listScroll);
@@ -195,7 +199,7 @@ public partial class AuctionWindow : HudWindow
         });
         _bulkTitle = Ui.Label(string.Empty, UiTheme.Accent, 14);
         _bulkTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _bulkPct = new SpinBox { MinValue = 30, MaxValue = 200, Step = 5, Value = 100, Suffix = "%", CustomMinimumSize = new Vector2(90, 0) };
+        _bulkPct = new SpinBox { MinValue = 30, MaxValue = 200, Step = 5, Value = PlaceBidsCommand.DefaultPctOfDealerPrice * 100, Suffix = "%", CustomMinimumSize = new Vector2(90, 0) };
         _bulkPct.ValueChanged += _ => Refresh();
         _bulkTotal = Ui.Text(string.Empty, 500, UiTheme.Muted, 13);
         _bulkBid = UiTheme.Primary(Ui.Button(string.Empty, () =>
@@ -396,7 +400,7 @@ public partial class AuctionWindow : HudWindow
 
         if (FindLot(lotId) is { } lot && _session.Sim.FindAnyCar(lot.CarId) is { } car)
         {
-            _absentee.Value = _session.Sim.Guide.AuctionWholesale(car);
+            _absentee.Value = SuggestedMaxBid(_session.Sim, car);
         }
 
         Refresh();
