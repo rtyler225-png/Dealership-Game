@@ -90,6 +90,28 @@ public sealed partial class Simulation
 
     internal void FreeLift(int liftId) => _carOnLift.Remove(liftId);
 
+    /// <summary>True for a car still waiting its turn: queued, off sale, and no mechanic has started on it.</summary>
+    public bool CanPullFromRepairLine(Car car) => car.Status == CarStatus.InRecon
+        && State.ReconQueue.Contains(car.Id) && !CarOnLift.Values.Contains(car.Id)
+        && car.ActiveReconPlan is null && car.ReconStep is null;
+
+    internal CommandResult PullFromRepairLine(int carId)
+    {
+        if (FindCar(carId) is not { } car)
+        {
+            return CommandResult.Fail("That car isn't in stock.");
+        }
+
+        if (!CanPullFromRepairLine(car))
+        {
+            return CommandResult.Fail("Only a car still waiting its turn can come out of the repair line.");
+        }
+
+        car.DeepTeardownRequested = false;
+        ReturnFromRecon(car);
+        return CommandResult.Ok;
+    }
+
     /// <summary>True when there's a recon bay and a recon tech on staff.</summary>
     public bool CanRecon => ReconLifts().Any() && State.Staff.Any(s => s.Role == "recon_tech");
 

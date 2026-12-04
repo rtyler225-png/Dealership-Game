@@ -37,6 +37,7 @@ public partial class ReconWindow : HudWindow
     private GameSession _session = null!;
     private Label _summary = null!;
     private Button _approveAll = null!;
+    private Button _pullAll = null!;
     private Label _toolsSummary = null!;
     private VBoxContainer _plansBox = null!;
     private VBoxContainer _policiesBox = null!;
@@ -69,7 +70,9 @@ public partial class ReconWindow : HudWindow
             _plansSignature = "__init__";
             Refresh();
         }));
-        Body.AddChild(Ui.Row(10, _summary, _approveAll));
+        _pullAll = Ui.Button("", () => _session.Issue(new PullCarsFromRepairLineCommand(
+            _session.Sim.Cars.Values.Where(_session.Sim.CanPullFromRepairLine).Select(c => c.Id).ToList())));
+        Body.AddChild(Ui.Row(10, _summary, _pullAll, _approveAll));
         _queue = Ui.List(["Car", "Status", "Repair bill"], [205, 145, 95], new Vector2(455, 430));
         _queue.ItemSelected += () =>
         {
@@ -128,6 +131,8 @@ public partial class ReconWindow : HudWindow
             new("Show on lot", () => _session.LocateCar(id)),
             new("Open in Cars", () => CarActions.OpenInCars(_session, id, "recon", id)),
         };
+        if (sim.CanPullFromRepairLine(car))
+            options.Add(new("Take out of repair line", () => _session.Issue(new PullCarsFromRepairLineCommand([id]))));
         if (car.ActiveReconPlan is { AwaitingApproval: true } plan)
             options.Add(new($"Approve repairs · {Ui.Money(plan.EstimatedTotalCost)}", () => _session.Issue(new ApproveReconPlanCommand(id))));
         _session.ShowContextMenu(position, options);
@@ -159,6 +164,10 @@ public partial class ReconWindow : HudWindow
             .OrderByDescending(c => c.ActiveReconPlan?.AwaitingApproval == true).ThenBy(c => c.Id).ToList();
         _summary.Text = $"Cars in shop: {cars.Count}. Waiting for your approval: {cars.Count(c => c.ActiveReconPlan?.AwaitingApproval == true)}. Mechanics on shift: {onShift}/{techs}. Lifts: {lifts}.";
         var awaiting = cars.Where(c => c.ActiveReconPlan?.AwaitingApproval == true).ToList();
+        int inLine = cars.Count(sim.CanPullFromRepairLine);
+        _pullAll.Visible = inLine >= 2;
+        _pullAll.Text = $"Take {inLine} out of line";
+        _pullAll.TooltipText = "Put every car still waiting its turn back on sale. Cars your mechanics have started on stay in the shop.";
         _approveAll.Visible = awaiting.Count >= 2;
         long awaitingCost = awaiting.Sum(c => c.ActiveReconPlan!.EstimatedTotalCost);
         _approveAll.Text = $"Approve all {awaiting.Count} ({Ui.Money(awaitingCost)})";

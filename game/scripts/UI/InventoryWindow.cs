@@ -233,7 +233,8 @@ public partial class InventoryWindow : HudWindow
         string? noneFixable = canFix == 0 ? "None of these can go in now: they're already in the shop, moving, or waiting on parts or your OK." : null;
         _bulkFix.Text = $"Fix up {canFix}";
         Ui.Allow(_bulkFix, noShop ?? noneFixable,
-            "Inspection, repairs under your shop policy, and a detail, one car after another. Cars already in the shop are skipped.");
+            "Inspection, repairs under your shop policy, and a detail, one car after another. Cars already in the shop are skipped. "
+            + "Every car you send is off sale until its turn is done, so a long line costs sales.");
     }
 
     private void SortBy(int column)

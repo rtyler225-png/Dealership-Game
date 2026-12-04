@@ -48,6 +48,7 @@ public partial class CarDetails : VBoxContainer
     private Button _arbitrate = null!;
     private Button _approve = null!;
     private Button _openShop = null!;
+    private Button _leaveLine = null!;
     private HBoxContainer _calloutButtons = null!;
     private Button _recon = null!;
     private Button _jumpStart = null!;
@@ -109,7 +110,9 @@ public partial class CarDetails : VBoxContainer
             "Pay for the repairs and let the mechanic finish"));
         _openShop = Ui.Button("Choose repairs", () => CarActions.OpenRepairs(_session, CarId, _source),
             "Open Repairs and pick which work to do, part by part");
-        _calloutButtons = Ui.Row(6, _arbitrate, _approve, _openShop);
+        _leaveLine = Ui.Button("Take out of line", () => _session.Issue(new PullCarsFromRepairLineCommand([CarId])),
+            "No mechanic has started on it yet. It goes back on sale as it is.");
+        _calloutButtons = Ui.Row(6, _arbitrate, _approve, _openShop, _leaveLine);
         _callout = Ui.Callout(Ui.Column(6, _nextStep, _calloutButtons), UiTheme.Accent);
         _calloutStyle = (StyleBoxFlat)_callout.GetThemeStylebox("panel");
         AddChild(_callout);
@@ -409,7 +412,8 @@ public partial class CarDetails : VBoxContainer
         _approve.Visible = awaitingApproval && arbitrable is null;
         _openShop.Visible = (awaitingApproval && arbitrable is null) || car.Status == CarStatus.InRecon;
         _openShop.Text = awaitingApproval ? "Choose repairs" : "View repair progress";
-        _calloutButtons.Visible = _arbitrate.Visible || _approve.Visible || _openShop.Visible;
+        _leaveLine.Visible = sim.CanPullFromRepairLine(car);
+        _calloutButtons.Visible = _arbitrate.Visible || _approve.Visible || _openShop.Visible || _leaveLine.Visible;
 
         // The main buttons: only the ones that can apply to this car right now; the rest are hidden, not greyed.
         bool consigned = car.Status == CarStatus.Consigned;
@@ -537,10 +541,10 @@ public partial class CarDetails : VBoxContainer
                 var status = sim.ReconStatuses().FirstOrDefault(s => s.CarId == car.Id);
                 return status?.Stage switch
                 {
-                    DealershipTycoon.Sim.People.ReconStage.AfterHours => ("Queued for repair", "Queued for repair. Your mechanic starts when the shop opens.", UiTheme.Accent),
+                    DealershipTycoon.Sim.People.ReconStage.AfterHours => ("Queued for repair", "Queued for repair. Your mechanic starts when the shop opens. It is off sale until the work is done.", UiTheme.Accent),
                     DealershipTycoon.Sim.People.ReconStage.NoBay => ("Needs repair bay", "Queued, but there is no working repair bay. Build a room with a lift and a toolbox.", UiTheme.Negative),
                     DealershipTycoon.Sim.People.ReconStage.NoTech => ("Needs a mechanic", "Queued, but you need to hire a mechanic.", UiTheme.Negative),
-                    DealershipTycoon.Sim.People.ReconStage.Waiting => ("Queued for repair", "Waiting for a free mechanic and repair bay. Open Repairs to see the queue.", UiTheme.Accent),
+                    DealershipTycoon.Sim.People.ReconStage.Waiting => ("Queued for repair", "Waiting for a free mechanic and repair bay, and off sale until the work is done.", UiTheme.Accent),
                     _ => ("In the shop", "Your mechanic is inspecting, repairing or cleaning this car. Open Repairs to see progress.", UiTheme.Muted),
                 };
             case CarStatus.OnTestDrive:

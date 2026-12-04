@@ -26,6 +26,7 @@ public static class BulkAction
     public const string Warranty = "warranty";
     public const string AsIs = "as_is";
     public const string Move = "move";
+    public const string LeaveRepairLine = "leave_repair_line";
 
     internal static CommandResult Run(Simulation sim, string action, IReadOnlyList<int> ids, Func<int, CommandResult> each)
     {
@@ -94,6 +95,13 @@ public sealed record SendCarsToReconCommand(IReadOnlyList<int> CarIds, bool Deep
 {
     public CommandResult Execute(Simulation sim) =>
         BulkAction.Run(sim, DeepTeardown ? BulkAction.FullInspection : BulkAction.Recon, CarIds, id => sim.QueueRecon(id, DeepTeardown));
+}
+
+/// <summary>Takes cars that no mechanic has started on out of the repair line, so they're on sale again.</summary>
+public sealed record PullCarsFromRepairLineCommand(IReadOnlyList<int> CarIds) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim) =>
+        BulkAction.Run(sim, BulkAction.LeaveRepairLine, CarIds, sim.PullFromRepairLine);
 }
 
 /// <summary>Approves every repair plan that is waiting for the player's OK on these cars.</summary>

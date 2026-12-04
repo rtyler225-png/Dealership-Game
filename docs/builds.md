@@ -1397,3 +1397,15 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
   Factory-new cars are left out; they open at sticker price. No save-format change.
 - Checked headless with a save holding four overpriced cars: four items appeared and the bulk button
   cleared them.
+
+## Build 84: Take a waiting car back out of the repair line
+
+- A car goes off sale the moment it is sent to the shop, including while it waits its turn, and nothing could
+  call it back. One bulk "Fix up" could pull much of a lot off sale for days.
+- Cars no mechanic has started on can now come out of the line: from the car card, the car menu (one or many),
+  and the Shop window ("Take N out of line"). Work that has started stays. No save-format change.
+- The bulk button, the "Fix it up" explanation and the queued-car text now say waiting cars are off sale.
+- Measured at Crossroads Auto (8 seeds, 96 days, sending every used car and leaving estimates over the
+  sign-off line alone): a long line averaged about 4 cars in the shop and $119k equity gain, a two-car line 0.6
+  and $136k, and letting the mechanics go $174k. Repair numbers are unchanged; whether fix-ups should earn
+  more, or waiting cars should stay on sale, is open for the owner.

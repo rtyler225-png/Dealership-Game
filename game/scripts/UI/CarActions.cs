@@ -51,6 +51,12 @@ public static class CarActions
                 else SendForRepairs(session, clickedId, full: true, source);
             }, noShop));
         }
+        int[] inLine = cars.Where(sim.CanPullFromRepairLine).Select(c => c.Id).ToArray();
+        if (inLine.Length > 0)
+        {
+            options.Add(new(group ? $"Take {Count(inLine.Length)} out of repair line" : "Take out of repair line", () =>
+                session.Issue(new PullCarsFromRepairLineCommand(inLine))));
+        }
         if (!group && clicked is { Status: CarStatus.InRecon } or { ActiveReconPlan.AwaitingApproval: true })
         {
             options.Add(new("Open Repairs", () => OpenRepairs(session, clickedId, source)));

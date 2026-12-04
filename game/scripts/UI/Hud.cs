@@ -698,6 +698,7 @@ public partial class Hud : Control, ISessionView
             DealershipTycoon.Sim.Commands.BulkAction.Warranty => $"Put {cars} on the 30-day warranty.",
             DealershipTycoon.Sim.Commands.BulkAction.AsIs => $"Set {cars} to As Is.",
             DealershipTycoon.Sim.Commands.BulkAction.Move => $"Assigned new parking spaces to {cars}.",
+            DealershipTycoon.Sim.Commands.BulkAction.LeaveRepairLine => $"Took {cars} out of the repair line.",
             _ => $"Done for {cars}.",
         };
         if (done.Done > 0 && done.Action is DealershipTycoon.Sim.Commands.BulkAction.Recon or DealershipTycoon.Sim.Commands.BulkAction.FullInspection
