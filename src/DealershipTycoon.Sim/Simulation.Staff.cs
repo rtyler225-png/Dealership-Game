@@ -119,6 +119,8 @@ public sealed partial class Simulation
         if (car.WaitingForPartsUntilDay > Today) return CommandResult.Fail("Parts are already on order. Work resumes when they arrive.");
         car.DeepTeardownRequested = deepTeardown;
         car.ReconInspected = false;
+        car.ReconStep = null;
+        car.ReconTicksLeft = 0;
         car.WaitingForPartsUntilDay = 0;
         car.ActiveReconPlan = null;
         car.Status = CarStatus.InRecon;
@@ -200,6 +202,8 @@ public sealed partial class Simulation
     /// <summary>Takes a car out of any porter or recon work (it's being sold or wholesaled).</summary>
     internal void ReleaseCarFromWork(Car car)
     {
+        car.ReconStep = null;
+        car.ReconTicksLeft = 0;
         _porterJobs.RemoveAll(j => j.CarId == car.Id);
         State.MutableReconQueue.Remove(car.Id);
         foreach (var lift in _carOnLift.Where(kv => kv.Value == car.Id).Select(kv => kv.Key).ToList())

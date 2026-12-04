@@ -5,6 +5,7 @@ using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.People;
 using DealershipTycoon.Sim.Save;
+using DealershipTycoon.Sim.Vehicles;
 
 namespace DealershipTycoon.Sim.Tests;
 
@@ -190,6 +191,32 @@ public class StaffTests
         Assert.True(car.Condition > conditionBefore);
         Assert.True(car.Defects.Count < defectsBefore);
         Assert.True(car.ReconSpent > 0);
+    }
+
+    [Fact]
+    public void A_repair_longer_than_one_shift_survives_closing_and_reload()
+    {
+        var sim = CustomerTests.StockedLot(cars: 3);
+        sim.State.Rules.Sandbox = false;
+        BuildStore(sim);
+        Hire(sim, "recon_tech");
+        var car = sim.Cars.Values.First();
+        var plan = new ReconPlan();
+        plan.MutableItems.Add(new ReconPlanItem(PartId.BlockPistonsRings, RepairTier.Oem, 100, 18, 0));
+        InventoryTests.Run(sim, new SendToReconCommand(car.Id));
+        car.ReconInspected = true;
+        car.ActiveReconPlan = plan;
+        car.WaitingForPartsUntilDay = -1;
+
+        RunTicks(sim, SimTime.TicksPerHour * 11);
+        Assert.Equal(CarStatus.InRecon, car.Status);
+        Assert.False(plan.Items[0].Completed);
+        Assert.Equal(0, car.ReconSpent);
+
+        sim = Simulation.FromSave(sim.Content, SaveSerializer.Deserialize(SaveSerializer.Serialize(sim.CreateSave())));
+        var events = RunTicks(sim, SimTime.TicksPerDay * 4);
+        Assert.Single(events.OfType<ReconFinished>(), e => e.CarId == car.Id);
+        Assert.Single(sim.Ledger.Entries, e => e.Memo.StartsWith("Repair: Block, Pistons & Rings", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -317,6 +317,25 @@ public class VehicleSimTests
     }
 
     [Fact]
+    public void New_stores_review_expensive_repairs_and_older_saves_keep_their_policies()
+    {
+        var sim = TestContent.NewGame();
+        Assert.All(sim.State.ReconPolicies.Rules, rule =>
+        {
+            Assert.True(rule.EnableAutoCutoff);
+            Assert.Equal(0.25, rule.AutoCutoffMaxPctOfRetail);
+        });
+        InventoryTests.Run(sim, new SetReconPolicyCommand(ReconPolicyBand.Budget, ReconPreset.QuickFlip, false, 0.4));
+
+        var old = sim.CreateSave() with { Version = 17 };
+        var restored = Simulation.FromSave(sim.Content, SaveSerializer.Deserialize(SaveSerializer.Serialize(old)));
+        var budget = restored.State.ReconPolicies.ForBand(ReconPolicyBand.Budget);
+        Assert.False(budget.EnableAutoCutoff);
+        Assert.Equal(0.4, budget.AutoCutoffMaxPctOfRetail);
+        Assert.Equal(ReconPreset.QuickFlip, budget.Preset);
+    }
+
+    [Fact]
     public void Recon_policies_auto_wholesale_cutoff_pauses_expensive_car_until_approved_or_overridden()
     {
         var sim = CustomerTests.StockedLot(cars: 4, markup: 0.05, seed: 21);

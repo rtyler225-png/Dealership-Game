@@ -147,7 +147,7 @@ public class PartsAndSubletTests
     {
         var sim = CustomerTests.StockedLot(cars: 2, markup: 0.05, seed: 44);
         StaffTests.BuildStore(sim);
-        var tech = StaffTests.Hire(sim, "recon_tech");
+        StaffTests.Hire(sim, "recon_tech");
 
         // Build a Parts Room with 1 shelf (+10 stock capacity).
         InventoryTests.Run(sim,
@@ -171,10 +171,16 @@ public class PartsAndSubletTests
             new SendToReconCommand(car.Id, DeepTeardown: true));
 
         var events = new List<SimEvent>();
+        ReconPlan? observedPlan = null;
+        long? engineRepairSpend = null;
         for (int i = 0; i < SimTime.TicksPerDay * 4; i++)
         {
+            long spentBeforeTick = car.ReconSpent;
             sim.Tick();
             sim.DrainEvents(events);
+            observedPlan ??= car.ActiveReconPlan;
+            if (engineRepairSpend is null && observedPlan?.Items.Any(item => item.PartId == PartId.EngineMounts && item.Completed) == true)
+                engineRepairSpend = car.ReconSpent - spentBeforeTick;
         }
 
         // The engine kit came off the shelf (no wait for it), the unstocked transmission waited and arrived, and the
@@ -183,13 +189,14 @@ public class PartsAndSubletTests
         Assert.Contains(events, e => e is CarWaitingForParts w && w.CarId == car.Id);
         Assert.Contains(events, e => e is CarPartsArrived a && a.CarId == car.Id);
         // (StockedLot is a sandbox store, so the ledger stays empty; check the plan item instead.)
-        var engineItem = car.ActiveReconPlan!.Items.Single(i => i.PartId == PartId.EngineMounts);
+        var repairPlan = Assert.IsType<ReconPlan>(observedPlan);
+        var engineItem = repairPlan.Items.Single(i => i.PartId == PartId.EngineMounts);
         Assert.True(engineItem.Completed);
         Assert.Equal(sim.Content.PartCategories.Get("engine").StockUnitCost, engineItem.StockKitCredit);
-        Assert.Equal(0, car.ActiveReconPlan.Items.Single(i => i.PartId == PartId.TransmissionCore).StockKitCredit);
+        Assert.Equal(0, repairPlan.Items.Single(i => i.PartId == PartId.TransmissionCore).StockKitCredit);
         // The kit was paid for when it was shelved, so the car carries its estimate once, not estimate + kit.
         long labor = (long)Math.Round(engineItem.LaborHours * DiagnosticEngine.InternalShopLaborRatePerHour);
-        Assert.Equal(Math.Max(labor, engineItem.EstimatedCost - engineItem.StockKitCredit) + engineItem.StockKitCredit, car.ReconSpent);
+        Assert.Equal(Math.Max(labor, engineItem.EstimatedCost - engineItem.StockKitCredit) + engineItem.StockKitCredit, engineRepairSpend);
     }
 
     [Fact]
@@ -300,6 +307,22 @@ public class PartsAndSubletTests
         car.MutableDefects.RemoveAll(d => d.DefectId == tiresLegacy);
         car.MutableDefects.Add(new CarDefect(tiresLegacy, known: true));
         Assert.True(SubletCarCommand.EstimateSubletCost(sim, car, "alignment_tire_shop") > 0);
+    }
+
+    [Fact]
+    public void Recon_quote_compares_the_repair_with_selling_at_guide_without_it()
+    {
+        var sim = CustomerTests.StockedLot(cars: 3, markup: 0.05, seed: 61);
+        var car = sim.Cars.Values.First(c => sim.Guide.Retail(c) - sim.Guide.Wholesale(c) > 500);
+        var plan = new ReconPlan();
+        plan.MutableItems.Add(new ReconPlanItem(PartId.Tires, RepairTier.Oem, 100, 1, 0));
+        car.ActiveReconPlan = plan;
+
+        var quote = sim.Guide.EstimateReconRoi(sim, car);
+
+        Assert.True(quote.ProjectedRetailProfit > quote.ImmediateWholesaleProfit);
+        Assert.True(quote.UnrepairedRetailProfit > quote.ProjectedRetailProfit);
+        Assert.False(quote.RecommendRecon);
     }
 
     [Fact]

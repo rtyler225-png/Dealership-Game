@@ -135,7 +135,7 @@ internal sealed class StaffSystem : ISimSystem
             {
                 if (mind.ResumeTask is not null && mind.LiftObjectId != 0)
                 {
-                    // Left a car on the lift for a break at closing: it waits there and work starts over tomorrow.
+                    // A stopped repair keeps its remaining work even when the technician goes home from a break.
                     sim.FreeLift(mind.LiftObjectId);
                 }
 

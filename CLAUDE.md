@@ -2,11 +2,14 @@
 
 ## Current handoff
 
+Build 78 fixes repairs that restarted every evening. Remaining inspection, repair and cleaning time
+survives closing and loading (save v18). New stores review estimates over 25% of guide retail, and the
+car card compares repairing with selling to a customer without repairs or taking a dealer offer.
+
 Build 77 tunes the single-store economy. Larger premade lots draw more shoppers and higher budgets,
 stock above 24 cars continues to increase visits with diminishing returns, and base daily loan interest
 is 0.22%. `ScenarioEconomyBalanceReport` covers the three-space starter, idle premade lots, and four
 months of restocking Regional. Build 76 fixes the orphaned deal when a salesperson is dismissed.
-Saves remain at format v17.
 
 - **Dealership Desk** is clickable beside Live and Build, or opens with O. It has an owner action queue,
   seven-day trading history, and a Sales floor tab showing each shopper's requested body style, progress,

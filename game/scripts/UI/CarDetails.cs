@@ -135,8 +135,8 @@ public partial class CarDetails : VBoxContainer
         _asIs = Ui.Button("As Is", () => _session.Issue(new SetBuyersGuideCommand(CarId, BuyersGuide.AsIs)),
             "No warranty. Buyers only come back for problems nobody knew about, and your goodwill limit decides if you pay.");
         _warranty = Ui.Button("30-day warranty", () => _session.Issue(new SetBuyersGuideCommand(CarId, BuyersGuide.Warranty30)),
-            $"Customers pay about {DealershipTycoon.Sim.Systems.Comebacks.WarrantyPremium:P0} more. You pay for anything that breaks in the first "
-            + $"{DealershipTycoon.Sim.Systems.Comebacks.WindowDays} days, worn parts included.");
+            $"Buyers may offer about {DealershipTycoon.Sim.Systems.Comebacks.WarrantyPremium:P0} of guide value more. "
+            + $"Your asking price stays the same. You cover new problems for {DealershipTycoon.Sim.Systems.Comebacks.WindowDays} days, including worn parts.");
         _guideNote = Ui.Label(string.Empty, UiTheme.Muted, 13);
         _guideRow = Ui.Row(6, Ui.Term("Buyers Guide"), _asIs, _warranty, _guideNote);
         AddChild(_guideRow);
@@ -439,11 +439,12 @@ public partial class CarDetails : VBoxContainer
         _money["Dealer price"].Text = Ui.Money(wholesale);
 
         var roi = sim.Guide.EstimateReconRoi(sim, car);
-        _roiSummary.Text = $"Fix or sell? Fixing costs about {Ui.Money(roi.EstReconCost)}"
-            + (roi.EstLeadDays > 0 ? $" and waits {roi.EstLeadDays} day{(roi.EstLeadDays == 1 ? string.Empty : "s")} for parts" : string.Empty)
-            + $". Fixed and sold to a customer: {Ui.SignedMoney(roi.ProjectedRetailProfit)}. "
-            + $"Sold to a dealer now: {Ui.SignedMoney(roi.ImmediateWholesaleProfit)}. "
-            + (roi.RecommendRecon ? "Fixing it looks better." : "Selling it now looks better.");
+        _roiSummary.Text = $"Repairs and cleaning cost about {Ui.Money(roi.EstReconCost)}"
+            + (roi.EstLeadDays > 0 ? $", with {Days(roi.EstLeadDays)} for parts" : string.Empty)
+            + $". Estimated profit at guide if repaired: {Ui.SignedMoney(roi.ProjectedRetailProfit)}. "
+            + $"Without repairs: {Ui.SignedMoney(roi.UnrepairedRetailProfit)}. "
+            + $"Dealer sale today: {Ui.SignedMoney(roi.ImmediateWholesaleProfit)}. "
+            + "Inspection can uncover more repairs. Customer sales may take time, and comebacks can cost extra.";
         _roiSummary.Modulate = roi.RecommendRecon ? UiTheme.Positive : UiTheme.Accent;
     }
 
@@ -574,17 +575,19 @@ public partial class CarDetails : VBoxContainer
             return ("Dead battery", "The battery is dead. Jump-start it so customers can test drive it.", UiTheme.Negative);
         }
 
-        if (!car.ReconInspected && sim.CanRecon)
+        long guide = sim.Guide.Retail(car);
+        if (sim.Guide.KnownRepairCost(car) > 0)
         {
-            return car.ObservedSymptoms.Count > 0 || car.KnownDefects.Any()
-                ? ("Fix it up", "Something's not right with it. Fix it up so your mechanic can find out what, and sell it for more.", UiTheme.Accent)
-                : ("Fix it up", "Not inspected yet. Fixing it up finds hidden problems and makes it nicer, so it sells for more.", UiTheme.Accent);
+            var quote = sim.Guide.EstimateReconRoi(sim, car);
+            if (!quote.RecommendRecon && quote.ImmediateWholesaleProfit >= quote.UnrepairedRetailProfit)
+                return ("Sell to a dealer", $"The dealer offer of {Ui.Money(quote.ImmediateWholesaleValue)} looks better than waiting for a customer.", UiTheme.Accent);
+            if (!quote.RecommendRecon)
+                return ("Price it for its condition", $"Repairs may cost more than they add. Try the guide price of {Ui.Money(guide)} and tell buyers about the known problems.", UiTheme.Accent);
         }
 
-        long guide = sim.Guide.Retail(car);
-        if (car.KnownDefects.Any() && !sim.Guide.EstimateReconRoi(sim, car).RecommendRecon)
+        if (!car.ReconInspected && sim.CanRecon)
         {
-            return ("Sell to a dealer", $"Fixing it costs more than it adds. Selling it to a dealer ({Ui.Money(sim.Guide.Wholesale(car))}) is the safer bet.", UiTheme.Accent);
+            return ("Fix it up", "A mechanic can find hidden problems and clean up the car. Check the estimated repair cost before sending it to the shop.", UiTheme.Accent);
         }
 
         double vsGuide = guide > 0 ? (car.StickerPrice - guide) * 100.0 / guide : 0;

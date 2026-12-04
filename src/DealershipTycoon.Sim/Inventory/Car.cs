@@ -164,6 +164,11 @@ public sealed class Car
     /// <summary>A recon tech has inspected it during this recon visit, so work resumes with the repairs after closing time.</summary>
     public bool ReconInspected { get; internal set; }
 
+    /// <summary>The inspection, part repair or cleaning step in progress, with working time left.</summary>
+    public string? ReconStep { get; internal set; }
+
+    public long ReconTicksLeft { get; internal set; }
+
     /// <summary>When true, the next recon visit runs a slower Deep Teardown push (~98% accuracy).</summary>
     public bool DeepTeardownRequested { get; internal set; }
 

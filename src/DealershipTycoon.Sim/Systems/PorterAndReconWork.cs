@@ -166,7 +166,14 @@ internal static class ReconWork
             return;
         }
 
-        // At closing time the car waits on the lift and work starts over tomorrow.
+        if (mind.Task is StaffTask.Inspecting or StaffTask.Repairing or StaffTask.Detailing)
+        {
+            // Keep one tick until the step can actually finish and bill. Time spent closed or on a
+            // break does not consume work because those jobs leave the timed task until work resumes.
+            car.ReconTicksLeft = Math.Max(1, mind.TaskUntil - now);
+        }
+
+        // Release the lift at closing. Its next technician resumes from the car's remaining work.
         if (!sim.IsStoreOpen)
         {
             sim.FreeLift(mind.LiftObjectId);
@@ -209,10 +216,9 @@ internal static class ReconWork
                 }
                 else
                 {
-                    mind.Task = StaffTask.Inspecting;
-                    mind.TaskStarted = now;
                     double teardownHours = car.DeepTeardownRequested ? 3.0 : 1.0;
-                    mind.TaskUntil = now + (long)(SimTime.TicksPerHour * teardownHours * skillTime);
+                    StartTimedStep(car, mind, StaffTask.Inspecting, car.DeepTeardownRequested ? "teardown" : "inspection",
+                        now, (long)(SimTime.TicksPerHour * teardownHours * skillTime));
                     person.Think(car.DeepTeardownRequested ? "Doing a deep teardown..." : "Let's see what we've got", now + SimTime.TicksPerMinute * 10);
                 }
 
@@ -355,6 +361,8 @@ internal static class ReconWork
                 }
 
                 sim.FreeLift(mind.LiftObjectId);
+                car.ReconStep = null;
+                car.ReconTicksLeft = 0;
                 car.ReconInspected = true;
                 car.DeepTeardownRequested = false;
                 car.WaitingForPartsUntilDay = 0;
@@ -440,10 +448,12 @@ internal static class ReconWork
         if (mind.MutableRepairsLeft.TryPeek(out string? next))
         {
             double hours = 0;
+            string step = $"repair:{next}";
             if (car.ActiveReconPlan?.Items.FirstOrDefault(i => VehicleComponentCatalog.ToContentId(i.PartId) == next) is { } planItem)
             {
                 double specMult = DiagnosticEngine.SpecialtyLaborMultiplier(sim.State.Catalog, staff, car, planItem.PartId);
                 hours = Math.Max(0.25, planItem.LaborHours * specMult);
+                step = $"{step}:{planItem.Tier}";
             }
             else if (sim.Content.Defects.TryGet(next, out var def))
             {
@@ -452,16 +462,22 @@ internal static class ReconWork
 
             if (hours > 0)
             {
-                mind.Task = StaffTask.Repairing;
-                mind.TaskStarted = now;
-                mind.TaskUntil = now + (long)(hours * SimTime.TicksPerHour * skillTime);
+                StartTimedStep(car, mind, StaffTask.Repairing, step, now, (long)(hours * SimTime.TicksPerHour * skillTime));
                 return;
             }
         }
 
         mind.MutableRepairsLeft.Clear();
-        mind.Task = StaffTask.Detailing;
-        mind.TaskStarted = now;
-        mind.TaskUntil = now + (long)(SimTime.TicksPerMinute * 45 * skillTime);
+        StartTimedStep(car, mind, StaffTask.Detailing, "cleaning", now, (long)(SimTime.TicksPerMinute * 45 * skillTime));
+    }
+
+    private static void StartTimedStep(Car car, StaffMind mind, StaffTask task, string step, long now, long duration)
+    {
+        long remaining = car.ReconStep == step && car.ReconTicksLeft > 0 ? car.ReconTicksLeft : duration;
+        car.ReconStep = step;
+        car.ReconTicksLeft = remaining;
+        mind.Task = task;
+        mind.TaskStarted = now - Math.Max(0, duration - remaining);
+        mind.TaskUntil = now + remaining;
     }
 }

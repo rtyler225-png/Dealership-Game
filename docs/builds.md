@@ -1309,3 +1309,19 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
   Restocking and repricing to 25% above guide lost about $65,000 to $89,000 across the same seeds.
 - Saved games keep their scenario and use its current market settings. No save-format change.
 - The full project check passed 306 tests. The default career and the Regional Market launched headless.
+
+## Build 78: Finish long repairs and review expensive estimates
+
+- Mechanics pick up inspections, repairs and cleaning where they left off after closing or loading.
+  A repair longer than one shift can finish and bill once. Save format v18 records the current shop
+  step and its remaining work. Older saves load with queued work starting at the next unfinished step.
+- New stores ask for approval when a repair plan costs more than 25% of the car's guide retail value.
+  Players can set another limit in Repairs. Saved stores keep their repair policies.
+- The car card compares an immediate dealer sale with customer sales at guide, with and without repairs.
+  Repair estimates include cleaning and carrying cost. The warranty description distinguishes what a
+  buyer might offer from the asking price the player sets.
+- Across three 48-day Route 9 runs, fixing overnight progress changed two losses from repairing every
+  used car into gains. Reviewing estimates above the new cutoff, repricing after work, and passing on
+  poor repairs increased ending book equity in all six paired Route 9 and Crossroads runs.
+- In six fresh 64-day comparisons, the approval policy improved equity in five and all six stores gained
+  equity. All 309 simulation tests passed, and Route 9 launched into Repairs in headless Godot.

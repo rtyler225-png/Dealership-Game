@@ -106,6 +106,12 @@ public sealed partial class Simulation : ITickable
         {
             Reputation = content.Balance.Customers.StartingReputation,
         };
+        foreach (var rule in state.ReconPolicies.Rules)
+        {
+            rule.EnableAutoCutoff = true;
+            rule.AutoCutoffMaxPctOfRetail = 0.25;
+        }
+
         var sim = new Simulation(content, state);
         MarketSystem.Initialize(sim);
         WorldHistory.ArchiveExistingNews(sim);
