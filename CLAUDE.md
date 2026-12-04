@@ -2,9 +2,11 @@
 
 ## Current handoff
 
-Build 76 is the latest build. It fixes deals left open after their salesperson is let go. The full
-`./tools/dev.ps1 check` passed all 299 tests and the headless demo. Build 75 (`a745a7c`) added the features below. A separate headless UI check opened Sales floor during a negotiation, located the assigned
-salesperson on the lot, and opened Repairs from the dock. Saves remain at format v17.
+Build 77 tunes the single-store economy. Larger premade lots draw more shoppers and higher budgets,
+stock above 24 cars continues to increase visits with diminishing returns, and base daily loan interest
+is 0.22%. `ScenarioEconomyBalanceReport` covers the three-space starter, idle premade lots, and four
+months of restocking Regional. Build 76 fixes the orphaned deal when a salesperson is dismissed.
+Saves remain at format v17.
 
 - **Dealership Desk** is clickable beside Live and Build, or opens with O. It has an owner action queue,
   seven-day trading history, and a Sales floor tab showing each shopper's requested body style, progress,
@@ -21,8 +23,11 @@ salesperson on the lot, and opened Repairs from the dock. Saves remain at format
 For the next playtest, use Crossroads Auto (`--scenario=crossroads_mid --window=desk --seed=3`) to check
 whether greetings, handoffs, and batch porter moves are easy to follow during a busy shift. For a quick
 headless UI check with a negotiation already in progress, use `--demo --preview=deal --window=desk --seed=3`.
-The owner wants to polish the current UI and core store loop before expanding Phase 5. Use their playtest
-feedback to choose the next Build. Keep Godot headless unless the owner explicitly requests a visible run.
+The immediate priority is to polish the existing single-lot gameplay and UI. Use the
+[single-lot 1.0 gate](docs/full-game-plan.md#single-lot-10-release-gate) and playtest feedback to choose the
+next Build. New features need a one-sentence player decision, and new economy layers start with a seeded
+`BalanceReport` assertion. Phase 6 and its state split wait for the gate. Keep Godot
+headless unless the owner explicitly requests a visible run.
 
 ## Working conventions
 

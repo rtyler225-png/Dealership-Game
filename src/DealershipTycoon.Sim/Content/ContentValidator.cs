@@ -469,6 +469,8 @@ internal sealed partial class ContentValidator
             ValidateStore(file, s.Store);
             CheckNotNegative(file, s.Id, "startingCash", s.StartingCash);
             CheckNotNegative(file, s.Id, "floorplanCreditLimit", s.FloorplanCreditLimit);
+            CheckRange(file, s.Id, "walkInMultiplier", s.WalkInMultiplier, 0.1, 5);
+            CheckRange(file, s.Id, "buyerBudgetMultiplier", s.BuyerBudgetMultiplier, 0.1, 5);
 
             if (!_cars.Models.Any(m => m.FirstYear <= s.Year))
             {

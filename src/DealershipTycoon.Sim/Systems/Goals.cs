@@ -22,7 +22,7 @@ public static class Goals
     public const long ProfitTargetDollars = 2_000;
 
     /// <summary>In the order a new dealer meets them.</summary>
-    public static readonly IReadOnlyList<string> All = [BuyThree, HireSalesperson, BreakRoom, FixOne, SellForProfit, ProfitTarget];
+    public static readonly IReadOnlyList<string> All = [BuyThree, SellForProfit, HireSalesperson, BreakRoom, FixOne, ProfitTarget];
 
     /// <summary>Profit from every car sold to a customer or at the auction.</summary>
     public static long SalesProfit(Simulation sim) =>

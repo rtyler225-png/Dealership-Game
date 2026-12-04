@@ -1294,3 +1294,18 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - `FireCommand` now closes the salesperson's open deal and publishes `DealFellThrough` before returning the
   customer to the queue. New test `Letting_the_salesperson_go_mid_deal_closes_the_deal` fails without the fix.
 - The full headless check passed all 299 tests. No save-format change.
+
+## Build 77: Give staffed lots room to earn a profit
+
+- Route 9, Crossroads and Regional have local traffic and shopper budgets that fit their stock. Bigger
+  selections still attract more shoppers beyond 24 parked cars, with diminishing returns. The Market
+  shows the typical shopper budget, and the default starter market keeps its existing traffic and budget.
+- Daily interest starts at 0.22% before market adjustments. The existing aging and loan paydown dates
+  still apply, so slow stock remains expensive.
+- The starter goals teach selling a car before taking on payroll and explain when a salesperson is worth hiring.
+- Headless tests cover buying and restocking profitably on the default three-space lot, the first
+  eight days of each premade business, and four short months of restocking the flagship. In additional
+  48-day runs, a managed flagship gained about $9,900 to $59,100 in equity across three fresh seeds.
+  Restocking and repricing to 25% above guide lost about $65,000 to $89,000 across the same seeds.
+- Saved games keep their scenario and use its current market settings. No save-format change.
+- The full project check passed 306 tests. The default career and the Regional Market launched headless.

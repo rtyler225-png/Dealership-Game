@@ -36,7 +36,12 @@ internal sealed class CustomerSystem : ISimSystem
         var balance = sim.Content.Balance.Customers;
         var onLot = sim.Cars.Values.Where(c => c.Status == CarStatus.OnStall).ToList();
 
-        double stock = onLot.Count == 0 ? 0.2 : Math.Clamp(0.4 + onLot.Count / 20.0, 0.4, 1.6);
+        // The first few rows draw most of the traffic. Beyond 24 cars, each additional
+        // car draws progressively less traffic while still incurring its full carrying cost.
+        int extraStock = Math.Max(0, onLot.Count - 24);
+        double stock = onLot.Count == 0
+            ? 0.2
+            : 0.4 + Math.Min(24, onLot.Count) / 20.0 + 0.8 * extraStock / (20 + extraStock);
         bool hasSign = sim.World.Ground.Objects.Any(o => o.DefId == "lot_sign");
         double sign = hasSign ? 1.3 : 1.0;
 
@@ -59,7 +64,8 @@ internal sealed class CustomerSystem : ISimSystem
         double macroConfidence = sim.State.Rules.FreezeMarket
             ? 1.0
             : Math.Clamp(sim.State.Market.ConsumerConfidence, 0.75, 1.25);
-        return balance.BaseArrivalsPerHour * stock * sign * price * light * reputation * macroConfidence;
+        return balance.BaseArrivalsPerHour * (sim.Scenario?.WalkInMultiplier ?? 1)
+            * stock * sign * price * light * reputation * macroConfidence;
     }
 
     private static void TrySpawn(Simulation sim)
@@ -113,7 +119,8 @@ internal sealed class CustomerSystem : ISimSystem
             : null;
         var mind = new CustomerMind
         {
-            Budget = MarketGuide.RoundTo(balance.MedianBudget * Math.Exp(CarFactory.Normal(rng, 0, balance.BudgetSpread)), 100),
+            Budget = MarketGuide.RoundTo(sim.TypicalBuyerBudget
+                * Math.Exp(CarFactory.Normal(rng, 0, balance.BudgetSpread)), 100),
             WantedBody = wanted,
             PatienceMinutes = rng.Range(balance.MinPatienceMinutes, balance.MaxPatienceMinutes),
             Haggle = (HaggleStyle)rng.NextInt(3),

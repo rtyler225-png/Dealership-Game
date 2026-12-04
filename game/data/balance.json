@@ -17,8 +17,8 @@
   },
   "floorplan": {
     // Game-time compressed: a playtest covers weeks, not years, so carrying cost is charged per day at
-    // a rate that makes an aging car hurt (0.3% a day is about $12/day on a $4,000 car).
-    "dailyInterestRate": 0.003,
+    // a rate that makes an aging car hurt (0.22% a day is about $9/day on a $4,000 car).
+    "dailyInterestRate": 0.0022,
     "curtailmentRate": 0.10,
     "curtailmentDays": 45
   },

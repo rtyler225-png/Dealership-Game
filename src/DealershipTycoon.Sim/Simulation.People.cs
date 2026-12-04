@@ -20,6 +20,9 @@ public sealed partial class Simulation
     /// <summary>Walk-ins per hour expected right now, from stock, sign, prices, lights and reputation.</summary>
     public double ExpectedArrivalsPerHour => Systems.CustomerSystem.ArrivalsPerHour(this);
 
+    /// <summary>Median budget used to generate shoppers in this market.</summary>
+    public double TypicalBuyerBudget => Content.Balance.Customers.MedianBudget * (Scenario?.BuyerBudgetMultiplier ?? 1);
+
     public int CustomersOnLot => _people.Values.Count(p => p.Kind == PersonKind.Customer);
 
     public Person? FindPerson(int id) => _people.GetValueOrDefault(id);

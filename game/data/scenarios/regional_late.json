@@ -3,6 +3,8 @@
   "name": "Regional Auto Center",
   "description": "Late game: a fully developed dealership with twenty-four factory-new cars, thirty-six used cars, a large indoor showroom, six equipped repair bays, fifteen employees and more than one hundred parking spaces.",
   "layout": "flagship",
+  "walkInMultiplier": 1.25,
+  "buyerBudgetMultiplier": 1.6,
   "year": 1985,
   "startDate": "1985-03-04",
   "startTime": "09:00",

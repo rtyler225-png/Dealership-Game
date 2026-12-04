@@ -2,8 +2,8 @@
 
 Written 2026-12-02. This is the plan for everything after the prototype: the used-car market, auctions, vehicle
 condition and damage, repairs and parts, trade-ins, manufacturers and franchises, and a region map with several
-stores and rival dealers. It extends the "Full game vision" table in [design-doc.md](design-doc.md). Nothing in
-it is built yet. Decisions already made in [decisions.md](decisions.md) still stand. For the detailed Phase 1
+stores and rival dealers. It extends the "Full game vision" table in [design-doc.md](design-doc.md). See
+[builds.md](builds.md) for shipped slices and [decisions.md](decisions.md) for settled design choices. For the detailed Phase 1
 engineering, procedural manufacturer, component, symptom, and recon specification, see
 [vehicle-simulation.md](vehicle-simulation.md).
 
@@ -31,6 +31,7 @@ later.
 15. [History and events, 1985 onward](#15-history-and-events-1985-onward)
 16. [Architecture changes](#16-architecture-changes)
 17. [Phased roadmap](#17-phased-roadmap)
+    - [Single-lot 1.0 release gate](#single-lot-10-release-gate)
 18. [Risks and things to watch](#18-risks-and-things-to-watch)
 19. [Open questions for the owner](#19-open-questions-for-the-owner)
 
@@ -47,8 +48,12 @@ later.
 - **One source of truth per idea.** One market model prices cars for the player, rivals, auctions, customers and
   wholesalers (today `MarketGuide` already does this). One demand model drives walk-ins at your store and sales at
   rival stores. Two models that drift apart are a bug factory.
-- **Grow in layers, each playable.** Every phase in section 17 ends in something you can play and tune. Nothing
-  waits on "the whole economy" being done.
+- **Grow in layers, each playable.** Every phase in section 17 ends in something you can play and tune.
+  The single used lot must meet the [1.0 release gate](#single-lot-10-release-gate) before Phase 6 begins.
+- **One-Sentence Decision test.** Before coding a new sub-phase or feature, write one sentence naming what
+  the player chooses, the alternatives, and the tradeoff in cash, bay time, or lot space. If the sentence
+  only describes added realism, a new screen, or a choice players would always make the same way, cut or
+  defer the feature. Use playtest findings to prioritize fixes to existing decisions and workflows.
 - **Grounded, not punishing.** Realistic does not mean tedious. Paperwork that is a formality in real life (title
   transfers, DMV) stays automatic unless it carries a choice (a salvage title, a lien payoff).
 - **Fictional brands, real history.** Brands and models stay invented (Union Motors, Halden, Kaito, Varga and
@@ -447,16 +452,15 @@ How unlocking should work:
 
 Dependencies and things to watch:
 
-- The **collector** house needs a collector-value model (section 5.4, open question 7). The **supercar** house
-  needs an exotic segment and makers in the procedural `WorldCatalog`. Both are bigger pieces of work than the
-  houses themselves.
+- **Collector and supercar houses** are late expansion candidates. Collector needs the value model in section
+  5.4, and supercar needs an exotic segment in the procedural `WorldCatalog`. Neither is required for single-lot 1.0.
 - **Scrap yard** and **salvage** overlap. Keep them distinct: the scrap yard deals in worn-out and non-running
   cars, often without title paperwork worth much, while salvage deals in damaged, insurance-branded cars.
 - The **repo** house and **bank repossessions** (8.1) are the same thing. BHPH repossessions (10.1) can flow
   into it later.
-- Today's single auction lives in `Simulation.Auction.cs` and `Inventory/Auction.cs` as one weekly list. Turning
-  it into several houses means a per-house state (schedule, list, rules) in `SimState` with save mapping. Do that
-  refactor first, without behaviour changes, then add houses one at a time.
+- Today's auction state lives in `Simulation.Auction.cs` and `Inventory/Auction.cs`. Once a second house clears
+  the One-Sentence Decision test and is scheduled, split out per-house state (schedule, list, rules) in
+  `SimState` with save mapping in a dedicated Build. Add qualifying houses one at a time.
 
 ## 9. Trade-ins
 
@@ -747,8 +751,7 @@ Scenarios can start in later years (a 1995 franchise scenario) with the same tim
 
 ## 16. Architecture changes
 
-The current architecture holds up, but a few structural changes are needed before Phase 5. Doing them deliberately
-avoids painting the sim into a single-store corner.
+Use the current single-store architecture through the 1.0 release gate. The state split below is Phase 6 work.
 
 ### 16.1 State split
 
@@ -767,8 +770,8 @@ SimState (today: one store)          →    GameState
   used-pool releases) and **store systems** (today's `CustomerSystem`, `StaffSystem`, etc., run per store).
 - Commands carry a `StoreId` when they act on a store. The command queue and event stream stay single, so
   determinism and replays still hold.
-- Do this split **in one dedicated Build with no new features**, with the existing tests passing, before adding a
-  second store. Mixing the refactor with features is how regressions hide.
+- After the single-lot release gate passes, start Phase 6 with a dedicated state-split
+  Build. Verify existing behavior and save migration before adding region or multi-store mechanics.
 - `SaveData` version bump with a migration that wraps an old save into a one-store company.
 
 ### 16.2 Cars & Procedural WorldCatalog
@@ -807,17 +810,18 @@ SimState (today: one store)          →    GameState
 - Region systems run monthly or daily, never per tick, except rivals at a live auction.
 - All randomness through `SimRandom` (one stream per system so adding a system doesn't change other systems'
   outcomes, which keeps balance reports stable).
-- Extend the soak test to five stores plus 40 rivals.
-- Keep `BalanceReport` growing: market swings over a simulated year, auction price vs book, rival bankruptcies,
-  franchise economics.
+- Extend the soak test to five stores plus 40 rivals when those systems exist.
+- Grow `BalanceReport` alongside the released scope. For new economy layers, write a seeded assertion
+  against the expected result or range before implementation. Track market swings and auction price versus
+  book for single-lot 1.0. Add rival and franchise measures when those phases begin.
 
 ## 17. Phased roadmap
 
 Each phase spans several playable Builds. See [builds.md](builds.md) for released slices. Phase 5 has started
 with Buyers Guides, comebacks, and consequences for hiding known defects. Basic trims from Phase 1b are also in
-the game. The owner's current priority is UI and navigation before adding more gameplay systems. See the
-[approachability plan](approachability-plan.md) for the current interaction work and use playtest feedback to
-choose the next gameplay slice.
+the game. The immediate priority is tightening the single-lot gameplay and UI already in the game. Use the
+playtest below and the [approachability plan](approachability-plan.md) to choose the next fixes before
+starting another feature.
 
 | Phase | Theme | Main pieces | Depends on |
 | --- | --- | --- | --- |
@@ -828,17 +832,40 @@ choose the next gameplay slice.
 | 4 | Auctions and trade-ins | Auction types and schedule, run lists, lanes, arbitration, transport, selling at auction with reserves, private sellers, wholesalers, ACV vs allowance, customer's own number, liens | 1-3 |
 | 5 | Disclosure and comebacks | Buyers Guide, store warranty plans, comebacks, the ethics layer for hidden problems and odometers | 1, 4 |
 | 1b | Trims and options | Multiple trims per model year, factory options, option value and buyer preference, trim-aware guide, Wiki and factory orders (4.7) | 1, 2 |
-| 4b | Auction houses | Several auction houses that unlock over a career (8.5): local (start), scrap yard, repo, regional, salvage, collector, supercar. Per-house state refactor first, then one house per Build; collector and supercar wait on their catalog/value work | 4, 5.4 for collector |
+| 4b | Auction houses | Career unlocks (8.5). Evaluate scrap yard, repo, regional and salvage individually. Collector and supercar belong to late expansion | 4; 5.4 for collector |
 | 5b | Buy Here Pay Here | In-house loans (10.1): credit scores, down payments, notes, collections, repossession and resale, selling notes, Loans page; Route 9 becomes a BHPH start | 2, 4 |
-| 6 | Company and region | State split refactor (alone), region map view, zones, parcels, gravity demand feeding walk-ins, simple rivals (auction rivals become them), second store, managers, transport between stores | 2 |
+| 6 | Company and region | State split refactor (alone), region map view, zones, parcels, gravity demand feeding walk-ins, simple rivals (auction rivals become them), second store, managers, transport between stores | Single-lot 1.0 gate |
 | 7 | Manufacturers | Manufacturer AI, open points, applying, facility checks, new cars (invoice, holdback, rebates, allocation, model years), targets, CSI, factory rep, warranty work, franchise scenario | 6 |
 | 8 | Competition depth | Rival personalities and actions, auto malls/clusters tuned, encroachment protests, buyouts both ways, region changes over time | 6, 7 |
 | 9 | Service and F&I | Public service department, parts counter, F&I (lenders, credit tiers, add-ons, service contracts) | 3, 7 |
 | 10 | Decades | Timeline to 2000+, new segments and eras, history reports, internet era, scenarios in later years | all |
 
-Phases 1-5 make the single used lot much deeper and can be tested with the current store. Phase 6 is the big
-structural change. F&I (from the design doc's full-game list) sits in Phase 9 because it leans on lenders and
-manufacturers' finance arms.
+### Single-lot 1.0 release gate
+
+The single used lot is the complete 1.0 release target. Phases 1–5, including a scoped Buy Here Pay Here
+path from 5b, must work as a standalone career. Treat the roadmap entries as candidates where their
+scope goes beyond what the career needs. Keep collector and exotic auctions, public service departments,
+and internet-era systems in late expansion. Design current UI, saves, and data models around current play.
+
+1. **Play both ends of the current loop.** From the default new-career lot, buy and inspect stock, choose whether to repair
+   or wholesale it, set a price, make a first sale, and restock using the proceeds. At Crossroads Auto
+   (`--scenario=crossroads_mid --window=desk --seed=3`), check that a busy shift with salespeople, porters,
+   repairs, and negotiations can be managed through the lot and Desk. Carry both runs across a market
+   update and a save/resume. Fix stalls, opaque outcomes, and repeated busywork before adding systems.
+2. **Prove the tradeoffs and recovery paths.** Play through a thin cash week, constrained bay or parking
+   capacity, and a failed deal or comeback. The player can see what happened, choose a recovery action
+   when one exists, and tell what it costs. At release, BHPH should also let players weigh cash today
+   against installment income and default risk, with collections and repossession kept to that decision.
+3. **Verify balance and get playtest sign-off.** Compare seeded runs across multiple short months. Track
+   cash and equity, inventory turnover, and the costs that drive each tested choice. Assert expected
+   ranges or tradeoffs before implementing an economy layer. The existing three-week career report adds
+   six stalls and hires a salesperson when available. On the Build 76 baseline, all three seeds survived,
+   but two lost equity by week three. Use those runs to investigate the opening cash squeeze and test the
+   default opening separately. Retest affected workflows and have the owner confirm the standalone career
+   feels ready to ship.
+
+Phase 6 begins only after this gate passes. That applies to prototypes
+for the region map, gravity demand, regional rival AI, multi-store managers, and the `SimState` state split.
 
 ## 18. Risks and things to watch
 
@@ -847,15 +874,15 @@ manufacturers' finance arms.
   the mechanic, not after.
 - **Spreadsheet creep.** Each real mechanic tempts more numbers. Rule: if a number doesn't change a decision the
   player makes, or explain an outcome they see, cut it.
-- **Tuning load.** Interlocking systems are hard to balance by playing. Every phase adds `BalanceReport` cases
-  (headless runs over simulated months) before playtesting, as the auction did in Build 18.
+- **Tuning load.** Interlocking systems are hard to balance by playing. Every new economy layer starts
+  with a headless `BalanceReport` assertion so tuning has a measurable target.
 - **The refactor.** The state split (16.1) touches saves, every system and many tests. Do it alone, early in
   Phase 6, with no features mixed in.
 - **Time scale.** Deciding short months late means retuning every rate twice. Decide in Phase 0.
 - **Save compatibility.** Bump the save version when persisted state changes. Keep seeded identities and naming
   revisions reproducible for old saves. Unsupported formats receive a clear load error.
-- **Scope.** This plan is years of work for a solo project. The phases are ordered so the game is better and
-  shippable-feeling after each one, not only at the end.
+- **Scope.** The single-lot 1.0 gate gives the project a complete release before the cost of multiple stores,
+  regions, and franchise systems.
 
 ## 19. Open questions for the owner
 

@@ -482,6 +482,12 @@ public sealed record ScenarioDef : IContentDef
     public required int FloorplanCreditLimit { get; init; }
     public ScenarioLayout Layout { get; init; } = ScenarioLayout.Starter;
 
+    /// <summary>Local walk-in traffic relative to the standard used lot market.</summary>
+    public double WalkInMultiplier { get; init; } = 1;
+
+    /// <summary>Local median shopper budget relative to the standard used lot market.</summary>
+    public double BuyerBudgetMultiplier { get; init; } = 1;
+
     [JsonIgnore]
     public DateOnly StartDateValue => DateOnly.ParseExact(StartDate, DateFormat, CultureInfo.InvariantCulture);
 

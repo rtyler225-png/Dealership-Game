@@ -186,7 +186,11 @@ public partial class MarketWindow : HudWindow
         }
         if (_parts) RefreshOrder();
         RefreshDetails();
-        _macro.Text = $"Interest rate: {sim.Market.PrimeRate:P1}.\nGas prices: {sim.Market.GasPriceIndex:0.00} times normal.\nBuyer confidence: {sim.Market.ConsumerConfidence:0.00} times normal.\nImport taxes: {sim.Market.ImportTariffIndex:0.00} times normal.\nNew guide in {sim.Calendar.DaysUntilNextBook(sim.Today)} days." + (sim.State.Rules.FreezeMarket ? " Market changes are frozen." : "");
+        _macro.Text = $"Typical shopper budget: {Ui.Money((long)Math.Round(sim.TypicalBuyerBudget))}.\n"
+            + $"Interest rate: {sim.Market.PrimeRate:P1}.\nGas prices: {sim.Market.GasPriceIndex:0.00} times normal.\n"
+            + $"Buyer confidence: {sim.Market.ConsumerConfidence:0.00} times normal.\nImport taxes: {sim.Market.ImportTariffIndex:0.00} times normal.\n"
+            + $"New guide in {sim.Calendar.DaysUntilNextBook(sim.Today)} days."
+            + (sim.State.Rules.FreezeMarket ? " Market changes are frozen." : "");
         string newsKey = string.Join('|', sim.Market.News.Select(n => $"{n.DayIndex}:{n.Headline}"));
         if (newsKey != _newsKey)
         {

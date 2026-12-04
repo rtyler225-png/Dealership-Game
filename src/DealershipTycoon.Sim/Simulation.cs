@@ -28,6 +28,7 @@ public sealed partial class Simulation : ITickable
     {
         Content = content;
         State = state;
+        Scenario = content.Scenarios.TryGet(state.ScenarioId, out var scenario) ? scenario : null;
         WorldHistory.ArchiveExistingNews(this);
         IndustryNotices.CatchUp(this);
 
@@ -46,6 +47,8 @@ public sealed partial class Simulation : ITickable
     }
 
     public ContentDatabase Content { get; }
+
+    internal ScenarioDef? Scenario { get; }
 
     /// <summary>The running diagnostic log (live only).</summary>
     public SimLog Log { get; } = new();
