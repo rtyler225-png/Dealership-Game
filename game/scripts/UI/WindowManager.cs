@@ -25,6 +25,7 @@ public partial class WindowManager : Control
     private CarCard _carCard = null!;
     private bool _rollUpOnStart = OS.GetCmdlineUserArgs().Contains("--rolled-up");
     private int _framesSinceStart;
+    private Vector2 _lastViewportSize;
 
     /// <summary>Fires when a screen opens or closes, so the dock can light its tabs.</summary>
     public event Action? OpenChanged;
@@ -165,6 +166,7 @@ public partial class WindowManager : Control
         }
 
         window.Open();
+        window.FitAfterViewportChange();
         BringToFront(window);
         OpenChanged?.Invoke();
     }
@@ -290,6 +292,11 @@ public partial class WindowManager : Control
         }
 
         var screen = GetViewportRect().Size;
+        if (screen != _lastViewportSize)
+        {
+            _lastViewportSize = screen;
+            foreach (var window in _stack) window.FitAfterViewportChange();
+        }
         foreach (var window in _stack)
         {
             if (!window.Visible || window.Detached)

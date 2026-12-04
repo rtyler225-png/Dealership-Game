@@ -30,8 +30,9 @@ game/  (Godot, C#)                      src/DealershipTycoon.Sim  (plain C#, no 
   Closed hours run 6x faster on top of the chosen speed, so a day feels like about 6 minutes.
 - `FixedStepRunner` turns frame time into ticks, caps ticks per frame and drops backlog rather than
   freezing. Speeds are pause, 1×, 2×, 4× and 8×. The overnight skip advances ordinary ticks in bounded
-  batches while the store is closed and people and moving vehicles have cleared the lot. It stops at the
-  next scheduled opening or when activity resumes. Normal tick processing handles theft and other events.
+  batches automatically while time is running, the store is closed, and people and moving vehicles have cleared
+  the lot. It stops at the next scheduled opening or pauses while the lot is active. Normal tick processing
+  handles theft and other events.
 - All randomness goes through `SimRandom` (seeded, saved). Same seed + same commands = same game.
 
 ## Commands in, events out

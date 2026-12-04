@@ -1256,3 +1256,18 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
   alerts open the affected car.
 - A headless check sent mouse clicks to the dock in Live and Build, verified Build kept the clock paused,
   cleared flat batteries from the queue, and opened a real theft record from its alert.
+
+## Build 74: Resizable panels, display settings, and automatic mornings
+
+- Drag the lower-right grip of a panel to resize it. Contents scroll when the panel is smaller than its
+  layout. Rolling it up preserves its expanded size, and detached panels are fitted back on screen after
+  a display change.
+- Settings → Display offers windowed presets from 1280×720 to 3840×2160, including 2560×1440 and 3440×1440.
+  Fullscreen follows the monitor resolution, and a separate game and UI scale applies to both modes.
+  Preferences are stored in `user://settings.cfg`.
+- The game automatically skips to the next scheduled opening when the store is closed and the lot is clear.
+  The Next day and Auto skip controls were removed. Pause and Build still stop time, and theft and other
+  overnight events run normally.
+- Headless checks exercised the 1440p preset, scaling, dragging to shrink and grow a panel, scrolling and
+  rolling it up, fitting it after a display resize, and automatically reaching the next opening with a
+  seeded overnight theft included.

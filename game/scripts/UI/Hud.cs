@@ -23,7 +23,7 @@ public partial class Hud : Control, ISessionView
     private const int Margin = 10;
 
     /// <summary>Height of the bottom dock; panels open above it.</summary>
-    public const int DockHeight = 92;
+    public const int DockHeight = 68;
 
     private static readonly CultureInfo Culture = CultureInfo.GetCultureInfo("en-US");
 
@@ -50,8 +50,6 @@ public partial class Hud : Control, ISessionView
     private Label _timeLabel = null!;
     private Label _openLabel = null!;
     private Label _floorLabel = null!;
-    private Button _nextDay = null!;
-    private CheckBox _autoNight = null!;
     private Label _cashLabel = null!;
     private Label _floorplanLabel = null!;
     private Label _repLabel = null!;
@@ -169,7 +167,6 @@ public partial class Hud : Control, ISessionView
 
         RefreshMoney();
         RefreshPreview();
-        RefreshNightControls();
 
         if (_debugLabel.Visible)
         {
@@ -256,10 +253,7 @@ public partial class Hud : Control, ISessionView
         AddSpeedButton(speeds, speedGroup, GameSpeed.Fastest, "4×", "Quadruple speed (3)");
         AddSpeedButton(speeds, speedGroup, GameSpeed.VeryFast, "8×", "Eight times normal speed (4)");
         speeds.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        _nextDay = Ui.Button("Next day", () => _session?.ToggleNightSkip());
-        _autoNight = new CheckBox { Text = "Auto skip", FocusMode = FocusModeEnum.None, TooltipText = "Skip to the next scheduled opening after everyone leaves." };
-        _autoNight.Toggled += enabled => { if (_session is { } session) session.AutoSkipNight = enabled; };
-        row.AddChild(Ui.Column(0, speeds, Ui.Row(4, _nextDay, _autoNight)));
+        row.AddChild(speeds);
     }
 
     private Button ScreenTab(string window, string text, string tooltip)
@@ -347,7 +341,7 @@ public partial class Hud : Control, ISessionView
         yield return ("finances", finances);
 
         var factory = new FactoryStockWindow(); factory.Bind(session); yield return ("factory", factory);
-        var settings = new SettingsWindow(); settings.Bind(session); yield return ("settings", settings);
+        var settings = new SettingsWindow(); settings.Bind(GetTree().Root); yield return ("settings", settings);
         var save = new SaveWindow(); save.Bind(session); yield return ("save", save);
         var controls = new ControlsWindow();
         controls.Bind(session);
@@ -429,16 +423,6 @@ public partial class Hud : Control, ISessionView
         RefreshFloor();
         RefreshMode();
         RefreshTabs();
-        RefreshNightControls();
-    }
-
-    private void RefreshNightControls()
-    {
-        if (_session is not { } session) return;
-        _nextDay.Text = session.SkippingNight ? "Stop skip" : "Next day";
-        Ui.Allow(_nextDay, session.SkippingNight ? null : session.NightSkipBlock,
-            session.SkippingNight ? "Stop advancing the night (N)." : "Advance to the next scheduled opening (N).");
-        _autoNight.SetPressedNoSignal(session.AutoSkipNight);
     }
 
     private void RefreshTabs()

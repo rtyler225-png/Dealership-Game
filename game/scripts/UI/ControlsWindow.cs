@@ -18,7 +18,6 @@ public partial class ControlsWindow : HudWindow
         ("Time", [
             ("Space", "Pause / resume"),
             ("1  /  2  /  3  /  4", "1×, 2×, 4×, or 8× (back to Live from Build)"),
-            ("N", "Skip the empty lot to the next opening, or stop a skip"),
         ]),
         ("Play", [
             ("Left click a car", "Open its card (price, fix it up, sell it)"),
@@ -44,6 +43,7 @@ public partial class ControlsWindow : HudWindow
             ("Esc", "Close the front window, or open the Menu"),
             ("Ctrl+X", "Close every window"),
             ("Drag a title bar", "Move a window; – rolls it up, double-click too"),
+            ("Drag the lower-right grip", "Resize a window"),
             ("F1", "This list"),
             ("F5  /  F9", "Quicksave / quickload"),
         ]),

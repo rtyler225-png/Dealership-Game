@@ -38,7 +38,7 @@ public partial class GameRoot : Node
     {
         var launch = GameLaunch.Take();
         var args = OS.GetCmdlineUserArgs();
-        GameSettings.Apply();
+        GameSettings.Apply(GetTree().Root);
         if (launch is not null) ScenarioId = launch.ScenarioId;
         if (args.FirstOrDefault(a => a.StartsWith("--scenario="))?.Split('=', 2)[1] is { } requestedScenario) ScenarioId = requestedScenario;
         ContentDatabase content;
@@ -249,10 +249,6 @@ public partial class GameRoot : Node
         else if (@event.IsActionPressed(InputActions.SpeedVeryFast))
         {
             _session.ChooseSpeed(GameSpeed.VeryFast);
-        }
-        else if (@event.IsActionPressed(InputActions.SkipNight))
-        {
-            _session.ToggleNightSkip();
         }
         else if (@event.IsActionPressed(InputActions.FloorUp))
         {

@@ -348,12 +348,18 @@ public static class Ui
 public abstract partial class HudWindow : PanelContainer
 {
     private double _refreshTimer;
-    private Vector2 _minSize;
+    private static readonly Vector2 ResizeMinimum = new(300, 140);
+    private Vector2 _defaultMinimum;
+    private Vector2 _expandedSize;
+    private Vector2? _preferredSize;
+    private ScrollContainer _bodyViewport = null!;
+    private Control _resizeGrip = null!;
     private HSeparator _separator = null!;
     private Button _minimizeButton = null!;
     private Button _returnButton = null!;
     private Action? _return;
     private bool _dragging;
+    private bool _resizing;
 
     protected VBoxContainer Body { get; private set; } = null!;
 
@@ -375,7 +381,7 @@ public abstract partial class HudWindow : PanelContainer
     protected void BuildFrame(string title, Vector2 minSize)
     {
         MouseFilter = MouseFilterEnum.Stop;
-        _minSize = minSize;
+        _defaultMinimum = minSize;
         CustomMinimumSize = minSize;
         var column = new VBoxContainer();
         column.AddThemeConstantOverride("separation", 8);
@@ -403,8 +409,34 @@ public abstract partial class HudWindow : PanelContainer
 
         Body = new VBoxContainer();
         Body.AddThemeConstantOverride("separation", 6);
+        Body.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         Body.SizeFlagsVertical = SizeFlags.ExpandFill;
-        column.AddChild(Body);
+        _bodyViewport = new ScrollContainer
+        {
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            VerticalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+        };
+        _bodyViewport.AddChild(Body);
+        column.AddChild(_bodyViewport);
+
+        _resizeGrip = new Control
+        {
+            Name = "ResizeGrip",
+            CustomMinimumSize = new Vector2(20, 12),
+            SizeFlagsHorizontal = SizeFlags.ShrinkEnd,
+            MouseFilter = MouseFilterEnum.Stop,
+            MouseDefaultCursorShape = CursorShape.Fdiagsize,
+            TooltipText = "Drag to resize",
+        };
+        _resizeGrip.Draw += () =>
+        {
+            var corner = _resizeGrip.Size - new Vector2(2, 2);
+            for (int length = 3; length <= 11; length += 4)
+                _resizeGrip.DrawLine(corner - new Vector2(length, 0), corner - new Vector2(0, length), UiTheme.Muted, 1f, true);
+        };
+        _resizeGrip.GuiInput += OnResizeInput;
+        column.AddChild(_resizeGrip);
     }
 
     public void SetReturnLink(string label, Action? goBack)
@@ -438,6 +470,68 @@ public abstract partial class HudWindow : PanelContainer
                 MoveBy(motion.Relative);
                 AcceptEvent();
                 break;
+        }
+    }
+
+    private void OnResizeInput(InputEvent input)
+    {
+        switch (input)
+        {
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }:
+                Detach();
+                EnableBodyScroll();
+                _resizing = true;
+                Focused?.Invoke();
+                _resizeGrip.AcceptEvent();
+                break;
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false }:
+                _resizing = false;
+                _resizeGrip.AcceptEvent();
+                break;
+            case InputEventMouseMotion motion when _resizing:
+                Vector2 desired = Size + motion.Relative;
+                FitResizedPanel(desired);
+                _preferredSize = Size;
+                _resizeGrip.AcceptEvent();
+                break;
+        }
+    }
+
+    private bool BodyScrollEnabled => _bodyViewport.VerticalScrollMode == ScrollContainer.ScrollMode.Auto;
+
+    private void EnableBodyScroll()
+    {
+        _bodyViewport.HorizontalScrollMode = ScrollContainer.ScrollMode.Auto;
+        _bodyViewport.VerticalScrollMode = ScrollContainer.ScrollMode.Auto;
+        CustomMinimumSize = ResizeMinimum;
+    }
+
+    private void FitResizedPanel(Vector2 desired)
+    {
+        var margin = new Vector2(8, 8);
+        var bottomRight = GetViewportRect().Size - new Vector2(8, Hud.DockHeight + 8);
+        var minimum = GetCombinedMinimumSize();
+        Size = desired.Clamp(minimum, (bottomRight - margin).Max(minimum));
+        Position = Position.Clamp(margin, (bottomRight - Size).Max(margin));
+    }
+
+    internal void FitAfterViewportChange()
+    {
+        var limit = GetViewportRect().Size - new Vector2(16, Hud.DockHeight + 16);
+        if (Minimized)
+        {
+            Position = Position.Clamp(Vector2.Zero, (limit - Size).Max(Vector2.Zero));
+            return;
+        }
+        if (BodyScrollEnabled || Size.X > limit.X || Size.Y > limit.Y)
+        {
+            Detach();
+            EnableBodyScroll();
+            FitResizedPanel(_preferredSize ?? Size);
+        }
+        else if (Detached)
+        {
+            Position = Position.Clamp(Vector2.Zero, (limit - Size).Max(Vector2.Zero));
         }
     }
 
@@ -481,15 +575,21 @@ public abstract partial class HudWindow : PanelContainer
         }
 
         Detach();
+        if (minimized) _expandedSize = Size;
         Minimized = minimized;
-        Body.Visible = !minimized;
+        _resizing = false;
+        _bodyViewport.Visible = !minimized;
+        _resizeGrip.Visible = !minimized;
         _separator.Visible = !minimized;
         _minimizeButton.Text = minimized ? "□" : "–";
-        CustomMinimumSize = minimized ? new Vector2(Size.X, 0) : _minSize;
-        ResetSize();
+        CustomMinimumSize = minimized ? new Vector2(Math.Min(Size.X, GetViewportRect().Size.X), 0)
+            : BodyScrollEnabled ? ResizeMinimum : _defaultMinimum;
+        if (minimized) ResetSize();
+        else Size = _expandedSize;
         if (!minimized)
         {
             Refresh();
+            FitAfterViewportChange();
         }
     }
 
@@ -497,6 +597,7 @@ public abstract partial class HudWindow : PanelContainer
     {
         Visible = false;
         _dragging = false;
+        _resizing = false;
         Closed?.Invoke();
     }
 

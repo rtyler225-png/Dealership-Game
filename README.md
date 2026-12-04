@@ -63,9 +63,13 @@ stock** and buy the whole order. The title-bar **Back to…** buttons take you b
 view that opened the current screen. Double-click an owned car, staff member, or active customer in a list to
 center the camera and briefly highlight them. Auction lots without an owned car open their details.
 
-After closing, **Next day** becomes available once customers, staff, and moving vehicles have cleared the lot.
-It advances to the next scheduled opening. **Auto skip** does this each night while the game is running.
+While time is running, the game automatically advances to the next scheduled opening once the store is closed
+and customers, staff, and moving vehicles have cleared the lot. Pause or enter Build to stop the clock.
 Overnight events, including theft, still happen during the skip.
+
+Under **Settings → Display**, choose a window resolution or enable **Fullscreen** to use your monitor's native
+resolution. Use **Game and UI scale** to change how large the interface and map appear. The settings apply immediately
+and carry across saves.
 
 Click **Dealership Desk** beside **Live** and **Build** in the bottom dock. It opens in either mode and keeps
 the clock paused while building. Review live deals, repair approvals, parking, flat batteries, ageing stock,
@@ -89,7 +93,6 @@ use the separate quicksave slot. On the title screen, **Continue** opens the mos
 | Pan | WASD / arrow keys, middle-mouse drag, window edge (can be turned off in the Menu) |
 | Zoom (4 levels) | Mouse wheel, `+` / `-` |
 | Pause / 1× / 2× / 4× / 8× | Space / 1 / 2 / 3 / 4 |
-| Skip to opening or stop the skip | N or the **Next day** / **Stop skip** button |
 | Find a car or person on the lot | Double-click their list row or choose **Show on lot** |
 | Select a car / move it / close its card | Click it / drag it onto another stall / right-click empty ground |
 | Open contextual actions / dismiss the menu | Right-click an item or row / Esc |
@@ -104,6 +107,7 @@ use the separate quicksave slot. On the title screen, **Continue** opens the mos
 | Search stock while Cars is open | Ctrl+F |
 | Menu (save, load, new game, edge pan) | Esc |
 | Move / roll up / close a window | Drag its title bar / – or double-click the title / × (Esc closes the front one) |
+| Resize a window | Drag its lower-right grip. Scroll the body if the contents no longer fit |
 | Close every window | Ctrl+X |
 | At the auction: bid / jump / drop out | Space or Enter / J / X |
 | Counter-offer in a deal | Type the price, Enter |

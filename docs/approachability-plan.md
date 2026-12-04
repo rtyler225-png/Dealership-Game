@@ -151,6 +151,8 @@ The systems run underneath either way. Unlocking only decides when the screens a
 - **Build 72: named saves.** Keep separate checkpoints and use Continue to resume the most recent readable save.
 - **Build 73: persistent Desk button and actionable alerts.** Open the Desk from either dock mode. Take care
   of flat batteries in place, or follow theft, repair, and parking alerts to their records.
+- **Build 74: resizable panels and display settings.** Drag a panel's lower-right grip and choose a window
+  resolution or scale under Settings. Closed, empty lots advance automatically to the next opening.
 - **Later (owner request): Buy Here Pay Here.** In-house customer loans, collections and repossessions; turns the
   Route 9 Motors scenario into a true BHPH lot. Design in [full-game-plan.md section 10.1](full-game-plan.md), roadmap Phase 5b.
 

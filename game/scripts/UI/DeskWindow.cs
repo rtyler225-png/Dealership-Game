@@ -45,7 +45,7 @@ public sealed partial class DeskWindow : HudWindow
         BuildFrame("Dealership Desk", new Vector2(790, 0));
         _summary = Ui.Text(string.Empty, 720, UiTheme.Muted, 14);
         Body.AddChild(_summary);
-        _pages = new TabContainer();
+        _pages = new TabContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         Body.AddChild(_pages);
         BuildWorkPage();
         BuildHistoryPage();
@@ -109,7 +109,10 @@ public sealed partial class DeskWindow : HudWindow
             if (ids.Length > 0) _session.Issue(new JumpStartCarsCommand(ids));
         }, "Jump-start flat batteries in the current queue results.");
         var details = Ui.Column(8, _selectedWork, _review, _locate, _jump);
-        var page = Ui.Column(8, Ui.Row(6, _filter, _jumpAll), Ui.Row(12, _workList, new VSeparator(), details));
+        _workList.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var workRow = Ui.Row(12, _workList, new VSeparator(), details);
+        workRow.SizeFlagsVertical = SizeFlags.ExpandFill;
+        var page = Ui.Column(8, Ui.Row(6, _filter, _jumpAll), workRow);
         page.Name = "Needs attention";
         _pages.AddChild(page);
     }
@@ -127,8 +130,11 @@ public sealed partial class DeskWindow : HudWindow
         _selectedDay = Ui.Text(string.Empty, 335, UiTheme.Muted, 14);
         _transactions = Ui.List(["Car or payment", "Type", "Amount"], [150, 84, 73], new Vector2(360, 242));
         var money = Ui.Button("Open Money", () => Follow("finances", () => _session.ShowWindow("finances")));
-        var page = Ui.Column(8, Ui.Row(8, Ui.Text("Last seven days. Gross is retail sales less the cost of those cars.", 600, UiTheme.Muted, 14), money),
-            Ui.Row(12, _days, new VSeparator(), Ui.Column(6, _selectedDay, _transactions)));
+        var historyDetail = Ui.Column(6, _selectedDay, _transactions);
+        historyDetail.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var historyRow = Ui.Row(12, _days, new VSeparator(), historyDetail);
+        historyRow.SizeFlagsVertical = SizeFlags.ExpandFill;
+        var page = Ui.Column(8, Ui.Row(8, Ui.Text("Last seven days. Gross is retail sales less the cost of those cars.", 600, UiTheme.Muted, 14), money), historyRow);
         page.Name = "Trading history";
         _pages.AddChild(page);
     }

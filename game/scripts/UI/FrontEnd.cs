@@ -16,7 +16,7 @@ public partial class FrontEnd : Control
     private readonly List<Button> _navigation = [];
     public override void _Ready()
     {
-        GameSettings.Apply();
+        GameSettings.Apply(GetTree().Root);
         var args=OS.GetCmdlineUserArgs();
         if(!args.Contains("--menu") && (args.Contains("--demo") || args.Contains("--empty-lot") || args.Any(a=>a.StartsWith("--scenario=") || a.StartsWith("--window="))))
         {
@@ -160,7 +160,7 @@ public partial class FrontEnd : Control
         return null;
     }
 
-    private void ShowSettings(){Clear("Settings",4);_page.AddChild(SettingsPanel.Create(590));}
+    private void ShowSettings(){Clear("Settings",4);_page.AddChild(SettingsPanel.Create(GetTree().Root, 590));}
     private void Launch(GameLaunchRequest request)
     {
         if(_busy)return;_busy=true;foreach(var b in _navigation)b.Disabled=true;
