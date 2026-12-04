@@ -71,11 +71,14 @@ Under **Settings → Display**, choose a window resolution or enable **Fullscree
 resolution. Use **Game and UI scale** to change how large the interface and map appear. The settings apply immediately
 and carry across saves.
 
-Click **Dealership Desk** beside **Live** and **Build** in the bottom dock. It opens in either mode and keeps
-the clock paused while building. Review live deals, repair approvals, parking, flat batteries, ageing stock,
-staff issues, and cash warnings. Jump-start cars from the Desk or switch to **Trading history** for seven days
-of retail sales, gross profit on those sales, and cash movement. Theft, repair, and parking alerts link to the
-relevant day, repair plan, or car.
+Click **Dealership Desk** beside **Live** and **Build**. **Needs attention** shows work you can act on, including
+your negotiations, repair approvals, parking, flat batteries, staff issues, and cash warnings. **Sales floor** shows
+what shoppers want, who's helping them, and the car they're looking at. Find either person on the map from there.
+**Trading history** shows seven days of retail sales, gross profit, and cash movement. Theft, repair, and parking
+alerts link to the relevant day, repair plan, or car.
+
+Available salespeople greet shoppers while they browse and walk them to suitable cars. Shoppers still judge each car
+against what they want and can afford. Porters take queued moves from where they finish the last one.
 
 In **Cars**, search by year, maker, model, trim or body style. Use the stock filter to narrow the results further.
 **All shown** picks only the current results for bulk work. Opening an exact car from another panel clears any
@@ -102,7 +105,7 @@ use the separate quicksave slot. On the title screen, **Continue** opens the mos
 | Move a stall or object (Build mode) | Click it with no tool selected, then click where it goes (free) |
 | Demolish (Build mode) | Hold Ctrl and click, or drag a box |
 | Leave Build mode by picking a speed | Space, 1–4 or a speed button |
-| Cars, Auction, Shop, Staff, Money, Wiki, Market | I, U, K, H, F, C, M |
+| Cars, Auction, Repairs, Staff, Money, Wiki, Market | I, U, K, H, F, C, M |
 | Dealership Desk | Bottom dock button or O |
 | Search stock while Cars is open | Ctrl+F |
 | Menu (save, load, new game, edge pan) | Esc |

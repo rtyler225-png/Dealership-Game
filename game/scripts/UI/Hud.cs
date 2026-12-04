@@ -32,7 +32,7 @@ public partial class Hud : Control, ISessionView
         ("inventory", "Cars", "I", "Every car you own, its price and what you'd make"),
         ("auction", "Auction", "U", "Buy cars from the auction"),
         ("staff", "Staff", "H", "Hire and manage staff"),
-        ("recon", "Shop", "K", "Your repair shop: cars being inspected, fixed and cleaned"),
+        ("recon", "Repairs", "K", "Inspections, repairs and detailing"),
         ("finances", "Money", "F", "Are you making money? Profit, costs and store rules"),
         ("catalog", "Wiki", "C", "Explore makers, models, rival dealers and known problems"),
         ("market", "Market", "M", "Which kinds of cars are in demand, parts prices and the news"),
@@ -584,7 +584,7 @@ public partial class Hud : Control, ISessionView
             StaffHadBadDay bad => ($"{bad.Name} had a rough day ({bad.Why}). {bad.DaysLeft} more and they quit", false),
             DefectFoundOnTestDrive defect => ($"Test drive found a problem: {defect.DefectName.ToLowerInvariant()} ({Describe(defect.CarId)})", false),
             ReconQueued queued => ($"Queued {Describe(queued.CarId)} for {(queued.FullInspection ? "full inspection" : "inspection and repairs")}. "
-                + (_session?.Runner.Speed == GameSpeed.Paused ? "Time is paused: press Play to start work." : _session?.Sim.IsStoreOpen == false ? "Your mechanic starts when the store opens." : "Open Shop to follow progress."), true),
+                + (_session?.Runner.Speed == GameSpeed.Paused ? "Time is paused: press Play to start work." : _session?.Sim.IsStoreOpen == false ? "Your mechanic starts when the store opens." : "Open Repairs to follow progress."), true),
             ReconFinished recon => ($"{Describe(recon.CarId)} is fixed up: {recon.DefectsFound} problem{(recon.DefectsFound == 1 ? string.Empty : "s")} found, {recon.DefectsFixed} fixed", true),
             CandidatesPosted => ("New job candidates this week (H)", null),
             AuctionWon won => ($"You bought {Describe(won.CarId)} for {Ui.Money(won.Price)}", true),

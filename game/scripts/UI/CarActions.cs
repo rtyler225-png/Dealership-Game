@@ -53,7 +53,7 @@ public static class CarActions
         }
         if (!group && clicked is { Status: CarStatus.InRecon } or { ActiveReconPlan.AwaitingApproval: true })
         {
-            options.Add(new("Open Repair Shop", () => OpenRepairs(session, clickedId, source)));
+            options.Add(new("Open Repairs", () => OpenRepairs(session, clickedId, source)));
         }
 
         int[] flatIds = cars.Where(c => c.BatteryFlat && CanPark(c)).Select(c => c.Id).ToArray();

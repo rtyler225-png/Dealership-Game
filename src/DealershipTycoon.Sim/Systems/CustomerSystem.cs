@@ -125,7 +125,10 @@ internal sealed class CustomerSystem : ISimSystem
         var person = sim.AddPerson(PersonKind.Customer, door.Center);
         person.Customer = mind;
         sim.Publish(new CustomerArrived(sim.Clock.Tick, person.Id));
-        PickNextCar(sim, person, mind);
+        if (sim.HasSalesStaffOnShift && !sim.Cars.Values.Any(c => c.Status == CarStatus.OnStall))
+            mind.StateUntil = sim.Clock.Tick + SimTime.TicksFromMinutes(5);
+        else
+            PickNextCar(sim, person, mind);
         return person;
     }
 
@@ -146,6 +149,8 @@ internal sealed class CustomerSystem : ISimSystem
         switch (mind.State)
         {
             case CustomerState.Arriving:
+                if (now >= mind.StateUntil) PickNextCar(sim, person, mind);
+                break;
             case CustomerState.Browsing:
                 if (TargetGone(sim, mind))
                 {
@@ -231,11 +236,9 @@ internal sealed class CustomerSystem : ISimSystem
 
             case CustomerState.WithSalesperson:
                 // The salesperson leads this part (see SalesWork); the customer just follows where they're sent.
-                if (sim.FindPerson(mind.SalespersonId) is null)
+                if (sim.FindPerson(mind.SalespersonId)?.Staff?.CustomerId != person.Id)
                 {
-                    mind.SalespersonId = 0;
-                    mind.State = CustomerState.WaitingForHelp;
-                    mind.WaitStarted = now;
+                    ReleaseFromSalesperson(sim, person, mind, retryPurchase: true);
                 }
                 else
                 {
@@ -243,6 +246,29 @@ internal sealed class CustomerSystem : ISimSystem
                 }
 
                 break;
+        }
+    }
+
+    internal static void ReleaseFromSalesperson(Simulation sim, Person person, CustomerMind mind, bool retryPurchase)
+    {
+        mind.SalespersonId = 0;
+        person.StopMoving();
+        if (!sim.IsStoreOpen)
+        {
+            Leave(sim, person, mind, "They're closing");
+        }
+        else if (retryPurchase && mind.TargetMaxPay > 0 && !TargetGone(sim, mind))
+        {
+            mind.State = CustomerState.WaitingForHelp;
+            mind.WaitStarted = sim.Clock.Tick;
+        }
+        else if (mind.SeenCars.Count >= mind.CarsToBrowse)
+        {
+            Decide(sim, person, mind);
+        }
+        else
+        {
+            PickNextCar(sim, person, mind);
         }
     }
 
@@ -390,7 +416,7 @@ internal sealed class CustomerSystem : ISimSystem
         }
 
         // Most people only browsing leave without buying; a store with a good name talks some of them into it.
-        if (mind.JustLooking && !sim.State.Random.Chance(0.1 + 0.3 * sim.State.Reputation))
+        if (!WantsToBuy(sim, mind))
         {
             person.Think("Just looking today. Maybe next week", now + ThoughtTicks, true);
             Leave(sim, person, mind, "Just looking");
@@ -435,6 +461,9 @@ internal sealed class CustomerSystem : ISimSystem
         person.StopMoving();
         person.Think("Where do I sign?", now + ThoughtTicks, true);
     }
+
+    internal static bool WantsToBuy(Simulation sim, CustomerMind mind) =>
+        !mind.JustLooking || sim.State.Random.Chance(0.1 + 0.3 * sim.State.Reputation);
 
     internal static void Leave(Simulation sim, Person person, CustomerMind mind, string reason, bool unhappy = false)
     {

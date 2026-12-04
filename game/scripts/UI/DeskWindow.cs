@@ -19,7 +19,9 @@ public sealed partial class DeskWindow : HudWindow
     private GameSession _session = null!;
     private TabContainer _pages = null!;
     private Tree _workList = null!, _days = null!, _transactions = null!;
-    private Label _summary = null!, _selectedWork = null!, _selectedDay = null!;
+    private Label _floorMetric = null!, _retailMetric = null!, _shiftMetric = null!;
+    private Label _subject = null!, _selectedWork = null!, _selectedDay = null!, _queueEmpty = null!;
+    private Control _workDetails = null!;
     private OptionButton _filter = null!;
     private Button _review = null!, _locate = null!, _jump = null!, _jumpAll = null!;
     private IReadOnlyList<Work> _work = [];
@@ -43,12 +45,13 @@ public sealed partial class DeskWindow : HudWindow
     {
         _session = session;
         BuildFrame("Dealership Desk", new Vector2(790, 0));
-        _summary = Ui.Text(string.Empty, 720, UiTheme.Muted, 14);
-        Body.AddChild(_summary);
+        Body.AddChild(Ui.Row(10, Metric("Customers on site", out _floorMetric), Metric("Retail sold today", out _retailMetric),
+            Metric("Salespeople on shift", out _shiftMetric)));
         _pages = new TabContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         Body.AddChild(_pages);
         BuildWorkPage();
         BuildHistoryPage();
+        BuildSalesPage();
         _pages.TabChanged += _ => Refresh();
         session.SimulationReplaced += () =>
         {
@@ -60,7 +63,16 @@ public sealed partial class DeskWindow : HudWindow
             _historyKey = null;
             _filter.Select(0);
             _pages.CurrentTab = 0;
+            ResetSalesPage();
         };
+    }
+
+    private static Control Metric(string title, out Label value)
+    {
+        value = Ui.Label(string.Empty, UiTheme.TextPrimary, 22);
+        var card = Ui.Callout(Ui.Column(1, Ui.Label(title, UiTheme.Muted, 13), value), UiTheme.PanelBorder);
+        card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        return card;
     }
 
     private void BuildWorkPage()
@@ -68,7 +80,7 @@ public sealed partial class DeskWindow : HudWindow
         _filter = new OptionButton { FocusMode = FocusModeEnum.None };
         foreach (var filter in Filters) _filter.AddItem(filter.Label);
         _filter.ItemSelected += _ => RefreshWork();
-        _workList = Ui.List(["Car or person", "Needs attention"], [260, 185], new Vector2(480, 300));
+        _workList = Ui.List(["Action needed", "Car, person or area"], [175, 276], new Vector2(490, 300));
         _workList.ItemSelected += () =>
         {
             if (_rebuilding) return;
@@ -90,7 +102,8 @@ public sealed partial class DeskWindow : HudWindow
             _session.ShowContextMenu(position, options);
         });
 
-        _selectedWork = Ui.Text(string.Empty, 240, UiTheme.TextPrimary, 15);
+        _subject = Ui.Text(string.Empty, 238, UiTheme.TextPrimary, 20);
+        _selectedWork = Ui.Text(string.Empty, 238, UiTheme.Muted, 15);
         _review = UiTheme.Primary(Ui.Button(string.Empty, () =>
         {
             if (FindWork(_selectedKey) is { } work) Review(work);
@@ -108,11 +121,14 @@ public sealed partial class DeskWindow : HudWindow
             int[] ids = _work.Where(item => item.Key.Kind == WorkKind.Battery && IsBatteryTask(item.Key.Id)).Select(item => item.Key.Id).ToArray();
             if (ids.Length > 0) _session.Issue(new JumpStartCarsCommand(ids));
         }, "Jump-start flat batteries in the current queue results.");
-        var details = Ui.Column(8, _selectedWork, _review, _locate, _jump);
+        _workDetails = Ui.Callout(Ui.Column(8, _subject, _selectedWork, _review, _locate, _jump), UiTheme.Accent);
+        _workDetails.SizeFlagsVertical = SizeFlags.ShrinkBegin;
         _workList.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        var workRow = Ui.Row(12, _workList, new VSeparator(), details);
+        var workRow = Ui.Row(12, _workList, _workDetails);
         workRow.SizeFlagsVertical = SizeFlags.ExpandFill;
-        var page = Ui.Column(8, Ui.Row(6, _filter, _jumpAll), workRow);
+        _queueEmpty = Ui.Text(string.Empty, 450, UiTheme.Muted, 15);
+        _queueEmpty.CustomMinimumSize = new Vector2(450, 200);
+        var page = Ui.Column(8, Ui.Row(6, _filter, _jumpAll), _queueEmpty, workRow);
         page.Name = "Needs attention";
         _pages.AddChild(page);
     }
@@ -157,21 +173,33 @@ public sealed partial class DeskWindow : HudWindow
     protected override void Refresh()
     {
         var sim = _session.Sim;
-        int onDisplay = sim.Cars.Values.Count(c => c.Status == CarStatus.OnStall);
-        int inShop = sim.Cars.Values.Count(c => c.Status is CarStatus.InRecon or CarStatus.Sublet);
-        int onShift = sim.Staff.Count(s => sim.FindPerson(s.PersonId)?.Staff is { Task: not StaffTask.Leaving });
-        _summary.Text = $"{sim.CustomersOnLot} visiting   ·   {onDisplay} on display   ·   {inShop} in the shop   ·   {onShift} on shift";
+        _floorMetric.Text = sim.People.Values.Count(p => p.Customer is { State: not CustomerState.Leaving }).ToString();
+        _retailMetric.Text = Recent(sim.Ledger.Disposals, sim.Today, d => d.DayIndex).Count(d => d.Kind == DisposalKind.Retail).ToString();
+        _shiftMetric.Text = sim.StaffOnShift("salesperson").Count().ToString();
         if (_pages.CurrentTab == 0) RefreshWork();
-        else RefreshHistory();
+        else if (_pages.CurrentTab == 1) RefreshHistory();
+        else RefreshSales();
     }
 
     private void RefreshWork()
     {
-        var kinds = Filters[_filter.Selected].Kinds;
-        var work = ReadWork(_session.Sim).Where(item => kinds.Length == 0 || kinds.Contains(item.Key.Kind))
+        var current = ReadWork(_session.Sim).ToArray();
+        int filter = Math.Max(0, _filter.Selected);
+        var kinds = Filters[filter].Kinds;
+        for (int i = 0; i < Filters.Length; i++)
+        {
+            var group = Filters[i];
+            int count = i == 0 ? current.Length : current.Count(item => group.Kinds.Contains(item.Key.Kind));
+            string label = $"{group.Label} ({count})";
+            if (_filter.GetItemText(i) != label) _filter.SetItemText(i, label);
+        }
+        var work = current.Where(item => kinds.Length == 0 || kinds.Contains(item.Key.Kind))
             .OrderBy(item => item.Key.Kind).ToArray();
         if (_work.SequenceEqual(work) && _workList.GetRoot() is not null) return;
         _work = work;
+        _workList.Visible = work.Length > 0;
+        _queueEmpty.Visible = work.Length == 0;
+        _queueEmpty.Text = filter == 0 ? "No owner actions right now." : "No actions in this category.";
         int flatBatteries = work.Count(item => item.Key.Kind == WorkKind.Battery);
         _jumpAll.Text = $"Jump-start {flatBatteries} shown";
         _jumpAll.Visible = flatBatteries > 1;
@@ -185,9 +213,10 @@ public sealed partial class DeskWindow : HudWindow
             var row = _workList.CreateItem(root);
             string key = RowKey(item);
             row.SetMetadata(0, key);
-            row.SetText(0, item.Subject);
-            row.SetText(1, item.Issue);
-            if (item.Key.Kind is WorkKind.Money or WorkKind.Deal) row.SetCustomColor(1, UiTheme.Accent);
+            row.SetText(0, item.Issue);
+            row.SetText(1, item.Subject);
+            row.SetTooltipText(1, item.Subject);
+            if (item.Key.Kind is WorkKind.Money or WorkKind.Deal) row.SetCustomColor(0, UiTheme.Accent);
             if (key == _selectedKey) selected = row;
         }
         selected ??= root.GetFirstChild();
@@ -204,11 +233,11 @@ public sealed partial class DeskWindow : HudWindow
             yield return new(new(WorkKind.Money, 1), "Negative cash", "Store cash", $"The store has {Ui.Money(sim.Ledger.Cash)} in cash. Open Money to review recent payments and loan balances.");
         if (sim.State.LicenceSuspendedUntilDay > sim.Today)
             yield return new(new(WorkKind.Money, 2), "Licence suspended", "Dealer licence", "Customer visits are suspended. Open Money and check Store policies for the suspension and complaints.");
-        foreach (var deal in sim.OpenDeals)
+        foreach (var deal in sim.OpenDeals.Where(deal => deal.PlayerControlled))
         {
             if (sim.FindCar(deal.CarId) is not { } car) continue;
-            yield return new(new(WorkKind.Deal, deal.Id), deal.PlayerControlled ? "Your negotiation" : "Negotiating", sim.Describe(car),
-                $"The buyer is offering {Ui.Money(deal.CustomerOffer)}. Open the deal to negotiate it yourself.");
+            yield return new(new(WorkKind.Deal, deal.Id), "Your negotiation", sim.Describe(car),
+                $"The buyer is offering {Ui.Money(deal.CustomerOffer)}. Open the deal to respond.");
         }
 
         int aged = sim.Content.Balance.Inventory.AgedCarDays;
@@ -234,7 +263,9 @@ public sealed partial class DeskWindow : HudWindow
     private void RefreshWorkDetail()
     {
         var work = FindWork(_selectedKey);
-        _selectedWork.Text = work?.Detail ?? "Nothing needs attention here.";
+        _workDetails.Visible = work is not null;
+        _subject.Text = work?.Subject ?? string.Empty;
+        _selectedWork.Text = work?.Detail ?? string.Empty;
         _review.Visible = work is not null;
         _locate.Visible = work is not null && MapAction(work) is not null;
         _jump.Visible = work?.Key.Kind == WorkKind.Battery;
@@ -298,7 +329,9 @@ public sealed partial class DeskWindow : HudWindow
         int filter = _filter.Selected;
         string selected = _selectedKey;
         int? day = _pastDay;
+        int visitor = _visitorId;
         var workPosition = Ui.CaptureListPosition(_workList);
+        var salesPosition = Ui.CaptureListPosition(_visitors);
         return () =>
         {
             _selectedKey = selected;
@@ -308,8 +341,11 @@ public sealed partial class DeskWindow : HudWindow
             _work = [];
             _workList.Clear();
             _historyKey = null;
+            ResetSalesPage();
+            _visitorId = visitor;
             Refresh();
             if (tab == 0) Ui.RestoreListPosition(_workList, workPosition);
+            if (tab == 2) Ui.RestoreListPosition(_visitors, salesPosition);
         };
     }
 

@@ -108,7 +108,7 @@ public partial class CarDetails : VBoxContainer
         _approve = UiTheme.Primary(Ui.Button("Approve repairs", () => _session.Issue(new ApproveReconPlanCommand(CarId)),
             "Pay for the repairs and let the mechanic finish"));
         _openShop = Ui.Button("Choose repairs", () => CarActions.OpenRepairs(_session, CarId, _source),
-            "Open the Repair Shop and pick which repairs to do, part by part");
+            "Open Repairs and pick which work to do, part by part");
         _calloutButtons = Ui.Row(6, _arbitrate, _approve, _openShop);
         _callout = Ui.Callout(Ui.Column(6, _nextStep, _calloutButtons), UiTheme.Accent);
         _calloutStyle = (StyleBoxFlat)_callout.GetThemeStylebox("panel");
@@ -539,8 +539,8 @@ public partial class CarDetails : VBoxContainer
                     DealershipTycoon.Sim.People.ReconStage.AfterHours => ("Queued for repair", "Queued for repair. Your mechanic starts when the shop opens.", UiTheme.Accent),
                     DealershipTycoon.Sim.People.ReconStage.NoBay => ("Needs repair bay", "Queued, but there is no working repair bay. Build a room with a lift and a toolbox.", UiTheme.Negative),
                     DealershipTycoon.Sim.People.ReconStage.NoTech => ("Needs a mechanic", "Queued, but you need to hire a mechanic.", UiTheme.Negative),
-                    DealershipTycoon.Sim.People.ReconStage.Waiting => ("Queued for repair", "Waiting for a free mechanic and repair bay. Open Shop to see the queue.", UiTheme.Accent),
-                    _ => ("In the shop", "Your mechanic is inspecting, repairing or cleaning this car. Open Shop to see progress.", UiTheme.Muted),
+                    DealershipTycoon.Sim.People.ReconStage.Waiting => ("Queued for repair", "Waiting for a free mechanic and repair bay. Open Repairs to see the queue.", UiTheme.Accent),
+                    _ => ("In the shop", "Your mechanic is inspecting, repairing or cleaning this car. Open Repairs to see progress.", UiTheme.Muted),
                 };
             case CarStatus.OnTestDrive:
                 return ("Test drive", "A customer is out test driving it.", UiTheme.Positive);

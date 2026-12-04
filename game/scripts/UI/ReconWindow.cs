@@ -58,7 +58,7 @@ public partial class ReconWindow : HudWindow
         {
             if (name == "recon") { _selectedCar = session.SelectedCarId; _queueKey = "__init__"; _plansSignature = "__init__"; }
         };
-        BuildFrame("Repair shop", new Vector2(1020, 0));
+        BuildFrame("Repairs", new Vector2(1020, 0));
         _summary = Ui.Text("", 740, UiTheme.Muted, 14);
         _summary.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _approveAll = UiTheme.Primary(Ui.Button("", () =>

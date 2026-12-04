@@ -1271,3 +1271,15 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - Headless checks exercised the 1440p preset, scaling, dragging to shrink and grow a panel, scrolling and
   rolling it up, fitting it after a display resize, and automatically reaching the next opening with a
   seeded overnight theft included.
+
+## Build 75: Active sales floor and a clearer Desk
+
+- Salespeople approach shoppers before they finish browsing. They prioritize customers already waiting for help,
+  then greet new shoppers and walk them to reachable cars of the desired type and within their price range.
+  Customers still decide whether to test-drive and buy. If a recommendation falls through, they can resume browsing.
+- Staff walking has its own pace. Even when tired, staff walk faster than customers. Porters with more moves queued
+  can start their next job after dropping off the previous car, without walking back to their post.
+- The Desk shows current visitors, retail units sold today, and salespeople on shift at a glance. Needs attention
+  lists owner actions with category counts. Sales floor shows what visitors are looking for, their progress and
+  who's helping them, with map shortcuts and links to open negotiations. Trading history remains available.
+- Shop is now **Repairs** in the dock, its panel, and linked actions. K still opens it. No save-format change.

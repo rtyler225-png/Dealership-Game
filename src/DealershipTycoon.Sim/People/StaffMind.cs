@@ -15,6 +15,7 @@ public enum StaffTask
     // Salesperson
     GoingToCustomer,
     Talking,
+    ShowingCar,
     TestDrive,
     Negotiating,
     GoingToOffice,

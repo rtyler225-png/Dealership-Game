@@ -9,39 +9,34 @@ using DealershipTycoon.Sim.Vehicles;
 namespace DealershipTycoon.Sim.Systems;
 
 /// <summary>
-/// A salesperson's deal: walk over to a waiting customer, talk, take the car out on a test drive (where hidden
-/// problems can show up), negotiate, then sign in the sales office (or at the car if there isn't one).
+/// Salespeople greet visitors, show suitable cars and handle test drives, negotiations and signing.
 /// </summary>
 internal static class SalesWork
 {
     private const int ThoughtTicks = SimTime.TicksPerMinute * 15;
 
-    public static bool TryStart(Simulation sim, StaffMember staff, Person person, StaffMind mind)
+    public static bool TryStart(Simulation sim, Person person, StaffMind mind)
     {
-        var customer = sim.People.Values
-            .Where(p => p.Customer is { State: CustomerState.WaitingForHelp, SalespersonId: 0 })
-            .OrderBy(p => p.Customer!.WaitStarted)
-            .ThenBy(p => p.Id)
-            .FirstOrDefault();
-        if (customer is null)
+        if (!sim.IsStoreOpen) return false;
+        var waiting = sim.People.Values.Where(p => p.OnMap && p.Customer is
+            { SalespersonId: 0, State: CustomerState.WaitingForHelp });
+        var browsing = sim.People.Values.Where(p => p.OnMap && p.Customer is
+            { SalespersonId: 0, GreetedBySalesperson: false, State: CustomerState.Arriving or CustomerState.Browsing or CustomerState.Looking });
+        foreach (var customer in waiting.OrderBy(p => p.Customer!.WaitStarted).ThenBy(p => p.Id).Concat(browsing.OrderBy(p => p.Id)))
         {
-            return false;
+            if (!WalkToTalk(sim, person, TileCoord.FromWorld(customer.Position))) continue;
+            var cm = customer.Customer!;
+            mind.CarId = cm.State == CustomerState.WaitingForHelp ? cm.TargetCarId : 0;
+            if (cm.State is CustomerState.Browsing or CustomerState.Looking && !cm.Shortlist.Any(item => item.CarId == cm.TargetCarId))
+                cm.MutableSeenCars.Remove(cm.TargetCarId);
+            cm.SalespersonId = person.Id;
+            cm.State = CustomerState.WithSalesperson;
+            customer.StopMoving();
+            mind.CustomerId = customer.Id;
+            mind.Task = StaffTask.GoingToCustomer;
+            return true;
         }
-
-        var cm = customer.Customer!;
-        cm.SalespersonId = person.Id;
-        cm.State = CustomerState.WithSalesperson;
-        mind.CustomerId = customer.Id;
-        mind.CarId = cm.TargetCarId;
-        mind.Task = StaffTask.GoingToCustomer;
-
-        var near = sim.NavOn(0).NearestOpen(Neighbors(TileCoord.FromWorld(customer.Position)), person.Position, NavMode.Walk);
-        if (near is not { } spot || !sim.WalkTo(person, spot))
-        {
-            person.StopMoving();
-        }
-
-        return true;
+        return false;
     }
 
     public static void Update(Simulation sim, StaffMember staff, Person person, StaffMind mind, double walk, double speed)
@@ -55,6 +50,12 @@ internal static class SalesWork
             return;
         }
 
+        if (mind.Task is StaffTask.GoingToCustomer or StaffTask.Talking or StaffTask.ShowingCar)
+        {
+            UpdateOnLot(sim, person, mind, customer, cm, walk, speed);
+            return;
+        }
+
         if (sim.FindCar(mind.CarId) is not { } car)
         {
             Abort(sim, person, mind, customer, cm, "Someone else bought it");
@@ -63,49 +64,6 @@ internal static class SalesWork
 
         switch (mind.Task)
         {
-            case StaffTask.GoingToCustomer:
-                if (person.Advance(walk))
-                {
-                    mind.Task = StaffTask.Talking;
-                    mind.TaskUntil = now + (long)(SimTime.TicksPerMinute * 5 / speed);
-                    person.Think("Great choice!", now + ThoughtTicks, true);
-                }
-
-                break;
-
-            case StaffTask.Talking:
-                if (now >= mind.TaskUntil)
-                {
-                    if (car.Status != CarStatus.OnStall)
-                    {
-                        Abort(sim, person, mind, customer, cm, "The car isn't available");
-                        return;
-                    }
-
-                    if (car.BatteryFlat)
-                    {
-                        if (sim.Content.Symptoms.TryGet("hard_cold_start", out var deadBattery))
-                        {
-                            SymptomEngine.RecordObservation(car, deadBattery);
-                        }
-
-                        sim.ChangeReputation(-0.005);
-                        Abort(sim, person, mind, customer, cm, "Battery's dead—it won't even start");
-                        return;
-                    }
-
-                    car.DaysSinceStarted = 0;
-                    mind.Task = StaffTask.TestDrive;
-                    mind.TaskUntil = now + (long)(SimTime.TicksPerMinute * sim.Content.Balance.Staff.TestDriveMinutes);
-                    car.Status = CarStatus.OnTestDrive;
-                    person.OnMap = false;
-                    customer.OnMap = false;
-                    person.StopMoving();
-                    customer.StopMoving();
-                }
-
-                break;
-
             case StaffTask.TestDrive:
                 if (now >= mind.TaskUntil)
                 {
@@ -233,6 +191,115 @@ internal static class SalesWork
 
                 break;
         }
+    }
+
+    private static void UpdateOnLot(Simulation sim, Person person, StaffMind mind, Person customer, CustomerMind cm, double walk, double speed)
+    {
+        long now = sim.Clock.Tick;
+        if (!sim.IsStoreOpen)
+        {
+            FinishGreeting(sim, person, mind, customer, cm);
+            return;
+        }
+
+        if (mind.Task == StaffTask.GoingToCustomer)
+        {
+            if (!person.Advance(walk)) return;
+            cm.GreetedBySalesperson = true;
+            mind.Task = StaffTask.Talking;
+            mind.TaskUntil = now + (long)(SimTime.TicksFromMinutes(5) / speed);
+            person.Think(mind.CarId == 0 ? "What are you looking for?" : "Ready for a test drive?", now + ThoughtTicks, true);
+            return;
+        }
+
+        if (mind.Task == StaffTask.Talking && now < mind.TaskUntil) return;
+        var car = sim.FindCar(mind.CarId);
+        if (mind.Task == StaffTask.ShowingCar)
+        {
+            if (car is not { Status: CarStatus.OnStall } || car.StallId != mind.TargetStallId)
+            {
+                if (!TryShowCar(sim, person, mind, customer, cm)) FinishGreeting(sim, person, mind, customer, cm);
+                return;
+            }
+            if (!person.Advance(walk) || customer.IsMoving) return;
+
+            var choice = cm.Shortlist.FirstOrDefault(item => item.CarId == car.Id);
+            if (choice is null)
+            {
+                CustomerSystem.Evaluate(sim, customer, cm, car);
+                choice = cm.Shortlist.FirstOrDefault(item => item.CarId == car.Id);
+            }
+            if (choice is null)
+            {
+                if (!TryShowCar(sim, person, mind, customer, cm)) FinishGreeting(sim, person, mind, customer, cm);
+                return;
+            }
+            if (!CustomerSystem.WantsToBuy(sim, cm))
+            {
+                Abort(sim, person, mind, customer, cm, "Thanks, I'm just looking today");
+                return;
+            }
+            cm.TargetMaxPay = choice.MaxPay;
+        }
+        else if (car is not { Status: CarStatus.OnStall })
+        {
+            if (!TryShowCar(sim, person, mind, customer, cm)) FinishGreeting(sim, person, mind, customer, cm, noMatch: true);
+            return;
+        }
+
+        BeginTestDrive(sim, person, mind, customer, cm, car);
+    }
+
+    private static bool TryShowCar(Simulation sim, Person person, StaffMind mind, Person customer, CustomerMind cm)
+    {
+        if (cm.GuidedCarsShown >= 2) return false;
+        var choices = cm.Shortlist.ToDictionary(item => item.CarId, item => item.Score);
+        var occupied = sim.People.Values.Where(p => p.Id != person.Id && p.Staff is { Role: "salesperson", CarId: not 0 })
+            .Select(p => p.Staff!.CarId).ToHashSet();
+        foreach (var car in sim.Cars.Values.Where(c => c.Status == CarStatus.OnStall && !c.BatteryFlat && !occupied.Contains(c.Id)
+                     && (!cm.SeenCars.Contains(c.Id) || choices.ContainsKey(c.Id)) && c.Id != mind.CarId && c.StickerPrice <= cm.Budget * 1.1
+                     && (cm.WantedBody is null || sim.GetModelInfo(c.ModelId).BodyType == cm.WantedBody))
+                 .OrderByDescending(c => choices.GetValueOrDefault(c.Id, double.NegativeInfinity))
+                 .ThenBy(c => c.StickerPrice).ThenBy(c => c.Position.DistanceSquaredTo(customer.Position)).ThenBy(c => c.Id))
+        {
+            if (sim.World.FindStall(car.StallId)?.Level != 0 || sim.ViewingSpot(car, customer.Position) is not { } spot) continue;
+            if (!WalkToTalk(sim, person, spot) || !sim.WalkTo(customer, spot)) continue;
+            cm.GuidedCarsShown++;
+            cm.MutableSeenCars.Add(car.Id);
+            cm.TargetCarId = mind.CarId = car.Id;
+            cm.TargetMaxPay = 0;
+            mind.TargetStallId = car.StallId;
+            mind.Task = StaffTask.ShowingCar;
+            person.Think($"Let me show you the {sim.GetModelInfo(car.ModelId).Name}", sim.Clock.Tick + ThoughtTicks, true);
+            customer.Think("I'll take a look", sim.Clock.Tick + ThoughtTicks, true);
+            return true;
+        }
+        return false;
+    }
+
+    private static void BeginTestDrive(Simulation sim, Person person, StaffMind mind, Person customer, CustomerMind cm, Car car)
+    {
+        if (car.BatteryFlat)
+        {
+            if (sim.Content.Symptoms.TryGet("hard_cold_start", out var deadBattery)) SymptomEngine.RecordObservation(car, deadBattery);
+            sim.ChangeReputation(-0.005);
+            Abort(sim, person, mind, customer, cm, "Battery's dead—it won't even start");
+            return;
+        }
+        car.DaysSinceStarted = 0;
+        mind.Task = StaffTask.TestDrive;
+        mind.TaskUntil = sim.Clock.Tick + (long)(SimTime.TicksPerMinute * sim.Content.Balance.Staff.TestDriveMinutes);
+        car.Status = CarStatus.OnTestDrive;
+        person.OnMap = customer.OnMap = false;
+        person.StopMoving();
+        customer.StopMoving();
+    }
+
+    private static void FinishGreeting(Simulation sim, Person person, StaffMind mind, Person customer, CustomerMind cm, bool noMatch = false)
+    {
+        if (noMatch) person.Think("Nothing that fits your search right now", sim.Clock.Tick + ThoughtTicks);
+        CustomerSystem.ReleaseFromSalesperson(sim, customer, cm, retryPurchase: false);
+        StaffSystem.BackToPost(sim, person, mind);
     }
 
     /// <summary>
@@ -384,18 +451,12 @@ internal static class SalesWork
         return null;
     }
 
-    private static IEnumerable<TileCoord> Neighbors(TileCoord t)
+    private static bool WalkToTalk(Simulation sim, Person person, TileCoord customerTile)
     {
-        for (int dx = -1; dx <= 1; dx++)
-        {
-            for (int dy = -1; dy <= 1; dy++)
-            {
-                if (dx != 0 || dy != 0)
-                {
-                    yield return t.Offset(dx, dy);
-                }
-            }
-        }
+        var nav = sim.NavOn(0);
+        var adjacent = Enum.GetValues<Direction>().Where(dir => nav.CanStep(customerTile, dir, NavMode.Walk))
+            .Select(customerTile.Neighbor).OrderBy(tile => tile.Center.DistanceSquaredTo(person.Position));
+        return adjacent.Append(customerTile).Any(tile => sim.WalkTo(person, tile));
     }
 
     internal static List<TileCoord> Around(TileRect r)

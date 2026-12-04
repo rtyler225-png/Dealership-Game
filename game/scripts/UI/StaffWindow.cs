@@ -152,6 +152,7 @@ public partial class StaffWindow : HudWindow
                 _ => "Coffee break",
             },
             StaffTask.GoingToCustomer or StaffTask.Talking => "With a customer",
+            StaffTask.ShowingCar => "Showing a car",
             StaffTask.TestDrive => "On a test drive",
             StaffTask.Negotiating => "Negotiating",
             StaffTask.GoingToOffice or StaffTask.Signing => "Signing a deal",

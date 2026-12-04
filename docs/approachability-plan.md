@@ -153,6 +153,8 @@ The systems run underneath either way. Unlocking only decides when the screens a
   of flat batteries in place, or follow theft, repair, and parking alerts to their records.
 - **Build 74: resizable panels and display settings.** Drag a panel's lower-right grip and choose a window
   resolution or scale under Settings. Closed, empty lots advance automatically to the next opening.
+- **Build 75: proactive sales and clearer Desk.** Watch live customer assistance on Sales floor, use Needs
+  attention for owner actions, and open inspections and technician work from Repairs.
 - **Later (owner request): Buy Here Pay Here.** In-house customer loans, collections and repossessions; turns the
   Route 9 Motors scenario into a true BHPH lot. Design in [full-game-plan.md section 10.1](full-game-plan.md), roadmap Phase 5b.
 

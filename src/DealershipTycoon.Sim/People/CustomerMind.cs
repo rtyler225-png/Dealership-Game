@@ -88,6 +88,8 @@ public sealed class CustomerMind
     public long TargetMaxPay { get; internal set; }
 
     public int SalespersonId { get; internal set; }
+    public bool GreetedBySalesperson { get; internal set; }
+    internal int GuidedCarsShown { get; set; }
 
     /// <summary>0 (furious) to 1 (delighted). Drops while waiting; affects reviews.</summary>
     public double Mood { get; internal set; } = 0.7;

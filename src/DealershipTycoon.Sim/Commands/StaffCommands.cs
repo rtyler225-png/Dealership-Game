@@ -47,11 +47,9 @@ public sealed record FireCommand(int StaffId) : ISimCommand
             }
 
             // Hand the customer back to the queue.
-            if (sim.FindPerson(mind.CustomerId)?.Customer is { } customer)
+            if (sim.FindPerson(mind.CustomerId) is { Customer: { } customer } buyer)
             {
-                customer.SalespersonId = 0;
-                customer.State = CustomerState.WaitingForHelp;
-                customer.WaitStarted = sim.Clock.Tick;
+                Systems.CustomerSystem.ReleaseFromSalesperson(sim, buyer, customer, retryPurchase: true);
             }
 
             if (mind.LiftObjectId != 0)

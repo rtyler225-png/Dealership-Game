@@ -115,6 +115,9 @@ internal sealed class StaffSystem : ISimSystem
 
     internal static string NeedsText(StaffMember staff) => $"Bladder {staff.Bladder:0}, hunger {staff.Hunger:0}, energy {staff.Energy:0}";
 
+    internal static double WalkSpeed(ContentDatabase content, StaffMember staff) =>
+        content.Balance.Customers.WalkMetersPerTick * (1.2 + 0.3 * staff.NeedFactor);
+
     // ------------------------------------------------------------------ shifts
 
     private static void ManageShifts(Simulation sim)
@@ -334,7 +337,7 @@ internal sealed class StaffSystem : ISimSystem
         long now = sim.Clock.Tick;
         var content = sim.Content;
         double speed = staff.WorkSpeed(content);
-        double walk = content.Balance.Customers.WalkMetersPerTick * Math.Max(0.5, speed);
+        double walk = WalkSpeed(content, staff);
 
         switch (mind.Task)
         {
@@ -344,6 +347,9 @@ internal sealed class StaffSystem : ISimSystem
                 {
                     break;
                 }
+
+                bool canTakeWorkOnTheWay = mind.Role == "salesperson" || mind.Role == "porter" && sim.PorterJobs.Count > 0;
+                if (canTakeWorkOnTheWay && now % SimTime.TicksPerMinute == 0 && FindWork(sim, person, mind)) break;
 
                 if (person.Advance(walk))
                 {
@@ -358,7 +364,7 @@ internal sealed class StaffSystem : ISimSystem
                     break;
                 }
 
-                if (!TryMeetNeed(sim, staff, person, mind, topUp: true) && !FindWork(sim, staff, person, mind))
+                if (!TryMeetNeed(sim, staff, person, mind, topUp: true) && !FindWork(sim, person, mind))
                 {
                     // Look again in a minute.
                     mind.TaskUntil = now + SimTime.TicksPerMinute;
@@ -480,9 +486,9 @@ internal sealed class StaffSystem : ISimSystem
         return false;
     }
 
-    private static bool FindWork(Simulation sim, StaffMember staff, Person person, StaffMind mind) => mind.Role switch
+    private static bool FindWork(Simulation sim, Person person, StaffMind mind) => mind.Role switch
     {
-        "salesperson" => SalesWork.TryStart(sim, staff, person, mind),
+        "salesperson" => SalesWork.TryStart(sim, person, mind),
         "porter" => PorterWork.TryStart(sim, person, mind),
         "recon_tech" => ReconWork.TryStart(sim, person, mind),
         _ => false,
@@ -495,6 +501,11 @@ internal sealed class StaffSystem : ISimSystem
         if (!sim.IsStoreOpen)
         {
             GoHome(sim, person, mind);
+        }
+        else if (mind.Role == "porter" && sim.PorterJobs.Count > 0)
+        {
+            person.StopMoving();
+            mind.Task = StaffTask.Idle;
         }
         else
         {
