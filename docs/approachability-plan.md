@@ -157,6 +157,10 @@ The systems run underneath either way. Unlocking only decides when the screens a
   attention for owner actions, and open inspections and technician work from Repairs.
 - **Later (owner request): Buy Here Pay Here.** In-house customer loans, collections and repossessions; turns the
   Route 9 Motors scenario into a true BHPH lot. Design in [full-game-plan.md section 10.1](full-game-plan.md), roadmap Phase 5b.
+- **Later (owner request): auction houses that unlock over time.** Start with one general local auction with
+  limited options. Unlock a scrap yard, repo, regional, salvage, collector and supercar houses as the store grows.
+  Each house has its own stock, risks and rivals. Design in [full-game-plan.md section 8.5](full-game-plan.md),
+  roadmap Phase 4b.
 
 ## Not changing
 

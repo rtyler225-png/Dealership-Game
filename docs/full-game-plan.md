@@ -355,7 +355,8 @@ markup. Service is the steady income that keeps real dealerships alive when car 
 
 ### 8.1 Auction types
 
-The live auction from Build 18 becomes one of several, each listed on the region map:
+The live auction from Build 18 becomes one of several, each listed on the region map. The player doesn't get them
+all at once: section 8.5 describes how they unlock over a career.
 
 | Auction | When | What sells | Who can buy | Notes |
 | --- | --- | --- | --- | --- |
@@ -413,6 +414,49 @@ bids on everything.
 - **Manufacturer orders** (franchise only, section 11).
 - **Dealer trades** (franchise): swap a new car with another dealer of the same brand to get the colour a customer
   wants.
+
+### 8.5 Auction houses that unlock over time (owner request, 2026-12-03)
+
+A new career starts with a single **general local auction house**. Its options are limited: one weekly sale, a
+small mixed run list and a basic condition grade. As the store grows, more specialist houses open up. Each one has
+its own kind of stock, risks, fees and rivals, so picking where to buy becomes a real decision rather than a
+habit. The auction screen gains a house picker. Later, each house also appears as a place on the region map
+(section 12).
+
+| House | Stock | Typical condition and price | What makes it different | Suggested unlock |
+| --- | --- | --- | --- | --- |
+| Local auction (start) | Mixed trade-ins, 10-20 lots | Average; fair prices | What the game has now. Few options: one lane, grade only, no run list ahead | Available from the start |
+| Scrap yard | Non-runners, wrecks, rusted-out and worn-out cars | Very poor; very cheap | Sold as-is with no grade and no arbitration. Most cars are only worth parts, though a few can be saved. A place to dump junk as well as buy it. Ties into the used-parts source (6.2) | Early, for example after the first recon bay and tech, or the first comeback |
+| Repo auction | Bank and finance-company repossessions | Varied, often neglected (dead batteries, overdue service, missing keys) | Banks want their money back, not top dollar, so prices run low but surprises are common. Later the store's own BHPH repossessions (10.1) can be sold here | Mid, by reputation and cars sold |
+| Regional big auction | 50-200 lots, fleet and off-lease cars, several lanes | Good selection at market prices | Lanes, run lists and absentee bids (8.1). Travel and transport costs | Mid, by store size or turnover |
+| Salvage auction | Insurance write-offs, theft recoveries, flood cars | Branded titles; cheap with huge variance | Title brands and disclosure (4.4, 10). A rebuilder's game | Mid, perhaps once a body shop or sublet is available |
+| Collector auction | Older cars that have become collectible (5.4) | Value set by rarity, originality and condition, not the book | Prices can rise over time. Originality matters: wrong parts or a cheap respray cut value. Few buyers but deep pockets | Late, by reputation and years in business |
+| Supercar / exotic auction | High-performance and luxury exotics | Very expensive; thin margins and big swings | High entry deposit, invitation only, wealthy rival bidders, costly specialist parts and repairs. Needs an exotic segment in the procedural catalog | Late, by cash, reputation and a showroom good enough to sell them |
+
+How unlocking should work:
+
+- Unlock on what the player has achieved, such as reputation, cars sold, years in business, cash or facilities,
+  not just on the calendar date. Show each locked house with what it needs, like the goals panel does, so the
+  player knows what to work toward.
+- Some houses also have an entry requirement after unlocking: a deposit or line of credit to bid at Exotic, or
+  a rebuilder's licence for Salvage.
+- Established-store scenarios (mid and late starts) open with the houses a store of that size would already use,
+  in keeping with the rule that unlocks never gate an established store.
+- Each house keeps its own run list, schedule, fees, arbitration rules and rival pool. Rivals differ by house:
+  scrap-yard scavengers are not the same people as exotic specialists.
+
+Dependencies and things to watch:
+
+- The **collector** house needs a collector-value model (section 5.4, open question 7). The **supercar** house
+  needs an exotic segment and makers in the procedural `WorldCatalog`. Both are bigger pieces of work than the
+  houses themselves.
+- **Scrap yard** and **salvage** overlap. Keep them distinct: the scrap yard deals in worn-out and non-running
+  cars, often without title paperwork worth much, while salvage deals in damaged, insurance-branded cars.
+- The **repo** house and **bank repossessions** (8.1) are the same thing. BHPH repossessions (10.1) can flow
+  into it later.
+- Today's single auction lives in `Simulation.Auction.cs` and `Inventory/Auction.cs` as one weekly list. Turning
+  it into several houses means a per-house state (schedule, list, rules) in `SimState` with save mapping. Do that
+  refactor first, without behaviour changes, then add houses one at a time.
 
 ## 9. Trade-ins
 
@@ -784,6 +828,7 @@ choose the next gameplay slice.
 | 4 | Auctions and trade-ins | Auction types and schedule, run lists, lanes, arbitration, transport, selling at auction with reserves, private sellers, wholesalers, ACV vs allowance, customer's own number, liens | 1-3 |
 | 5 | Disclosure and comebacks | Buyers Guide, store warranty plans, comebacks, the ethics layer for hidden problems and odometers | 1, 4 |
 | 1b | Trims and options | Multiple trims per model year, factory options, option value and buyer preference, trim-aware guide, Wiki and factory orders (4.7) | 1, 2 |
+| 4b | Auction houses | Several auction houses that unlock over a career (8.5): local (start), scrap yard, repo, regional, salvage, collector, supercar. Per-house state refactor first, then one house per Build; collector and supercar wait on their catalog/value work | 4, 5.4 for collector |
 | 5b | Buy Here Pay Here | In-house loans (10.1): credit scores, down payments, notes, collections, repossession and resale, selling notes, Loans page; Route 9 becomes a BHPH start | 2, 4 |
 | 6 | Company and region | State split refactor (alone), region map view, zones, parcels, gravity demand feeding walk-ins, simple rivals (auction rivals become them), second store, managers, transport between stores | 2 |
 | 7 | Manufacturers | Manufacturer AI, open points, applying, facility checks, new cars (invoice, holdback, rebates, allocation, model years), targets, CSI, factory rep, warranty work, franchise scenario | 6 |
@@ -825,6 +870,7 @@ manufacturers' finance arms.
    shills)? The design doc says "possible, with consequences". *Answered for hiding defects (Build 57): "Yes, with
    consequences". Odometer rollback, hidden fees and shills are still to decide.*
 6. **Brands** *(Resolved)*: procedurally generated per career in `WorldCatalog` (~8–12 active + 0–2 bankrupt in 1985, with new emerging entrants arriving in later decades).
-7. **Collector cars**: a late-game niche (old cars appreciating), yes or no?
+7. **Collector cars**: a late-game niche (old cars appreciating), yes or no? *Answered 2026-12-03: yes. A
+   collector auction house is one of the late unlocks in section 8.5.*
 8. **Real places**: a generated fictional region (recommended, no licensing worries), or loosely modelled on a real
    city?
