@@ -371,7 +371,7 @@ public class VehicleSimTests
         InventoryTests.Run(sim,
             new SetReconPartTierCommand(car.Id, PartId.TransmissionCore, RepairTier.Salvage),
             new ApproveReconPlanCommand(car.Id));
-        Assert.Equal(CarStatus.InRecon, car.Status);
+        Assert.Contains(car.Id, sim.State.ReconQueue);
         Assert.False(car.ActiveReconPlan!.AwaitingApproval);
     }
 

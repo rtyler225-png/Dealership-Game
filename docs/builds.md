@@ -1409,3 +1409,19 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
   sign-off line alone): a long line averaged about 4 cars in the shop and $119k equity gain, a two-car line 0.6
   and $136k, and letting the mechanics go $174k. Repair numbers are unchanged; whether fix-ups should earn
   more, or waiting cars should stay on sale, is open for the owner.
+
+## Build 85: Cars stay on sale while they wait for a mechanic
+
+- Owner's call. A queued car now stays parked, visible to shoppers and sellable until a mechanic reaches it.
+  It goes off sale only when work starts. This also applies to approved estimates and parts that have arrived.
+- A car with a shopper at it (waiting, with a salesperson, in a deal) is left in line and the mechanic takes the
+  next one. A car that sells, or is wholesaled, consigned or sent to a specialist, leaves the line.
+- Half-done cars stay in the shop overnight and through a save. Loading an older save puts cars that were only
+  waiting back on sale. No save-format change.
+- Taking a car out of the line now just cancels the repair. Approving an estimate for a car that is at auction
+  or a specialist is refused; before, it pulled the car into the shop.
+- Sending every used car at Crossroads Auto (24 seeds, 96 days, long line): equity gain went from $118k to
+  $140k. Having no mechanics averaged $175k, so fixing everything still does not pay.
+- Repairing only recommended cars showed no clear change (Route 9, 48 seeds: +$1.4k ± $5k; Crossroads,
+  24 seeds: -$9k ± $11k). More cars now sell before their repair (Route 9: 31% of those sent, up from 20%).
+- 48 random-action careers found no new problems.

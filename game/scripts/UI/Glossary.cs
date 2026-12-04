@@ -34,8 +34,8 @@ public static class Glossary
         ["Days on lot"] = "Each day adds floorplan interest, and aged stock loses appeal.",
         ["Car type"] = "Cars are grouped into types (economy sedans, pickups, sports cars...). Demand for each type "
                        + "rises and falls: see the Market.",
-        ["Fix it up"] = "Recon: inspection, repairs under your shop policy, and a detail. The car is off sale from "
-                      + "the moment you send it until the work is done.",
+        ["Fix it up"] = "Recon: inspection, repairs under your shop policy, and a detail. The car stays on sale "
+                      + "until a mechanic starts on it.",
         ["Buyers Guide"] = "The sticker on a used car's window (FTC Used Car Rule, 1985): sold As Is, or with your store's "
                            + "30-day warranty. A warranty sells for a bit more, but you pay for what breaks in that month.",
         ["Comeback"] = "A buyer back with a problem soon after the sale. Problems you knew about were priced in and never come back.",

@@ -294,7 +294,6 @@ internal sealed class DailySystem : ISimSystem
                     car.WaitingForPartsUntilDay = -1;
                     if (!sim.State.ReconQueue.Contains(car.Id))
                     {
-                        car.Status = CarStatus.InRecon;
                         sim.State.MutableReconQueue.Add(car.Id);
                     }
 

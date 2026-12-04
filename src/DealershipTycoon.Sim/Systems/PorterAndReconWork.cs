@@ -125,14 +125,15 @@ internal static class PorterWork
     }
 }
 
-/// <summary>A recon tech takes the next queued car onto a free lift, inspects it, fixes what's known and details it.</summary>
+/// <summary>A recon tech takes the next queued car that's free onto a free lift, inspects it, fixes what's known and details it.</summary>
 internal static class ReconWork
 {
     public static bool TryStart(Simulation sim, Person person, StaffMind mind)
     {
         var busyCars = sim.CarOnLift.Values.ToHashSet();
-        var carId = sim.State.ReconQueue.FirstOrDefault(id => !busyCars.Contains(id));
-        if (carId == 0 || sim.FindCar(carId) is not { Status: CarStatus.InRecon } car)
+        var car = sim.State.ReconQueue.Where(id => !busyCars.Contains(id)).Select(sim.FindCar)
+            .FirstOrDefault(c => c is not null && sim.CanTakeIntoShop(c));
+        if (car is null)
         {
             return false;
         }
@@ -143,7 +144,8 @@ internal static class ReconWork
             return false;
         }
 
-        sim.PutOnLift(lift.Id, car);
+        if (car.Status == CarStatus.InRecon) sim.PutOnLift(lift.Id, car);
+        else sim.ReserveLift(lift.Id, car);
         mind.CarId = car.Id;
         mind.LiftObjectId = lift.Id;
         mind.Task = StaffTask.GoingToLift;
@@ -188,6 +190,20 @@ internal static class ReconWork
                 if (!person.Advance(walk))
                 {
                     break;
+                }
+
+                if (car.Status != CarStatus.InRecon)
+                {
+                    // Someone started buying it, or moved it, on the way over: leave it in line and take another.
+                    if (!sim.CanTakeIntoShop(car))
+                    {
+                        sim.FreeLift(mind.LiftObjectId);
+                        StaffSystem.BackToPost(sim, person, mind);
+                        return;
+                    }
+
+                    car.Status = CarStatus.InRecon;
+                    sim.PutOnLift(mind.LiftObjectId, car);
                 }
 
                 if (car.ReconInspected)

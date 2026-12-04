@@ -421,9 +421,12 @@ internal static partial class SaveMapper
         state.MutableStaff.AddRange(save.Staff.Where(s => content.Roles.Contains(s.Role)).Select(LoadStaff));
         state.MutableCandidates.AddRange(save.Candidates.Where(s => content.Roles.Contains(s.Role)).Select(LoadStaff));
 
-        // Cars in recon stay queued; their work starts over. Cars marked in recon but not queued go back to their stall.
-        state.MutableReconQueue.AddRange(save.ReconQueue.Where(id => state.Cars.TryGetValue(id, out var c) && c.Status == CarStatus.InRecon));
-        foreach (var car in state.Cars.Values.Where(c => c.Status == CarStatus.InRecon && !state.ReconQueue.Contains(c.Id)))
+        // The line is kept. A half-done car stays in the shop; one nobody has started on waits parked and on sale
+        // (older saves marked those as in the shop), as does a car marked in recon but not queued.
+        state.MutableReconQueue.AddRange(save.ReconQueue.Where(id => state.Cars.TryGetValue(id, out var c)
+            && c.Status is CarStatus.InRecon or CarStatus.OnStall or CarStatus.AwaitingStall));
+        foreach (var car in state.Cars.Values.Where(c => c.Status == CarStatus.InRecon
+            && (c.ReconStep is null || !state.ReconQueue.Contains(c.Id))))
         {
             car.Status = car.StallId != 0 ? CarStatus.OnStall : CarStatus.AwaitingStall;
         }

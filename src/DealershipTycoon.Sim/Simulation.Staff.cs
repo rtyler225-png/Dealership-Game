@@ -1,5 +1,6 @@
 using DealershipTycoon.Sim.Building;
 using DealershipTycoon.Sim.Commands;
+using DealershipTycoon.Sim.Deals;
 using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.People;
@@ -90,8 +91,25 @@ public sealed partial class Simulation
 
     internal void FreeLift(int liftId) => _carOnLift.Remove(liftId);
 
-    /// <summary>True for a car still waiting its turn: queued, off sale, and no mechanic has started on it.</summary>
-    public bool CanPullFromRepairLine(Car car) => car.Status == CarStatus.InRecon
+    /// <summary>Holds a lift for a car that stays on its space until the mechanic gets there.</summary>
+    internal void ReserveLift(int liftId, Car car) => _carOnLift[liftId] = car.Id;
+
+    /// <summary>
+    /// True when a mechanic may start (or resume) work on a queued car: it's half done in the shop already, or it's
+    /// parked with no shopper in the middle of buying it.
+    /// </summary>
+    internal bool CanTakeIntoShop(Car car) => car.Status == CarStatus.InRecon
+        || car.Status is CarStatus.OnStall or CarStatus.AwaitingStall && !HasShopper(car.Id);
+
+    private bool HasShopper(int carId) =>
+        _deals.Values.Any(d => d.Status == DealStatus.Open && d.CarId == carId)
+        || _people.Values.Any(p => p.Customer is { State: CustomerState.GoingToWait or CustomerState.WaitingForHelp
+            or CustomerState.WithSalesperson or CustomerState.Signing } customer && customer.TargetCarId == carId)
+        || _people.Values.Any(p => p.Staff is { Task: StaffTask.GoingToCustomer or StaffTask.Talking or StaffTask.ShowingCar
+            or StaffTask.TestDrive or StaffTask.Negotiating or StaffTask.GoingToOffice or StaffTask.Signing } mind && mind.CarId == carId);
+
+    /// <summary>True for a car still waiting its turn: queued, and no mechanic has started on it.</summary>
+    public bool CanPullFromRepairLine(Car car) => car.Status != CarStatus.InRecon
         && State.ReconQueue.Contains(car.Id) && !CarOnLift.Values.Contains(car.Id)
         && car.ActiveReconPlan is null && car.ReconStep is null;
 
@@ -108,7 +126,7 @@ public sealed partial class Simulation
         }
 
         car.DeepTeardownRequested = false;
-        ReturnFromRecon(car);
+        State.MutableReconQueue.Remove(car.Id);
         return CommandResult.Ok;
     }
 
@@ -122,9 +140,19 @@ public sealed partial class Simulation
             return CommandResult.Fail("That car isn't in stock.");
         }
 
+        if (car.Status == CarStatus.InRecon)
+        {
+            return CommandResult.Fail("It's already in recon.");
+        }
+
+        if (State.ReconQueue.Contains(car.Id))
+        {
+            return CommandResult.Fail("It's already in line for the shop.");
+        }
+
         if (car.Status is not (CarStatus.OnStall or CarStatus.AwaitingStall))
         {
-            return CommandResult.Fail(car.Status == CarStatus.InRecon ? "It's already in recon." : "Wait until the car is parked.");
+            return CommandResult.Fail("Wait until the car is parked.");
         }
 
         if (!ReconLifts().Any())
@@ -145,7 +173,7 @@ public sealed partial class Simulation
         car.ReconTicksLeft = 0;
         car.WaitingForPartsUntilDay = 0;
         car.ActiveReconPlan = null;
-        car.Status = CarStatus.InRecon;
+        // It stays parked and on sale until a mechanic gets to it.
         State.MutableReconQueue.Add(car.Id);
         Publish(new Events.ReconQueued(Clock.Tick, car.Id, deepTeardown));
         return CommandResult.Ok;
@@ -208,14 +236,15 @@ public sealed partial class Simulation
             return CommandResult.Fail("No repairs are waiting for your OK.");
         }
 
-        plan.AwaitingApproval = false;
-        if (car.Status != CarStatus.InRecon)
+        if (car.Status is CarStatus.Sublet or CarStatus.Consigned)
         {
-            car.Status = CarStatus.InRecon;
-            if (!State.ReconQueue.Contains(car.Id))
-            {
-                State.MutableReconQueue.Add(car.Id);
-            }
+            return CommandResult.Fail("Wait until the car is back on your lot.");
+        }
+
+        plan.AwaitingApproval = false;
+        if (car.Status != CarStatus.InRecon && !State.ReconQueue.Contains(car.Id))
+        {
+            State.MutableReconQueue.Add(car.Id);
         }
 
         return CommandResult.Ok;

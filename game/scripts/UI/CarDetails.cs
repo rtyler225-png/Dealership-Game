@@ -111,7 +111,7 @@ public partial class CarDetails : VBoxContainer
         _openShop = Ui.Button("Choose repairs", () => CarActions.OpenRepairs(_session, CarId, _source),
             "Open Repairs and pick which work to do, part by part");
         _leaveLine = Ui.Button("Take out of line", () => _session.Issue(new PullCarsFromRepairLineCommand([CarId])),
-            "No mechanic has started on it yet. It goes back on sale as it is.");
+            "No mechanic has started on it yet. This cancels the repair; the car stays as it is.");
         _calloutButtons = Ui.Row(6, _arbitrate, _approve, _openShop, _leaveLine);
         _callout = Ui.Callout(Ui.Column(6, _nextStep, _calloutButtons), UiTheme.Accent);
         _calloutStyle = (StyleBoxFlat)_callout.GetThemeStylebox("panel");
@@ -410,7 +410,8 @@ public partial class CarDetails : VBoxContainer
 
         bool awaitingApproval = car.ActiveReconPlan is { AwaitingApproval: true };
         _approve.Visible = awaitingApproval && arbitrable is null;
-        _openShop.Visible = (awaitingApproval && arbitrable is null) || car.Status == CarStatus.InRecon;
+        bool queued = sim.State.ReconQueue.Contains(car.Id);
+        _openShop.Visible = (awaitingApproval && arbitrable is null) || car.Status == CarStatus.InRecon || queued;
         _openShop.Text = awaitingApproval ? "Choose repairs" : "View repair progress";
         _leaveLine.Visible = sim.CanPullFromRepairLine(car);
         _calloutButtons.Visible = _arbitrate.Visible || _approve.Visible || _openShop.Visible || _leaveLine.Visible;
@@ -418,7 +419,7 @@ public partial class CarDetails : VBoxContainer
         // The main buttons: only the ones that can apply to this car right now; the rest are hidden, not greyed.
         bool consigned = car.Status == CarStatus.Consigned;
         bool parked = car.Status is CarStatus.OnStall or CarStatus.AwaitingStall;
-        _recon.Visible = parked && !awaitingApproval;
+        _recon.Visible = parked && !awaitingApproval && !queued;
         Ui.Allow(_recon, sim.CanRecon ? null : "You need a repair shop first: build a room with a lift and a toolbox, and hire a mechanic.",
             Glossary.Explain("Fix it up")!);
         _jumpStart.Visible = car.BatteryFlat && parked;
@@ -541,10 +542,10 @@ public partial class CarDetails : VBoxContainer
                 var status = sim.ReconStatuses().FirstOrDefault(s => s.CarId == car.Id);
                 return status?.Stage switch
                 {
-                    DealershipTycoon.Sim.People.ReconStage.AfterHours => ("Queued for repair", "Queued for repair. Your mechanic starts when the shop opens. It is off sale until the work is done.", UiTheme.Accent),
+                    DealershipTycoon.Sim.People.ReconStage.AfterHours => ("Queued for repair", "Part way through repairs. Your mechanic picks it up again when the shop opens.", UiTheme.Accent),
                     DealershipTycoon.Sim.People.ReconStage.NoBay => ("Needs repair bay", "Queued, but there is no working repair bay. Build a room with a lift and a toolbox.", UiTheme.Negative),
                     DealershipTycoon.Sim.People.ReconStage.NoTech => ("Needs a mechanic", "Queued, but you need to hire a mechanic.", UiTheme.Negative),
-                    DealershipTycoon.Sim.People.ReconStage.Waiting => ("Queued for repair", "Waiting for a free mechanic and repair bay, and off sale until the work is done.", UiTheme.Accent),
+                    DealershipTycoon.Sim.People.ReconStage.Waiting => ("Queued for repair", "Part way through repairs, waiting for a free mechanic and repair bay.", UiTheme.Accent),
                     _ => ("In the shop", "Your mechanic is inspecting, repairing or cleaning this car. Open Repairs to see progress.", UiTheme.Muted),
                 };
             case CarStatus.OnTestDrive:
@@ -567,6 +568,17 @@ public partial class CarDetails : VBoxContainer
         if (car.ActiveReconPlan is { AwaitingApproval: true })
         {
             return ("Needs your OK", "Your mechanic needs your OK before spending more on repairs.", UiTheme.Accent);
+        }
+
+        if (sim.ReconStatuses().FirstOrDefault(s => s.CarId == car.Id) is { } inLine)
+        {
+            return inLine.Stage switch
+            {
+                DealershipTycoon.Sim.People.ReconStage.NoBay => ("Needs repair bay", "In line, but there is no working repair bay. Build a room with a lift and a toolbox.", UiTheme.Negative),
+                DealershipTycoon.Sim.People.ReconStage.NoTech => ("Needs a mechanic", "In line, but you need to hire a mechanic.", UiTheme.Negative),
+                DealershipTycoon.Sim.People.ReconStage.AfterHours => ("Queued for repair", "In line for the shop. Your mechanic starts when it opens. Customers can still buy it until then.", UiTheme.Accent),
+                _ => ("Queued for repair", "In line for the shop. Customers can still buy it until a mechanic starts on it.", UiTheme.Accent),
+            };
         }
 
         if (car.Status == CarStatus.AwaitingStall)
@@ -612,6 +624,7 @@ public partial class CarDetails : VBoxContainer
 
     private static string WhereText(Simulation sim, Car car) => car.Status switch
     {
+        CarStatus.OnStall when sim.State.ReconQueue.Contains(car.Id) => "On the lot, in line for the shop",
         CarStatus.OnStall => "On the lot",
         CarStatus.AwaitingStall => "Waiting for a parking space",
         CarStatus.Moving => "Being moved",

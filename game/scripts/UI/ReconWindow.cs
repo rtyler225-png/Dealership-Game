@@ -1,5 +1,6 @@
 using DealershipTycoon.Game.Core;
 using DealershipTycoon.Sim.Commands;
+using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.People;
 using DealershipTycoon.Sim.Vehicles;
 using Godot;
@@ -162,12 +163,12 @@ public partial class ReconWindow : HudWindow
 
         var cars = sim.Cars.Values.Where(c => c.ActiveReconPlan is not null || statuses.Any(st => st.CarId == c.Id))
             .OrderByDescending(c => c.ActiveReconPlan?.AwaitingApproval == true).ThenBy(c => c.Id).ToList();
-        _summary.Text = $"Cars in shop: {cars.Count}. Waiting for your approval: {cars.Count(c => c.ActiveReconPlan?.AwaitingApproval == true)}. Mechanics on shift: {onShift}/{techs}. Lifts: {lifts}.";
+        _summary.Text = $"In the shop: {cars.Count(c => c.Status == CarStatus.InRecon)}. In line: {cars.Count(c => c.Status != CarStatus.InRecon && sim.State.ReconQueue.Contains(c.Id))}. Need your OK: {cars.Count(c => c.ActiveReconPlan?.AwaitingApproval == true)}. Mechanics on shift: {onShift}/{techs}. Lifts: {lifts}.";
         var awaiting = cars.Where(c => c.ActiveReconPlan?.AwaitingApproval == true).ToList();
         int inLine = cars.Count(sim.CanPullFromRepairLine);
         _pullAll.Visible = inLine >= 2;
         _pullAll.Text = $"Take {inLine} out of line";
-        _pullAll.TooltipText = "Put every car still waiting its turn back on sale. Cars your mechanics have started on stay in the shop.";
+        _pullAll.TooltipText = "Cancel the repair on every car still waiting its turn. Cars your mechanics have started on stay in the shop.";
         _approveAll.Visible = awaiting.Count >= 2;
         long awaitingCost = awaiting.Sum(c => c.ActiveReconPlan!.EstimatedTotalCost);
         _approveAll.Text = $"Approve all {awaiting.Count} ({Ui.Money(awaitingCost)})";
@@ -193,7 +194,8 @@ public partial class ReconWindow : HudWindow
                 : statuses.FirstOrDefault(st => st.CarId == car.Id) is { } status ? StepText(status) : "Plan ready";
             item.SetText(0, sim.Describe(car)); item.SetTooltipText(0, sim.Describe(car));
             item.SetText(1, step); item.SetTooltipText(1, step);
-            item.SetText(2, car.ActiveReconPlan is { } plan ? Ui.Money(plan.EstimatedTotalCost) : "Inspecting");
+            item.SetText(2, car.ActiveReconPlan is { } plan ? Ui.Money(plan.EstimatedTotalCost)
+                : car.Status == CarStatus.InRecon ? "Inspecting" : "Not known yet");
         }
 
         var selectedStatus = statuses.FirstOrDefault(st => st.CarId == _selectedCar);

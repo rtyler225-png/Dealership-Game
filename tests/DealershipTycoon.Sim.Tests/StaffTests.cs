@@ -182,7 +182,7 @@ public class StaffTests
 
         var events = InventoryTests.Run(sim, new SendToReconCommand(car.Id));
         Assert.Empty(events.OfType<CommandRejected>());
-        Assert.Equal(CarStatus.InRecon, car.Status);
+        Assert.Contains(car.Id, sim.State.ReconQueue);
 
         events = RunTicks(sim, SimTime.TicksPerDay * 2);
 

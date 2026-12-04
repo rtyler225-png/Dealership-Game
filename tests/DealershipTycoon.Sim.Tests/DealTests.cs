@@ -200,7 +200,7 @@ public class DealTests
         {
             case TradeInPlan.KeepAndRecon:
                 Assert.Contains(events, e => e is CarAcquired a && a.CarId == tradeId);
-                Assert.Equal(Inventory.CarStatus.InRecon, sim.FindCar(tradeId)!.Status);
+                Assert.Equal(Inventory.CarStatus.OnStall, sim.FindCar(tradeId)!.Status); // on sale until a mechanic starts
                 Assert.Contains(tradeId, sim.State.ReconQueue);
                 break;
             case TradeInPlan.Wholesale:

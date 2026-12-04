@@ -4,6 +4,7 @@ using DealershipTycoon.Sim.Dev;
 using DealershipTycoon.Sim.Events;
 using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.People;
+using DealershipTycoon.Sim.Save;
 using DealershipTycoon.Sim.Vehicles;
 
 namespace DealershipTycoon.Sim.Tests;
@@ -17,7 +18,7 @@ public class RepairQueueFeedbackTests
         Assert.True(new SendToReconCommand(car.Id).Execute(sim).Succeeded);
         var events = new List<SimEvent>(); sim.DrainEvents(events);
         Assert.Contains(events, e => e is ReconQueued q && q.CarId == car.Id);
-        Assert.Equal(CarStatus.InRecon, car.Status);
+        Assert.Equal(CarStatus.OnStall, car.Status);
         Assert.Equal(ReconStage.AfterHours, sim.ReconStatuses().Single(s => s.CarId == car.Id).Stage);
         Assert.False(new SendToReconCommand(car.Id).Execute(sim).Succeeded);
         Assert.Single(sim.State.ReconQueue, id => id == car.Id);
@@ -40,7 +41,7 @@ public class RepairQueueFeedbackTests
     }
 
     [Fact]
-    public void A_car_still_waiting_its_turn_can_go_back_on_sale_but_one_being_worked_on_cannot()
+    public void A_car_still_waiting_its_turn_can_leave_the_line_but_one_being_worked_on_cannot()
     {
         var sim = TestContent.NewGame(3); DemoSetup.Build(sim); sim.ProcessCommands();
         var cars = sim.Cars.Values.Where(c => c.Status == CarStatus.OnStall).Take(2).ToList();
@@ -54,12 +55,39 @@ public class RepairQueueFeedbackTests
         Assert.False(cars[1].DeepTeardownRequested);
         Assert.DoesNotContain(cars[1].Id, sim.State.ReconQueue);
 
-        for (int tick = 0; tick < SimTime.TicksPerDay && sim.CanPullFromRepairLine(cars[0]); tick++) sim.Tick();
+        for (int tick = 0; tick < SimTime.TicksPerDay && cars[0].Status != CarStatus.InRecon; tick++) sim.Tick();
         Assert.Equal(CarStatus.InRecon, cars[0].Status);
         Assert.False(sim.CanPullFromRepairLine(cars[0]));
         var events = new List<SimEvent>(); sim.DrainEvents(events); events.Clear();
         new PullCarsFromRepairLineCommand([cars[0].Id]).Execute(sim); sim.DrainEvents(events);
         Assert.Single(events.OfType<BulkActionFinished>().Single().Skipped);
         Assert.Equal(CarStatus.InRecon, cars[0].Status);
+    }
+
+    [Fact]
+    public void A_waiting_car_can_still_sell_and_then_leaves_the_line()
+    {
+        var sim = TestContent.NewGame(3); DemoSetup.Build(sim); sim.ProcessCommands();
+        var car = sim.Cars.Values.First(c => c.Status == CarStatus.OnStall);
+        Assert.True(new SendToReconCommand(car.Id).Execute(sim).Succeeded);
+
+        Assert.True(new WholesaleCarCommand(car.Id).Execute(sim).Succeeded);
+
+        Assert.Null(sim.FindCar(car.Id));
+        Assert.DoesNotContain(car.Id, sim.State.ReconQueue);
+    }
+
+    [Fact]
+    public void A_waiting_car_stays_on_sale_through_a_save_and_an_older_unstarted_one_goes_back_on_sale()
+    {
+        var sim = TestContent.NewGame(3); DemoSetup.Build(sim); sim.ProcessCommands();
+        var cars = sim.Cars.Values.Where(c => c.Status == CarStatus.OnStall).Take(2).ToList();
+        foreach (var car in cars) Assert.True(new SendToReconCommand(car.Id).Execute(sim).Succeeded);
+        cars[1].Status = CarStatus.InRecon; // how earlier builds saved a car that was only waiting
+
+        var loaded = Simulation.FromSave(sim.Content, SaveSerializer.Deserialize(SaveSerializer.Serialize(sim.CreateSave())));
+
+        Assert.Equal(cars.Select(c => c.Id), loaded.State.ReconQueue);
+        Assert.All(cars, c => Assert.Equal(CarStatus.OnStall, loaded.FindCar(c.Id)!.Status));
     }
 }

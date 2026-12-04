@@ -57,7 +57,8 @@ public static class CarActions
             options.Add(new(group ? $"Take {Count(inLine.Length)} out of repair line" : "Take out of repair line", () =>
                 session.Issue(new PullCarsFromRepairLineCommand(inLine))));
         }
-        if (!group && clicked is { Status: CarStatus.InRecon } or { ActiveReconPlan.AwaitingApproval: true })
+        if (!group && (clicked is { Status: CarStatus.InRecon } or { ActiveReconPlan.AwaitingApproval: true }
+            || sim.State.ReconQueue.Contains(clickedId)))
         {
             options.Add(new("Open Repairs", () => OpenRepairs(session, clickedId, source)));
         }
@@ -136,13 +137,14 @@ public static class CarActions
     }
 
     public static bool CanQueueRepairs(Simulation sim, Car car) => CanPark(car)
+        && !sim.State.ReconQueue.Contains(car.Id)
         && car.ActiveReconPlan is not { AwaitingApproval: true } && car.WaitingForPartsUntilDay <= sim.Today;
 
     public static void SendForRepairs(GameSession session, int carId, bool full, string source)
     {
         session.Issue(new SendToReconCommand(carId, full));
         session.Sim.ProcessCommands();
-        if (session.Sim.FindCar(carId) is not { Status: CarStatus.InRecon }) return;
+        if (!session.Sim.State.ReconQueue.Contains(carId)) return;
 
         OpenRepairs(session, carId, source);
         if (session.Runner.Speed == GameSpeed.Paused)

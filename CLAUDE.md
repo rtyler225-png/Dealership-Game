@@ -4,12 +4,13 @@
 
 Builds 82–84 came from headless balancing and playtest passes. The specialist text now says nothing outside
 their repair area gets checked (82). The Desk flags used cars priced more than 12% over the guide and can
-reprice them in bulk (83). A car still waiting for a mechanic can be taken out of the repair line, and the UI
-says waiting cars are off sale (84). Random-action soak runs and random UI clicking found no crashes.
+reprice them in bulk (83). A car still waiting for a mechanic can be taken out of the repair line (84), and
+waiting cars now stay on sale until a mechanic reaches them (85, owner's call). Random-action soak runs and random
+UI clicking found no crashes.
 
 Open balance questions for the owner, measured but deliberately unchanged:
-- Mechanics roughly break even when only the recommended repairs are done, and fixing every used car earns
-  less than having none (`docs/builds.md`, Build 84).
+- Mechanics roughly break even when only the recommended repairs are done, and fixing every used car still earns
+  less than having none (`docs/builds.md`, Build 85).
 - `EstimateReconRoi` charges the $40 cleaning but ignores the condition it adds, so its repaired-car profit
   runs low for cars that get cleaned.
 - Late-game stores that keep prices current pile up millions with nothing to spend it on.

@@ -118,11 +118,11 @@ public class BulkActionTests
         Assert.Equal(BulkAction.Recon, finished.Action);
         Assert.Equal(2, finished.Done);
         Assert.Equal(2, finished.Skipped.Count);
-        Assert.Contains(finished.Skipped, s => s.Id == cars[0].Id && s.Reason.Contains("already in recon"));
+        Assert.Contains(finished.Skipped, s => s.Id == cars[0].Id && s.Reason.Contains("already in line"));
         Assert.Contains(finished.Skipped, s => s.Id == cars[1].Id && s.Reason.Contains("approve"));
         Assert.Equal(2, events.OfType<ReconQueued>().Count());
         Assert.DoesNotContain(events, e => e is CommandRejected);
-        Assert.All(cars.Skip(2), c => Assert.Equal(CarStatus.InRecon, c.Status));
+        Assert.All(cars.Skip(2), c => Assert.Contains(c.Id, sim.State.ReconQueue));
     }
 
     [Fact]

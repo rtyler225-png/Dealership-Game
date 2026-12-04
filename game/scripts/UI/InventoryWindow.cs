@@ -234,7 +234,7 @@ public partial class InventoryWindow : HudWindow
         _bulkFix.Text = $"Fix up {canFix}";
         Ui.Allow(_bulkFix, noShop ?? noneFixable,
             "Inspection, repairs under your shop policy, and a detail, one car after another. Cars already in the shop are skipped. "
-            + "Every car you send is off sale until its turn is done, so a long line costs sales.");
+            + "Cars stay on sale until a mechanic starts on them; one that sells first leaves the line.");
     }
 
     private void SortBy(int column)
@@ -292,7 +292,7 @@ public partial class InventoryWindow : HudWindow
         {
             StockFilter.Attention => Urgency(advice) <= 1,
             StockFilter.Display => car.Status == CarStatus.OnStall,
-            StockFilter.Shop => car.Status is CarStatus.InRecon or CarStatus.Sublet,
+            StockFilter.Shop => car.Status is CarStatus.InRecon or CarStatus.Sublet || _session.Sim.State.ReconQueue.Contains(car.Id),
             StockFilter.Parking => car.Status == CarStatus.AwaitingStall,
             StockFilter.Away => car.Status is CarStatus.Consigned or CarStatus.Sublet or CarStatus.OnTestDrive,
             StockFilter.Aging => car.DaysInStock(sim.Today) >= _session.Content.Balance.Inventory.AgedCarDays,
