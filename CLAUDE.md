@@ -2,7 +2,7 @@
 
 ## Current handoff
 
-Builds 82–84 came from headless balancing and playtest passes. The specialist text now says nothing outside
+Build 87 says plainly that a bankrupt store gets no more shoppers. Builds 82–84 came from headless balancing and playtest passes. The specialist text now says nothing outside
 their repair area gets checked (82). The Desk flags used cars priced more than 12% over the guide and can
 reprice them in bulk (83). A car still waiting for a mechanic can be taken out of the repair line (84), and
 waiting cars now stay on sale until a mechanic reaches them (85, owner's call). Auction bid fields start at
@@ -10,8 +10,20 @@ waiting cars now stay on sale until a mechanic reaches them (85, owner's call). 
 Random-action soak runs and random UI clicking found no crashes.
 
 Open balance questions for the owner, measured but deliberately unchanged:
-- Mechanics roughly break even when only the recommended repairs are done, and fixing every used car still earns
-  less than having none (`docs/builds.md`, Build 85).
+- **A repaired car keeps its old sticker.** Nothing re-prices it when the work finishes, and the Desk only flags
+  cars priced too high. A recommended repair adds about $1,200 of guide value for about $680 and the price stays
+  about $1,100 low. Re-pricing at guide + 8% on completion (24 seeds, 96 days, weekly re-pricing in both) moved
+  recommended-only mechanics from -$16k to +$19k against none at Crossroads and from -$9k to +$2k at Route 9
+  (errors about ±$12k and ±$8k); fixing every car went from -$9k to +$13k and -$22k to -$4k. Proposed: the sticker follows the guide when a repair finishes, keeping the
+  owner's markup. Waiting for the owner's call.
+- Selling at auction nets what a dealer offers today (100–101%, 24 seeds), a week later. With the default
+  minimum about half the cars come back with a $50 no-sale fee, so a dealer sale is always the better choice.
+- The guide values a factory-new car a few percent above its MSRP, so "price at guide" marks new cars up past
+  sticker. Factory ordering itself is profitable and sells quickly at MSRP.
+- Crossroads Auto starts with 22 cars on unlit stalls. The theft alert mentions light poles; nothing warns first.
+
+The biggest gap to the single-lot 1.0 gate is Buy Here Pay Here (Phase 5b, plan section 10.1): none of it is
+built. The gate also still needs the owner's own playtest sign-off.
 - `EstimateReconRoi` charges the $40 cleaning but ignores the condition it adds, so its repaired-car profit
   runs low for cars that get cleaned.
 - Late-game stores that keep prices current pile up millions with nothing to spend it on.
