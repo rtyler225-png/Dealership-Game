@@ -1,5 +1,6 @@
 using DealershipTycoon.Sim.Building;
 using DealershipTycoon.Sim.Commands;
+using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Save;
 using DealershipTycoon.Sim.Vehicles;
 
@@ -24,6 +25,18 @@ public class PlayableScenarioTests
         Assert.Equal(fresh,restored.Cars.Values.Count(c=>c.IsFactoryNew)); Assert.Equal(bays,restored.ReconLifts().Count());
         Assert.Equal(sim.Ledger.FloorplanBalance,restored.Ledger.FloorplanBalance);
         Assert.All(restored.Cars.Values.Where(c=>c.IsFactoryNew),c=>{Assert.Equal(0,c.ActualMileage);Assert.Empty(c.OwnerHistory);Assert.True(c.ReconInspected);});
+    }
+    [Theory]
+    [InlineData("route9_early")]
+    [InlineData("crossroads_mid")]
+    [InlineData("regional_late")]
+    public void Premade_parking_is_lit_at_night(string id)
+    {
+        var sim=PlayableScenarios.Create(TestContent.Database,id,3);
+        var outdoors=sim.World.Ground.Stalls.Where(s=>!sim.RoomsOn(0).IsIndoor(new(s.Rect.X,s.Rect.Y))).ToList();
+        Assert.NotEmpty(outdoors);
+        Assert.All(outdoors,s=>Assert.Contains(sim.World.Ground.Objects,o=>o.DefId=="light_pole"
+            && new WorldPos(o.Footprint.X+0.5,o.Footprint.Y+0.5).DistanceTo(s.Center)<=Simulation.LightPoleRadius));
     }
     [Fact]
     public void Factory_orders_can_restock_a_dealer_and_rejections_do_not_spend_or_advance_rng()

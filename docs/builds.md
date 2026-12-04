@@ -1456,3 +1456,12 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - 24 seeds, 96 days, prices also refreshed to guide + 8% every 8 days, against no mechanics. Recommended repairs only:
   Crossroads -$16k to +$21k (±$10k), Route 9 -$9k to -$1k (±$6k). Every used car: Crossroads -$9k to +$8k (±$14k),
   Route 9 -$22k to -$4k (±$7k). About 4% of recommended repairs still end more than 12% over the guide.
+
+## Build 89: Light the premade lots' parking
+
+- Owner's call. The premade stores put their light poles at the first legal spot, mostly along the road:
+  Crossroads Auto's six lit none of its 36 parking spaces, Route 9 lit 8 of 10 and Regional 56 of 128.
+- Poles now stand in the gaps beside each parking row until every outdoor space is lit: Route 9 has 2, Crossroads 8,
+  Regional 32. Upkeep is $3 a pole a day, so $6, $24 and $96. New careers only; existing saves keep their poles.
+- Thefts over 96 days without restocking (8 seeds): Crossroads 3.9 to 0.9, Route 9 0.6 to 0.3, Regional 3.0 to 2.0.
+  With restocking (24 seeds) Crossroads ends about $21k ahead and Route 9 is unchanged.

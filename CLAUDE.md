@@ -2,7 +2,7 @@
 
 ## Current handoff
 
-Build 88 raises a repaired car's price (owner's call). Build 87 says plainly that a bankrupt store gets no more shoppers. Builds 82–84 came from headless balancing and playtest passes. The specialist text now says nothing outside
+Build 89 lights the premade lots' parking and Build 88 raises a repaired car's price (both owner's calls). Build 87 says plainly that a bankrupt store gets no more shoppers. Builds 82–84 came from headless balancing and playtest passes. The specialist text now says nothing outside
 their repair area gets checked (82). The Desk flags used cars priced more than 12% over the guide and can
 reprice them in bulk (83). A car still waiting for a mechanic can be taken out of the repair line (84), and
 waiting cars now stay on sale until a mechanic reaches them (85, owner's call). Auction bid fields start at
@@ -16,8 +16,6 @@ Open balance questions for the owner, measured but deliberately unchanged:
   minimum about half the cars come back with a $50 no-sale fee, so a dealer sale is always the better choice.
 - The guide values a factory-new car a few percent above its MSRP, so "price at guide" marks new cars up past
   sticker. Factory ordering itself is profitable and sells quickly at MSRP.
-- The premade scenarios place light poles at the first legal spot, mostly along the road. Crossroads Auto's six
-  light none of its 36 parking spaces (Route 9 8 of 10, Regional 56 of 128). Looks like a setup bug; not changed.
 
 The biggest gap to the single-lot 1.0 gate is Buy Here Pay Here (Phase 5b, plan section 10.1): none of it is
 built. The gate also still needs the owner's own playtest sign-off.

@@ -83,13 +83,7 @@ public static class PlayableScenarios
         }
         Object("lot_sign",5,sim.World.LotBounds.Bottom-2);
         sim.RunFree(commands);
-        // Light poles go wherever the build rules allow: never on a stall or in front of a door.
-        var poles = new List<ISimCommand>();
-        for(int x=6;x<sim.World.LotBounds.Right-2;x+=16)
-            foreach(int y in new[]{sim.World.LotBounds.Bottom-1,sim.World.LotBounds.Bottom-8,sim.World.LotBounds.Y+1})
-                if(BuildRules.PlaceObject(sim,0,"light_pole",new(x,y),GridRotation.R0,free:true).Ok)
-                { poles.Add(new PlaceObjectCommand(0,"light_pole",new(x,y),GridRotation.R0)); break; }
-        sim.RunFree(poles);
+        LightParking(sim);
         void Hire(string role,int count)
         {
             for(int i=0;i<count;i++)
@@ -115,5 +109,33 @@ public static class PlayableScenarios
             sim.AcquireCar(car,cost,"starting inventory");
         }
         sim.State.Reputation = layout == ScenarioLayout.UsedLot ? .5 : layout == ScenarioLayout.MixedDealer ? .7 : .85;
+    }
+
+    /// <summary>
+    /// Lights every outdoor parking space: for each one still dark, a pole goes in the first legal gap beside its row,
+    /// as far along as it can stand and still reach it, so one pole covers as many spaces as possible.
+    /// </summary>
+    private static void LightParking(Simulation sim)
+    {
+        var dark = sim.World.Floors[0].Stalls
+            .Where(s => !sim.RoomsOn(0).IsIndoor(new(s.Rect.X, s.Rect.Y)))
+            .OrderBy(s => s.Rect.Y).ThenBy(s => s.Rect.X).ToList();
+        int reach = (int)Simulation.LightPoleRadius;
+        while (dark.Count > 0)
+        {
+            var stall = dark[0];
+            for (int x = (int)stall.Center.X + reach; x >= (int)stall.Center.X - reach; x--)
+            {
+                var tile = new TileCoord(x, (int)stall.Center.Y);
+                var spot = new WorldPos(tile.X + 0.5, tile.Y + 0.5);
+                if (spot.DistanceTo(stall.Center) > Simulation.LightPoleRadius
+                    || !BuildRules.PlaceObject(sim, 0, "light_pole", tile, GridRotation.R0, free: true).Ok) continue;
+                sim.RunFree([new PlaceObjectCommand(0, "light_pole", tile, GridRotation.R0)]);
+                dark.RemoveAll(s => spot.DistanceTo(s.Center) <= Simulation.LightPoleRadius);
+                break;
+            }
+
+            dark.Remove(stall); // lit now, or there's nowhere to put a pole for it
+        }
     }
 }
