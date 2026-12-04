@@ -1339,3 +1339,20 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - Regression cases check the actual cash from signing against the quote for keeping, wholesaling and
   declining a trade, including a sandbox sale. All 313 simulation tests passed, and the trade-in preview
   launched headless. No save-format change.
+
+## Build 80: Warn about upcoming bills and honor markdowns
+
+- Money estimates the next seven days of wages, upkeep, interest, and scheduled car-loan paydowns at
+  today's costs. When cash is positive but those bills exceed it, the HUD and Dealership Desk link to
+  Money. Sales, purchases, and surprise expenses can move the balance before the bills arrive.
+- Deal calls out a negative cash balance after signing. Dealer-sale confirmations show what the
+  dealer pays and what cash changes by after the loans are paid off.
+- Salespeople honor an owner-posted price below cost, including when the former negotiation minimum
+  was higher than the buyer's budget. They stop discounting at that posted price.
+- In the weakest 64-day Route 9 run with $6,500 starting cash, markdowns when bills exceeded cash
+  lifted retail sales from 27 to 51 and reduced the equity loss from about $13,200 to $2,400.
+  Another seed earned more by holding its prices. A thin balance is a signal to review stock and
+  deals, and prices still require the owner's judgment.
+- All nine managed 48-day runs across the three premade lots gained equity on their shipped starting
+  balances. All 315 tests passed, and the Money screen and trade-in preview launched headless.
+  No save-format change.

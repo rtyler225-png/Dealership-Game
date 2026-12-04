@@ -54,6 +54,24 @@ public class DealTests
     }
 
     [Fact]
+    public void Salesperson_honors_a_markdown_even_when_the_store_takes_a_loss()
+    {
+        var (sim, deal) = RunUntilDeal();
+        var car = sim.FindCar(deal.CarId)!;
+        car.PurchaseCost = 100_000;
+        InventoryTests.Run(sim, new SetStickerPriceCommand(car.Id, 500));
+        if (deal.HasTradeIn)
+            InventoryTests.Run(sim, new SetTradeInCommand(deal.Id, TradeInPlan.Decline));
+
+        var events = new List<SimEvent>();
+        RunUntilClosed(sim, deal, events);
+
+        var sale = Assert.Single(events.OfType<CarSold>(), sale => sale.CarId == car.Id);
+        Assert.Equal(500, sale.Price);
+        Assert.True(sale.Profit < 0);
+    }
+
+    [Fact]
     public void Letting_the_salesperson_go_mid_deal_closes_the_deal()
     {
         var (sim, deal) = RunUntilDeal();

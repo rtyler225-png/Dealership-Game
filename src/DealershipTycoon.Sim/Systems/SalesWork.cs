@@ -321,7 +321,10 @@ internal static class SalesWork
         double effectiveMax = cm.TargetMaxPay * (1 + persuasion) * (0.97 + 0.06 * cm.Mood) * style * (0.95 + 0.05 * staff.NeedFactor);
         effectiveMax -= tradePenalty; // a lowball trade allowance or a loan bigger than it comes out of what they'll pay
 
-        long floor = (long)Math.Max(car.TotalInvested + 100, car.StickerPrice * (1 - content.Balance.Staff.MaxDiscount));
+        // A posted price under cost is an owner-approved markdown. Staff can sell at that
+        // price, with no further discount below it.
+        long floor = Math.Min(car.StickerPrice,
+            (long)Math.Max(car.TotalInvested + 100, car.StickerPrice * (1 - content.Balance.Staff.MaxDiscount)));
         if (effectiveMax < floor)
         {
             return (false, 0, "Couldn't agree on a price");

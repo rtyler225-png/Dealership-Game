@@ -14,6 +14,7 @@ public partial class FinancesWindow : HudWindow
 {
     private GameSession _session = null!;
     private Label _summary = null!;
+    private Label _cashOutlook = null!;
     private Label _headline = null!;
     private Label _headlineDetail = null!;
     private GridContainer _flows = null!;
@@ -49,8 +50,9 @@ public partial class FinancesWindow : HudWindow
         }
         _overview = new GridContainer { Columns = 3 }; _overview.AddThemeConstantOverride("h_separation", 28);
         _overview.AddThemeConstantOverride("v_separation", 4);
+        _cashOutlook = Ui.Text("", 650, null, 14);
         _stock = Ui.Text("", 650, null, 14);
-        Page("Overview", Ui.Label("This month at a glance", UiTheme.Accent, 20), _overview, new HSeparator(), _stock,
+        Page("Overview", _cashOutlook, Ui.Label("This month at a glance", UiTheme.Accent, 20), _overview, new HSeparator(), _stock,
             Ui.Text("Profit is counted when a car leaves the store. Construction and paying down the car loan move cash but not profit: see Cash in and out.", 650, UiTheme.Muted, 13));
         _flows = new GridContainer { Columns = 3 }; _flows.AddThemeConstantOverride("h_separation", 24);
         Page("Cash in and out", Ui.Label("Cash in and out", UiTheme.Accent, 20), _flows);
@@ -125,6 +127,13 @@ public partial class FinancesWindow : HudWindow
         _summary.Text = $"Cash {Ui.Money(ledger.Cash)}. Car loan {Ui.Money(ledger.FloorplanBalance)}. Available to borrow: {Ui.Money(ledger.FloorplanAvailable)}. "
                         + $"Reputation {sim.State.Reputation:P0}{health}{legal}{(rules.EverSandbox ? "  ·  sandbox game" : string.Empty)}";
         _summary.Modulate = rules.Bankrupt || ledger.Cash < 0 ? UiTheme.Negative : Colors.White;
+
+        var outlook = sim.GetCashOutlook();
+        _cashOutlook.Visible = !rules.Sandbox;
+        _cashOutlook.Text = $"Next {CashOutlook.Days} days at today's costs · {Ui.Money(outlook.Bills)} in bills\n"
+            + $"Wages {Ui.Money(outlook.Wages)} · Upkeep {Ui.Money(outlook.Upkeep)} · Interest {Ui.Money(outlook.Interest)} · Early car-loan payments {Ui.Money(outlook.LoanPaydowns)}\n"
+            + $"Cash after those bills, with no new sales or purchases: {Ui.Money(outlook.CashAfterBills)}.";
+        _cashOutlook.Modulate = outlook.CashAfterBills < 0 ? UiTheme.Negative : UiTheme.Muted;
 
         int month = sim.Calendar.MonthIndexOf(sim.Today);
         if (ReferenceEquals(sim, _lastSim) && month == _shownMonth && ledger.Disposals.Count == _shownDisposals

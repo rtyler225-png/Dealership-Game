@@ -115,6 +115,33 @@ public class InventoryTests
     }
 
     [Fact]
+    public void Cash_outlook_matches_a_week_of_bills_with_a_closed_day_and_a_loan_paydown()
+    {
+        var sim = CustomerTests.StockedLot(cars: 1);
+        StaffTests.BuildStore(sim);
+        StaffTests.Hire(sim, "salesperson");
+        sim.State.Rules.Sandbox = false;
+        sim.State.Rules.FreezeMarket = true;
+        var car = sim.Cars.Values.Single();
+        car.AcquiredDay = sim.Today - sim.Content.Balance.Floorplan.CurtailmentDays + 1;
+        Run(sim, new SetStickerPriceCommand(car.Id, 1_000_000));
+        long initialCash = sim.Ledger.Cash;
+
+        var outlook = sim.GetCashOutlook();
+
+        Assert.Equal(sim.Staff.Single().DailyWage * 6, outlook.Wages);
+        Assert.True(outlook.LoanPaydowns > 0);
+        Assert.True(outlook.Interest > 0);
+        for (int i = 0; i < Economy.CashOutlook.Days * SimTime.TicksPerDay; i++)
+        {
+            sim.Tick();
+            sim.DrainEvents([]);
+        }
+
+        Assert.Equal(outlook.Bills, initialCash - sim.Ledger.Cash);
+    }
+
+    [Fact]
     public void Midnight_charges_interest_and_curtailment_is_due_later()
     {
         var sim = TestContent.NewGame();

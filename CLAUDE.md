@@ -2,6 +2,11 @@
 
 ## Current handoff
 
+Build 80 adds a seven-day bills estimate in Money, a positive-cash warning in the HUD and Desk, and
+cash after loan payoff in dealer-sale confirmations. Salespeople now honor the owner's posted
+markdown below cost. The weakest stressed Route 9 run improved with selective markdowns, but
+another seed did better holding its prices.
+
 Build 79 adds the actual cash impact of keeping or wholesaling a trade to the Deal window, after the sold
 car's loan payoff. Paired long-run tests favored retaining trade-ins over a blanket wholesale rule. A
 narrower automatic wholesale rule still harmed the weakest low-cash seed, so retaining remains the default.

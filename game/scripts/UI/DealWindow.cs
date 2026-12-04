@@ -236,6 +236,8 @@ public partial class DealWindow : HudWindow
             long cash = sim.EstimateCashFromDeal(car, deal, price, deal.TradeInPlan);
             string tradeNote = deal.TradeInAccepted ? " and trade-in" : string.Empty;
             _cashEffect.Text = $"Cash change after the car loan{tradeNote}: {Ui.SignedMoney(cash)}.";
+            if (!sim.State.Rules.Sandbox && sim.Ledger.Cash + cash < 0)
+                _cashEffect.Text += $" Cash after signing would be {Ui.Money(sim.Ledger.Cash + cash)}.";
             if (deal.HasTradeIn)
             {
                 long cashIfKept = sim.EstimateCashFromDeal(car, deal, price, TradeInPlan.Keep);

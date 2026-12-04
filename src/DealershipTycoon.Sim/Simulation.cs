@@ -124,6 +124,8 @@ public sealed partial class Simulation : ITickable
 
     public Ledger Ledger => State.Ledger;
 
+    public CashOutlook GetCashOutlook() => DailySystem.EstimateCashOutlook(this);
+
     /// <summary>Days remaining until the next wholesale auction list posts.</summary>
     public int DaysUntilNextAuction() => Calendar.DaysUntilNextAuction(Today);
 

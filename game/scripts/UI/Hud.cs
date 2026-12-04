@@ -51,6 +51,7 @@ public partial class Hud : Control, ISessionView
     private Label _openLabel = null!;
     private Label _floorLabel = null!;
     private Label _cashLabel = null!;
+    private Button _cashWarning = null!;
     private Label _floorplanLabel = null!;
     private Label _repLabel = null!;
     private Button _tickerButton = null!;
@@ -70,6 +71,7 @@ public partial class Hud : Control, ISessionView
     private long _shownMinute = -1;
     private long _shownCash = long.MinValue;
     private long _shownFloorplan = long.MinValue;
+    private double _cashWarningRefresh;
 
     public override void _Ready()
     {
@@ -165,7 +167,7 @@ public partial class Hud : Control, ISessionView
             _tickerButton.Visible = market;
         }
 
-        RefreshMoney();
+        RefreshMoney(delta);
         RefreshPreview();
 
         if (_debugLabel.Visible)
@@ -277,6 +279,11 @@ public partial class Hud : Control, ISessionView
         panel.SetAnchorsAndOffsetsPreset(LayoutPreset.TopLeft, LayoutPresetMode.Minsize, Margin);
 
         _cashLabel = Ui.Label(string.Empty, UiTheme.TextPrimary, 22);
+        _cashWarning = UiTheme.Ghost(Ui.Button("", () => _session?.RequestWindow("finances"),
+            "Open Money to see the next seven days of bills"));
+        _cashWarning.Alignment = HorizontalAlignment.Left;
+        _cashWarning.Modulate = UiTheme.Accent;
+        _cashWarning.Hide();
         _floorplanLabel = Ui.Label(string.Empty, UiTheme.Muted, 13);
         Ui.Explain(_floorplanLabel, Glossary.Explain("Car loan")!);
         _repLabel = Ui.Label(string.Empty, UiTheme.Muted, 13);
@@ -287,7 +294,7 @@ public partial class Hud : Control, ISessionView
         _tickerButton.CustomMinimumSize = new Vector2(260, 0);
         _tickerButton.ClipText = true;
         _tickerButton.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        panel.AddChild(Ui.Column(0, _cashLabel, _floorplanLabel, _repLabel, _tickerButton));
+        panel.AddChild(Ui.Column(0, _cashLabel, _cashWarning, _floorplanLabel, _repLabel, _tickerButton));
     }
 
     /// <summary>Menu and help, top right.</summary>
@@ -419,6 +426,7 @@ public partial class Hud : Control, ISessionView
         _shownMinute = -1;
         _shownCash = long.MinValue;
         _shownFloorplan = long.MinValue;
+        _cashWarningRefresh = 0;
         RefreshSpeed();
         RefreshFloor();
         RefreshMode();
@@ -446,7 +454,7 @@ public partial class Hud : Control, ISessionView
             : ("closed", UiTheme.Negative);
     }
 
-    private void RefreshMoney()
+    private void RefreshMoney(double delta)
     {
         var sim = _session!.Sim;
         var ledger = sim.Ledger;
@@ -455,6 +463,17 @@ public partial class Hud : Control, ISessionView
             _shownCash = ledger.Cash;
             _cashLabel.Text = sim.State.Rules.Sandbox ? "Sandbox" : Ui.Money(ledger.Cash);
             _cashLabel.Modulate = ledger.Cash < 0 ? UiTheme.Negative : Colors.White;
+        }
+
+        _cashWarningRefresh -= delta;
+        if (_cashWarningRefresh <= 0)
+        {
+            _cashWarningRefresh = 0.25;
+            var outlook = sim.GetCashOutlook();
+            _cashWarning.Visible = !sim.State.Rules.Sandbox && !sim.State.Rules.Bankrupt
+                && ledger.Cash >= 0 && outlook.CashAfterBills < 0;
+            if (_cashWarning.Visible)
+                _cashWarning.Text = $"Bills ahead · short {Ui.Money(-outlook.CashAfterBills)}";
         }
 
         if (ledger.FloorplanBalance != _shownFloorplan)

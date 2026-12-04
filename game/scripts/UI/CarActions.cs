@@ -94,8 +94,9 @@ public static class CarActions
             int[] sellableIds = onLot.Select(c => c.Id).ToArray();
             options.Add(new($"Send {Count(onLot.Count)} to auction", () => session.Issue(new ConsignCarsCommand(sellableIds))));
             long quote = onLot.Sum(sim.Guide.Wholesale);
-            options.Add(new($"Sell {Count(onLot.Count)} to dealers · {Ui.Money(quote)}…", () => session.Issue(new WholesaleCarsCommand(sellableIds)),
-                Confirmation: $"Sell {Count(onLot.Count)} to dealers for about {Ui.Money(quote)}? This sale can't be undone."));
+            long cash = quote - onLot.Sum(car => car.FloorplanOwed);
+            options.Add(new($"Sell {Count(onLot.Count)} to dealers · {Ui.SignedMoney(cash)} cash…", () => session.Issue(new WholesaleCarsCommand(sellableIds)),
+                Confirmation: $"Sell {Count(onLot.Count)} to dealers for about {Ui.Money(quote)}? After paying off the car loans, cash changes by {Ui.SignedMoney(cash)}. This sale can't be undone."));
         }
         int[] consigned = cars.Where(c => c.Status == CarStatus.Consigned).Select(c => c.Id).ToArray();
         if (consigned.Length > 0)
