@@ -51,6 +51,9 @@ game/  (Godot, C#)                      src/DealershipTycoon.Sim  (plain C#, no 
 - `GameSession.FollowLink` tells `WindowManager` which panel and row a link came from. The source window captures
   the relevant state for the title-bar return link. Returning restores the view and any earlier return link.
   These snapshots live in the current UI session. Loading or replacing the simulation clears them.
+- The Desk reads current visitors and tasks from the sim, and trading history from the saved ledger.
+  `DeskWindow.Sales.cs` builds the Sales floor view. Its map and deal links use the same `GameSession`
+  navigation as the other screens.
 
 ## Coordinates
 
@@ -82,10 +85,15 @@ game/  (Godot, C#)                      src/DealershipTycoon.Sim  (plain C#, no 
 | System | Does |
 | --- | --- |
 | `CustomerSystem` | Arrivals, browsing, judging cars, waiting, self-serve sales; moves vehicles |
-| `StaffSystem` (+ `SalesWork`, `PorterWork`, `ReconWork`) | Shifts, needs, salesperson deals, porter drives, recon |
+| `StaffSystem` (+ `SalesWork`, `PorterWork`, `ReconWork`) | Shifts, needs, shopper greetings and guided viewing, salesperson deals, porter moves, repairs |
 | `TheftSystem` | 2 a.m. theft roll on dark outdoor stalls |
 | `DailySystem` | Midnight: interest, curtailment, upkeep, wages, morale, aged flags, Monday auction and candidates, bankruptcy |
 | `ClockSystem` | Advances time; new day, store open/closed events |
+
+Salespeople claim reachable customers by ID, with waiting buyers ahead of browsers. After greeting a shopper,
+they can guide them to reachable, matching stock on the ground floor. `CustomerSystem` still evaluates the car
+and the decision to buy. Customer assignments and recommendations live in `CustomerMind` and `StaffMind`.
+`StaffSystem.WalkSpeed` is independent of work speed. Porters can take queued moves from their current location.
 
 ## Live vs saved
 

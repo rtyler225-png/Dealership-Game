@@ -1283,3 +1283,5 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
   lists owner actions with category counts. Sales floor shows what visitors are looking for, their progress and
   who's helping them, with map shortcuts and links to open negotiations. Trading history remains available.
 - Shop is now **Repairs** in the dock, its panel, and linked actions. K still opens it. No save-format change.
+- The full headless check passed all 298 tests. A separate UI check opened the Desk during a negotiation,
+  located the assigned salesperson from Sales floor, and opened Repairs from the dock.

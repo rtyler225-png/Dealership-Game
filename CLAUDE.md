@@ -1,5 +1,31 @@
 # Dealership Tycoon — notes for Claude
 
+## Current handoff
+
+Build 75 (`a745a7c`) is the latest gameplay build. The full `./tools/dev.ps1 check` passed all 298 tests and
+the headless demo. A separate headless UI check opened Sales floor during a negotiation, located the assigned
+salesperson on the lot, and opened Repairs from the dock. Saves remain at format v17.
+
+- **Dealership Desk** is clickable beside Live and Build, or opens with O. It has an owner action queue,
+  seven-day trading history, and a Sales floor tab showing each shopper's requested body style, progress,
+  and assigned salesperson. The Desk can locate people or open an active negotiation. Repairs retains K.
+- **Sales floor** behavior lives in `Systems/SalesWork.cs` and `Systems/CustomerSystem.cs` under the sim.
+  Available salespeople prioritize shoppers already waiting, then approach browsers and show reachable
+  ground-floor stock that matches their request and price range. Customers can turn down a car and resume
+  browsing. Greeting and showing state is live-only. `StaffSystem.WalkSpeed` sets walking pace separately
+  from work speed. Porters with queued moves can take their next job from the last drop-off.
+- **Current UI foundations** include lower-right resize grips, saved display scale and resolution, and
+  automatic advancement to the next opening once a closed lot is clear. Pause and Build stop time.
+  Active overnight systems still tick, including the 2 a.m. theft check.
+
+For the next playtest, use Crossroads Auto (`--scenario=crossroads_mid --window=desk --seed=3`) to check
+whether greetings, handoffs, and batch porter moves are easy to follow during a busy shift. For a quick
+headless UI check with a negotiation already in progress, use `--demo --preview=deal --window=desk --seed=3`.
+The owner wants to polish the current UI and core store loop before expanding Phase 5. Use their playtest
+feedback to choose the next Build. Keep Godot headless unless the owner explicitly requests a visible run.
+
+## Working conventions
+
 - Godot 4.7.2 .NET + C#. Sim in `src/DealershipTycoon.Sim` must never reference Godot (a test enforces it).
   Presentation in `game/scripts`. Content in `game/data/*.json`. Read `docs/architecture.md` first.
   All sim domain types must satisfy `tests/DealershipTycoon.Sim.Tests/ArchitectureTests.cs` (`internal set`,
