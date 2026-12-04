@@ -12,7 +12,7 @@ namespace DealershipTycoon.Game.UI;
 /// <summary>Live work that needs the owner and a short trading history drawn from the saved ledger.</summary>
 public sealed partial class DeskWindow : HudWindow
 {
-    private enum WorkKind { Money, Deal, Repair, Parking, Battery, Staff, Hiring, Aging }
+    private enum WorkKind { Money, Deal, Repair, Parking, Battery, Pricing, Staff, Hiring, Aging }
     private readonly record struct WorkKey(WorkKind Kind, int Id);
     private sealed record Work(WorkKey Key, string Issue, string Subject, string Detail);
 
@@ -23,7 +23,7 @@ public sealed partial class DeskWindow : HudWindow
     private Label _subject = null!, _selectedWork = null!, _selectedDay = null!, _queueEmpty = null!;
     private Control _workDetails = null!;
     private OptionButton _filter = null!;
-    private Button _review = null!, _locate = null!, _jump = null!, _jumpAll = null!;
+    private Button _review = null!, _locate = null!, _jump = null!, _jumpAll = null!, _reprice = null!, _repriceAll = null!;
     private IReadOnlyList<Work> _work = [];
     private string _selectedKey = string.Empty;
     private int? _pastDay;
@@ -35,7 +35,7 @@ public sealed partial class DeskWindow : HudWindow
     [
         ("All work", []),
         ("Deals", [WorkKind.Deal]),
-        ("Inventory", [WorkKind.Parking, WorkKind.Battery, WorkKind.Aging]),
+        ("Inventory", [WorkKind.Parking, WorkKind.Battery, WorkKind.Pricing, WorkKind.Aging]),
         ("Repairs", [WorkKind.Repair]),
         ("Staff", [WorkKind.Staff, WorkKind.Hiring]),
         ("Money", [WorkKind.Money]),
@@ -97,6 +97,7 @@ public sealed partial class DeskWindow : HudWindow
             var options = new List<ContextOption> { new(ReviewLabel(work.Key.Kind), () => Review(work)) };
             if (MapAction(work) is { } locate) options.Add(new("Show on lot", locate));
             if (work.Key.Kind == WorkKind.Battery) options.Add(new("Jump-start car", () => JumpStart(work.Key.Id)));
+            if (work.Key.Kind == WorkKind.Pricing) options.Add(new(RepriceLabel(1), () => Reprice([work.Key.Id])));
             if (work.Key.Kind == WorkKind.Deal && _session.Sim.FindDeal(work.Key.Id) is { Status: DealStatus.Open } deal)
                 options.Add(new("Show customer on lot", () => _session.LocatePerson(deal.CustomerPersonId)));
             _session.ShowContextMenu(position, options);
@@ -121,14 +122,21 @@ public sealed partial class DeskWindow : HudWindow
             int[] ids = _work.Where(item => item.Key.Kind == WorkKind.Battery && IsBatteryTask(item.Key.Id)).Select(item => item.Key.Id).ToArray();
             if (ids.Length > 0) _session.Issue(new JumpStartCarsCommand(ids));
         }, "Jump-start flat batteries in the current queue results.");
-        _workDetails = Ui.Callout(Ui.Column(8, _subject, _selectedWork, _review, _locate, _jump), UiTheme.Accent);
+        _reprice = Ui.Button(string.Empty, () =>
+        {
+            if (FindWork(_selectedKey) is { Key.Kind: WorkKind.Pricing } work) Reprice([work.Key.Id]);
+        });
+        _repriceAll = Ui.Button(string.Empty, () =>
+            Reprice(_work.Where(item => item.Key.Kind == WorkKind.Pricing).Select(item => item.Key.Id).ToArray()),
+            "Set every overpriced car in the current queue results to the guide price plus your usual markup.");
+        _workDetails = Ui.Callout(Ui.Column(8, _subject, _selectedWork, _review, _locate, _jump, _reprice), UiTheme.Accent);
         _workDetails.SizeFlagsVertical = SizeFlags.ShrinkBegin;
         _workList.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         var workRow = Ui.Row(12, _workList, _workDetails);
         workRow.SizeFlagsVertical = SizeFlags.ExpandFill;
         _queueEmpty = Ui.Text(string.Empty, 450, UiTheme.Muted, 15);
         _queueEmpty.CustomMinimumSize = new Vector2(450, 200);
-        var page = Ui.Column(8, Ui.Row(6, _filter, _jumpAll), _queueEmpty, workRow);
+        var page = Ui.Column(8, Ui.Row(6, _filter, _jumpAll, _repriceAll), _queueEmpty, workRow);
         page.Name = "Needs attention";
         _pages.AddChild(page);
     }
@@ -203,6 +211,9 @@ public sealed partial class DeskWindow : HudWindow
         int flatBatteries = work.Count(item => item.Key.Kind == WorkKind.Battery);
         _jumpAll.Text = $"Jump-start {flatBatteries} shown";
         _jumpAll.Visible = flatBatteries > 1;
+        int overpriced = work.Count(item => item.Key.Kind == WorkKind.Pricing);
+        _repriceAll.Text = RepriceLabel(overpriced);
+        _repriceAll.Visible = overpriced > 1;
         var anchor = Ui.CaptureListPosition(_workList);
         _rebuilding = true;
         _workList.Clear();
@@ -253,7 +264,13 @@ public sealed partial class DeskWindow : HudWindow
                 yield return new(new(WorkKind.Parking, car.Id), "Waiting for parking", name, "Customers can't see this car until it has a space. Open Cars to move it when a space is available.");
             if (car.Status == CarStatus.OnStall && car.BatteryFlat)
                 yield return new(new(WorkKind.Battery, car.Id), "Dead battery", name, "This car needs a jump start before customers can test-drive it.");
-            if (car.Status == CarStatus.OnStall && car.DaysInStock(sim.Today) >= aged)
+            // One pricing item per car: a price that has drifted high is the more useful thing to say than its age.
+            bool pricedHigh = car.Status == CarStatus.OnStall && !car.IsFactoryNew && sim.Guide.IsPricedHigh(car);
+            if (pricedHigh)
+                yield return new(new(WorkKind.Pricing, car.Id), "Priced above market", name,
+                    $"Asking {Ui.Money(car.StickerPrice)} against a guide of {Ui.Money(sim.Guide.Retail(car))}. "
+                    + $"In stock {car.DaysInStock(sim.Today)} days. Most customers walk past a price this high.");
+            if (!pricedHigh && car.Status == CarStatus.OnStall && car.DaysInStock(sim.Today) >= aged)
                 yield return new(new(WorkKind.Aging, car.Id), "Long time in stock", name, $"This car has been in stock for {car.DaysInStock(sim.Today)} days. Review its price and selling options.");
         }
 
@@ -272,6 +289,8 @@ public sealed partial class DeskWindow : HudWindow
         _review.Visible = work is not null;
         _locate.Visible = work is not null && MapAction(work) is not null;
         _jump.Visible = work?.Key.Kind == WorkKind.Battery;
+        _reprice.Visible = work?.Key.Kind == WorkKind.Pricing;
+        _reprice.Text = RepriceLabel(1);
         if (work is not null) _review.Text = ReviewLabel(work.Key.Kind);
     }
 
@@ -283,6 +302,17 @@ public sealed partial class DeskWindow : HudWindow
     private void JumpStart(int carId)
     {
         if (IsBatteryTask(carId)) _session.Issue(new JumpStartCarCommand(carId));
+    }
+
+    private string RepriceLabel(int count)
+    {
+        string markup = $"guide +{Math.Round(_session.Content.Balance.Inventory.DefaultMarkup * 100):0}%";
+        return count == 1 ? $"Price at {markup}" : $"Price {count} shown at {markup}";
+    }
+
+    private void Reprice(int[] ids)
+    {
+        if (ids.Length > 0) _session.Issue(new PriceCarsAtGuideCommand(ids, _session.Content.Balance.Inventory.DefaultMarkup));
     }
 
     private static string ReviewLabel(WorkKind kind) => kind switch
@@ -319,7 +349,7 @@ public sealed partial class DeskWindow : HudWindow
         {
             WorkKind.Deal when _session.Sim.FindDeal(id) is { Status: DealStatus.Open } deal => () => _session.LocateCar(deal.CarId),
             WorkKind.Staff => () => _session.LocateStaff(id),
-            WorkKind.Repair or WorkKind.Parking or WorkKind.Battery or WorkKind.Aging => () => _session.LocateCar(id),
+            WorkKind.Repair or WorkKind.Parking or WorkKind.Battery or WorkKind.Pricing or WorkKind.Aging => () => _session.LocateCar(id),
             _ => null,
         };
     }

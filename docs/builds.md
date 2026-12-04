@@ -1384,3 +1384,16 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
   ($0–$8). Shocks and exhaust are the usual culprits. A specialist only repairs its own area.
 - The tradeoff against a mechanic's wages is intended, so no numbers changed. The car card and the Specialist
   glossary entry now say that nothing else gets checked.
+
+## Build 83: Flag stale prices on the Desk
+
+- Stale asking prices quietly strangle a lot. Over 1,000 days at Crossroads Auto, a scripted owner who bid at
+  auction but never repriced ended with $11.7k cash and 1,204 sales. Bulk-pricing at guide +8% every 8 days
+  ended with $2.16M and 3,744 sales.
+- The car card already said "Price too high" (over 12% above the guide), but the Desk's Needs attention list
+  only showed cars once they had aged. It now lists "Priced above market" for used cars on a stall past the
+  same 12% line, with the asking price, the guide and days in stock. One car gets one of the two items.
+- The item has a "Price at guide +8%" button, and "Price N shown" reprices the whole filtered list.
+  Factory-new cars are left out; they open at sticker price. No save-format change.
+- Checked headless with a save holding four overpriced cars: four items appeared and the bulk button
+  cleared them.

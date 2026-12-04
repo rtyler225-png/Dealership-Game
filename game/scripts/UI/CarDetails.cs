@@ -590,8 +590,7 @@ public partial class CarDetails : VBoxContainer
             return ("Fix it up", "A mechanic can find hidden problems and clean up the car. Check the estimated repair cost before sending it to the shop.", UiTheme.Accent);
         }
 
-        double vsGuide = guide > 0 ? (car.StickerPrice - guide) * 100.0 / guide : 0;
-        if (vsGuide > 12)
+        if (sim.Guide.IsPricedHigh(car))
         {
             return ("Price too high", $"Priced well above the guide ({Ui.Money(guide)}). Most customers will walk. Try \"Price at guide\".", UiTheme.Accent);
         }

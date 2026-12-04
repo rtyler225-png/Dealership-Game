@@ -40,6 +40,20 @@ public class InventoryTests
     }
 
     [Fact]
+    public void A_car_counts_as_priced_high_once_its_asking_price_passes_the_guide_by_over_twelve_percent()
+    {
+        var sim = CustomerTests.StockedLot(cars: 1);
+        var car = sim.Cars.Values.Single();
+        long guide = sim.Guide.Retail(car);
+
+        car.StickerPrice = guide + guide / 10;
+        Assert.False(sim.Guide.IsPricedHigh(car));
+
+        car.StickerPrice = guide + guide / 5;
+        Assert.True(sim.Guide.IsPricedHigh(car));
+    }
+
+    [Fact]
     public void New_game_posts_an_auction_list_of_plausible_1985_cars()
     {
         var sim = TestContent.NewGame();

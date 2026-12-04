@@ -103,6 +103,12 @@ public sealed class MarketGuide
     public long Retail(Car car) =>
         RoundTo(Math.Max(SalvageFloor, RetailBeforeDefects(car, useActualMileage: false, includeHiddenState: false, ValuationBasis.PrintedBook) - KnownRepairCost(car) * 1.2), 25);
 
+    /// <summary>An asking price this far over the guide mostly turns customers away.</summary>
+    public const double PricedHighOverGuide = 0.12;
+
+    /// <summary>True when the asking price sits more than <see cref="PricedHighOverGuide"/> over today's guide.</summary>
+    public bool IsPricedHigh(Car car) => car.StickerPrice > Retail(car) * (1 + PricedHighOverGuide);
+
     /// <summary>What a buyer thinks the car is worth: the guide price, or with known problems kept quiet, the price as if it had none.</summary>
     public long BuyerValue(Car car) => car.DiscloseProblems
         ? Retail(car)
