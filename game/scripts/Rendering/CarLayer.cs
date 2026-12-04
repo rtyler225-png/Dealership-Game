@@ -58,10 +58,16 @@ public partial class CarLayer : Node2D, ISessionView
             return;
         }
 
-        // Right click puts the car card away.
-        if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } && _session.SelectedCarId != 0 && !_dragging)
+        if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } rightClick && !_dragging)
         {
-            _session.SelectCar(0);
+            var canvas = GetCanvasTransform().AffineInverse() * rightClick.Position;
+            if (CarAt(canvas) is { } car)
+                UI.CarActions.OpenMenu(_session, rightClick.Position, car.Id, [car.Id]);
+            else if (_session.SelectedCarId != 0)
+                _session.SelectCar(0);
+            else
+                return;
+
             GetViewport().SetInputAsHandled();
             return;
         }

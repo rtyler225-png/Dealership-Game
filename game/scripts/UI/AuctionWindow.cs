@@ -96,6 +96,7 @@ public partial class AuctionWindow : HudWindow
 
         _tree = Ui.List(Columns, [210, 72, 92, 104], new Vector2(530, 300));
         _pick = new MultiPick(_tree, id => FindLot(id) is { Status: LotStatus.Open });
+        Ui.OnRowContextClick(_tree, OpenLotMenu);
         _pick.Changed += () => RefreshBulk(_session.Sim, _session.Sim.LiveAuction is { Finished: false });
         _tree.ItemSelected += () =>
         {
@@ -285,6 +286,38 @@ public partial class AuctionWindow : HudWindow
     }
 
     private AuctionLot? FindLot(int id) => _session.Sim.FindLot(id);
+
+    private void OpenLotMenu(int id, Vector2 position)
+    {
+        var sim = _session.Sim;
+        if (sim.LiveAuction is { Finished: false } || FindLot(id) is not { } clicked) return;
+
+        var options = new List<ContextOption> { new("View lot", () => SelectLot(id)) };
+        if (clicked.Status == LotStatus.Open)
+        {
+            var picked = _pick.Picked.Contains(id) ? PickedOpen() : [clicked];
+            bool group = picked.Count > 1;
+            var targets = picked.Where(lot => !lot.Inspected).Select(lot => lot.Id).ToList();
+            if (targets.Count > 0)
+            {
+                long cost = _session.Content.Balance.Auction.InspectionCost * targets.Count;
+                string inspect = group ? $"Inspect {targets.Count} for {Ui.Money(cost)}" : $"Inspect for {Ui.Money(cost)}";
+                options.Add(new(inspect, () =>
+                {
+                    SelectLot(id);
+                    _session.Issue(group ? new InspectLotsCommand(targets) : new InspectLotCommand(id));
+                }, sim.CanAfford(cost) ? null : "You don't have enough cash for the inspections."));
+            }
+
+            options.Add(new(group ? "Bid live on this car" : "Bid live", () =>
+            {
+                SelectLot(id);
+                StartLive();
+            }, sim.State.Rules.Bankrupt ? "The bank has stopped lending you money for cars." : null));
+        }
+
+        _session.ShowContextMenu(position, options);
+    }
 
     private void SelectLot(int lotId)
     {

@@ -5,8 +5,11 @@ using DealershipTycoon.Sim.Content;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Events;
 using DealershipTycoon.Sim.Grid;
+using Godot;
 
 namespace DealershipTycoon.Game.Core;
+
+public sealed record ContextOption(string Label, Action Run, string? Unavailable = null);
 
 /// <summary>Play mode runs the dealership; Build mode places floors, walls and objects.</summary>
 public enum InteractionMode
@@ -241,6 +244,9 @@ public sealed class GameSession
     public void RequestWindow(string name) => WindowRequested?.Invoke(name);
     public event Action<string>? WindowShowRequested;
     public void ShowWindow(string name) => WindowShowRequested?.Invoke(name);
+
+    public event Action<Vector2, IReadOnlyList<ContextOption>>? ContextMenuRequested;
+    public void ShowContextMenu(Vector2 position, IReadOnlyList<ContextOption> options) => ContextMenuRequested?.Invoke(position, options);
 
     /// <summary>Asks the HUD to open the deal screen for a deal and take it over.</summary>
     public event Action<int>? DealRequested;

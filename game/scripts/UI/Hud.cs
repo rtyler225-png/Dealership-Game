@@ -65,6 +65,7 @@ public partial class Hud : Control, ISessionView
     private Label _previewLabel = null!;
     private BuildCatalog _catalog = null!;
     private WindowManager _windows = null!;
+    private ContextMenu _contextMenu = null!;
     private long _shownMinute = -1;
     private long _shownCash = long.MinValue;
     private long _shownFloorplan = long.MinValue;
@@ -84,12 +85,15 @@ public partial class Hud : Control, ISessionView
         _debugLabel.Visible = OS.GetCmdlineUserArgs().Contains("--debug");
         _windows = new WindowManager();
         AddChild(_windows);
+        _contextMenu = new ContextMenu { Name = "ContextMenu" };
+        AddChild(_contextMenu);
         BuildPreviewLabel();
     }
 
     public void Bind(GameSession session)
     {
         _session = session;
+        _contextMenu.Bind(session);
         session.SpeedChanged += RefreshSpeed;
         session.FloorChanged += RefreshFloor;
         session.ModeChanged += RefreshMode;

@@ -145,6 +145,20 @@ public static class Ui
         return tree;
     }
 
+    /// <summary>Routes a right-click on a row with an integer ID to the screen's context actions.</summary>
+    public static void OnRowContextClick(Tree tree, Action<int, Vector2> open)
+    {
+        tree.GuiInput += input =>
+        {
+            if (input is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right } click
+                || tree.GetItemAtPosition(click.Position) is not { } row
+                || row.GetMetadata(0) is not { VariantType: Variant.Type.Int } id) return;
+
+            tree.AcceptEvent();
+            open(id.AsInt32(), tree.GetGlobalTransformWithCanvas() * click.Position);
+        };
+    }
+
     /// <summary>
     /// The shape every list screen uses: the list on the left, the picked item's details on the right (scrolling if
     /// they run long), with a hairline between them.

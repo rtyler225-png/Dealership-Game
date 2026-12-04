@@ -274,15 +274,7 @@ public partial class CarDetails : VBoxContainer
 
     private void SendForRepairs(bool full)
     {
-        _session.Issue(new SendToReconCommand(CarId, full));
-        _session.Sim.ProcessCommands();
-        if (ShownCar is { Status: CarStatus.InRecon })
-        {
-            _session.SelectCar(CarId);
-            _session.ShowWindow("recon");
-            if (_session.Runner.Speed == DealershipTycoon.Sim.Core.GameSpeed.Paused)
-                _session.Notify("Repair queued. Time is paused: press Play for the mechanic to work.");
-        }
+        CarActions.SendForRepairs(_session, CarId, full);
         Refresh();
     }
 
@@ -294,13 +286,7 @@ public partial class CarDetails : VBoxContainer
         }
     }
 
-    private void SetToGuide()
-    {
-        if (ShownCar is { } car)
-        {
-            _session.Issue(new SetStickerPriceCommand(car.Id, MarketGuide.StickerFor(_session.Sim.Guide.Retail(car), 0)));
-        }
-    }
+    private void SetToGuide() => CarActions.PriceAtGuide(_session, CarId);
 
     /// <summary>Updates everything shown. False if the car is gone (sold, returned).</summary>
     public bool Refresh()

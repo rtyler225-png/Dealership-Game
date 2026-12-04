@@ -33,6 +33,11 @@ public static class UiTheme
         theme.SetStylebox("panel", "PanelContainer", panel);
         theme.SetStylebox("panel", "PopupPanel", panel);
         theme.SetStylebox("panel", "TooltipPanel", Box(Raised, 8, 5));
+        theme.SetStylebox("panel", "PopupMenu", panel);
+        theme.SetStylebox("hover", "PopupMenu", Box(Hover, 8, 5));
+        theme.SetColor("font_color", "PopupMenu", TextPrimary);
+        theme.SetColor("font_hover_color", "PopupMenu", Colors.White);
+        theme.SetColor("font_disabled_color", "PopupMenu", Muted);
 
         // Buttons are flat: a raised tile, lighter on hover, accent text while pressed or toggled on.
         theme.SetStylebox("normal", "Button", Box(Raised, 12, 6));

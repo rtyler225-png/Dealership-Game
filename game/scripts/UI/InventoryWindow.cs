@@ -52,6 +52,8 @@ public partial class InventoryWindow : HudWindow
         _tree.ColumnTitleClicked += (column, _) => SortBy((int)column);
         _tree.ItemSelected += OnItemSelected;
         _pick = new MultiPick(_tree, id => _session.Sim.FindCar(id) is not null);
+        Ui.OnRowContextClick(_tree, (id, position) =>
+            CarActions.OpenMenu(_session, position, id, _pick.Picked.Contains(id) ? PickedIds() : [id], Close));
         _pick.Changed += () =>
         {
             _sellArmed = string.Empty;
@@ -186,7 +188,7 @@ public partial class InventoryWindow : HudWindow
         _bulkMove.Text = $"Move {Count(movable)}";
         Ui.Allow(_bulkMove, movable == 0 ? "Wait until at least one of these cars is parked." : null,
             "Choose the first empty parking space on the lot. The cars use nearby empty spaces on that floor.");
-        int canFix = cars.Count(c => parked(c) && c.ActiveReconPlan is not { AwaitingApproval: true } && c.WaitingForPartsUntilDay <= sim.Today);
+        int canFix = cars.Count(c => CarActions.CanQueueRepairs(sim, c));
         string? noShop = !sim.CanRecon ? "You need a repair shop (a lift and a toolbox) and a mechanic." : null;
         string? noneFixable = canFix == 0 ? "None of these can go in now: they're already in the shop, moving, or waiting on parts or your OK." : null;
         _bulkFix.Text = $"Fix up {canFix}";

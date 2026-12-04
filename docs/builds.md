@@ -1158,3 +1158,14 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
   when those stalls are still available.
 - Tested destination shortages, an occupied destination, skipped cars, and porter completion. The Cars-to-map
   workflow passed a headless UI check.
+
+## Build 65: Right-click actions
+
+- Right-click a car on the lot or a row in Cars for relevant actions such as opening details, parking,
+  repair work, jump-starting, and guide pricing. Right-click a picked row to act on the picked group, or a
+  different row to act on that car alone. The selection stays intact.
+- Right-click an Auction row to view the lot, buy an inspection at the shown price, or open live bidding.
+  Right-clicking a picked lot offers inspection for the group. Closed lots offer viewing only.
+- Menus share a single HUD popup, accept keyboard navigation, and use the same simulation commands as the
+  panels. Escape dismisses the menu. Right-click still cancels parking placement and Build mode tools.
+- Verified the lot, Cars and Auction workflows in headless Godot, including menu dismissal and activation.
