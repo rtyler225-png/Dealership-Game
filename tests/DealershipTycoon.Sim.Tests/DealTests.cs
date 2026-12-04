@@ -2,7 +2,9 @@ using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Deals;
 using DealershipTycoon.Sim.Dev;
+using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Events;
+using DealershipTycoon.Sim.People;
 
 namespace DealershipTycoon.Sim.Tests;
 
@@ -122,6 +124,44 @@ public class DealTests
         }
 
         throw new InvalidOperationException("No trade-in deal in 40 stores.");
+    }
+
+    [Theory]
+    [InlineData(TradeInPlan.Keep, false)]
+    [InlineData(TradeInPlan.Wholesale, false)]
+    [InlineData(TradeInPlan.Decline, false)]
+    [InlineData(TradeInPlan.Keep, true)]
+    public void Deal_cash_quote_matches_the_signing_cash_flow(TradeInPlan plan, bool sandbox)
+    {
+        var (sim, deal) = RunUntilTradeInDeal();
+        var soldCar = sim.FindCar(deal.CarId)!;
+        var trade = sim.FindAnyCar(deal.TradeInCarId)!;
+        long dealerOffer = sim.Guide.Wholesale(trade);
+        sim.State.Rules.Sandbox = false;
+        sim.Pay(LedgerCategory.Other, sim.Ledger.Cash, "Test cash position");
+        sim.State.Rules.Sandbox = sandbox;
+        InventoryTests.Run(sim, new SetTradeInCommand(deal.Id, plan));
+
+        long price = soldCar.FloorplanOwed + deal.TradeInAllowance - 1;
+        long cashChange = sim.EstimateCashFromDeal(soldCar, deal, price, plan);
+        long expectedCash = plan switch
+        {
+            TradeInPlan.Wholesale => dealerOffer - 1,
+            TradeInPlan.Decline => deal.TradeInAllowance - 1,
+            _ => sandbox ? deal.TradeInAllowance - 1 : -1,
+        };
+        Assert.Equal(expectedCash, cashChange);
+        var seller = sim.FindPerson(deal.SalespersonPersonId)!.Staff!;
+        seller.Task = StaffTask.Signing;
+        seller.TaskUntil = sim.Clock.Tick;
+        seller.AgreedPrice = price;
+        sim.FindPerson(deal.CustomerPersonId)!.StopMoving();
+        var events = new List<SimEvent>();
+
+        RunUntilClosed(sim, deal, events);
+
+        Assert.Single(events.OfType<CarSold>(), sale => sale.CarId == deal.CarId);
+        Assert.Equal(cashChange, sim.Ledger.Cash);
     }
 
     [Theory]

@@ -27,6 +27,7 @@ public partial class DealWindow : HudWindow
     private Button _atAcv = null!;
     private Button _setAllowance = null!;
     private Label _wholeDeal = null!;
+    private Label _cashEffect = null!;
     private SpinBox _counter = null!;
     private Button _counterButton = null!;
     private Button _acceptButton = null!;
@@ -122,6 +123,8 @@ public partial class DealWindow : HudWindow
         _tradeBox.AddChild(_tradeOutcome);
         _wholeDeal = Ui.Text("", 450, null, 14);
         negotiation.AddChild(_wholeDeal);
+        _cashEffect = Ui.Text("", 450, null, 13);
+        negotiation.AddChild(_cashEffect);
         side.AddChild(_tradeBox);
 
         negotiation.AddChild(new HSeparator());
@@ -217,6 +220,7 @@ public partial class DealWindow : HudWindow
         _mood.Value = deal.Mood;
         _mood.Modulate = deal.Mood < 0.3 ? UiTheme.Negative : deal.Mood < 0.55 ? UiTheme.Accent : UiTheme.Positive;
 
+        _cashEffect.Visible = car is not null && deal.Status != DealStatus.WalkedAway;
         if (car is not null)
         {
             long allowance = deal.TradeInAccepted ? deal.TradeInAllowance : 0;
@@ -228,6 +232,17 @@ public partial class DealWindow : HudWindow
             _car["Cost so far"].Text = Ui.Money(car.TotalInvested);
             _car["Profit at their offer"].Text = Ui.SignedMoney(profit) + TradeCashNote(deal.CustomerOffer - allowance + deal.TradeInPayoff, allowance);
             _car["Profit at their offer"].Modulate = profit >= 0 ? UiTheme.Positive : UiTheme.Negative;
+            long price = deal.Status == DealStatus.Agreed ? deal.AgreedPrice : deal.CustomerOffer;
+            long cash = sim.EstimateCashFromDeal(car, deal, price, deal.TradeInPlan);
+            string tradeNote = deal.TradeInAccepted ? " and trade-in" : string.Empty;
+            _cashEffect.Text = $"Cash change after the car loan{tradeNote}: {Ui.SignedMoney(cash)}.";
+            if (deal.HasTradeIn)
+            {
+                long cashIfKept = sim.EstimateCashFromDeal(car, deal, price, TradeInPlan.Keep);
+                long cashIfWholesaled = sim.EstimateCashFromDeal(car, deal, price, TradeInPlan.Wholesale);
+                _cashEffect.Text += $"\nKeep the trade {Ui.SignedMoney(cashIfKept)}. Sell it to a dealer {Ui.SignedMoney(cashIfWholesaled)}.";
+            }
+            _cashEffect.Modulate = cash < 0 ? UiTheme.Negative : UiTheme.Muted;
         }
 
         var trade = deal.HasTradeIn ? sim.FindAnyCar(deal.TradeInCarId) : null;

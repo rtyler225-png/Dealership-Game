@@ -2,6 +2,10 @@
 
 ## Current handoff
 
+Build 79 adds the actual cash impact of keeping or wholesaling a trade to the Deal window, after the sold
+car's loan payoff. Paired long-run tests favored retaining trade-ins over a blanket wholesale rule. A
+narrower automatic wholesale rule still harmed the weakest low-cash seed, so retaining remains the default.
+
 Build 78 fixes repairs that restarted every evening. Remaining inspection, repair and cleaning time
 survives closing and loading (save v18). New stores review estimates over 25% of guide retail, and the
 car card compares repairing with selling to a customer without repairs or taking a dealer offer.

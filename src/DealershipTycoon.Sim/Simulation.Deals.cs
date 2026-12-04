@@ -126,6 +126,23 @@ public sealed partial class Simulation
         deal.LastReply = deal.Round == deal.MaxRounds - 1 ? $"Last offer: ${deal.CustomerOffer:N0}." : $"How about ${deal.CustomerOffer:N0}?";
     }
 
+    /// <summary>Cash released by the deal after settling the sold car's loan and handling the trade.</summary>
+    public long EstimateCashFromDeal(Car soldCar, Deal deal, long salePrice, TradeInPlan plan)
+    {
+        long cash = salePrice - soldCar.FloorplanOwed;
+        if (plan == TradeInPlan.Decline || !_tradeInCars.TryGetValue(deal.TradeInCarId, out var trade))
+        {
+            return cash;
+        }
+
+        if (!State.Rules.Sandbox)
+        {
+            cash -= deal.TradeInAllowance;
+        }
+
+        return plan == TradeInPlan.Wholesale ? cash + Guide.Wholesale(trade) : cash;
+    }
+
     /// <summary>
     /// Takes the customer's trade-in onto the books at the allowance (trade-ins are owned outright, not floored),
     /// then follows the deal's plan: keep it, keep it and queue recon, or wholesale it at once.

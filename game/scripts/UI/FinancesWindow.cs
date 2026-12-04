@@ -69,7 +69,7 @@ public partial class FinancesWindow : HudWindow
         _goodwill = Ui.MoneyBox(0, 5_000, 50, DealershipTycoon.Sim.Systems.Comebacks.DefaultGoodwillLimit);
         _goodwill.ValueChanged += _ => IssueSalesPolicy();
         Page("Store policies", Ui.Label("Store policies", UiTheme.Accent, 20), _tradeIns,
-            Ui.Text("Off: salespeople sell without taking the customer's car in trade.", 650, UiTheme.Muted, 13),
+            Ui.Text("Salespeople keep accepted trade-ins for resale. The deal window shows how keeping the car or selling it to a dealer affects cash today.", 650, UiTheme.Muted, 13),
             Ui.Row(8, Ui.Term("Buyers Guide"), Ui.Label("for cars you buy from now on:"), _defaultGuide),
             Ui.Text("Change single cars in Cars. A warranty sells for a bit more; you pay for what breaks in the first month.", 650, UiTheme.Muted, 13),
             Ui.Row(8, Ui.Label("Help As Is buyers who come back with repairs up to"), _goodwill),

@@ -1325,3 +1325,17 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
   poor repairs increased ending book equity in all six paired Route 9 and Crossroads runs.
 - In six fresh 64-day comparisons, the approval policy improved equity in five and all six stores gained
   equity. All 309 simulation tests passed, and Route 9 launched into Repairs in headless Godot.
+
+## Build 79: Show what a trade leaves in cash
+
+- The Deal window shows the cash change at the quoted price after repaying the car loan on the sold
+  car and paying for the trade-in. Players can compare keeping the trade and selling it to a dealer
+  at that same price. The cash quote is separate from the deal's estimated profit.
+- In all three 64-day Crossroads comparisons, wholesaling every trade earned less equity than keeping
+  accepted trades. On a Route 9 stress test with starting cash reduced from $25,000 to $6,500, selling
+  trades whenever a dealer offer would cross the zero-cash line helped one seed and sent another into
+  bankruptcy earlier. Salespeople still keep accepted trades by default. Owners can make the choice
+  on each deal with the cash comparison.
+- Regression cases check the actual cash from signing against the quote for keeping, wholesaling and
+  declining a trade, including a sandbox sale. All 313 simulation tests passed, and the trade-in preview
+  launched headless. No save-format change.
