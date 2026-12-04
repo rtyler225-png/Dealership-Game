@@ -477,8 +477,7 @@ public partial class AuctionWindow : HudWindow
                       + $"An inspection costs {Ui.Money(balance.InspectionCost)}. The other dealers don't see your report.\n"
                       + $"Bought a car with a serious problem the auction didn't mention? You can return it within {balance.ArbitrationDays} days "
                       + "from its details in the Cars window.\n"
-                      + "A new list of cars comes every week. You can also sell your own cars here: open one in Cars, then "
-                      + "\"Other ways to fix or sell it\".";
+                      + "A new list of cars comes every week. To sell your own car here, right-click it in Cars and choose the auction action.";
 
         var mine = sim.Cars.Values.Where(c => c.Status == CarStatus.Consigned).OrderBy(c => c.Id).ToList();
         _consigned.Visible = mine.Count > 0;

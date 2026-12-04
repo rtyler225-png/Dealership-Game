@@ -78,6 +78,19 @@ public partial class FinancesWindow : HudWindow
             Ui.Text("Using sandbox marks this career as a sandbox game, even if you switch it off later.", 650, UiTheme.Muted, 13));
         void ShowPage(string title) { foreach (var page in pages) page.Value.Visible = page.Key == title; }
         topics.ItemSelected += () => { if (topics.GetSelected() is { } item) ShowPage(item.GetMetadata(0).AsString()); };
+        Ui.OnTextRowContextClick(topics, (title, position) =>
+        {
+            var options = new List<ContextOption> { new("Open " + title, () =>
+            {
+                for (var item = root.GetFirstChild(); item is not null; item = item.GetNext())
+                    if (item.GetMetadata(0).AsString() == title) item.Select(0);
+                ShowPage(title);
+            }) };
+            string? report = title switch { "Recent payments" => _recent.Text, "Cars sold" => _cars.Text, "Overview" => _summary.Text, _ => null };
+            if (!string.IsNullOrWhiteSpace(report))
+                options.Add(new("Copy " + (title == "Overview" ? "summary" : "report"), () => DisplayServer.ClipboardSet(report)));
+            session.ShowContextMenu(position, options);
+        });
         string firstPage = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--money-page="))?.Split('=', 2)[1] ?? "Overview";
         if (!pages.ContainsKey(firstPage)) firstPage = "Overview";
         for (var item = root.GetFirstChild(); item is not null; item = item.GetNext())

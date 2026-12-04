@@ -28,12 +28,10 @@ public partial class InventoryWindow : HudWindow
 
     // Bulk actions: the picked cars (Shift/Ctrl-click), and the buttons that act on all of them.
     private MultiPick _pick = null!;
-    private string _sellArmed = string.Empty;
     private bool _devPicked;
     private PanelContainer _bulk = null!;
     private Label _bulkTitle = null!;
-    private Button _bulkFix = null!, _bulkFull = null!, _bulkApprove = null!, _bulkPrice = null!, _bulkAuction = null!, _bulkSell = null!,
-        _bulkJump = null!, _bulkTakeBack = null!, _bulkWarranty = null!, _bulkAsIs = null!, _bulkMove = null!;
+    private Button _bulkFix = null!, _bulkMove = null!;
     private SpinBox _bulkMarkup = null!;
 
     /// <summary>The car shown when nothing on the lot is selected: the top of the list.</summary>
@@ -56,7 +54,6 @@ public partial class InventoryWindow : HudWindow
             CarActions.OpenMenu(_session, position, id, _pick.Picked.Contains(id) ? PickedIds() : [id], Close));
         _pick.Changed += () =>
         {
-            _sellArmed = string.Empty;
             RefreshBulk(_session.Sim);
         };
 
@@ -83,7 +80,7 @@ public partial class InventoryWindow : HudWindow
         var right = Ui.Column(0, _empty, _details);
 
         Body.AddChild(Ui.ListAndDetails(left, right, CarDetails.Width + 22, 540));
-        session.SimulationReplaced += () => { _pick.Set([]); _sellArmed = string.Empty; };
+        session.SimulationReplaced += () => _pick.Set([]);
     }
 
     private static Button SmallGhost(string text, Action onPressed, string tooltip)
@@ -101,28 +98,22 @@ public partial class InventoryWindow : HudWindow
         var clear = SmallGhost("Clear", () => PickWhere(_ => false), "Clear the picked cars");
 
         _bulkFix = UiTheme.Primary(Ui.Button(string.Empty, () => IssueBulk(ids => new SendCarsToReconCommand(ids))));
-        _bulkFull = Ui.Button(string.Empty, () => IssueBulk(ids => new SendCarsToReconCommand(ids, DeepTeardown: true)));
-        _bulkApprove = Ui.Button(string.Empty, () => IssueBulk(ids => new ApproveReconPlansCommand(ids)));
-
         _bulkMarkup = new SpinBox { MinValue = -20, MaxValue = 50, Step = 1, Value = 8, Suffix = "%", CustomMinimumSize = new Vector2(90, 0) };
-        _bulkPrice = Ui.Button("Set prices", () => IssueBulk(ids => new PriceCarsAtGuideCommand(ids, _bulkMarkup.Value / 100.0)),
+        var bulkPrice = Ui.Button("Set prices", () => IssueBulk(ids => new PriceCarsAtGuideCommand(ids, _bulkMarkup.Value / 100.0)),
             "Set the picked cars' asking prices to the guide price plus this much. Around +8% leaves room for haggling.");
 
-        _bulkAuction = Ui.Button(string.Empty, () => IssueBulk(ids => new ConsignCarsCommand(ids)));
-        _bulkSell = Ui.Button(string.Empty, SellPicked);
-        _bulkJump = Ui.Button(string.Empty, () => IssueBulk(ids => new JumpStartCarsCommand(ids)));
-        _bulkWarranty = Ui.Button(string.Empty, () => IssueBulk(ids => new SetBuyersGuidesCommand(ids, BuyersGuide.Warranty30)));
-        _bulkAsIs = Ui.Button(string.Empty, () => IssueBulk(ids => new SetBuyersGuidesCommand(ids, BuyersGuide.AsIs)));
-        _bulkTakeBack = Ui.Button(string.Empty, () => IssueBulk(ids => new WithdrawConsignmentsCommand(ids)));
         _bulkMove = Ui.Button("Move cars", BeginParkingMove);
+        var actions = Ui.ActionsButton(position =>
+        {
+            var ids = PickedIds();
+            if (ids.Count >= 2)
+                CarActions.OpenMenu(_session, position, ids[0], ids, Close, showDetailsLink: false);
+        });
 
         var column = Ui.Column(6,
-            Ui.Row(8, _bulkTitle, clear),
-            Ui.Row(6, _bulkFix, _bulkFull, _bulkApprove),
-            Ui.Row(6, Ui.Label("Guide price +"), _bulkMarkup, _bulkPrice),
-            Ui.Row(6, Ui.Term("Buyers Guide"), _bulkWarranty, _bulkAsIs),
-            Ui.Row(6, _bulkAuction, _bulkSell),
-            Ui.Row(6, _bulkMove, _bulkJump, _bulkTakeBack));
+            Ui.Row(8, _bulkTitle, actions, clear),
+            Ui.Row(6, _bulkFix, _bulkMove),
+            Ui.Row(6, Ui.Label("Guide price +"), _bulkMarkup, bulkPrice));
         _bulk = Ui.Callout(column, UiTheme.Accent);
         _bulk.Visible = false;
         return _bulk;
@@ -152,22 +143,7 @@ public partial class InventoryWindow : HudWindow
 
         _session.Issue(make(ids));
         _session.Sim.ProcessCommands();
-        _sellArmed = string.Empty;
         Refresh();
-    }
-
-    /// <summary>Selling to dealers can't be undone, so the first click asks and the second one sells.</summary>
-    private void SellPicked()
-    {
-        string key = string.Join(',', PickedIds());
-        if (_sellArmed != key)
-        {
-            _sellArmed = key;
-            Refresh();
-            return;
-        }
-
-        IssueBulk(ids => new WholesaleCarsCommand(ids));
     }
 
     private void RefreshBulk(DealershipTycoon.Sim.Simulation sim)
@@ -183,7 +159,6 @@ public partial class InventoryWindow : HudWindow
         static string Count(int n) => $"{n} car{(n == 1 ? string.Empty : "s")}";
         _bulkTitle.Text = $"{Count(cars.Count)} picked";
 
-        bool parked(Car c) => c.Status is CarStatus.OnStall or CarStatus.AwaitingStall;
         int movable = MoveCarsCommand.CountMovable(sim, cars.Select(c => c.Id));
         _bulkMove.Text = $"Move {Count(movable)}";
         Ui.Allow(_bulkMove, movable == 0 ? "Wait until at least one of these cars is parked." : null,
@@ -194,47 +169,6 @@ public partial class InventoryWindow : HudWindow
         _bulkFix.Text = $"Fix up {canFix}";
         Ui.Allow(_bulkFix, noShop ?? noneFixable,
             "Inspection, repairs under your shop policy, and a detail, one car after another. Cars already in the shop are skipped.");
-        _bulkFull.Text = $"Full inspection ({canFix})";
-        Ui.Allow(_bulkFull, noShop ?? noneFixable, "Like Fix up, but the mechanic strips each car down: slower, and they almost never miss a problem.");
-
-        int awaiting = cars.Count(c => c.ActiveReconPlan is { AwaitingApproval: true });
-        _bulkApprove.Visible = awaiting > 0;
-        _bulkApprove.Text = $"Approve repairs ({awaiting})";
-        _bulkApprove.TooltipText = $"Your mechanic is waiting for your OK on {Count(awaiting)}. Approve them all at the quoted cost.";
-
-        var used = cars.Where(c => !c.IsFactoryNew).ToList();
-        int asIs = used.Count(c => c.BuyersGuide == BuyersGuide.AsIs);
-        _bulkWarranty.Text = $"30-day warranty ({asIs})";
-        Ui.Allow(_bulkWarranty, asIs == 0 ? "All of these already have the warranty (new cars carry the maker's)." : null,
-            $"Customers pay about {DealershipTycoon.Sim.Systems.Comebacks.WarrantyPremium:P0} more; you pay for anything that breaks in the first "
-            + $"{DealershipTycoon.Sim.Systems.Comebacks.WindowDays} days. Best on clean, low-mile cars.");
-        _bulkAsIs.Text = $"As Is ({used.Count - asIs})";
-        Ui.Allow(_bulkAsIs, used.Count - asIs == 0 ? "All of these are already As Is." : null,
-            "No warranty. Buyers only come back for problems nobody knew about.");
-
-        int flat = cars.Count(c => c.BatteryFlat);
-        _bulkJump.Visible = flat > 0;
-        _bulkJump.Text = $"Jump-start {flat}";
-        _bulkJump.TooltipText = $"{Count(flat)} won't start: a flat battery from sitting. Jump-start them so they can be shown and driven.";
-        int consigned = cars.Count(c => c.Status == CarStatus.Consigned);
-        _bulkTakeBack.Visible = consigned > 0;
-        _bulkTakeBack.Text = $"Take back {consigned} from the auction";
-        _bulkTakeBack.TooltipText = "Bring them back to your lot before the sale. No fee.";
-
-        var sellable = cars.Where(c => parked(c) || c.Status == CarStatus.InRecon).ToList();
-        _bulkAuction.Text = $"Auction {sellable.Count}";
-        Ui.Allow(_bulkAuction, sellable.Count == 0 ? "None of these are on the lot right now." : null,
-            "Send them to the next auction sale, each with its auction value as the minimum price.");
-
-        long price = sellable.Sum(c => sim.Guide.Wholesale(c));
-        long profit = price - sellable.Sum(c => c.TotalInvested);
-        bool armed = _sellArmed.Length > 0 && _sellArmed == string.Join(',', PickedIds());
-        _bulkSell.Text = armed
-            ? $"Click again: sell {sellable.Count} for {Ui.Money(price)} ({Ui.SignedMoney(profit)})"
-            : $"Sell {sellable.Count} to dealers";
-        _bulkSell.Modulate = armed ? UiTheme.Negative : Colors.White;
-        Ui.Allow(_bulkSell, sellable.Count == 0 ? "None of these are on the lot right now." : null,
-            $"Wholesale them now for about {Ui.Money(price)} ({Ui.SignedMoney(profit)} on what you put in). Can't be undone.");
     }
 
     private void SortBy(int column)

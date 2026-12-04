@@ -22,7 +22,7 @@ public partial class ControlsWindow : HudWindow
         ("Play", [
             ("Left click a car", "Open its card (price, fix it up, sell it)"),
             ("Drag a car to a parking space", "Move it there"),
-            ("Right-click a car or row", "Show actions for that car or auction lot"),
+            ("Right-click an item or row", "Show actions for it"),
             ("Right-click empty ground", "Close the car card or cancel a parking move"),
         ]),
         ("Build (the game pauses)", [
@@ -32,7 +32,8 @@ public partial class ControlsWindow : HudWindow
             ("Hold Ctrl", "Demolish (click, or drag a box)"),
             ("R", "Rotate (for rooms: which side the door is on)"),
             ("G", "Grid on / off"),
-            ("Right click  /  Esc", "Cancel, then leave Build mode"),
+            ("Right-click", "Cancel a tool, or show options for a placed item"),
+            ("Esc", "Cancel, then leave Build mode"),
         ]),
         ("Screens", [
             ("I  U  K  H  F  C  M", "Cars, Auction, Shop, Staff, Money, Wiki, Market"),

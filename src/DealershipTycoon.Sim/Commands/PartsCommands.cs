@@ -9,13 +9,14 @@ using DealershipTycoon.Sim.Vehicles;
 namespace DealershipTycoon.Sim.Commands;
 
 /// <summary>Stocks spare parts for a category inside the store's Parts Room to skip repair order lead times.</summary>
-public sealed record BuyPartsStockCommand(string CategoryId, int Units) : ISimCommand
+public sealed record BuyPartsStockCommand(string CategoryId, int Units, long MaxCost = long.MaxValue) : ISimCommand
 {
     public CommandResult Execute(Simulation sim)
     {
         var quantities = new Dictionary<string, int> { [CategoryId] = Units };
         var quote = OrderPartsStockCommand.Quote(sim, quantities);
         if (quote.BlockedReason is { } reason) return CommandResult.Fail(reason);
+        if (quote.Cost > MaxCost) return CommandResult.Fail("Parts prices rose. Check the new price and try again.");
 
         OrderPartsStockCommand.Buy(sim, quantities, quote.Cost);
         return CommandResult.Ok;

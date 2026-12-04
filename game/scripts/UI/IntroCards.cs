@@ -76,8 +76,8 @@ public partial class IntroCards : PanelContainer
                 "market", "Open the Market"),
             Unlocks.AuctionSelling => ("Slow seller?",
                 $"A car has been on your lot for {Unlocks.SlowSellerDays} days. Every day it sits costs car-loan interest. "
-                + "You can lower its price, or send it to the auction: click the car, open Other ways to fix or sell it, "
-                + "and choose Auction it (you can set a minimum price).",
+                + "You can lower its price or send it to the auction. Right-click the car or open its Actions menu, "
+                + "then choose Send to auction.",
                 "inventory", "Open Cars"),
             Unlocks.TradeIns => ("Trade-ins",
                 "A customer wants to trade in their old car. Your salesperson handles it for you, offering a bit less than "

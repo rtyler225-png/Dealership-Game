@@ -15,6 +15,21 @@ namespace DealershipTycoon.Sim.Tests;
 public class PartsAndSubletTests
 {
     [Fact]
+    public void Quick_stock_purchase_respects_the_price_shown_at_checkout()
+    {
+        var sim = PlayableScenarios.Create(TestContent.Database, "route9_early", 44);
+        var brakes = sim.Content.PartCategories.Get("brakes");
+        long quote = OrderPartsStockCommand.UnitPrice(sim, brakes);
+        long cash = sim.Ledger.Cash;
+        sim.PartsMarket.MutableCategories[brakes.Id].PriceIndex = 1.65;
+
+        var events = InventoryTests.Run(sim, new BuyPartsStockCommand(brakes.Id, 1, quote));
+
+        Assert.Single(events.OfType<CommandRejected>());
+        Assert.Equal(0, sim.PartsMarket.StockCount(brakes.Id));
+        Assert.Equal(cash, sim.Ledger.Cash);
+    }
+    [Fact]
     public void Mixed_stock_order_buys_every_line_and_records_one_purchase()
     {
         var sim = PlayableScenarios.Create(TestContent.Database, "route9_early", 44);

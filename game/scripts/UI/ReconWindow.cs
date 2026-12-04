@@ -74,6 +74,12 @@ public partial class ReconWindow : HudWindow
         {
             if (_queue.GetSelected() is { } item) { _selectedCar = (int)item.GetMetadata(0); _plansSignature = "__init__"; RefreshPlans(); }
         };
+        Ui.OnRowContextClick(_queue, OpenQueueMenu);
+        session.RepairsRequested += id =>
+        {
+            SelectRepair(id);
+            session.ShowWindow("recon");
+        };
         _plansBox = Ui.Column(8);
         _plansBox.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _progressSummary = Ui.Text("", 470, null, 14);
@@ -84,6 +90,30 @@ public partial class ReconWindow : HudWindow
         _toolsSummary = Ui.Text("", 470, UiTheme.Muted, 13);
         equipment.AddChild(_toolsSummary);
         details.AddChild(Ui.Section("Default repairs and spending limits", settings, out _policiesBox));
+    }
+
+    private void SelectRepair(int carId)
+    {
+        if (_session.Sim.FindCar(carId) is null) return;
+        _selectedCar = carId;
+        if (_queueItems.TryGetValue(carId, out var item)) item.Select(0);
+        _plansSignature = "__init__";
+        Refresh();
+    }
+
+    private void OpenQueueMenu(int id, Vector2 position)
+    {
+        var sim = _session.Sim;
+        if (sim.FindCar(id) is not { } car) return;
+
+        var options = new List<ContextOption>
+        {
+            new("Review repair work", () => SelectRepair(id)),
+            new("Open in Cars", () => CarActions.OpenInCars(_session, id)),
+        };
+        if (car.ActiveReconPlan is { AwaitingApproval: true } plan)
+            options.Add(new($"Approve repairs · {Ui.Money(plan.EstimatedTotalCost)}", () => _session.Issue(new ApproveReconPlanCommand(id))));
+        _session.ShowContextMenu(position, options);
     }
 
     protected override void Refresh()

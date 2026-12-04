@@ -30,7 +30,7 @@ public partial class DealWindow : HudWindow
     private SpinBox _counter = null!;
     private Button _counterButton = null!;
     private Button _acceptButton = null!;
-    private Button _walkButton = null!;
+    private Button _dealActions = null!;
     private int _dealId;
     private Label _guidance = null!, _tradeHelp = null!;
 
@@ -127,10 +127,10 @@ public partial class DealWindow : HudWindow
         };
         _counterButton = UiTheme.Primary(Ui.Button("Ask this price", () => _session.Issue(new CounterOfferCommand(_dealId, (long)_counter.Value))));
         _acceptButton = Ui.Button("Accept offer", () => _session.Issue(new AcceptOfferCommand(_dealId)));
-        _walkButton = Ui.Button("Walk away", () => _session.Issue(new WalkAwayCommand(_dealId)));
+        _dealActions = Ui.ActionsButton(OpenDealMenu);
         negotiation.AddChild(Ui.Label("Your counteroffer", UiTheme.Muted, 13));
         negotiation.AddChild(Ui.Row(8, _counter, _counterButton));
-        negotiation.AddChild(Ui.Row(8, _acceptButton, _walkButton));
+        negotiation.AddChild(Ui.Row(8, _acceptButton, _dealActions));
         negotiation.AddChild(Ui.Text("Each counter can move them up, but tests their patience.", 450, UiTheme.Muted, 13));
         mainBody.AddChild(Ui.ListAndDetails(negotiation, side, 515, 530));
     }
@@ -141,6 +141,18 @@ public partial class DealWindow : HudWindow
         : $"  (their trade covers it: you owe them {Ui.Money(-cash)})";
 
     private Deal? CurrentDeal() => _session.Sim.FindDeal(_dealId);
+
+    private void OpenDealMenu(Vector2 position)
+    {
+        if (CurrentDeal() is not { } deal) return;
+
+        _session.ShowContextMenu(position,
+        [
+            new("Open car details", () => CarActions.OpenInCars(_session, deal.CarId)),
+            new("Walk away…", () => _session.Issue(new WalkAwayCommand(deal.Id)),
+                Confirmation: "End negotiations with this customer?"),
+        ]);
+    }
 
     private void SetAllowance(long allowance)
     {
@@ -277,7 +289,7 @@ public partial class DealWindow : HudWindow
         _counter.Editable = enabled;
         _counterButton.Disabled = !enabled;
         _acceptButton.Disabled = !enabled;
-        _walkButton.Disabled = !enabled;
+        _dealActions.Disabled = !enabled;
         bool tradeTerms = enabled && CurrentDeal() is { TradeInAccepted: true };
         _allowance.Editable = tradeTerms;
         _setAllowance.Disabled = !tradeTerms;
@@ -338,7 +350,14 @@ public partial class DealsTray : PanelContainer
             var label = Ui.Label($"{seller}: {sim.Describe(sim.FindCar(deal.CarId)!)}{(deal.HasTradeIn ? " + trade" : string.Empty)}");
             label.AddThemeFontSizeOverride("font_size", 14);
             label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            _list.AddChild(Ui.Row(8, label, UiTheme.Primary(Ui.Button(deal.PlayerControlled ? "Open" : "Take over", () => TakeOver?.Invoke(id), "Negotiate this deal yourself"))));
+            var row = Ui.Row(8, label, UiTheme.Primary(Ui.Button(deal.PlayerControlled ? "Open" : "Take over", () => TakeOver?.Invoke(id), "Negotiate this deal yourself")));
+            row.MouseFilter = MouseFilterEnum.Stop;
+            Ui.OnContextClick(row, position => _session.ShowContextMenu(row.GetGlobalTransformWithCanvas() * position,
+            [
+                new(deal.PlayerControlled ? "Open deal" : "Take over deal", () => TakeOver?.Invoke(id)),
+                new("Open car details", () => CarActions.OpenInCars(_session, deal.CarId)),
+            ]));
+            _list.AddChild(row);
         }
     }
 }

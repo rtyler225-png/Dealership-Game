@@ -148,15 +148,38 @@ public static class Ui
     /// <summary>Routes a right-click on a row with an integer ID to the screen's context actions.</summary>
     public static void OnRowContextClick(Tree tree, Action<int, Vector2> open)
     {
-        tree.GuiInput += input =>
-        {
-            if (input is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right } click
-                || tree.GetItemAtPosition(click.Position) is not { } row
-                || row.GetMetadata(0) is not { VariantType: Variant.Type.Int } id) return;
+        OnRowContextClick(tree, Variant.Type.Int, (id, position) => open(id.AsInt32(), position));
+    }
 
-            tree.AcceptEvent();
-            open(id.AsInt32(), tree.GetGlobalTransformWithCanvas() * click.Position);
+    public static void OnTextRowContextClick(Tree tree, Action<string, Vector2> open)
+    {
+        OnRowContextClick(tree, Variant.Type.String, (id, position) => open(id.AsString(), position));
+    }
+
+    private static void OnRowContextClick(Tree tree, Variant.Type keyType, Action<Variant, Vector2> open)
+    {
+        OnContextClick(tree, position =>
+        {
+            if (tree.GetItemAtPosition(position) is { } row && row.GetMetadata(0) is { } id && id.VariantType == keyType)
+                open(id, tree.GetGlobalTransformWithCanvas() * position);
+        });
+    }
+
+    public static void OnContextClick(Control control, Action<Vector2> open)
+    {
+        control.GuiInput += input =>
+        {
+            if (input is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right } click) return;
+            control.AcceptEvent();
+            open(click.Position);
         };
+    }
+
+    public static Button ActionsButton(Action<Vector2> open)
+    {
+        var button = new Button { Text = "Actions ▾", TooltipText = "More actions (also available by right-clicking the row)" };
+        button.Pressed += () => open(button.GetGlobalTransformWithCanvas() * new Vector2(0, button.Size.Y));
+        return button;
     }
 
     /// <summary>

@@ -11,8 +11,8 @@ public partial class MarketWindow : HudWindow
 {
     private GameSession _session = null!;
     private Tree _list = null!;
-    private Label _summary = null!, _title = null!, _advice = null!, _description = null!, _macro = null!, _buyReason = null!;
-    private Button _buyOne = null!, _buyFive = null!, _carsTab = null!, _partsTab = null!;
+    private Label _summary = null!, _title = null!, _advice = null!, _description = null!, _macro = null!;
+    private Button _carsTab = null!, _partsTab = null!, _rowActions = null!;
     private OptionButton _filter = null!;
     private SpinBox _orderUnits = null!;
     private Control _orderQuantity = null!, _orderPanel = null!;
@@ -42,6 +42,7 @@ public partial class MarketWindow : HudWindow
         foreach (string name in new[] { "All car types", "Sedans", "Pickups", "Hatchbacks", "Domestic cars", "Imported cars" }) _filter.AddItem(name);
         _filter.ItemSelected += _ => { _key = ""; Refresh(); };
         _list = Ui.List(["Car type", "Guide change", "Dealers pay"], [235, 95, 95], new Vector2(440, 430));
+        Ui.OnTextRowContextClick(_list, OpenRowMenu);
         _list.ItemSelected += () =>
         {
             if (_list.GetSelected() is not { } item) return;
@@ -52,9 +53,7 @@ public partial class MarketWindow : HudWindow
         _title = Ui.Text("", 480, UiTheme.Accent, 20);
         _advice = Ui.Text("", 450, null, 14);
         _description = Ui.Text("", 480, UiTheme.Muted, 14);
-        _buyReason = Ui.Text("", 480, UiTheme.Muted, 13);
-        _buyOne = Ui.Button("Buy 1", () => _session.Issue(new BuyPartsStockCommand(_selected, 1)));
-        _buyFive = Ui.Button("Buy 5", () => _session.Issue(new BuyPartsStockCommand(_selected, 5)));
+        _rowActions = Ui.ActionsButton(position => OpenRowMenu(_selected, position));
         _orderUnits = new SpinBox { MinValue = 0, MaxValue = 10, Step = 1, SelectAllOnFocus = true };
         _orderUnits.ValueChanged += SetOrderQuantity;
         _orderQuantity = Ui.Row(8, Ui.Label("Units to order"), _orderUnits);
@@ -62,13 +61,52 @@ public partial class MarketWindow : HudWindow
         _buyOrder = Ui.Button("Buy order", SubmitOrder);
         _clearOrder = Ui.Button("Clear order", ClearOrder);
         _orderPanel = Ui.Column(6, Ui.Row(8, _buyOrder, _clearOrder), _orderStatus);
-        var details = Ui.Column(8, _title, Ui.Callout(_advice, UiTheme.Accent), _description,
+        var details = Ui.Column(8, Ui.Row(8, _title, _rowActions), Ui.Callout(_advice, UiTheme.Accent), _description,
             Ui.Facts(out _facts, "Current price", "Price guide", "Wait for an order", "In your stock"),
-            _orderQuantity, Ui.Row(8, _buyOne, _buyFive), _buyReason);
+            _orderQuantity);
         details.AddChild(Ui.Section("Economy and price guide", false, out var economy));
         _macro = Ui.Text("", 480, UiTheme.Muted, 13); economy.AddChild(_macro);
         details.AddChild(Ui.Section("News", false, out _news));
         Body.AddChild(Ui.ListAndDetails(Ui.Column(8, _filter, _list, _orderPanel), details, 520, 470));
+    }
+
+    private void OpenRowMenu(string id, Vector2 position)
+    {
+        if (!_items.ContainsKey(id)) return;
+        var sim = _session.Sim;
+        var options = new List<ContextOption>
+        {
+            new("View market details", () =>
+            {
+                if (!_items.TryGetValue(id, out var item)) return;
+                item.Select(0);
+                _selected = id;
+                SyncOrderQuantity();
+                RefreshDetails();
+            }),
+            new("Open in Wiki", () => _session.ShowWikiPage((_parts ? "part:" : "market:") + id)),
+        };
+        if (_parts)
+        {
+            foreach (int quantity in new[] { 1, 5 })
+            {
+                var basket = new Dictionary<string, int> { [id] = quantity };
+                var quote = OrderPartsStockCommand.Quote(sim, basket);
+                options.Add(new($"Buy {quantity} for {Ui.Money(quote.Cost)}",
+                    () => _session.Issue(new BuyPartsStockCommand(id, quantity, quote.Cost)),
+                    _orderPending ? "Wait for the current order." : quote.BlockedReason));
+                int added = _order.GetValueOrDefault(id) + quantity;
+                options.Add(new($"Add {quantity} to order", () =>
+                {
+                    if (_orderPending || !_parts) return;
+                    _order[id] = added;
+                    if (_selected == id) SyncOrderQuantity();
+                    RefreshOrder();
+                }, _orderPending ? "Wait for the current order."
+                    : added > PartsMarketState.PartsCapacity(sim) ? "There isn't enough shelf space." : null));
+            }
+        }
+        _session.ShowContextMenu(position, options);
     }
 
     private void Switch(bool parts)
@@ -237,7 +275,8 @@ public partial class MarketWindow : HudWindow
     private void RefreshDetails()
     {
         var sim = _session.Sim;
-        _orderQuantity.Visible = _buyOne.Visible = _buyFive.Visible = _buyReason.Visible = _parts && _selected.Length > 0;
+        _rowActions.Visible = _selected.Length > 0;
+        _orderQuantity.Visible = _parts && _selected.Length > 0;
         if (_selected.Length == 0) { _title.Text = "No matching items"; _advice.Text = "Choose another filter."; _description.Text = ""; foreach (var label in _facts.Values) label.Text = "-"; return; }
         foreach (string name in new[] { "Price guide", "Wait for an order" })
         {
@@ -261,11 +300,6 @@ public partial class MarketWindow : HudWindow
             _facts["Price guide"].Text = "Not applicable to parts";
             _facts["Wait for an order"].Text = days == 0 ? "Same day" : $"{days} day{(days == 1 ? "" : "s")}";
             _facts["In your stock"].Text = $"{sim.PartsMarket.StockCount(_selected)} units. {Math.Max(0, cap - used)} storage spaces free.";
-            _buyOne.Text = $"Buy 1 for {Ui.Money(price)}"; _buyFive.Text = $"Buy 5 for {Ui.Money(price * 5)}";
-            string? Reason(int count) => used + count > cap ? $"Need {count} free storage spaces." : !sim.CanAfford(price * count) ? $"Need {Ui.Money(price * count)} cash." : null;
-            Ui.Allow(_buyOne, Reason(1), "Buy one stock unit for future repairs."); Ui.Allow(_buyFive, Reason(5), "Buy five stock units for future repairs.");
-            _buyReason.Text = Reason(1) is { } one ? $"Buy 1: {one}" : "";
-            if (Reason(5) is { } five) _buyReason.Text += $"\nBuy 5: {five}";
         }
         else
         {

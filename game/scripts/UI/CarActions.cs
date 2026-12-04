@@ -9,7 +9,8 @@ namespace DealershipTycoon.Game.UI;
 
 public static class CarActions
 {
-    public static void OpenMenu(GameSession session, Vector2 position, int clickedId, IReadOnlyList<int> ids, Action? closeForParking = null)
+    public static void OpenMenu(GameSession session, Vector2 position, int clickedId, IReadOnlyList<int> ids,
+        Action? closeForParking = null, bool showDetailsLink = true)
     {
         var sim = session.Sim;
         if (sim.FindCar(clickedId) is not { } clicked) return;
@@ -17,15 +18,10 @@ public static class CarActions
         var cars = ids.Select(sim.FindCar).OfType<Car>().ToList();
         bool group = cars.Count > 1;
         static string Count(int count) => $"{count} car{(count == 1 ? string.Empty : "s")}";
-        var options = new List<ContextOption>
-        {
-            new("Open in Cars", () =>
-            {
-                if (session.Sim.FindCar(clickedId) is null) return;
-                session.SelectCar(clickedId);
-                session.ShowWindow("inventory");
-            }),
-        };
+        var options = new List<ContextOption>();
+        if (showDetailsLink) options.Add(new("Open in Cars", () => OpenInCars(session, clickedId)));
+        if ((!group || showDetailsLink) && sim.State.Catalog.FindSpec(clicked.ModelYearSpecId) is { } spec)
+            options.Add(new("View factory specs in Wiki", () => session.ShowWikiPage("spec:" + spec.Id)));
 
         int movable = MoveCarsCommand.CountMovable(sim, ids);
         if (movable > 0)
@@ -59,7 +55,7 @@ public static class CarActions
             {
                 if (session.Sim.FindCar(clickedId) is null) return;
                 session.SelectCar(clickedId);
-                session.ShowWindow("recon");
+                session.ShowRepairs(clickedId);
             }));
         }
 
@@ -78,10 +74,47 @@ public static class CarActions
             }));
         }
 
+        var awaiting = cars.Where(c => c.ActiveReconPlan is { AwaitingApproval: true }).ToList();
+        if (awaiting.Count > 0)
+        {
+            long bill = awaiting.Sum(c => c.ActiveReconPlan!.EstimatedTotalCost);
+            options.Add(new($"Approve repairs for {Count(awaiting.Count)} · {Ui.Money(bill)}",
+                () => session.Issue(new ApproveReconPlansCommand(awaiting.Select(c => c.Id).ToArray()))));
+        }
+
+        int warranty = cars.Count(c => !c.IsFactoryNew && c.BuyersGuide == BuyersGuide.AsIs);
+        int asIs = cars.Count(c => !c.IsFactoryNew && c.BuyersGuide == BuyersGuide.Warranty30);
+        if (warranty > 0)
+            options.Add(new(group ? $"30-day warranty ({warranty})" : "Set 30-day warranty",
+                () => session.Issue(new SetBuyersGuidesCommand(ids, BuyersGuide.Warranty30))));
+        if (asIs > 0)
+            options.Add(new(group ? $"As Is ({asIs})" : "Set As Is",
+                () => session.Issue(new SetBuyersGuidesCommand(ids, BuyersGuide.AsIs))));
+
+        var onLot = cars.Where(c => CanPark(c) || c.Status == CarStatus.InRecon).ToList();
+        if (onLot.Count > 0)
+        {
+            int[] sellableIds = onLot.Select(c => c.Id).ToArray();
+            options.Add(new($"Send {Count(onLot.Count)} to auction", () => session.Issue(new ConsignCarsCommand(sellableIds))));
+            long quote = onLot.Sum(sim.Guide.Wholesale);
+            options.Add(new($"Sell {Count(onLot.Count)} to dealers · {Ui.Money(quote)}…", () => session.Issue(new WholesaleCarsCommand(sellableIds)),
+                Confirmation: $"Sell {Count(onLot.Count)} to dealers for about {Ui.Money(quote)}? This sale can't be undone."));
+        }
+        int[] consigned = cars.Where(c => c.Status == CarStatus.Consigned).Select(c => c.Id).ToArray();
+        if (consigned.Length > 0)
+            options.Add(new($"Take {Count(consigned.Length)} back from auction", () => session.Issue(new WithdrawConsignmentsCommand(consigned))));
+
         session.ShowContextMenu(position, options);
     }
 
     private static bool CanPark(Car car) => car.Status is CarStatus.OnStall or CarStatus.AwaitingStall;
+
+    public static void OpenInCars(GameSession session, int id)
+    {
+        if (session.Sim.FindCar(id) is null) return;
+        session.SelectCar(id);
+        session.ShowWindow("inventory");
+    }
 
     public static bool CanQueueRepairs(Simulation sim, Car car) => CanPark(car)
         && car.ActiveReconPlan is not { AwaitingApproval: true } && car.WaitingForPartsUntilDay <= sim.Today;
@@ -93,7 +126,7 @@ public static class CarActions
         if (session.Sim.FindCar(carId) is not { Status: CarStatus.InRecon }) return;
 
         session.SelectCar(carId);
-        session.ShowWindow("recon");
+        session.ShowRepairs(carId);
         if (session.Runner.Speed == GameSpeed.Paused)
             session.Notify("Repair queued. Time is paused: press Play for the mechanic to work.");
     }

@@ -7,13 +7,24 @@ namespace DealershipTycoon.Game.UI;
 public partial class ContextMenu : PopupMenu
 {
     private IReadOnlyList<ContextOption> _options = [];
+    private ConfirmationDialog _confirmation = null!;
+    private Action? _confirmed;
 
     public void Bind(GameSession session)
     {
         session.ContextMenuRequested += Open;
-        session.SimulationReplaced += Dismiss;
-        session.ModeChanged += Dismiss;
+        session.SimulationReplaced += CancelAll;
+        session.ModeChanged += CancelAll;
         IdPressed += Choose;
+        _confirmation = new ConfirmationDialog { Title = "Confirm action", MinSize = new Vector2I(360, 0) };
+        _confirmation.Confirmed += () =>
+        {
+            var run = _confirmed;
+            _confirmed = null;
+            run?.Invoke();
+        };
+        _confirmation.Canceled += () => _confirmed = null;
+        GetParent().AddChild(_confirmation);
     }
 
     private void Open(Vector2 position, IReadOnlyList<ContextOption> options)
@@ -40,12 +51,27 @@ public partial class ContextMenu : PopupMenu
     {
         if (id < 0 || id >= _options.Count || _options[(int)id] is not { Unavailable: null } option) return;
         Dismiss();
-        option.Run();
+        if (option.Confirmation is not { } message)
+        {
+            option.Run();
+            return;
+        }
+
+        _confirmed = option.Run;
+        _confirmation.DialogText = message;
+        _confirmation.PopupCentered();
     }
 
     private void Dismiss()
     {
         _options = [];
         Hide();
+    }
+
+    private void CancelAll()
+    {
+        Dismiss();
+        _confirmed = null;
+        _confirmation.Hide();
     }
 }

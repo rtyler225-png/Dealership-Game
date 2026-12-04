@@ -9,7 +9,7 @@ using Godot;
 
 namespace DealershipTycoon.Game.Core;
 
-public sealed record ContextOption(string Label, Action Run, string? Unavailable = null);
+public sealed record ContextOption(string Label, Action Run, string? Unavailable = null, string? Confirmation = null);
 
 /// <summary>Play mode runs the dealership; Build mode places floors, walls and objects.</summary>
 public enum InteractionMode
@@ -247,6 +247,15 @@ public sealed class GameSession
 
     public event Action<Vector2, IReadOnlyList<ContextOption>>? ContextMenuRequested;
     public void ShowContextMenu(Vector2 position, IReadOnlyList<ContextOption> options) => ContextMenuRequested?.Invoke(position, options);
+
+    public event Action<string>? WikiPageRequested;
+    public void ShowWikiPage(string address) => WikiPageRequested?.Invoke(address);
+
+    public event Action<int>? StaffRequested;
+    public void ShowStaff(int id) => StaffRequested?.Invoke(id);
+
+    public event Action<int>? RepairsRequested;
+    public void ShowRepairs(int carId) => RepairsRequested?.Invoke(carId);
 
     /// <summary>Asks the HUD to open the deal screen for a deal and take it over.</summary>
     public event Action<int>? DealRequested;

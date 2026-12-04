@@ -24,6 +24,26 @@ public partial class PeopleLayer : Node2D, ISessionView
 
     public override void _Process(double delta) => QueueRedraw();
 
+    public override void _UnhandledInput(InputEvent input)
+    {
+        if (_session is not { Mode: InteractionMode.Play, ParkingMoveCars.Count: 0 } session
+            || input is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right } click) return;
+
+        var point = session.Projection.ToWorld(GetCanvasTransform().AffineInverse() * click.Position);
+        var person = session.Sim.People.Values.LastOrDefault(p => p.OnMap && p.Position.DistanceSquaredTo(point) <= 0.38 * 0.38);
+        if (person is null) return;
+
+        var options = new List<ContextOption>();
+        if (person.Staff is { } staff)
+            options.Add(new("View employee", () => session.ShowStaff(staff.StaffId)));
+        if (session.Sim.OpenDeals.FirstOrDefault(d => d.CustomerPersonId == person.Id || d.SalespersonPersonId == person.Id) is { } deal)
+            options.Add(new(deal.PlayerControlled ? "Open deal" : "Take over deal", () => session.RequestDeal(deal.Id)));
+        if (options.Count == 0) return;
+
+        session.ShowContextMenu(click.Position, options);
+        GetViewport().SetInputAsHandled();
+    }
+
     public override void _Draw()
     {
         if (_session is null)

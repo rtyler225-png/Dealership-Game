@@ -1169,3 +1169,15 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - Menus share a single HUD popup, accept keyboard navigation, and use the same simulation commands as the
   panels. Escape dismisses the menu. Right-click still cancels parking placement and Build mode tools.
 - Verified the lot, Cars and Auction workflows in headless Godot, including menu dismissal and activation.
+
+## Build 66: Context actions across the game
+
+- Context menus now cover lot cars and people with available actions, placed objects and parking spaces,
+  idle Build mode walls and tools, and rows in Cars, Auction, Shop, Staff, Market, Factory orders, Wiki and
+  Money. Deals link to their car details and offer a confirmed Walk away action.
+- Cars keeps Fix up, Move and adjustable bulk pricing visible. The Actions button and right-click share
+  the secondary actions, including full inspection, repair approvals, warranty changes and selling. Car
+  details, Staff and Market also offer an Actions button, so the moved controls are reachable without a mouse shortcut.
+- Selling to dealers, dismissing employees and removing placed items ask for confirmation. Market quick
+  buys honor the displayed price, and quick adds go into the existing mixed order. Right-click still cancels
+  an active placement or build tool. No save-format change.

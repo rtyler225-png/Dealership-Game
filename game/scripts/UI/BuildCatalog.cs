@@ -183,6 +183,14 @@ public partial class BuildCatalog : PanelContainer
         column.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect, LayoutPresetMode.KeepSize, 6);
 
         card.Pressed += () => _session?.SetTool(_session.Tool == item.Tool ? null : item.Tool);
+        Ui.OnContextClick(card, position =>
+        {
+            if (_session is not { } session) return;
+            var options = new List<ContextOption> { new($"Use {item.Name}", () => session.SetTool(item.Tool)) };
+            if (item.Tool.Kind is BuildToolKind.Object or BuildToolKind.Stall or BuildToolKind.Room)
+                options.Add(new("Use and rotate", () => { session.SetTool(item.Tool); session.RotateBuild(); }));
+            session.ShowContextMenu(card.GetGlobalTransformWithCanvas() * position, options);
+        });
         card.MouseEntered += () =>
         {
             _hovered = item;

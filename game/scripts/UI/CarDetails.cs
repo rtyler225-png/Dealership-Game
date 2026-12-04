@@ -50,8 +50,6 @@ public partial class CarDetails : VBoxContainer
     private HBoxContainer _calloutButtons = null!;
     private Button _recon = null!;
     private Button _jumpStart = null!;
-    private Button _wholesale = null!;
-    private Button _withdraw = null!;
 
     // Price.
     private Label _sticker = null!;
@@ -72,7 +70,6 @@ public partial class CarDetails : VBoxContainer
     private readonly List<PartRow> _partRows = [];
     private Dictionary<string, Label> _money = null!;
     private Label _roiSummary = null!;
-    private Button _deepTeardown = null!;
     private readonly Dictionary<string, SpecialistRow> _specialists = [];
     private Button _auctionReserve = null!;
     private Button _auctionNoReserve = null!;
@@ -108,7 +105,7 @@ public partial class CarDetails : VBoxContainer
         _arbitrate = UiTheme.Primary(Ui.Button("Return it", () => _session.Issue(new FileArbitrationCommand(CarId))));
         _approve = UiTheme.Primary(Ui.Button("Approve repairs", () => _session.Issue(new ApproveReconPlanCommand(CarId)),
             "Pay for the repairs and let the mechanic finish"));
-        _openShop = Ui.Button("Choose repairs", () => _session.ShowWindow("recon"),
+        _openShop = Ui.Button("Choose repairs", () => _session.ShowRepairs(CarId),
             "Open the Repair Shop and pick which repairs to do, part by part");
         _calloutButtons = Ui.Row(6, _arbitrate, _approve, _openShop);
         _callout = Ui.Callout(Ui.Column(6, _nextStep, _calloutButtons), UiTheme.Accent);
@@ -118,10 +115,9 @@ public partial class CarDetails : VBoxContainer
         _recon = UiTheme.Primary(Ui.Button("Fix it up", () => SendForRepairs(false)));
         _jumpStart = Ui.Button("Jump-start", () => _session.Issue(new JumpStartCarCommand(CarId)),
             "Jump-start the dead battery so customers can test drive it");
-        _wholesale = Ui.Button("Sell to a dealer", () => _session.Issue(new WholesaleCarCommand(CarId)));
-        _withdraw = Ui.Button("Bring it back", () => _session.Issue(new WithdrawConsignmentCommand(CarId)),
-            "Take it out of the auction and put it back on your lot");
-        AddChild(Ui.Row(6, _recon, _jumpStart, _wholesale, _withdraw));
+        var actions = Ui.ActionsButton(position => CarActions.OpenMenu(_session, position, CarId, [CarId],
+            () => GetParentHudWindow()?.Close(), showDetailsLink: false));
+        AddChild(Ui.Row(6, _recon, _jumpStart, actions));
         AddChild(new HSeparator());
 
         // ---- Price and profit. ----
@@ -167,8 +163,8 @@ public partial class CarDetails : VBoxContainer
         _roiSummary = Ui.Text(string.Empty, Width - 10, UiTheme.Muted, 13);
         money.AddChild(_roiSummary);
 
-        AddChild(Ui.Section("Other ways to fix or sell it", allOpen || OS.GetCmdlineUserArgs().Contains("--card-specialists"), out var other,
-            "A full inspection, outside specialists, and selling it at the auction"));
+        AddChild(Ui.Section("Specialists and auction", allOpen || OS.GetCmdlineUserArgs().Contains("--card-specialists"), out var other,
+            "Outside specialists and auction options"));
         BuildOther(other);
 
         AddChild(Ui.Section("Details", allOpen, out var details, "Engine, car type, mileage, condition"));
@@ -234,9 +230,6 @@ public partial class CarDetails : VBoxContainer
 
     private void BuildOther(VBoxContainer other)
     {
-        _deepTeardown = Ui.Button("Full inspection", () => SendForRepairs(true));
-        other.AddChild(Ui.Row(8, _deepTeardown));
-
         other.AddChild(Ui.Label("Send to an outside specialist", null, 14));
         other.AddChild(Ui.Text("Pay up front. The car leaves your lot and cannot be sold while away. The specialist fixes problems they find in their repair area.", Width - 10, UiTheme.Muted, 13));
         foreach (var (shopId, label, covers) in new[]
@@ -271,6 +264,13 @@ public partial class CarDetails : VBoxContainer
     }
 
     private Car? ShownCar => _session.Sim.FindCar(CarId);
+
+    private HudWindow? GetParentHudWindow()
+    {
+        for (Node? parent = GetParent(); parent is not null; parent = parent.GetParent())
+            if (parent is HudWindow window) return window;
+        return null;
+    }
 
     private void SendForRepairs(bool full)
     {
@@ -329,7 +329,7 @@ public partial class CarDetails : VBoxContainer
         long wholesale = sim.Guide.Wholesale(car);
         RefreshPrice(car, guide);
         RefreshProblems(car, content);
-        RefreshActions(sim, car, wholesale);
+        RefreshActions(sim, car);
         RefreshHealth(car, content);
         RefreshMoney(sim, car, guide, wholesale);
         RefreshOther(sim, car);
@@ -386,7 +386,7 @@ public partial class CarDetails : VBoxContainer
         }
     }
 
-    private void RefreshActions(Simulation sim, Car car, long wholesale)
+    private void RefreshActions(Simulation sim, Car car)
     {
         var advice = Advise(sim, _session.Content, car);
         _nextStep.Text = advice.Text;
@@ -416,10 +416,6 @@ public partial class CarDetails : VBoxContainer
         Ui.Allow(_recon, sim.CanRecon ? null : "You need a repair shop first: build a room with a lift and a toolbox, and hire a mechanic.",
             Glossary.Explain("Fix it up")!);
         _jumpStart.Visible = car.BatteryFlat && parked;
-        _wholesale.Visible = parked || car.Status == CarStatus.InRecon;
-        _wholesale.Text = $"Sell to a dealer: {Ui.Money(wholesale)}";
-        _wholesale.TooltipText = Glossary.Explain("Dealer price");
-        _withdraw.Visible = consigned;
         _nudges.Visible = !consigned;
     }
 
@@ -453,11 +449,6 @@ public partial class CarDetails : VBoxContainer
     {
         bool parked = car.Status is CarStatus.OnStall or CarStatus.AwaitingStall;
         string? notHere = parked ? null : "Only for a car that's parked on your lot.";
-        string? noShop = sim.CanRecon ? null : "You need a repair shop and a mechanic first.";
-        _deepTeardown.Visible = car.ActiveReconPlan is not { AwaitingApproval: true };
-        Ui.Allow(_deepTeardown, notHere ?? noShop,
-            "Like Fix it up, but the mechanic strips it down: 2 hours slower, and they almost never miss a problem");
-
         foreach (var (shopId, row) in _specialists)
         {
             long est = SubletCarCommand.EstimateSubletCost(sim, car, shopId);

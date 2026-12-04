@@ -24,6 +24,21 @@ public partial class FactoryStockWindow : HudWindow
         _summary = Ui.Text("", 920, UiTheme.Muted, 14); Body.AddChild(_summary);
         _list = Ui.List(["Model", "Body", "Sticker price", "You pay"], [230, 80, 100, 100], new Vector2(520, 430));
         _list.ItemSelected += () => { if (_list.GetSelected() is { } item) { _selected = item.GetMetadata(0).AsString(); RefreshDetails(); } };
+        Ui.OnTextRowContextClick(_list, (id, position) =>
+        {
+            if (!_items.ContainsKey(id)) return;
+            session.ShowContextMenu(position,
+            [
+                new("Review factory order", () =>
+                {
+                    if (!_items.TryGetValue(id, out var current)) return;
+                    current.Select(0);
+                    _selected = id;
+                    RefreshDetails();
+                }),
+                new("Open specs in Wiki", () => session.ShowWikiPage("spec:" + id)),
+            ]);
+        });
         _title = Ui.Text("", 380, UiTheme.Accent, 20);
         _advice = Ui.Text("", 360, null, 14);
         _order = UiTheme.Primary(Ui.Button("Order", () =>

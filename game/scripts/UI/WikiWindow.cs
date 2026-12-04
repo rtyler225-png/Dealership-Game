@@ -68,6 +68,8 @@ public partial class WikiWindow : HudWindow
             _pageIndex = 0; _signature = ""; Refresh();
         };
         _table.ItemSelected += () => { if (!_building && _table.GetSelected() is { } item) Navigate(item.GetMetadata(0).AsString()); };
+        Ui.OnTextRowContextClick(_table, OpenRowMenu);
+        session.WikiPageRequested += address => { session.ShowWindow("catalog"); Navigate(address); };
         _page = new RichTextLabel { BbcodeEnabled = true, ScrollActive = true, SelectionEnabled = true,
             SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(520, 480) };
         _page.AddThemeFontSizeOverride("normal_font_size", 14);
@@ -92,6 +94,20 @@ public partial class WikiWindow : HudWindow
     }
 
     private static string Metadata(OptionButton picker) => picker.Selected >= 0 ? picker.GetItemMetadata(picker.Selected).AsString() : "";
+
+    private void OpenRowMenu(string address, Vector2 position)
+    {
+        var options = new List<ContextOption> { new("Open article", () => Navigate(address)) };
+        if (_items.TryGetValue(address, out var row))
+        {
+            string text = string.Join("\t", Enumerable.Range(0, _table.Columns).Select(row.GetText));
+            options.Add(new("Copy row", () => DisplayServer.ClipboardSet(text)));
+        }
+        if (address.StartsWith("car:", StringComparison.Ordinal) && int.TryParse(address.AsSpan(4), out int carId)
+            && _session.Sim.FindCar(carId) is not null)
+            options.Add(new("Open in Cars", () => CarActions.OpenInCars(_session, carId)));
+        _session.ShowContextMenu(position, options);
+    }
     private ViewState Capture() => new(_address, _category, _search.Text, Metadata(_maker), Metadata(_body), _production.Selected,
         (int)_from.Value, (int)_to.Value, _sort, _descending, _pageIndex);
     private void FilterChanged() { if (_restoring) return; _pageIndex = 0; _signature = ""; Refresh(); }

@@ -11,8 +11,8 @@ public partial class StaffWindow : HudWindow
     private GameSession _session = null!;
     private Tree _list = null!;
     private Label _summary = null!, _name = null!, _role = null!, _advice = null!, _needs = null!, _traits = null!, _sales = null!;
-    private Button _hire = null!, _fire = null!;
-    private Control _employment = null!;
+    private Button _hire = null!, _actions = null!;
+    private OptionButton _mode = null!;
     private int _selected;
     private bool _candidates;
     private string _roster = "";
@@ -25,28 +25,62 @@ public partial class StaffWindow : HudWindow
         BuildFrame("Staff", new Vector2(970, 0));
         _summary = Ui.Text("", 930, UiTheme.Muted, 14);
         Body.AddChild(_summary);
-        var mode = new OptionButton { FocusMode = FocusModeEnum.None };
-        mode.AddItem("Your employees"); mode.AddItem("People you can hire"); mode.Select(_candidates ? 1 : 0);
-        mode.ItemSelected += index => { _candidates = index == 1; _selected = 0; _roster = ""; Refresh(); };
+        _mode = new OptionButton { FocusMode = FocusModeEnum.None };
+        _mode.AddItem("Your employees"); _mode.AddItem("People you can hire"); _mode.Select(_candidates ? 1 : 0);
+        _mode.ItemSelected += index => { _candidates = index == 1; _selected = 0; _roster = ""; Refresh(); };
         _list = Ui.List(["Name", "Job", "Daily pay", "Status"], [170, 115, 85, 130], new Vector2(510, 430));
         _list.ItemSelected += () => { if (_list.GetSelected() is { } item) { _selected = (int)item.GetMetadata(0); RefreshDetails(); } };
+        Ui.OnRowContextClick(_list, OpenStaffMenu);
+        session.StaffRequested += id => { ShowPerson(id); session.ShowWindow("staff"); };
         _name = Ui.Label("", UiTheme.Accent, 20);
         _role = Ui.Text("", 370, null, 14);
         _advice = Ui.Text("", 340, null, 14);
         _hire = UiTheme.Primary(Ui.Button("Hire this person", () => _session.Issue(new HireCommand(_selected))));
-        _fire = Ui.Button("Let this employee go", () => _session.Issue(new FireCommand(_selected)));
+        _actions = Ui.ActionsButton(position => OpenStaffMenu(_selected, position));
         _needs = Ui.Text("", 370, null, 14);
         _traits = Ui.Text("", 370, UiTheme.Muted, 13);
         _sales = Ui.Text("", 370, null, 13);
-        var details = Ui.Column(8, _name, _role, Ui.Callout(_advice, UiTheme.Accent), _hire, _needs, _sales);
+        var details = Ui.Column(8, Ui.Row(8, _name, _actions), _role, Ui.Callout(_advice, UiTheme.Accent), _hire, _needs, _sales);
         details.AddChild(Ui.Section("Personality and experience", false, out var extra));
         extra.AddChild(_traits);
-        _employment = Ui.Section("Employment", false, out var employment);
-        details.AddChild(_employment);
-        employment.AddChild(Ui.Text("Letting someone go stops their current work. They cannot be dismissed while driving.", 370, UiTheme.Muted, 13));
-        employment.AddChild(_fire);
-        Body.AddChild(Ui.ListAndDetails(Ui.Column(8, mode, _list), details, 400, 470));
+        Body.AddChild(Ui.ListAndDetails(Ui.Column(8, _mode, _list), details, 400, 470));
         Body.AddChild(Ui.Text("New candidates arrive on auction days. Employees need a restroom and a break room to stay productive.", 930, UiTheme.Muted, 13));
+    }
+
+    private void ShowPerson(int id)
+    {
+        var sim = _session.Sim;
+        bool candidate = sim.State.Candidates.Any(c => c.Id == id);
+        if (!candidate && sim.FindStaff(id) is null) return;
+
+        _candidates = candidate;
+        _mode.Select(candidate ? 1 : 0);
+        _selected = id;
+        if (_items.TryGetValue(id, out var row)) row.Select(0);
+        Refresh();
+    }
+
+    private void OpenStaffMenu(int id, Vector2 position)
+    {
+        var sim = _session.Sim;
+        var person = sim.FindStaff(id) ?? sim.State.Candidates.FirstOrDefault(c => c.Id == id);
+        if (person is null) return;
+
+        var options = new List<ContextOption>
+        {
+            new("View staff details", () => ShowPerson(id)),
+            new("Open staff profile in Wiki", () => _session.ShowWikiPage("staff:" + id)),
+        };
+        if (sim.FindStaff(id) is null)
+            options.Add(new($"Hire · {Ui.Money(person.DailyWage)}/day", () => _session.Issue(new HireCommand(id))));
+        else
+        {
+            bool driving = sim.FindPerson(person.PersonId)?.Staff?.Task is StaffTask.TestDrive or StaffTask.Driving;
+            options.Add(new("Let employee go…", () => _session.Issue(new FireCommand(id)),
+                driving ? "Wait until they finish driving." : null,
+                $"Let {person.Name} go? Their current work will stop."));
+        }
+        _session.ShowContextMenu(position, options);
     }
 
     protected override void Refresh()
@@ -80,8 +114,7 @@ public partial class StaffWindow : HudWindow
         var sim = _session.Sim;
         var person = (_candidates ? sim.State.Candidates : sim.Staff).FirstOrDefault(s => s.Id == _selected);
         _hire.Visible = person is not null && _candidates;
-        _employment.Visible = person is not null && !_candidates;
-        _fire.Visible = person is not null && !_candidates;
+        _actions.Visible = person is not null;
         _needs.Visible = person is not null && !_candidates;
         _sales.Visible = person is not null && !_candidates && person.Role == "salesperson";
         if (person is null) { _name.Text = _candidates ? "No candidates available" : "No employees yet"; _role.Text = ""; _advice.Text = "Choose People you can hire to find help for your dealership."; _traits.Text = ""; return; }
@@ -95,8 +128,6 @@ public partial class StaffWindow : HudWindow
         _sales.Text = $"Cars sold: {person.CarsSold}. Sales profit: {Ui.Money(person.GrossProfit)}.";
         string specialty = person.Specialty == StaffSpecialty.None ? "No specialty" : person.Specialty == StaffSpecialty.BodyPaint ? "Body and paint" : person.Specialty.ToString();
         _traits.Text = $"Specialty: {specialty}.\n" + string.Join("\n", person.Traits.Select(t => _session.Content.Traits.TryGet(t, out var d) ? $"{d.Name}: {d.Description}" : t));
-        bool driving = sim.FindPerson(person.PersonId)?.Staff?.Task is StaffTask.TestDrive or StaffTask.Driving;
-        Ui.Allow(_fire, driving ? "Wait until they finish driving." : null, "Dismiss this employee and stop their current work.");
     }
 
     private string RoleName(string role) => _session.Content.Roles.TryGet(role, out var def) ? def.Name : role;

@@ -12,7 +12,7 @@ namespace DealershipTycoon.Game.Building;
 /// Floors: drag a rectangle. Walls: drag between grid corners (a line, or a room outline).
 /// Doors and windows: click a wall. Objects and stalls: click; R rotates. Demolish: click, or drag a box.
 /// With no tool, clicking an object or stall picks it up to move it (The Sims / Software Inc style). Holding Ctrl
-/// turns any tool into Demolish. Right-click cancels a drag, then the tool, then leaves Build mode.
+/// turns any tool into Demolish. Right-click cancels an active tool or shows options for a placed item.
 /// </summary>
 public partial class BuildController : Node2D, ISessionView
 {
@@ -56,8 +56,15 @@ public partial class BuildController : Node2D, ISessionView
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (_session is null || _session.Mode != InteractionMode.Build)
+        if (_session is not { } session)
         {
+            return;
+        }
+
+        if (session.Mode != InteractionMode.Build)
+        {
+            if (session.ParkingMoveCars.Count == 0 && @event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } liveClick
+                && OpenMapMenu(liveClick, buildMode: false)) GetViewport().SetInputAsHandled();
             return;
         }
 
@@ -82,7 +89,7 @@ public partial class BuildController : Node2D, ISessionView
 
         if (button.ButtonIndex == MouseButton.Right && button.Pressed)
         {
-            Cancel();
+            if (_dragStart is not null || ActiveTool is not null || !OpenMapMenu(button, buildMode: true)) Cancel();
             GetViewport().SetInputAsHandled();
             return;
         }
@@ -124,6 +131,55 @@ public partial class BuildController : Node2D, ISessionView
         }
 
         GetViewport().SetInputAsHandled();
+    }
+
+    private bool OpenMapMenu(InputEventMouseButton click, bool buildMode)
+    {
+        var session = _session!;
+        var sim = session.Sim;
+        var grid = session.CurrentFloorGrid;
+        var pos = session.Projection.ToWorld(GetCanvasTransform().AffineInverse() * click.Position);
+        var tile = TileCoord.FromWorld(pos);
+        if (!grid.InBounds(tile)) return false;
+
+        if (buildMode && DemolishEdgeTarget(pos) is { } edge)
+        {
+            var kind = grid.GetEdge(edge);
+            var check = BuildRules.DemolishEdges(sim, grid.Level, [edge]);
+            session.ShowContextMenu(click.Position,
+            [new($"Remove {kind.ToString().ToLowerInvariant()}…", () =>
+            {
+                if (grid.GetEdge(edge) == kind) session.Issue(new DemolishEdgesCommand(grid.Level, [edge]));
+            }, check.Reason, $"Remove this {kind.ToString().ToLowerInvariant()}?")]);
+            return true;
+        }
+
+        var placed = grid.ObjectAt(tile);
+        var stall = grid.StallAt(tile);
+        if (placed is null && (stall is null || (!buildMode && stall.CarId != 0))) return false;
+
+        string name = placed is null ? "parking space" : session.Content.Objects.Get(placed.DefId).Name;
+        string? moveBlocked = stall is { ReservedForCarId: not 0 } ? "A car is on its way to this space."
+            : stall is not null && sim.FindCar(stall.CarId) is { Status: not DealershipTycoon.Sim.Inventory.CarStatus.OnStall }
+                ? "Wait for the car to park." : null;
+        var demolition = BuildRules.DemolishAt(sim, grid.Level, tile);
+        bool StillThere() => placed is not null ? grid.ObjectAt(tile)?.Id == placed.Id : grid.StallAt(tile)?.Id == stall!.Id;
+        var options = new List<ContextOption>
+        {
+            new(buildMode ? $"Move {name}" : $"Move {name} in Build", () =>
+            {
+                if (session.CurrentFloor == grid.Level && StillThere()) TryPickUp(pos);
+            }, moveBlocked),
+            new($"Remove {name}…", () =>
+            {
+                if (StillThere()) session.Issue(new DemolishAtCommand(grid.Level, tile));
+            }, demolition.Reason, $"Remove this {name}?"),
+        };
+        if (!buildMode && stall is { IsFree: true }
+            && sim.FindCar(session.SelectedCarId) is { Status: DealershipTycoon.Sim.Inventory.CarStatus.OnStall or DealershipTycoon.Sim.Inventory.CarStatus.AwaitingStall } car)
+            options.Insert(0, new("Move selected car here", () => session.Issue(new MoveCarCommand(car.Id, stall.Id))));
+        session.ShowContextMenu(click.Position, options);
+        return true;
     }
 
     /// <summary>The tool in use right now: Demolish while Ctrl is held (unless carrying something), else the selected one.</summary>
