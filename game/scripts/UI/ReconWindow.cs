@@ -76,6 +76,7 @@ public partial class ReconWindow : HudWindow
             if (_queue.GetSelected() is { } item) { _selectedCar = (int)item.GetMetadata(0); _plansSignature = "__init__"; RefreshPlans(); }
         };
         Ui.OnRowContextClick(_queue, OpenQueueMenu);
+        Ui.OnRowDoubleClick(_queue, id => _session.LocateCar(id.AsInt32()));
         session.RepairsRequested += id =>
         {
             session.ShowWindow("recon");
@@ -124,6 +125,7 @@ public partial class ReconWindow : HudWindow
         var options = new List<ContextOption>
         {
             new("Review repair work", () => SelectRepair(id)),
+            new("Show on lot", () => _session.LocateCar(id)),
             new("Open in Cars", () => CarActions.OpenInCars(_session, id, "recon", id)),
         };
         if (car.ActiveReconPlan is { AwaitingApproval: true } plan)

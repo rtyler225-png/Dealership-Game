@@ -108,7 +108,19 @@ public partial class AuctionWindow : HudWindow
                 SelectLot((int)item.GetMetadata(0).AsInt64());
             }
         };
-        _tree.ItemActivated += StartLive; // double-click a row
+        Ui.OnRowDoubleClick(_tree, id =>
+        {
+            if (FindLot(id.AsInt32()) is not { } lot) return;
+            if (lot.Status == LotStatus.Won) _session.LocateCar(lot.CarId);
+            else SelectLot(lot.Id);
+        });
+        _tree.GuiInput += input =>
+        {
+            if (input is not InputEventKey { Pressed: true, Echo: false, CtrlPressed: false, PhysicalKeycode: Key.Enter or Key.KpEnter }) return;
+            _tree.AcceptEvent();
+            if (_session.Sim.LiveAuction is { Finished: false }) Bid(1);
+            else if (IsFrontmost()) StartLive();
+        };
 
         var rules = Ui.Section("How the auction works", false, out var rulesBody, "Fees, inspections, returns, and when new cars arrive");
         _rules = Ui.Text(string.Empty, 510, UiTheme.Muted, 13);
@@ -341,7 +353,10 @@ public partial class AuctionWindow : HudWindow
             options.Add(new("View factory specs in Wiki", () =>
                 _session.FollowLink("auction", "catalog", () => _session.ShowWikiPage("spec:" + spec.Id), id)));
         if (clicked.Status == LotStatus.Won && sim.FindCar(clicked.CarId) is not null)
+        {
             options.Add(new("Open bought car", () => OpenBoughtCar(id)));
+            options.Add(new("Show on lot", () => _session.LocateCar(clicked.CarId)));
+        }
         if (clicked.Status == LotStatus.Open)
         {
             var picked = _pick.Picked.Contains(id) ? PickedOpen() : [clicked];
@@ -488,7 +503,7 @@ public partial class AuctionWindow : HudWindow
                 break;
             case Key.Space when !running:
                 break; // don't unpause the game from behind the auction
-            case Key.Key1 or Key.Key2 or Key.Key3 when running:
+            case Key.Key1 or Key.Key2 or Key.Key3 or Key.Key4 when running:
                 break; // the clock stays stopped while a car is on the block
             default:
                 return;

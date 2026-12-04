@@ -93,6 +93,17 @@ public partial class PeopleLayer : Node2D, ISessionView
 
             DrawBubble(font, projection.ToCanvas(person.Position) + new Vector2(0, -radius - 4), thought, person.ThoughtPositive, zoom);
         }
+
+        if (_session.SpotlightActive)
+        {
+            var spot = _session.SpotlightCarId != 0 ? _session.CarSpot(_session.SpotlightCarId) : _session.PersonSpot(_session.SpotlightPersonId);
+            if (spot is { } marker && marker.Floor == _session.CurrentFloor)
+            {
+                float baseRadius = _session.SpotlightCarId != 0 ? 88 : 27;
+                float pulse = 4 * MathF.Sin(Time.GetTicksMsec() / 135f);
+                DrawArc(projection.ToCanvas(marker.Position), baseRadius + pulse, 0, MathF.Tau, 48, Colors.Gold, 3 / zoom, true);
+            }
+        }
     }
 
     private static (Color Color, string Letter) Look(Person person, VisualTheme theme)

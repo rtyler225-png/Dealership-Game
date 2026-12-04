@@ -70,6 +70,16 @@ public partial class WikiWindow : HudWindow
         };
         _table.ItemSelected += () => { if (!_building && _table.GetSelected() is { } item) Navigate(item.GetMetadata(0).AsString()); };
         Ui.OnTextRowContextClick(_table, OpenRowMenu);
+        Ui.OnRowDoubleClick(_table, value =>
+        {
+            string address = value.AsString();
+            if (address.StartsWith("car:", StringComparison.Ordinal) && int.TryParse(address.AsSpan(4), out int carId))
+                _session.LocateCar(carId);
+            else if (address.StartsWith("staff:", StringComparison.Ordinal) && int.TryParse(address.AsSpan(6), out int staffId))
+                _session.LocateStaff(staffId);
+            else
+                Navigate(address);
+        });
         session.WikiPageRequested += address => { session.ShowWindow("catalog"); Navigate(address); };
         _page = new RichTextLabel { BbcodeEnabled = true, ScrollActive = true, SelectionEnabled = true,
             SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(520, 480) };

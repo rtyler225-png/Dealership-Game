@@ -53,6 +53,10 @@ public partial class WindowManager : Control
         session.WindowRequested += Toggle;
         session.WindowShowRequested += name => { if (_windows.TryGetValue(name, out var window)) Show(window); };
         session.LinkedWindowRequested += FollowLink;
+        session.MapFocusRequested += _ =>
+        {
+            foreach (var window in _stack.ToList()) window.SetMinimized(true);
+        };
         session.DealRequested += OpenDeal;
         session.SimulationReplaced += CloseAll;
         session.ModeChanged += () =>

@@ -10,6 +10,7 @@ using Godot;
 namespace DealershipTycoon.Game.Core;
 
 public sealed record ContextOption(string Label, Action Run, string? Unavailable = null, string? Confirmation = null);
+public readonly record struct MapSpot(WorldPos Position, int Floor);
 
 /// <summary>Play mode runs the dealership; Build mode places floors, walls and objects.</summary>
 public enum InteractionMode
@@ -39,7 +40,7 @@ public interface ISessionView
 /// view cares about (which floor is shown, the current mode, the hovered tile). None of this is saved
 /// in the sim; it's how the player is looking at the game, not the game itself.
 /// </summary>
-public sealed class GameSession
+public sealed partial class GameSession
 {
     public GameSession(ContentDatabase content, Simulation sim, FixedStepRunner runner)
     {
@@ -79,6 +80,17 @@ public sealed class GameSession
     public event Action? ModeChanged;
 
     public event Action? SpeedChanged;
+    public event Action<MapSpot>? MapFocusRequested;
+    public int SpotlightCarId { get; private set; }
+    public int SpotlightPersonId { get; private set; }
+    public bool SpotlightActive => Time.GetTicksMsec() < _spotlightUntil;
+    private ulong _spotlightUntil;
+    private long? _skipUntil;
+    private bool _autoSkipSuspended;
+    private int _overnightThefts;
+    public bool SkippingNight => _skipUntil.HasValue;
+    public bool AutoSkipNight { get; set; }
+    public string? NightSkipBlock => Mode == InteractionMode.Build ? "Return to Live mode to skip the night." : Sim.NightSkipBlock;
 
     public event Action? GridToggled;
 
@@ -99,6 +111,10 @@ public sealed class GameSession
     public void ReplaceSimulation(Simulation sim)
     {
         CancelParkingMove();
+        _skipUntil = null;
+        _autoSkipSuspended = false;
+        _spotlightUntil = 0;
+        _overnightSummaryPending = false;
         Sim = sim;
         CurrentFloor = Math.Min(CurrentFloor, sim.World.Floors.Count - 1);
         HoveredTile = null;
@@ -121,11 +137,13 @@ public sealed class GameSession
     }
 
     /// <summary>
-    /// The player picks a speed (a speed button or 1/2/3). In Build mode that also means "back to the game", so it
+    /// The player picks a speed (a speed button or 1–4). In Build mode that also means "back to the game", so it
     /// leaves Build mode first.
     /// </summary>
     public void ChooseSpeed(GameSpeed speed)
     {
+        if (Sim.LiveAuction is { Finished: false }) return;
+        StopNightSkip();
         if (Mode == InteractionMode.Build)
         {
             SetMode(InteractionMode.Play);
@@ -137,6 +155,12 @@ public sealed class GameSession
     /// <summary>The player presses pause/resume (Space). In Build mode it resumes the game in Live mode.</summary>
     public void PlayerTogglePause()
     {
+        if (SkippingNight)
+        {
+            StopNightSkip();
+            SetSpeed(GameSpeed.Paused);
+            return;
+        }
         if (Mode == InteractionMode.Build)
         {
             SetMode(InteractionMode.Play);
@@ -162,6 +186,7 @@ public sealed class GameSession
         if (mode == InteractionMode.Build)
         {
             CancelParkingMove();
+            StopNightSkip();
             // Building pauses the clock; leaving Build mode picks up at the speed the game had before.
             _speedBeforeBuild = Runner.Speed;
             SetSpeed(GameSpeed.Paused);
@@ -179,6 +204,59 @@ public sealed class GameSession
     }
 
     private GameSpeed _speedBeforeBuild = GameSpeed.Normal;
+
+    public void ToggleNightSkip()
+    {
+        if (SkippingNight) StopNightSkip();
+        else if (NightSkipBlock is { } reason) Notify(reason);
+        else StartNightSkip();
+    }
+
+    private void StartNightSkip()
+    {
+        _skipUntil = Sim.NextOpeningTick();
+        _overnightThefts = 0;
+    }
+
+    private void StopNightSkip(bool suspendAutomatic = true)
+    {
+        if (!SkippingNight) return;
+        _skipUntil = null;
+        _autoSkipSuspended = suspendAutomatic;
+    }
+
+    public int AdvanceTime(double delta)
+    {
+        if (Sim.IsStoreOpen) _autoSkipSuspended = false;
+        if (!SkippingNight && AutoSkipNight && !_autoSkipSuspended && Runner.Speed != GameSpeed.Paused && NightSkipBlock is null)
+            StartNightSkip();
+        if (_skipUntil is not { } opening) return Runner.Advance(delta, Sim);
+
+        if (!Sim.IsStoreOpen) _skipUntil = opening = Sim.NextOpeningTick();
+
+        int ticks = Sim.AdvanceClosedTime(opening, Content.Balance.Time.MaxTicksPerFrame);
+        if (Sim.Clock.Tick >= opening || Sim.IsStoreOpen)
+        {
+            _skipUntil = null;
+            _overnightSummaryPending = true;
+        }
+        else if (NightSkipBlock is not null)
+        {
+            StopNightSkip(suspendAutomatic: false);
+            Notify("Overnight skip paused because the lot became active.");
+        }
+        return ticks;
+    }
+
+    private bool _overnightSummaryPending;
+
+    public void FinishTimeFrame()
+    {
+        if (!_overnightSummaryPending) return;
+        _overnightSummaryPending = false;
+        string losses = _overnightThefts == 0 ? string.Empty : $" {_overnightThefts} car{(_overnightThefts == 1 ? " was" : "s were")} stolen overnight.";
+        Notify($"Store opening · {Sim.Clock.DayOfWeek} {Sim.Clock.TimeOfDay:h:mm tt}.{losses}");
+    }
 
     // ------------------------------------------------------------------ build mode
 
@@ -313,7 +391,11 @@ public sealed class GameSession
     }
 
 
-    public void RaiseSimEvent(SimEvent simEvent) => SimEventRaised?.Invoke(simEvent);
+    public void RaiseSimEvent(SimEvent simEvent)
+    {
+        if ((SkippingNight || _overnightSummaryPending) && simEvent is CarStolen) _overnightThefts++;
+        SimEventRaised?.Invoke(simEvent);
+    }
 
     public void Notify(string message) => Notified?.Invoke(message);
 }

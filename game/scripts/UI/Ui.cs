@@ -175,6 +175,21 @@ public static class Ui
         };
     }
 
+    public static void OnRowDoubleClick(Tree tree, Action<Variant> activate) => OnDoubleClick(tree, position =>
+    {
+        if (tree.GetItemAtPosition(position) is { } row) activate(row.GetMetadata(0));
+    });
+
+    public static void OnDoubleClick(Control control, Action<Vector2> activate)
+    {
+        control.GuiInput += input =>
+        {
+            if (input is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true, DoubleClick: true } click) return;
+            control.AcceptEvent();
+            activate(click.Position);
+        };
+    }
+
     public static Button ActionsButton(Action<Vector2> open)
     {
         var button = new Button { Text = "Actions ▾", TooltipText = "More actions (also available by right-clicking the row)" };

@@ -8,6 +8,7 @@ public enum GameSpeed
     Normal = 1,
     Fast = 2,
     Fastest = 4,
+    VeryFast = 8,
 }
 
 /// <summary>Something that advances one fixed step at a time.</summary>

@@ -1201,3 +1201,16 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
   repair plan scrolls its selected row into view. Return links still restore the position you left.
 - Headless checks selected and inspected a lot without shifting the list, opened an off-screen car from
   a won lot, and sold a car above the viewport while keeping the same Cars row in view.
+
+## Build 69: Find cars and people and skip the night
+
+- Double-click a row in Cars, Shop, Staff, Wiki or an active deal to find the corresponding car or person
+  on the lot. The camera switches floors if needed, zooms in and briefly highlights the target. Windows roll
+  up so the lot is visible, and off-lot targets show a message. Double-clicking an open auction lot selects
+  it for viewing. Use Enter or the bid button to enter the live auction.
+- Added 8× speed on 4. Next day (N) and optional Auto skip advance to the next scheduled opening after the
+  store closes and the lot clears. Skip can be stopped mid-way and respects days the dealership is closed.
+  Ordinary simulation ticks still run overnight, including the 2 a.m. theft check. The opening message
+  reports cars stolen during the skip. Auto skip starts off each session. No save-format change.
+- All 294 simulation tests passed. Headless Godot checks covered locating a car, a staff member and a
+  customer, selecting a lot without entering live bidding, 8× speed, and both manual and automatic skip.

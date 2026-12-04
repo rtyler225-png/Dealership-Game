@@ -31,6 +31,7 @@ public partial class StaffWindow : HudWindow
         _list = Ui.List(["Name", "Job", "Daily pay", "Status"], [170, 115, 85, 130], new Vector2(510, 430));
         _list.ItemSelected += () => { if (_list.GetSelected() is { } item) { _selected = (int)item.GetMetadata(0); RefreshDetails(); } };
         Ui.OnRowContextClick(_list, OpenStaffMenu);
+        Ui.OnRowDoubleClick(_list, id => _session.LocateStaff(id.AsInt32()));
         session.StaffRequested += id => { ShowPerson(id); session.ShowWindow("staff"); };
         _name = Ui.Label("", UiTheme.Accent, 20);
         _role = Ui.Text("", 370, null, 14);
@@ -75,6 +76,7 @@ public partial class StaffWindow : HudWindow
             options.Add(new($"Hire · {Ui.Money(person.DailyWage)}/day", () => _session.Issue(new HireCommand(id))));
         else
         {
+            options.Add(new("Show on lot", () => _session.LocateStaff(id)));
             bool driving = sim.FindPerson(person.PersonId)?.Staff?.Task is StaffTask.TestDrive or StaffTask.Driving;
             options.Add(new("Let employee go…", () => _session.Issue(new FireCommand(id)),
                 driving ? "Wait until they finish driving." : null,

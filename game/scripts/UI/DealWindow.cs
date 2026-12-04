@@ -47,6 +47,12 @@ public partial class DealWindow : HudWindow
         _reply = Ui.Label(string.Empty, Colors.White, 18);
         _reply.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _reply.CustomMinimumSize = new Vector2(450, 0);
+        _reply.MouseFilter = MouseFilterEnum.Pass;
+        _reply.TooltipText = "Double-click to find this customer on the lot.";
+        Ui.OnDoubleClick(_reply, _ =>
+        {
+            if (CurrentDeal() is { } deal) _session.LocatePerson(deal.CustomerPersonId);
+        });
         negotiation.AddChild(_reply);
 
         _offer = Ui.Label(string.Empty, UiTheme.Accent, 24);
@@ -149,6 +155,7 @@ public partial class DealWindow : HudWindow
         _session.ShowContextMenu(position,
         [
             new("Open car details", () => CarActions.OpenInCars(_session, deal.CarId)),
+            new("Show customer on lot", () => _session.LocatePerson(deal.CustomerPersonId)),
             new("Walk away…", () => _session.Issue(new WalkAwayCommand(deal.Id)),
                 Confirmation: "End negotiations with this customer?"),
         ]);
@@ -347,15 +354,22 @@ public partial class DealsTray : PanelContainer
         {
             string seller = sim.Staff.FirstOrDefault(s => s.PersonId == deal.SalespersonPersonId)?.Name.Split(' ')[0] ?? "Staff";
             int id = deal.Id;
-            var label = Ui.Label($"{seller}: {sim.Describe(sim.FindCar(deal.CarId)!)}{(deal.HasTradeIn ? " + trade" : string.Empty)}");
+            var sellerLabel = Ui.Label($"{seller}:");
+            sellerLabel.AddThemeFontSizeOverride("font_size", 14);
+            sellerLabel.MouseFilter = MouseFilterEnum.Pass;
+            Ui.OnDoubleClick(sellerLabel, _ => _session.LocatePerson(deal.SalespersonPersonId));
+            var label = Ui.Label($"{sim.Describe(sim.FindCar(deal.CarId)!)}{(deal.HasTradeIn ? " + trade" : string.Empty)}");
             label.AddThemeFontSizeOverride("font_size", 14);
             label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            var row = Ui.Row(8, label, UiTheme.Primary(Ui.Button(deal.PlayerControlled ? "Open" : "Take over", () => TakeOver?.Invoke(id), "Negotiate this deal yourself")));
+            label.MouseFilter = MouseFilterEnum.Pass;
+            Ui.OnDoubleClick(label, _ => _session.LocateCar(deal.CarId));
+            var row = Ui.Row(8, sellerLabel, label, UiTheme.Primary(Ui.Button(deal.PlayerControlled ? "Open" : "Take over", () => TakeOver?.Invoke(id), "Negotiate this deal yourself")));
             row.MouseFilter = MouseFilterEnum.Stop;
             Ui.OnContextClick(row, position => _session.ShowContextMenu(row.GetGlobalTransformWithCanvas() * position,
             [
                 new(deal.PlayerControlled ? "Open deal" : "Take over deal", () => TakeOver?.Invoke(id)),
                 new("Open car details", () => CarActions.OpenInCars(_session, deal.CarId)),
+                new("Show customer on lot", () => _session.LocatePerson(deal.CustomerPersonId)),
             ]));
             _list.AddChild(row);
         }

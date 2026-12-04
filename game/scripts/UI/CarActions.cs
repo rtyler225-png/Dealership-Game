@@ -20,6 +20,7 @@ public static class CarActions
         static string Count(int count) => $"{count} car{(count == 1 ? string.Empty : "s")}";
         var options = new List<ContextOption>();
         if (showDetailsLink) options.Add(new("Open in Cars", () => OpenInCars(session, clickedId)));
+        if (!group || showDetailsLink) options.Add(new("Show on lot", () => session.LocateCar(clickedId)));
         if ((!group || showDetailsLink) && sim.State.Catalog.FindSpec(clicked.ModelYearSpecId) is { } spec)
             options.Add(new("View factory specs in Wiki", () =>
                 session.FollowLink(source, "catalog", () => session.ShowWikiPage("spec:" + spec.Id), clickedId)));

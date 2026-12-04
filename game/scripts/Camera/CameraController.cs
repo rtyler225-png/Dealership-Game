@@ -32,6 +32,15 @@ public partial class CameraController : Camera2D, ISessionView
     {
         _session = session;
         session.SimulationReplaced += CenterOnLot;
+        session.MapFocusRequested += spot =>
+        {
+            _dragging = false;
+            _zoomIndex = Math.Max(_zoomIndex, 4);
+            Zoom = Vector2.One * ZoomLevels[_zoomIndex];
+            Position = session.Projection.ToCanvas(spot.Position);
+            Clamp();
+            ResetSmoothing();
+        };
         if (OS.GetCmdlineUserArgs().Contains("--no-edge-pan"))
         {
             EdgePanEnabled = false;
@@ -87,7 +96,7 @@ public partial class CameraController : Camera2D, ISessionView
             direction = Input.GetVector(InputActions.PanLeft, InputActions.PanRight, InputActions.PanUp, InputActions.PanDown);
         }
 
-        if (direction == Vector2.Zero && EdgePanEnabled && GameSettings.EdgePan && !_dragging && !OverUi())
+        if (direction == Vector2.Zero && EdgePanEnabled && GameSettings.EdgePan && !_session.SpotlightActive && !_dragging && !OverUi())
         {
             direction = EdgePanDirection();
         }

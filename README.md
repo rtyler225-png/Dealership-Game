@@ -60,7 +60,12 @@ Use **Actions** or right-click a car, list row, or placed object for relevant sh
 Shift- or Ctrl-click to pick a group. To move several cars, choose **Move**, hover over an empty space to see the
 destinations, then click. For a mixed parts order, set quantities for different part types in **Market → Parts and
 stock** and buy the whole order. The title-bar **Back to…** buttons take you back to the car, auction lot, or Wiki
-view that opened the current screen.
+view that opened the current screen. Double-click an owned car, staff member, or active customer in a list to
+center the camera and briefly highlight them. Auction lots without an owned car open their details.
+
+After closing, **Next day** becomes available once customers, staff, and moving vehicles have cleared the lot.
+It advances to the next scheduled opening. **Auto skip** does this each night while the game is running.
+Overnight events, including theft, still happen during the skip.
 
 ## Controls
 
@@ -69,7 +74,9 @@ view that opened the current screen.
 | Every control, in the game | F1 (or the ? button) |
 | Pan | WASD / arrow keys, middle-mouse drag, window edge (can be turned off in the Menu) |
 | Zoom (4 levels) | Mouse wheel, `+` / `-` |
-| Pause / 1x / 2x / 4x | Space / 1 / 2 / 3 |
+| Pause / 1× / 2× / 4× / 8× | Space / 1 / 2 / 3 / 4 |
+| Skip to opening or stop the skip | N or the **Next day** / **Stop skip** button |
+| Find a car or person on the lot | Double-click their list row or choose **Show on lot** |
 | Select a car / move it / close its card | Click it / drag it onto another stall / right-click empty ground |
 | Open contextual actions / dismiss the menu | Right-click an item or row / Esc |
 | Pick more than one car or auction lot | Shift-click a range, or Ctrl-click individual rows |
@@ -77,7 +84,7 @@ view that opened the current screen.
 | Cancel an active placement or Build tool | Right-click. Esc also cancels tools in Build mode |
 | Move a stall or object (Build mode) | Click it with no tool selected, then click where it goes (free) |
 | Demolish (Build mode) | Hold Ctrl and click, or drag a box |
-| Leave Build mode by picking a speed | Space, 1, 2, 3 or a speed button |
+| Leave Build mode by picking a speed | Space, 1–4 or a speed button |
 | Cars, Auction, Shop, Staff, Money, Wiki, Market | I, U, K, H, F, C, M |
 | Menu (save, load, new game, edge pan) | Esc |
 | Move / roll up / close a window | Drag its title bar / – or double-click the title / × (Esc closes the front one) |

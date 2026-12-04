@@ -26,6 +26,7 @@ public class FixedStepRunnerTests
     [InlineData(GameSpeed.Normal, 20)]
     [InlineData(GameSpeed.Fast, 40)]
     [InlineData(GameSpeed.Fastest, 80)]
+    [InlineData(GameSpeed.VeryFast, 160)]
     public void One_second_runs_the_expected_ticks(GameSpeed speed, int expected)
     {
         var runner = new FixedStepRunner(Pacing) { Speed = speed };

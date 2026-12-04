@@ -17,10 +17,12 @@ public partial class ControlsWindow : HudWindow
         ]),
         ("Time", [
             ("Space", "Pause / resume"),
-            ("1  /  2  /  3", "Normal, fast, fastest (in Build mode: back to Live)"),
+            ("1  /  2  /  3  /  4", "1×, 2×, 4×, or 8× (back to Live from Build)"),
+            ("N", "Skip the empty lot to the next opening, or stop a skip"),
         ]),
         ("Play", [
             ("Left click a car", "Open its card (price, fix it up, sell it)"),
+            ("Double-click a car or person row", "Show the car or person on the lot"),
             ("Drag a car to a parking space", "Move it there"),
             ("Right-click an item or row", "Show actions for it"),
             ("Right-click empty ground", "Close the car card or cancel a parking move"),

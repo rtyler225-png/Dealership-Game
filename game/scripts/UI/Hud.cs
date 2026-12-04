@@ -50,6 +50,8 @@ public partial class Hud : Control, ISessionView
     private Label _timeLabel = null!;
     private Label _openLabel = null!;
     private Label _floorLabel = null!;
+    private Button _nextDay = null!;
+    private CheckBox _autoNight = null!;
     private Label _cashLabel = null!;
     private Label _floorplanLabel = null!;
     private Label _repLabel = null!;
@@ -166,6 +168,7 @@ public partial class Hud : Control, ISessionView
 
         RefreshMoney();
         RefreshPreview();
+        RefreshNightControls();
 
         if (_debugLabel.Visible)
         {
@@ -248,11 +251,15 @@ public partial class Hud : Control, ISessionView
         var speeds = Ui.Row(2);
         var speedGroup = new ButtonGroup();
         AddSpeedButton(speeds, speedGroup, GameSpeed.Paused, "II", "Pause (Space)");
-        AddSpeedButton(speeds, speedGroup, GameSpeed.Normal, "▶", "Normal speed (1)");
-        AddSpeedButton(speeds, speedGroup, GameSpeed.Fast, "▶▶", "Fast (2)");
-        AddSpeedButton(speeds, speedGroup, GameSpeed.Fastest, "▶▶▶", "Fastest (3)");
+        AddSpeedButton(speeds, speedGroup, GameSpeed.Normal, "1×", "Normal speed (1)");
+        AddSpeedButton(speeds, speedGroup, GameSpeed.Fast, "2×", "Double speed (2)");
+        AddSpeedButton(speeds, speedGroup, GameSpeed.Fastest, "4×", "Quadruple speed (3)");
+        AddSpeedButton(speeds, speedGroup, GameSpeed.VeryFast, "8×", "Eight times normal speed (4)");
         speeds.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        row.AddChild(speeds);
+        _nextDay = Ui.Button("Next day", () => _session?.ToggleNightSkip());
+        _autoNight = new CheckBox { Text = "Auto skip", FocusMode = FocusModeEnum.None, TooltipText = "Skip to the next scheduled opening after everyone leaves." };
+        _autoNight.Toggled += enabled => { if (_session is { } session) session.AutoSkipNight = enabled; };
+        row.AddChild(Ui.Column(0, speeds, Ui.Row(4, _nextDay, _autoNight)));
     }
 
     /// <summary>Money, top left: cash big, then the floorplan line and reputation.</summary>
@@ -383,7 +390,7 @@ public partial class Hud : Control, ISessionView
     private void AddSpeedButton(HBoxContainer row, ButtonGroup group, GameSpeed speed, string text, string tooltip)
     {
         var button = UiTheme.Tab(new Button { Text = text, TooltipText = tooltip, ButtonGroup = group });
-        button.CustomMinimumSize = new Vector2(44, 0);
+        button.CustomMinimumSize = new Vector2(36, 0);
         button.Pressed += () => _session?.ChooseSpeed(speed); // in Build mode this also goes back to Live
         _speedButtons[speed] = button;
         row.AddChild(button);
@@ -400,6 +407,16 @@ public partial class Hud : Control, ISessionView
         RefreshFloor();
         RefreshMode();
         RefreshTabs();
+        RefreshNightControls();
+    }
+
+    private void RefreshNightControls()
+    {
+        if (_session is not { } session) return;
+        _nextDay.Text = session.SkippingNight ? "Stop skip" : "Next day";
+        Ui.Allow(_nextDay, session.SkippingNight ? null : session.NightSkipBlock,
+            session.SkippingNight ? "Stop advancing the night (N)." : "Advance to the next scheduled opening (N).");
+        _autoNight.SetPressedNoSignal(session.AutoSkipNight);
     }
 
     private void RefreshTabs()

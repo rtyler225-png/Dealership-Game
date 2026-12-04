@@ -179,7 +179,7 @@ public partial class GameRoot : Node
         sim.ProcessCommands();
 
         _tickTimer.Restart();
-        int ticks = _session.Runner.Advance(delta, sim);
+        int ticks = _session.AdvanceTime(delta);
         _tickTimer.Stop();
         _session.Perf.Record(ticks, _tickTimer.Elapsed.TotalMilliseconds, delta, _session.Runner.FellBehind);
 
@@ -192,6 +192,7 @@ public partial class GameRoot : Node
                 _session.RaiseSimEvent(simEvent);
             }
         }
+        _session.FinishTimeFrame();
     }
 
     /// <summary>
@@ -244,6 +245,14 @@ public partial class GameRoot : Node
         else if (@event.IsActionPressed(InputActions.SpeedFastest))
         {
             _session.ChooseSpeed(GameSpeed.Fastest);
+        }
+        else if (@event.IsActionPressed(InputActions.SpeedVeryFast))
+        {
+            _session.ChooseSpeed(GameSpeed.VeryFast);
+        }
+        else if (@event.IsActionPressed(InputActions.SkipNight))
+        {
+            _session.ToggleNightSkip();
         }
         else if (@event.IsActionPressed(InputActions.FloorUp))
         {

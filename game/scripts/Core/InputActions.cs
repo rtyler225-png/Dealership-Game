@@ -21,6 +21,8 @@ public static class InputActions
     public const string SpeedNormal = "time_speed_1";
     public const string SpeedFast = "time_speed_2";
     public const string SpeedFastest = "time_speed_4";
+    public const string SpeedVeryFast = "time_speed_8";
+    public const string SkipNight = "time_skip_night";
 
     public const string FloorUp = "floor_up";
     public const string FloorDown = "floor_down";
@@ -59,6 +61,8 @@ public static class InputActions
         AddKeys(SpeedNormal, Key.Key1);
         AddKeys(SpeedFast, Key.Key2);
         AddKeys(SpeedFastest, Key.Key3);
+        AddKeys(SpeedVeryFast, Key.Key4);
+        AddKeys(SkipNight, Key.N);
 
         AddKeys(FloorUp, Key.Q, Key.Pageup);
         AddKeys(FloorDown, Key.E, Key.Pagedown);
