@@ -1214,3 +1214,14 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
   reports cars stolen during the skip. Auto skip starts off each session. No save-format change.
 - All 294 simulation tests passed. Headless Godot checks covered locating a car, a staff member and a
   customer, selecting a lot without entering live bidding, 8× speed, and both manual and automatic skip.
+
+## Build 70: Dealership Desk
+
+- Open Desk from the dock or with O. Needs attention brings together active negotiations, pending repair
+  approvals, parking shortages, flat batteries, ageing stock, staff problems, and financial warnings. Its
+  filters narrow the queue. Actions open the exact record, and double-click or right-click can locate cars
+  and people on the lot. Back to Desk restores the filter and selection.
+- Trading history shows retail units sold, gross profit on those sales, and net cash movement for the last
+  seven days. Choose a day for sales, thefts and payments. History is read from the saved dealership ledger.
+- The game builds with zero warnings. Headless Godot checked live-deal and Money links, their return paths,
+  and populated day and transaction tables.

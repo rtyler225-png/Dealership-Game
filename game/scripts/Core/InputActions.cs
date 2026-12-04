@@ -33,6 +33,7 @@ public static class InputActions
     public const string Cancel = "cancel";
 
     public const string OpenInventory = "open_inventory";
+    public const string OpenDesk = "open_desk";
     public const string OpenAuction = "open_auction";
     public const string OpenStaff = "open_staff";
     public const string OpenRecon = "open_recon";
@@ -71,6 +72,7 @@ public static class InputActions
         AddKeys(Rotate, Key.R);
         AddKeys(Cancel, Key.Escape);
         AddKeys(OpenInventory, Key.I);
+        AddKeys(OpenDesk, Key.O);
         AddKeys(OpenAuction, Key.U);
         AddKeys(OpenStaff, Key.H);
         AddKeys(OpenRecon, Key.K);

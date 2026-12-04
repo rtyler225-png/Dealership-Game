@@ -29,6 +29,7 @@ public partial class Hud : Control, ISessionView
 
     private static readonly (string Window, string Text, string Key, string Tip)[] Screens =
     [
+        ("desk", "Desk", "O", "See what needs attention and review recent trading days"),
         ("inventory", "Cars", "I", "Every car you own, its price and what you'd make"),
         ("auction", "Auction", "U", "Buy cars from the auction"),
         ("staff", "Staff", "H", "Hire and manage staff"),
@@ -302,6 +303,10 @@ public partial class Hud : Control, ISessionView
 
     private static IEnumerable<(string, HudWindow)> CreateWindows(GameSession session)
     {
+        var desk = new DeskWindow();
+        desk.Bind(session);
+        yield return ("desk", desk);
+
         var inventory = new InventoryWindow();
         inventory.Bind(session);
         yield return ("inventory", inventory);

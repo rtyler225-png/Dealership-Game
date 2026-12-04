@@ -1,0 +1,359 @@
+using DealershipTycoon.Game.Core;
+using DealershipTycoon.Sim;
+using DealershipTycoon.Sim.Deals;
+using DealershipTycoon.Sim.Economy;
+using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.People;
+using Godot;
+
+namespace DealershipTycoon.Game.UI;
+
+/// <summary>Live work that needs the owner and a short trading history drawn from the saved ledger.</summary>
+public sealed partial class DeskWindow : HudWindow
+{
+    private enum WorkKind { Money, Deal, Repair, Parking, Battery, Staff, Hiring, Aging }
+    private readonly record struct WorkKey(WorkKind Kind, int Id);
+    private sealed record Work(WorkKey Key, string Issue, string Subject, string Detail);
+
+    private GameSession _session = null!;
+    private TabContainer _pages = null!;
+    private Tree _workList = null!, _days = null!, _transactions = null!;
+    private Label _summary = null!, _selectedWork = null!, _selectedDay = null!;
+    private OptionButton _filter = null!;
+    private Button _review = null!, _locate = null!;
+    private IReadOnlyList<Work> _work = [];
+    private string _selectedKey = string.Empty;
+    private int? _pastDay;
+    private int? _displayedDay;
+    private (int Day, int Disposals, int Entries)? _historyKey;
+    private bool _rebuilding;
+
+    private static readonly (string Label, WorkKind[] Kinds)[] Filters =
+    [
+        ("All work", []),
+        ("Deals", [WorkKind.Deal]),
+        ("Inventory", [WorkKind.Parking, WorkKind.Battery, WorkKind.Aging]),
+        ("Repairs", [WorkKind.Repair]),
+        ("Staff", [WorkKind.Staff, WorkKind.Hiring]),
+        ("Money", [WorkKind.Money]),
+    ];
+
+    public void Bind(GameSession session)
+    {
+        _session = session;
+        BuildFrame("Dealership Desk", new Vector2(790, 0));
+        _summary = Ui.Text(string.Empty, 720, UiTheme.Muted, 14);
+        Body.AddChild(_summary);
+        _pages = new TabContainer();
+        Body.AddChild(_pages);
+        BuildWorkPage();
+        BuildHistoryPage();
+        _pages.TabChanged += _ => Refresh();
+        session.SimulationReplaced += () =>
+        {
+            _work = [];
+            _workList.Clear();
+            _selectedKey = string.Empty;
+            _pastDay = null;
+            _displayedDay = null;
+            _historyKey = null;
+            _filter.Select(0);
+            _pages.CurrentTab = 0;
+        };
+    }
+
+    private void BuildWorkPage()
+    {
+        _filter = new OptionButton { FocusMode = FocusModeEnum.None };
+        foreach (var filter in Filters) _filter.AddItem(filter.Label);
+        _filter.ItemSelected += _ => RefreshWork();
+        _workList = Ui.List(["Car or person", "Needs attention"], [260, 185], new Vector2(480, 300));
+        _workList.ItemSelected += () =>
+        {
+            if (_rebuilding) return;
+            _selectedKey = _workList.GetSelected()?.GetMetadata(0).AsString() ?? string.Empty;
+            RefreshWorkDetail();
+        };
+        Ui.OnRowDoubleClick(_workList, key =>
+        {
+            if (FindWork(key.AsString()) is { } work) (MapAction(work) ?? (() => Review(work)))();
+        });
+        Ui.OnTextRowContextClick(_workList, (key, position) =>
+        {
+            if (FindWork(key) is not { } work) return;
+            var options = new List<ContextOption> { new(ReviewLabel(work.Key.Kind), () => Review(work)) };
+            if (MapAction(work) is { } locate) options.Add(new("Show on lot", locate));
+            if (work.Key.Kind == WorkKind.Deal && _session.Sim.FindDeal(work.Key.Id) is { Status: DealStatus.Open } deal)
+                options.Add(new("Show customer on lot", () => _session.LocatePerson(deal.CustomerPersonId)));
+            _session.ShowContextMenu(position, options);
+        });
+
+        _selectedWork = Ui.Text(string.Empty, 240, UiTheme.TextPrimary, 15);
+        _review = UiTheme.Primary(Ui.Button(string.Empty, () =>
+        {
+            if (FindWork(_selectedKey) is { } work) Review(work);
+        }));
+        _locate = Ui.Button("Show on lot", () =>
+        {
+            if (FindWork(_selectedKey) is { } work) MapAction(work)?.Invoke();
+        });
+        var details = Ui.Column(8, _selectedWork, _review, _locate);
+        var page = Ui.Column(8, Ui.Row(6, _filter), Ui.Row(12, _workList, new VSeparator(), details));
+        page.Name = "Needs attention";
+        _pages.AddChild(page);
+    }
+
+    private void BuildHistoryPage()
+    {
+        _days = Ui.List(["Day", "Retail", "Gross", "Cash change"], [132, 52, 72, 90], new Vector2(388, 262));
+        _days.ItemSelected += () =>
+        {
+            if (_rebuilding || _days.GetSelected() is not { } item) return;
+            int day = item.GetMetadata(0).AsInt32();
+            _pastDay = day == _session.Sim.Today ? null : day;
+            RefreshDay(day);
+        };
+        _selectedDay = Ui.Text(string.Empty, 335, UiTheme.Muted, 14);
+        _transactions = Ui.List(["Car or payment", "Type", "Amount"], [150, 84, 73], new Vector2(360, 242));
+        var money = Ui.Button("Open Money", () => Follow("finances", () => _session.ShowWindow("finances")));
+        var page = Ui.Column(8, Ui.Row(8, Ui.Text("Last seven days. Gross is retail sales less the cost of those cars.", 600, UiTheme.Muted, 14), money),
+            Ui.Row(12, _days, new VSeparator(), Ui.Column(6, _selectedDay, _transactions)));
+        page.Name = "Trading history";
+        _pages.AddChild(page);
+    }
+
+    protected override void Refresh()
+    {
+        var sim = _session.Sim;
+        int onDisplay = sim.Cars.Values.Count(c => c.Status == CarStatus.OnStall);
+        int inShop = sim.Cars.Values.Count(c => c.Status is CarStatus.InRecon or CarStatus.Sublet);
+        int onShift = sim.Staff.Count(s => sim.FindPerson(s.PersonId)?.Staff is { Task: not StaffTask.Leaving });
+        _summary.Text = $"{sim.CustomersOnLot} visiting   ·   {onDisplay} on display   ·   {inShop} in the shop   ·   {onShift} on shift";
+        if (_pages.CurrentTab == 0) RefreshWork();
+        else RefreshHistory();
+    }
+
+    private void RefreshWork()
+    {
+        var kinds = Filters[_filter.Selected].Kinds;
+        var work = ReadWork(_session.Sim).Where(item => kinds.Length == 0 || kinds.Contains(item.Key.Kind))
+            .OrderBy(item => item.Key.Kind).ToArray();
+        if (_work.SequenceEqual(work) && _workList.GetRoot() is not null) return;
+        _work = work;
+        var anchor = Ui.CaptureListPosition(_workList);
+        _rebuilding = true;
+        _workList.Clear();
+        var root = _workList.CreateItem();
+        TreeItem? selected = null;
+        foreach (var item in _work)
+        {
+            var row = _workList.CreateItem(root);
+            string key = RowKey(item);
+            row.SetMetadata(0, key);
+            row.SetText(0, item.Subject);
+            row.SetText(1, item.Issue);
+            if (item.Key.Kind is WorkKind.Money or WorkKind.Deal) row.SetCustomColor(1, UiTheme.Accent);
+            if (key == _selectedKey) selected = row;
+        }
+        selected ??= root.GetFirstChild();
+        selected?.Select(0);
+        _selectedKey = selected?.GetMetadata(0).AsString() ?? string.Empty;
+        _rebuilding = false;
+        Ui.RestoreListPosition(_workList, anchor);
+        RefreshWorkDetail();
+    }
+
+    private static IEnumerable<Work> ReadWork(Simulation sim)
+    {
+        if (sim.Ledger.Cash < 0)
+            yield return new(new(WorkKind.Money, 1), "Negative cash", "Store cash", $"The store has {Ui.Money(sim.Ledger.Cash)} in cash. Open Money to review recent payments and loan balances.");
+        if (sim.State.LicenceSuspendedUntilDay > sim.Today)
+            yield return new(new(WorkKind.Money, 2), "Licence suspended", "Dealer licence", "Customer visits are suspended. Open Money and check Store policies for the suspension and complaints.");
+        foreach (var deal in sim.OpenDeals)
+        {
+            if (sim.FindCar(deal.CarId) is not { } car) continue;
+            yield return new(new(WorkKind.Deal, deal.Id), deal.PlayerControlled ? "Your negotiation" : "Negotiating", sim.Describe(car),
+                $"The buyer is offering {Ui.Money(deal.CustomerOffer)}. Open the deal to negotiate it yourself.");
+        }
+
+        int aged = sim.Content.Balance.Inventory.AgedCarDays;
+        foreach (var car in sim.Cars.Values)
+        {
+            string name = sim.Describe(car);
+            if (car.ActiveReconPlan is { AwaitingApproval: true } plan)
+                yield return new(new(WorkKind.Repair, car.Id), "Approve repairs", name, $"The mechanic is waiting for approval on {Ui.Money(plan.EstimatedTotalCost)} in repairs.");
+            if (car.Status == CarStatus.AwaitingStall)
+                yield return new(new(WorkKind.Parking, car.Id), "Waiting for parking", name, "Customers can't see this car until it has a space. Open Cars to move it when a space is available.");
+            if (car.Status == CarStatus.OnStall && car.BatteryFlat)
+                yield return new(new(WorkKind.Battery, car.Id), "Dead battery", name, "This car needs a jump start before customers can test-drive it.");
+            if (car.Status == CarStatus.OnStall && car.DaysInStock(sim.Today) >= aged)
+                yield return new(new(WorkKind.Aging, car.Id), "Long time in stock", name, $"This car has been in stock for {car.DaysInStock(sim.Today)} days. Review its price and selling options.");
+        }
+
+        foreach (var staff in sim.Staff.Where(s => s.BadDays > 0).OrderByDescending(s => s.BadDays))
+            yield return new(new(WorkKind.Staff, staff.Id), "Needs support", staff.Name, $"Recent difficult workdays: {staff.BadDays}. Check the employee's needs in Staff.");
+        if (sim.IsStoreOpen && !sim.Staff.Any(s => s.Role == "salesperson") && sim.CustomersOnLot > 0)
+            yield return new(new(WorkKind.Hiring, 0), "No salesperson", "Sales floor", "Customers are on the lot with no salesperson on staff. Open Staff to review candidates.");
+    }
+
+    private void RefreshWorkDetail()
+    {
+        var work = FindWork(_selectedKey);
+        _selectedWork.Text = work?.Detail ?? "Nothing needs attention here.";
+        _review.Visible = work is not null;
+        _locate.Visible = work is not null && MapAction(work) is not null;
+        if (work is not null) _review.Text = ReviewLabel(work.Key.Kind);
+    }
+
+    private Work? FindWork(string key) => _work.FirstOrDefault(item => RowKey(item) == key);
+    private static string RowKey(Work work) => $"{work.Key.Kind}:{work.Key.Id}";
+
+    private static string ReviewLabel(WorkKind kind) => kind switch
+    {
+        WorkKind.Money => "Open Money",
+        WorkKind.Deal => "Open deal",
+        WorkKind.Repair => "Review repairs",
+        WorkKind.Staff or WorkKind.Hiring => "Open Staff",
+        _ => "Open in Cars",
+    };
+
+    private void Review(Work work)
+    {
+        _selectedKey = RowKey(work);
+        int id = work.Key.Id;
+        switch (work.Key.Kind)
+        {
+            case WorkKind.Deal:
+                if (_session.Sim.FindDeal(id) is { Status: DealStatus.Open }) Follow("deal", () => _session.RequestDeal(id));
+                else _session.Notify("That deal has finished.");
+                break;
+            case WorkKind.Money: Follow("finances", () => _session.ShowWindow("finances")); break;
+            case WorkKind.Repair: CarActions.OpenRepairs(_session, id, "desk"); break;
+            case WorkKind.Staff: Follow("staff", () => _session.ShowStaff(id)); break;
+            case WorkKind.Hiring: Follow("staff", () => _session.ShowWindow("staff")); break;
+            default: CarActions.OpenInCars(_session, id, "desk"); break;
+        }
+    }
+
+    private Action? MapAction(Work work)
+    {
+        int id = work.Key.Id;
+        return work.Key.Kind switch
+        {
+            WorkKind.Deal when _session.Sim.FindDeal(id) is { Status: DealStatus.Open } deal => () => _session.LocateCar(deal.CarId),
+            WorkKind.Staff => () => _session.LocateStaff(id),
+            WorkKind.Repair or WorkKind.Parking or WorkKind.Battery or WorkKind.Aging => () => _session.LocateCar(id),
+            _ => null,
+        };
+    }
+
+    private void Follow(string destination, Action open) => _session.FollowLink("desk", destination, open);
+
+    public override Action CaptureReturn(int? sourceRow)
+    {
+        int tab = _pages.CurrentTab;
+        int filter = _filter.Selected;
+        string selected = _selectedKey;
+        int? day = _pastDay;
+        var workPosition = Ui.CaptureListPosition(_workList);
+        return () =>
+        {
+            _selectedKey = selected;
+            _pastDay = day;
+            _filter.Select(filter);
+            _pages.CurrentTab = tab;
+            _work = [];
+            _workList.Clear();
+            _historyKey = null;
+            Refresh();
+            if (tab == 0) Ui.RestoreListPosition(_workList, workPosition);
+        };
+    }
+
+    private void RefreshHistory()
+    {
+        var sim = _session.Sim;
+        var ledger = sim.Ledger;
+        var key = (sim.Today, ledger.Disposals.Count, ledger.Entries.Count);
+        if (_historyKey == key) return;
+        _historyKey = key;
+        int earliest = Math.Max(0, sim.Today - 6);
+        if (_pastDay < earliest) _pastDay = null;
+        int selected = _pastDay ?? sim.Today;
+        var sales = Recent(ledger.Disposals, earliest, d => d.DayIndex).Where(d => d.Kind == DisposalKind.Retail).ToLookup(d => d.DayIndex);
+        var cash = Recent(ledger.Entries, earliest, e => e.DayIndex).ToLookup(e => e.DayIndex);
+        _rebuilding = true;
+        _days.Clear();
+        var root = _days.CreateItem();
+        for (int day = sim.Today; day >= earliest; day--)
+        {
+            var row = AddRow(_days, root, day == sim.Today ? "Today" : DayLabel(sim, day), sales[day].Count().ToString(),
+                Ui.SignedMoney(sales[day].Sum(d => d.Profit)), Ui.SignedMoney(cash[day].Sum(e => e.Amount)));
+            row.SetMetadata(0, day);
+            if (day == selected) row.Select(0);
+        }
+        _rebuilding = false;
+        RefreshDay(selected);
+    }
+
+    private void RefreshDay(int day)
+    {
+        var sim = _session.Sim;
+        var ledger = sim.Ledger;
+        var disposals = Recent(ledger.Disposals, day, d => d.DayIndex).Where(d => d.DayIndex == day).Reverse().ToArray();
+        var payments = Recent(ledger.Entries, day, e => e.DayIndex).Where(e => e.DayIndex == day).Reverse().ToArray();
+        string date = day == sim.Today ? $"Today · {DayLabel(sim, day)}" : DayLabel(sim, day);
+        _selectedDay.Text = disposals.Length == 0 && payments.Length == 0 ? $"{date}\nNo trading or payments recorded." : date;
+        var anchor = _displayedDay == day ? Ui.CaptureListPosition(_transactions) : default;
+        _displayedDay = day;
+        _transactions.Clear();
+        var root = _transactions.CreateItem();
+        for (int i = disposals.Length - 1; i >= 0; i--)
+        {
+            var car = disposals[i];
+            string type = car.Kind switch
+            {
+                DisposalKind.Retail => "Retail sale",
+                DisposalKind.Wholesale => "Dealer sale",
+                DisposalKind.Auction => "Auction sale",
+                DisposalKind.Stolen => "Theft",
+                _ => "Returned",
+            };
+            var row = AddRow(_transactions, root, car.Description, type, car.Kind == DisposalKind.Stolen ? "—" : Ui.Money(car.Price));
+            row.SetMetadata(0, $"car:{i}");
+            row.SetTooltipText(2, car.Kind == DisposalKind.Stolen ? $"Car cost {Ui.Money(car.Invested)}"
+                : $"Receipt {Ui.Money(car.Price)} · Car cost {Ui.Money(car.Invested)} · Gross {Ui.SignedMoney(car.Profit)}");
+        }
+        for (int i = payments.Length - 1; i >= 0; i--)
+        {
+            // Sales with an accompanying car record appear above. Loan payoffs and fees are separate cash movements.
+            var entry = payments[i];
+            if (entry.Category is LedgerCategory.CarSales or LedgerCategory.Wholesale) continue;
+            var row = AddRow(_transactions, root, entry.Memo, entry.Amount > 0 ? "Cash in" : "Payment", Ui.SignedMoney(entry.Amount));
+            row.SetMetadata(0, $"payment:{i}");
+        }
+        Ui.RestoreListPosition(_transactions, anchor);
+    }
+
+    private static string DayLabel(Simulation sim, int day)
+    {
+        var date = sim.Calendar.DateOf(day);
+        return $"{sim.Calendar.DayOfWeekOf(day).ToString()[..3]} {date.ShortMonthName} {date.DayOfMonth}";
+    }
+
+    private static IEnumerable<T> Recent<T>(IReadOnlyList<T> list, int earliest, Func<T, int> dayOf)
+    {
+        for (int i = list.Count - 1; i >= 0 && dayOf(list[i]) >= earliest; i--) yield return list[i];
+    }
+
+    private static TreeItem AddRow(Tree tree, TreeItem root, params string[] values)
+    {
+        var row = tree.CreateItem(root);
+        for (int i = 0; i < values.Length; i++)
+        {
+            row.SetText(i, values[i]);
+            row.SetTooltipText(i, values[i]);
+        }
+        return row;
+    }
+}

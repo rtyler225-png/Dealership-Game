@@ -38,6 +38,7 @@ public partial class ControlsWindow : HudWindow
             ("Esc", "Cancel, then leave Build mode"),
         ]),
         ("Screens", [
+            ("O", "Dealership Desk and recent trading"),
             ("I  U  K  H  F  C  M", "Cars, Auction, Shop, Staff, Money, Wiki, Market"),
             ("Esc", "Close the front window, or open the Menu"),
             ("Ctrl+X", "Close every window"),

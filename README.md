@@ -67,6 +67,10 @@ After closing, **Next day** becomes available once customers, staff, and moving 
 It advances to the next scheduled opening. **Auto skip** does this each night while the game is running.
 Overnight events, including theft, still happen during the skip.
 
+Open **Desk** to review live deals, pending repair approvals, cars waiting for parking, flat batteries,
+ageing stock, staff issues, and cash warnings. Open a task to act on it or switch to **Trading history**
+for seven days of retail sales, gross profit on those sales, and cash movement.
+
 ## Controls
 
 | Action | Input |
@@ -86,6 +90,7 @@ Overnight events, including theft, still happen during the skip.
 | Demolish (Build mode) | Hold Ctrl and click, or drag a box |
 | Leave Build mode by picking a speed | Space, 1–4 or a speed button |
 | Cars, Auction, Shop, Staff, Money, Wiki, Market | I, U, K, H, F, C, M |
+| Dealership Desk | O |
 | Menu (save, load, new game, edge pan) | Esc |
 | Move / roll up / close a window | Drag its title bar / – or double-click the title / × (Esc closes the front one) |
 | Close every window | Ctrl+X |

@@ -98,6 +98,7 @@ public partial class WindowManager : Control
             "auction" => "Back to auction lot",
             "recon" => "Back to repair plan",
             "catalog" => "Back to Wiki",
+            "desk" => "Back to Desk",
             _ => "Back to car",
         };
         // A reverse link to the same panel keeps the earlier trail instead of pointing the two panels at each other.
@@ -370,6 +371,7 @@ public partial class WindowManager : Control
 
     public static readonly (string Action, string Window)[] Hotkeys =
     [
+        (InputActions.OpenDesk, "desk"),
         (InputActions.OpenInventory, "inventory"),
         (InputActions.OpenAuction, "auction"),
         (InputActions.OpenRecon, "recon"),

@@ -143,6 +143,10 @@ The systems run underneath either way. Unlocking only decides when the screens a
   source selection, sort or filter, and scroll position where applicable.
 - **Build 68: stable live lists.** Keep the first visible row in place when the data changes, and reveal the
   selected row when an action opens a linked car or repair plan.
+- **Build 69: map shortcuts and overnight skip.** Double-click cars and people to find them. Use 8× speed or
+  skip to the next opening once the lot clears.
+- **Build 70: Dealership Desk.** See outstanding work across the whole store and open the relevant record.
+  Review the last seven trading days from the same panel.
 - **Later (owner request): Buy Here Pay Here.** In-house customer loans, collections and repossessions; turns the
   Route 9 Motors scenario into a true BHPH lot. Design in [full-game-plan.md section 10.1](full-game-plan.md), roadmap Phase 5b.
 
