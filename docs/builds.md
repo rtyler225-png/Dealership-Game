@@ -1465,3 +1465,16 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
   Regional 32. Upkeep is $3 a pole a day, so $6, $24 and $96. New careers only; existing saves keep their poles.
 - Thefts over 96 days without restocking (8 seeds): Crossroads 3.9 to 0.9, Route 9 0.6 to 0.3, Regional 3.0 to 2.0.
   With restocking (24 seeds) Crossroads ends about $21k ahead and Route 9 is unchanged.
+
+## Build 90: First playtest fixes
+
+- Owner's playtest report. Space now pauses even when a list or button has focus or the auction window is in front.
+  It still types in text boxes, and still bids while an auction is running (a bid pressed just as the sale ends is
+  ignored for 1.5 seconds instead of unpausing).
+- The mouse wheel over a window no longer zooms the map when a list is already at the end of its scroll. Lists no
+  longer jump to rows as you type, which swallowed game shortcuts.
+- A middle-mouse drag that starts on the map keeps moving the camera while the pointer crosses a window.
+- Double-click a car's picture to find it on the lot. Double-clicking a car's name or row now opens its details.
+  People have no picture, so their names still find them.
+- Finding something no longer minimizes the windows. The camera aims at a part of the screen they do not cover.
+- Presentation only; no rule or save-format change. Checked headless with injected input.

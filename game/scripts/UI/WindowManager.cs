@@ -54,10 +54,7 @@ public partial class WindowManager : Control
         session.WindowRequested += Toggle;
         session.WindowShowRequested += name => { if (_windows.TryGetValue(name, out var window)) Show(window); };
         session.LinkedWindowRequested += FollowLink;
-        session.MapFocusRequested += _ =>
-        {
-            foreach (var window in _stack.ToList()) window.SetMinimized(true);
-        };
+        session.MapFocusPoint = OpenMapPoint;
         session.DealRequested += OpenDeal;
         session.SimulationReplaced += CloseAll;
         session.ModeChanged += () =>
@@ -67,6 +64,36 @@ public partial class WindowManager : Control
                 CloseAll();
             }
         };
+    }
+
+    /// <summary>
+    /// Where on screen to put something the player jumps to, so open windows don't have to close: the middle of the
+    /// widest strip of map no window covers, or the screen's center when there's no useful strip.
+    /// </summary>
+    private Vector2 OpenMapPoint()
+    {
+        var screen = GetViewport().GetVisibleRect().Size;
+        var covered = _stack.Where(w => w.Visible && !w.Minimized)
+            .Select(w => w.GetGlobalTransformWithCanvas() * new Rect2(Vector2.Zero, w.Size))
+            .ToList();
+        if (!covered.Any(r => r.HasPoint(screen / 2)))
+        {
+            return screen / 2;
+        }
+
+        float left = 0, best = 0, middle = screen.X / 2;
+        foreach (var rect in covered.OrderBy(r => r.Position.X).Append(new Rect2(screen.X, 0, 0, 0)))
+        {
+            if (rect.Position.X - left > best)
+            {
+                best = rect.Position.X - left;
+                middle = left + best / 2;
+            }
+
+            left = Math.Max(left, rect.End.X);
+        }
+
+        return new Vector2(best >= 160 ? middle : screen.X / 2, screen.Y / 2);
     }
 
     private void Register(HudWindow window)

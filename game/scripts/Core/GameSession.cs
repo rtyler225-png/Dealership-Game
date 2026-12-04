@@ -81,6 +81,9 @@ public sealed partial class GameSession
 
     public event Action? SpeedChanged;
     public event Action<MapSpot>? MapFocusRequested;
+
+    /// <summary>Screen point to bring a jumped-to spot to; set by the window layer so open windows don't hide it.</summary>
+    public Func<Vector2>? MapFocusPoint { get; set; }
     public int SpotlightCarId { get; private set; }
     public int SpotlightPersonId { get; private set; }
     public bool SpotlightActive => Time.GetTicksMsec() < _spotlightUntil;

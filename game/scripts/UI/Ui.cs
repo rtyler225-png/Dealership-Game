@@ -131,6 +131,7 @@ public static class Ui
             CustomMinimumSize = minSize,
             SizeFlagsVertical = Control.SizeFlags.ExpandFill,
             FocusMode = Control.FocusModeEnum.Click,
+            AllowSearch = false, // type-to-find would swallow the game's letter and number keys
             ScrollHorizontalEnabled = false,
         };
         for (int i = 0; i < columns.Length; i++)

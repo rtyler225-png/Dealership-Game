@@ -70,7 +70,6 @@ public partial class InventoryWindow : HudWindow
         _tree = Ui.List(Columns, [215, 72, 72, 120], new Vector2(520, 300));
         _tree.ColumnTitleClicked += (column, _) => SortBy((int)column);
         _tree.ItemSelected += OnItemSelected;
-        Ui.OnRowDoubleClick(_tree, id => _session.LocateCar(id.AsInt32()));
         _pick = new MultiPick(_tree, id => _session.Sim.FindCar(id) is not null);
         Ui.OnRowContextClick(_tree, (id, position) =>
             CarActions.OpenMenu(_session, position, id, _pick.Picked.Contains(id) ? PickedIds() : [id], Close, source: "inventory"));

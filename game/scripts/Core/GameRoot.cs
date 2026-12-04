@@ -170,6 +170,11 @@ public partial class GameRoot : Node
 
     public override void _Process(double delta)
     {
+        if (_session?.Sim.LiveAuction is { Finished: false })
+        {
+            _auctionRunningAt = Time.GetTicksMsec();
+        }
+
         if (_session is null)
         {
             return;
@@ -195,13 +200,45 @@ public partial class GameRoot : Node
         _session.FinishTimeFrame();
     }
 
+    /// <summary>Space just after the hammer falls is a late bid, not a request to unpause.</summary>
+    private const ulong AuctionSpaceGraceMs = 1500;
+
+    private ulong _auctionRunningAt;
+
+    /// <summary>
+    /// Space pauses from anywhere, including with a window open: a list or button that has keyboard focus would
+    /// otherwise swallow it. Text boxes keep it, and so does a car on the block, where it bids.
+    /// </summary>
+    private bool PauseKey(InputEvent @event)
+    {
+        if (!@event.IsActionPressed(InputActions.TogglePause))
+        {
+            return false;
+        }
+
+        var focus = GetViewport().GuiGetFocusOwner();
+        if (focus is TextEdit || focus is LineEdit && focus.GetParent() is not SpinBox || _session!.Sim.LiveAuction is { Finished: false })
+        {
+            return false;
+        }
+
+        focus?.ReleaseFocus();
+        if (_auctionRunningAt == 0 || Time.GetTicksMsec() - _auctionRunningAt > AuctionSpaceGraceMs)
+        {
+            _session.PlayerTogglePause();
+        }
+
+        GetViewport().SetInputAsHandled();
+        return true;
+    }
+
     /// <summary>
     /// Build mode is toggled before the UI sees the key: Godot's GUI would otherwise use Tab to move
     /// focus between controls. Typing in a text or number box still gets the key.
     /// </summary>
     public override void _Input(InputEvent @event)
     {
-        if (_session is null || @event.IsEcho() || !@event.IsActionPressed(InputActions.ToggleBuildMode))
+        if (_session is null || @event.IsEcho() || PauseKey(@event) || !@event.IsActionPressed(InputActions.ToggleBuildMode))
         {
             return;
         }
@@ -230,11 +267,7 @@ public partial class GameRoot : Node
             GetViewport().GuiReleaseFocus();
         }
 
-        if (@event.IsActionPressed(InputActions.TogglePause))
-        {
-            _session.PlayerTogglePause();
-        }
-        else if (@event.IsActionPressed(InputActions.SpeedNormal))
+        if (@event.IsActionPressed(InputActions.SpeedNormal))
         {
             _session.ChooseSpeed(GameSpeed.Normal);
         }

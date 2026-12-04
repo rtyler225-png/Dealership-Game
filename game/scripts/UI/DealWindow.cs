@@ -379,7 +379,7 @@ public partial class DealsTray : PanelContainer
             label.AddThemeFontSizeOverride("font_size", 14);
             label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             label.MouseFilter = MouseFilterEnum.Pass;
-            Ui.OnDoubleClick(label, _ => _session.LocateCar(deal.CarId));
+            Ui.OnDoubleClick(label, _ => CarActions.OpenInCars(_session, deal.CarId));
             var row = Ui.Row(8, sellerLabel, label, UiTheme.Primary(Ui.Button(deal.PlayerControlled ? "Open" : "Take over", () => TakeOver?.Invoke(id), "Negotiate this deal yourself")));
             row.MouseFilter = MouseFilterEnum.Stop;
             Ui.OnContextClick(row, position => _session.ShowContextMenu(row.GetGlobalTransformWithCanvas() * position,

@@ -99,6 +99,7 @@ public partial class CarDetails : VBoxContainer
         _subtitle = Ui.Text(string.Empty, Width, UiTheme.Muted, 14);
         AddChild(_subtitle);
         _picture = new CarSideView { CustomMinimumSize = new Vector2(Width - 20, 84) };
+        Ui.OnDoubleClick(_picture, _ => _session.LocateCar(CarId));
         AddChild(_picture);
         _lotStatus = Ui.Text(string.Empty, Width, UiTheme.Negative, 13);
         AddChild(_lotStatus);

@@ -89,7 +89,7 @@ public sealed partial class DeskWindow : HudWindow
         };
         Ui.OnRowDoubleClick(_workList, key =>
         {
-            if (FindWork(key.AsString()) is { } work) (MapAction(work) ?? (() => Review(work)))();
+            if (FindWork(key.AsString()) is { } work) Review(work);
         });
         Ui.OnTextRowContextClick(_workList, (key, position) =>
         {

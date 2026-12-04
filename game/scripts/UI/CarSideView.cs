@@ -23,7 +23,9 @@ public partial class CarSideView : Control
     public CarSideView()
     {
         CustomMinimumSize = new Vector2(300, 92);
-        MouseFilter = MouseFilterEnum.Ignore;
+        MouseFilter = MouseFilterEnum.Pass; // the wheel still scrolls the page it sits on
+        MouseDefaultCursorShape = CursorShape.PointingHand;
+        TooltipText = "Double-click to see it on the lot";
     }
 
     public void Show(string bodyType, Color paint)

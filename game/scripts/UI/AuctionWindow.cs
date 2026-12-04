@@ -112,7 +112,7 @@ public partial class AuctionWindow : HudWindow
         Ui.OnRowDoubleClick(_tree, id =>
         {
             if (FindLot(id.AsInt32()) is not { } lot) return;
-            if (lot.Status == LotStatus.Won) _session.LocateCar(lot.CarId);
+            if (lot.Status == LotStatus.Won) OpenBoughtCar(lot.Id);
             else SelectLot(lot.Id);
         });
         _tree.GuiInput += input =>
@@ -268,6 +268,7 @@ public partial class AuctionWindow : HudWindow
         _lotTitle = Ui.Label(string.Empty, UiTheme.Accent, 18);
         _lotSub = Ui.Text(string.Empty, Width, UiTheme.Muted, 14);
         _picture = new CarSideView { CustomMinimumSize = new Vector2(Width - 20, 84) };
+        Ui.OnDoubleClick(_picture, _ => { if (FindLot(_selectedLotId) is { } lot) _session.LocateCar(lot.CarId); });
         var facts = Ui.Facts(out _lotFacts, "Dealers usually pay", "Guide price", "Bidding opens at");
         _problems = Ui.Text(string.Empty, Width, null, 13);
 
@@ -505,8 +506,6 @@ public partial class AuctionWindow : HudWindow
             case Key.Enter or Key.KpEnter when !running:
                 StartLive();
                 break;
-            case Key.Space when !running:
-                break; // don't unpause the game from behind the auction
             case Key.Key1 or Key.Key2 or Key.Key3 or Key.Key4 when running:
                 break; // the clock stays stopped while a car is on the block
             default:

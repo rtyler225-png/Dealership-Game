@@ -37,7 +37,9 @@ public partial class CameraController : Camera2D, ISessionView
             _dragging = false;
             _zoomIndex = Math.Max(_zoomIndex, 4);
             Zoom = Vector2.One * ZoomLevels[_zoomIndex];
-            Position = session.Projection.ToCanvas(spot.Position);
+            var viewport = GetViewportRect().Size;
+            var aim = session.MapFocusPoint?.Invoke() ?? viewport / 2;
+            Position = session.Projection.ToCanvas(spot.Position) - (aim - viewport / 2) / Zoom.X;
             Clamp();
             ResetSmoothing();
         };
@@ -111,6 +113,37 @@ public partial class CameraController : Camera2D, ISessionView
     /// <summary>No edge pan while the mouse is over a HUD panel that sits at the window edge (the top bar, the buttons).</summary>
     private bool OverUi() => GetViewport().GuiGetHoveredControl() is { } control && control.MouseFilter != Control.MouseFilterEnum.Ignore;
 
+    /// <summary>
+    /// A drag that started on the map stays with the camera: seen before the UI, so a window under the mouse can
+    /// neither stall it nor swallow the button release.
+    /// </summary>
+    public override void _Input(InputEvent @event)
+    {
+        if (!_dragging)
+        {
+            return;
+        }
+
+        if (@event is InputEventMouseMotion motion)
+        {
+            // The button can be released outside the game window, where no release arrives.
+            if ((motion.ButtonMask & MouseButtonMask.Middle) == 0)
+            {
+                _dragging = false;
+                return;
+            }
+
+            Position -= motion.Relative / Zoom.X;
+            Clamp();
+            GetViewport().SetInputAsHandled();
+        }
+        else if (@event.IsActionReleased(InputActions.DragPan))
+        {
+            _dragging = false;
+            GetViewport().SetInputAsHandled();
+        }
+    }
+
     public override void _UnhandledInput(InputEvent @event)
     {
         if (_session is null)
@@ -125,15 +158,9 @@ public partial class CameraController : Camera2D, ISessionView
                 GetViewport().SetInputAsHandled();
                 break;
 
-            case InputEventMouseButton button when button.IsActionReleased(InputActions.DragPan):
-                _dragging = false;
-                GetViewport().SetInputAsHandled();
-                break;
-
-            case InputEventMouseMotion motion when _dragging:
-                Position -= motion.Relative / Zoom.X;
-                Clamp();
-                GetViewport().SetInputAsHandled();
+            // A list or page at the end of its scroll passes the wheel on; over any panel it must not zoom the map.
+            case InputEventMouseButton button when (button.IsActionPressed(InputActions.ZoomIn) || button.IsActionPressed(InputActions.ZoomOut))
+                && GetViewport().GuiGetHoveredControl() is not null:
                 break;
 
             case InputEventMouseButton button when button.IsActionPressed(InputActions.ZoomIn):

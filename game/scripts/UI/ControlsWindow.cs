@@ -21,7 +21,8 @@ public partial class ControlsWindow : HudWindow
         ]),
         ("Play", [
             ("Left click a car", "Open its card (price, fix it up, sell it)"),
-            ("Double-click a car or person row", "Show the car or person on the lot"),
+            ("Double-click a car's picture", "Show the car on the lot"),
+            ("Double-click a person in a list", "Show them on the lot"),
             ("Drag a car to a parking space", "Move it there"),
             ("Right-click an item or row", "Show actions for it"),
             ("Right-click empty ground", "Close the car card or cancel a parking move"),

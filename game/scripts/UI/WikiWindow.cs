@@ -74,7 +74,7 @@ public partial class WikiWindow : HudWindow
         {
             string address = value.AsString();
             if (address.StartsWith("car:", StringComparison.Ordinal) && int.TryParse(address.AsSpan(4), out int carId))
-                _session.LocateCar(carId);
+                CarActions.OpenInCars(_session, carId, "catalog");
             else if (address.StartsWith("staff:", StringComparison.Ordinal) && int.TryParse(address.AsSpan(6), out int staffId))
                 _session.LocateStaff(staffId);
             else

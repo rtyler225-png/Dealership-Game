@@ -2,6 +2,12 @@
 
 ## Current handoff
 
+The owner is playtesting (started 2026-12-04) and sends issues as they find them. Build 90 fixed the first batch:
+pause, wheel over windows, middle-drag over windows, and finding cars (double-click the picture; windows stay open).
+Two requests are still open and need an agreed design before building:
+- Hiring: too few applicants, staff stats should be clearer, and interviews that reveal what is hidden until you do one.
+- Parking: take a car off sale, and assign spaces as for sale, waiting for maintenance, or off sale.
+
 Build 89 lights the premade lots' parking and Build 88 raises a repaired car's price (both owner's calls). Build 87 says plainly that a bankrupt store gets no more shoppers. Builds 82–84 came from headless balancing and playtest passes. The specialist text now says nothing outside
 their repair area gets checked (82). The Desk flags used cars priced more than 12% over the guide and can
 reprice them in bulk (83). A car still waiting for a mechanic can be taken out of the repair line (84), and
@@ -16,15 +22,15 @@ Open balance questions for the owner, measured but deliberately unchanged:
   minimum about half the cars come back with a $50 no-sale fee, so a dealer sale is always the better choice.
 - The guide values a factory-new car a few percent above its MSRP, so "price at guide" marks new cars up past
   sticker. Factory ordering itself is profitable and sells quickly at MSRP.
-
-The biggest gap to the single-lot 1.0 gate is Buy Here Pay Here (Phase 5b, plan section 10.1): none of it is
-built. The gate also still needs the owner's own playtest sign-off.
 - `EstimateReconRoi` charges the $40 cleaning but ignores the condition it adds, so its repaired-car profit
   runs low for cars that get cleaned.
 - Late-game stores that keep prices current pile up millions with nothing to spend it on.
 - Under the default $250 As Is goodwill limit the store still pays for most shock and exhaust comebacks.
 - Opening hours cannot be changed in the UI. If they ever can, wages need to scale with them: 8–21 daily earned
   $22k–$41k more over 96 days at no extra cost.
+
+The biggest gap to the single-lot 1.0 gate is Buy Here Pay Here (Phase 5b, plan section 10.1): none of it is
+built. The gate also still needs the owner's own playtest sign-off.
 
 A one-change-at-a-time comparison found asking 8% over guide, disclosing problems and taking trade-ins clearly
 worthwhile. Warranty against As Is and the goodwill limit were close to even.

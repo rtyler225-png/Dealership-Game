@@ -60,8 +60,9 @@ Use **Actions** or right-click a car, list row, or placed object for relevant sh
 Shift- or Ctrl-click to pick a group. To move several cars, choose **Move**, hover over an empty space to see the
 destinations, then click. For a mixed parts order, set quantities for different part types in **Market → Parts and
 stock** and buy the whole order. The title-bar **Back to…** buttons take you back to the car, auction lot, or Wiki
-view that opened the current screen. Double-click an owned car, staff member, or active customer in a list to
-center the camera and briefly highlight them. Auction lots without an owned car open their details.
+view that opened the current screen. Double-click a car's picture, or a staff member or active customer in a list, to
+center the camera and briefly highlight them. The window you clicked stays open. Double-clicking a car in a list
+opens its details instead.
 
 While time is running, the game automatically advances to the next scheduled opening once the store is closed
 and customers, staff, and moving vehicles have cleared the lot. Pause or enter Build to stop the clock.
@@ -96,7 +97,7 @@ use the separate quicksave slot. On the title screen, **Continue** opens the mos
 | Pan | WASD / arrow keys, middle-mouse drag, window edge (can be turned off in the Menu) |
 | Zoom (4 levels) | Mouse wheel, `+` / `-` |
 | Pause / 1× / 2× / 4× / 8× | Space / 1 / 2 / 3 / 4 |
-| Find a car or person on the lot | Double-click their list row or choose **Show on lot** |
+| Find a car or person on the lot | Double-click the car's picture or the person's list row, or choose **Show on lot** |
 | Select a car / move it / close its card | Click it / drag it onto another stall / right-click empty ground |
 | Open contextual actions / dismiss the menu | Right-click an item or row / Esc |
 | Pick more than one car or auction lot | Shift-click a range, or Ctrl-click individual rows |
