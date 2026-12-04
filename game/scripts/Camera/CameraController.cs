@@ -93,7 +93,8 @@ public partial class CameraController : Camera2D, ISessionView
         }
 
         var direction = Vector2.Zero;
-        if (!IsTyping())
+        // Ctrl chords (Ctrl+A picks every row) aren't panning.
+        if (!IsTyping() && !Input.IsKeyPressed(Key.Ctrl))
         {
             direction = Input.GetVector(InputActions.PanLeft, InputActions.PanRight, InputActions.PanUp, InputActions.PanDown);
         }

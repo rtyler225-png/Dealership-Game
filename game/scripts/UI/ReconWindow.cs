@@ -74,7 +74,7 @@ public partial class ReconWindow : HudWindow
         _pullAll = Ui.Button("", () => _session.Issue(new PullCarsFromRepairLineCommand(
             _session.Sim.Cars.Values.Where(_session.Sim.CanPullFromRepairLine).Select(c => c.Id).ToList())));
         Body.AddChild(Ui.Row(10, _summary, _pullAll, _approveAll));
-        _queue = Ui.List(["Car", "Status", "Repair bill"], [205, 145, 95], new Vector2(455, 430));
+        _queue = Ui.List(["Car", "Status", "Repair bill"], [270, 168, 112], new Vector2(560, 430));
         _queue.ItemSelected += () =>
         {
             if (_queue.GetSelected() is { } item) { _selectedCar = (int)item.GetMetadata(0); _plansSignature = "__init__"; RefreshPlans(); }
@@ -192,8 +192,8 @@ public partial class ReconWindow : HudWindow
             var item = _queueItems[car.Id];
             string step = car.ActiveReconPlan?.AwaitingApproval == true ? "Needs your OK"
                 : statuses.FirstOrDefault(st => st.CarId == car.Id) is { } status ? StepText(status) : "Plan ready";
-            item.SetText(0, sim.Describe(car)); item.SetTooltipText(0, sim.Describe(car));
-            item.SetText(1, step); item.SetTooltipText(1, step);
+            item.SetText(0, Ui.ShortCarName(sim.Describe(car), car.Year, car.IsFactoryNew)); item.SetTooltipText(0, sim.Describe(car));
+            item.SetText(1, ShortStep(step)); item.SetTooltipText(1, step);
             item.SetText(2, car.ActiveReconPlan is { } plan ? Ui.Money(plan.EstimatedTotalCost)
                 : car.Status == CarStatus.InRecon ? "Inspecting" : "Not known yet");
         }
@@ -373,6 +373,18 @@ public partial class ReconWindow : HudWindow
         RepairTier.Upgraded => "Bulletproof",
         RepairTier.HackPatch => "Quick patch",
         _ => tier.ToString(),
+    };
+
+    /// <summary>The step as the list's column has room for it.</summary>
+    private static string ShortStep(string step) => step switch
+    {
+        "Putting it on the lift" => "Going on the lift",
+        "Waiting for opening time" => "Waiting to open",
+        "Waiting for a free lift" => "Waiting for a lift",
+        _ when step.StartsWith("No repair shop", StringComparison.Ordinal) => "No repair shop",
+        _ when step.StartsWith("No mechanic", StringComparison.Ordinal) => "No mechanic",
+        _ when step.StartsWith("Fixing: ", StringComparison.Ordinal) => step["Fixing: ".Length..].Replace(" more)", ")"),
+        _ => step,
     };
 
     private static string StepText(ReconStatus status) => status.Stage switch

@@ -4,9 +4,10 @@
 
 The owner is playtesting (started 2026-12-04) and sends issues as they find them. Build 90 fixed the first batch:
 pause, wheel over windows, middle-drag over windows, and finding cars (double-click the picture; windows stay open).
-Two requests are still open and need an agreed design before building:
-- Hiring: too few applicants, staff stats should be clearer, and interviews that reveal what is hidden until you do one.
-- Parking: take a car off sale, and assign spaces as for sale, waiting for maintenance, or off sale.
+Build 91 added the parking request (take a car off sale; spaces for sale, waiting for repair or off sale).
+Build 92 made every list sortable with text that fits, any number typeable, Ctrl+A in Cars and Auction, and
+Space pause from a window's text boxes. Still waiting for an agreed design: clearer staff stats and interviews
+that reveal what is hidden until you do one.
 
 Build 89 lights the premade lots' parking and Build 88 raises a repaired car's price (both owner's calls). Build 87 says plainly that a bankrupt store gets no more shoppers. Builds 82–84 came from headless balancing and playtest passes. The specialist text now says nothing outside
 their repair area gets checked (82). The Desk flags used cars priced more than 12% over the guide and can

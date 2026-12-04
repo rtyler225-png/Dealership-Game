@@ -207,7 +207,8 @@ public partial class GameRoot : Node
 
     /// <summary>
     /// Space pauses from anywhere, including with a window open: a list or button that has keyboard focus would
-    /// otherwise swallow it. Text boxes keep it, and so does a car on the block, where it bids.
+    /// otherwise swallow it. A text box with something typed in it keeps it, and so does a car on the block,
+    /// where it bids.
     /// </summary>
     private bool PauseKey(InputEvent @event)
     {
@@ -217,7 +218,8 @@ public partial class GameRoot : Node
         }
 
         var focus = GetViewport().GuiGetFocusOwner();
-        if (focus is TextEdit || focus is LineEdit && focus.GetParent() is not SpinBox || _session!.Sim.LiveAuction is { Finished: false })
+        bool typing = focus is TextEdit || focus is LineEdit { Text.Length: > 0 } && focus.GetParent() is not SpinBox;
+        if (typing || _session!.Sim.LiveAuction is { Finished: false })
         {
             return false;
         }
@@ -233,11 +235,29 @@ public partial class GameRoot : Node
     }
 
     /// <summary>
+    /// A text box keeps the keyboard only until you click somewhere else, a blank part of its own window
+    /// included. Godot alone would leave the cursor there, and Space and the other game keys with it.
+    /// </summary>
+    private void LeaveTextBox(Vector2 click)
+    {
+        var focus = GetViewport().GuiGetFocusOwner();
+        if (focus is LineEdit or TextEdit && !(focus.GetParent() as SpinBox ?? focus).GetGlobalRect().HasPoint(click))
+        {
+            focus.ReleaseFocus();
+        }
+    }
+
+    /// <summary>
     /// Build mode is toggled before the UI sees the key: Godot's GUI would otherwise use Tab to move
     /// focus between controls. Typing in a text or number box still gets the key.
     /// </summary>
     public override void _Input(InputEvent @event)
     {
+        if (_session is not null && @event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left or MouseButton.Right } click)
+        {
+            LeaveTextBox(click.Position);
+        }
+
         if (_session is null || @event.IsEcho() || PauseKey(@event) || !@event.IsActionPressed(InputActions.ToggleBuildMode))
         {
             return;

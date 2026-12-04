@@ -89,7 +89,7 @@ public partial class AuctionWindow : HudWindow
     public void Bind(GameSession session)
     {
         _session = session;
-        BuildFrame("Auction", new Vector2(960, 0));
+        BuildFrame("Auction", new Vector2(1020, 0));
         Closed += OnClosed;
 
         _info = Ui.Label(string.Empty, UiTheme.Muted);
@@ -98,7 +98,7 @@ public partial class AuctionWindow : HudWindow
         _consigned.MouseFilter = MouseFilterEnum.Pass;
         Body.AddChild(_consigned);
 
-        _tree = Ui.List(Columns, [210, 72, 92, 104], new Vector2(530, 300));
+        _tree = Ui.List(Columns, [270, 96, 112, 108], new Vector2(600, 300));
         _pick = new MultiPick(_tree, id => FindLot(id) is { Status: LotStatus.Open });
         Ui.OnRowContextClick(_tree, OpenLotMenu);
         _pick.Changed += () => RefreshBulk(_session.Sim, _session.Sim.LiveAuction is { Finished: false });
@@ -199,7 +199,7 @@ public partial class AuctionWindow : HudWindow
         });
         _bulkTitle = Ui.Label(string.Empty, UiTheme.Accent, 14);
         _bulkTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _bulkPct = new SpinBox { MinValue = 30, MaxValue = 200, Step = 5, Value = PlaceBidsCommand.DefaultPctOfDealerPrice * 100, Suffix = "%", CustomMinimumSize = new Vector2(90, 0) };
+        _bulkPct = new SpinBox { MinValue = 30, MaxValue = 200, Step = 1, CustomArrowStep = 5, Value = PlaceBidsCommand.DefaultPctOfDealerPrice * 100, Suffix = "%", CustomMinimumSize = new Vector2(90, 0) };
         _bulkPct.ValueChanged += _ => Refresh();
         _bulkTotal = Ui.Text(string.Empty, 500, UiTheme.Muted, 13);
         _bulkBid = UiTheme.Primary(Ui.Button(string.Empty, () =>
@@ -483,6 +483,13 @@ public partial class AuctionWindow : HudWindow
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (Visible && !Minimized && IsFrontmost() && @event is InputEventKey { Pressed: true, Echo: false, CtrlPressed: true, PhysicalKeycode: Key.A })
+        {
+            PickWhere(_ => true);
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
         // Rolled up, or Ctrl held (Ctrl+X closes every window): the auction's keys stand down.
         if (!Visible || Minimized || @event is not InputEventKey { Pressed: true, Echo: false, CtrlPressed: false } key)
         {
@@ -760,7 +767,8 @@ public partial class AuctionWindow : HudWindow
             }
 
             var item = _tree.CreateItem(root);
-            item.SetText(0, sim.Describe(car));
+            item.SetText(0, Ui.ShortCarName(sim.Describe(car), car.Year));
+            item.SetTooltipText(0, sim.Describe(car));
             item.SetMetadata(0, lot.Id);
             int known = car.KnownDefects.Count() + car.ObservedSymptoms.Count;
             item.SetText(1, known == 0 ? "-" : $"{known} known");

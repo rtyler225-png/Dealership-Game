@@ -1491,3 +1491,14 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - Build mode's Lot tab marks spaces by click or drag. The map tints repair and off-sale spaces and tags their cars.
   The Desk lists cars sitting in a space where they cannot be sold although nobody took them off sale.
 - Moving a parking space now keeps what it is for. Save v20; older saves load with every car on sale.
+
+## Build 92: Sortable lists, exact numbers, and Space from any window
+
+- Owner's playtest requests. Click a column title to sort any list: up, down, then the usual order again.
+  Column widths were measured against their contents; long car names are shortened ("'81 Maker Model") and
+  the full text is on hover. The Desk's payments show the car and what the money was for.
+- Number boxes take any whole number, such as a 108% auction bid. Their arrows still step in larger amounts.
+  Auction maximum bids still round to the nearest $25.
+- Ctrl+A picks every row shown in Cars and Auction, the two lists with group actions. Ctrl no longer pans.
+- A search box kept the keyboard until you clicked the map, so Space typed instead of pausing. A click anywhere
+  else now leaves a text box, an empty box lets Space pause, and Enter leaves the Cars search.

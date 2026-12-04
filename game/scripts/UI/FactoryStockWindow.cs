@@ -20,9 +20,9 @@ public partial class FactoryStockWindow : HudWindow
     public void Bind(GameSession session)
     {
         _session = session;
-        BuildFrame("Order factory-new cars", new Vector2(960, 0));
+        BuildFrame("Order factory-new cars", new Vector2(1040, 0));
         _summary = Ui.Text("", 920, UiTheme.Muted, 14); Body.AddChild(_summary);
-        _list = Ui.List(["Model", "Body", "Sticker price", "You pay"], [230, 80, 100, 100], new Vector2(520, 430));
+        _list = Ui.List(["Model", "Body", "Sticker price", "You pay"], [270, 100, 122, 100], new Vector2(605, 430));
         _list.ItemSelected += () => { if (_list.GetSelected() is { } item) { _selected = item.GetMetadata(0).AsString(); RefreshDetails(); } };
         Ui.OnTextRowContextClick(_list, (id, position) =>
         {

@@ -48,7 +48,7 @@ public partial class InventoryWindow : HudWindow
     public void Bind(GameSession session)
     {
         _session = session;
-        BuildFrame("Your cars", new Vector2(940, 0));
+        BuildFrame("Your cars", new Vector2(1010, 0));
 
         _summary = Ui.Label(string.Empty, UiTheme.Muted);
         _factory = Ui.Button("Order factory-new cars", () => _session.ShowWindow("factory"));
@@ -62,12 +62,13 @@ public partial class InventoryWindow : HudWindow
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
         _search.TextChanged += _ => ApplyFilters();
+        _search.TextSubmitted += _ => _search.ReleaseFocus();
         _filter = new OptionButton { FocusMode = FocusModeEnum.None };
         foreach (string name in Filters) _filter.AddItem(name);
         _filter.Select((int)StockFilter.All);
         _filter.ItemSelected += _ => ApplyFilters();
 
-        _tree = Ui.List(Columns, [215, 72, 72, 120], new Vector2(520, 300));
+        _tree = Ui.List(Columns, [262, 76, 76, 140], new Vector2(590, 300), sortable: false);
         _tree.ColumnTitleClicked += (column, _) => SortBy((int)column);
         _tree.ItemSelected += OnItemSelected;
         _pick = new MultiPick(_tree, id => _session.Sim.FindCar(id) is not null);
@@ -266,7 +267,15 @@ public partial class InventoryWindow : HudWindow
 
     public override void _UnhandledInput(InputEvent input)
     {
-        if (!Visible || Minimized || !IsFrontmost() || input is not InputEventKey { Pressed: true, Echo: false, CtrlPressed: true, PhysicalKeycode: Key.F }) return;
+        if (!Visible || Minimized || !IsFrontmost() || input is not InputEventKey { Pressed: true, Echo: false, CtrlPressed: true } chord) return;
+        if (chord.PhysicalKeycode == Key.A)
+        {
+            PickWhere(_ => true);
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        if (chord.PhysicalKeycode != Key.F) return;
         _search.GrabFocus();
         _search.SelectAll();
         GetViewport().SetInputAsHandled();
@@ -401,7 +410,8 @@ public partial class InventoryWindow : HudWindow
         {
             var item = _tree.CreateItem(root);
             long margin = car.StickerPrice - car.TotalInvested;
-            item.SetText(0, (car.IsFactoryNew ? "NEW " : "") + sim.Describe(car));
+            item.SetText(0, Ui.ShortCarName(sim.Describe(car), car.Year, car.IsFactoryNew));
+            item.SetTooltipText(0, sim.Describe(car));
             item.SetMetadata(0, car.Id);
             item.SetText(1, Ui.Money(car.StickerPrice));
             item.SetText(2, Ui.SignedMoney(margin));
@@ -416,6 +426,9 @@ public partial class InventoryWindow : HudWindow
         }
 
         _suppressSelect = false;
+        // Column 3's own order is most urgent first, which is how the list opens.
+        for (int i = 0; i < Columns.Length; i++)
+            _tree.SetColumnTitle(i, Columns[i] + (i == _sortColumn && (i != 3 || _sortDescending) ? _sortDescending ? " ▼" : " ▲" : ""));
         _pick.Paint();
     }
 

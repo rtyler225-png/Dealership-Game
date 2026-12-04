@@ -62,7 +62,7 @@ public partial class WikiWindow : HudWindow
         _previous = Ui.Button("Previous 100", () => { _pageIndex = Math.Max(0, _pageIndex - 1); _signature = ""; Refresh(); });
         _next = Ui.Button("Next 100", () => { _pageIndex++; _signature = ""; Refresh(); });
         Body.AddChild(Ui.Row(8, _results, _previous, _next));
-        _table = Ui.List(WikiDatabase.Columns(_category), [190, 100, 65, 60, 60, 90], new Vector2(640, 480));
+        _table = Ui.List(WikiDatabase.Columns(_category), [190, 100, 65, 60, 60, 90], new Vector2(640, 480), sortable: false);
         _table.ColumnTitleClicked += (col, _) =>
         {
             int column = (int)col; _descending = column == _sort ? !_descending : false; _sort = column;
@@ -226,16 +226,19 @@ public partial class WikiWindow : HudWindow
             _signature = signature;
             _building = true; _table.Clear(); _items.Clear(); var root = _table.CreateItem();
             var headings = WikiDatabase.Columns(_category);
-            int[] widths = _category == WikiCategory.WorldLog ? [100, 175, 90, 85, 75, 85] : [190, 100, 65, 60, 60, 90];
-            for (int col = 0; col < 6; col++)
+            int[] widths = Widths(_category);
+            // The log's headlines already name the car and its maker, so they get the room instead.
+            _table.Columns = widths.Length;
+            for (int col = 0; col < widths.Length; col++)
             {
-                _table.SetColumnTitle(col, headings[col] + (col == _sort ? (_descending ? " v" : " ^") : ""));
+                _table.SetColumnTitle(col, headings[col] + (col == _sort ? (_descending ? " ▼" : " ▲") : ""));
                 _table.SetColumnCustomMinimumWidth(col, widths[col]); _table.SetColumnExpand(col, col == (_category == WikiCategory.WorldLog ? 1 : 0));
+                _table.SetColumnClipContent(col, true); _table.SetColumnTitleAlignment(col, HorizontalAlignment.Left);
             }
             foreach (var row in shown)
             {
                 var item = _table.CreateItem(root); item.SetMetadata(0, row.Address); _items[row.Address] = item;
-                for (int col = 0; col < 6; col++) { item.SetText(col, row.Cells[col]); item.SetTooltipText(col, row.Cells[col]); }
+                for (int col = 0; col < widths.Length; col++) { item.SetText(col, row.Cells[col]); item.SetTooltipText(col, row.Cells[col]); }
                 if (row.Address == _address) item.Select(0);
             }
             _building = false;
@@ -248,6 +251,23 @@ public partial class WikiWindow : HudWindow
         Ui.Allow(_next, _pageIndex >= pages - 1 ? "Already on the last page." : null, "Next page of results.");
         RefreshPage(true);
     }
+    /// <summary>Column widths that fit each table's own headings and longest entries.</summary>
+    private static int[] Widths(WikiCategory category) => category switch
+    {
+        WikiCategory.Models or WikiCategory.ModelYears => [190, 100, 94, 52, 60, 98],
+        WikiCategory.Makers => [150, 110, 90, 92, 78, 80],
+        WikiCategory.Engines => [180, 100, 68, 74, 52, 94],
+        WikiCategory.Transmissions => [160, 100, 66, 120, 78, 62],
+        WikiCategory.Chassis => [160, 100, 86, 98, 94, 66],
+        WikiCategory.Rivals => [228, 112, 60, 74, 68, 86],
+        WikiCategory.Vehicles => [232, 54, 66, 104, 66, 100],
+        WikiCategory.Staff => [150, 100, 76, 90, 110, 90],
+        WikiCategory.Parts => [205, 96, 64, 104, 74, 70],
+        WikiCategory.Markets => [262, 82, 76, 66, 78, 64],
+        WikiCategory.Notices => [276, 96, 56, 48, 68, 74],
+        WikiCategory.Findings => [226, 96, 92, 64, 80, 64],
+        _ => [100, 380, 140],
+    };
     private void RefreshPage(bool keepScroll)
     {
         string text = new WikiPages(_session.Sim).Build(_address);

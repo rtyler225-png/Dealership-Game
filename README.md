@@ -104,6 +104,10 @@ Mark spaces in Build mode under **Lot** (click one, or drag over several). Only 
 | Select a car / move it / close its card | Click it / drag it onto another stall / right-click empty ground |
 | Open contextual actions / dismiss the menu | Right-click an item or row / Esc |
 | Pick more than one car or auction lot | Shift-click a range, or Ctrl-click individual rows |
+| Pick every row shown in Cars or Auction | Ctrl+A |
+| Sort a list | Click a column title: up, down, then back to the usual order |
+| Type an exact number | Click a number box and type it; its arrows step in larger amounts |
+| Leave a search or name box | Click anywhere else, or press Enter in a search box |
 | Build mode (pauses the game) / rotate | Tab (or B), or LIVE / BUILD at the bottom left / R |
 | Cancel an active placement or Build tool | Right-click. Esc also cancels tools in Build mode |
 | Move a stall or object (Build mode) | Click it with no tool selected, then click where it goes (free) |

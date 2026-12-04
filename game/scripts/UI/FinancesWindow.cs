@@ -39,7 +39,7 @@ public partial class FinancesWindow : HudWindow
         _headlineDetail = Ui.Text("", 920, UiTheme.Muted, 14);
         _summary = Ui.Text("", 920, null, 14);
         Body.AddChild(Ui.Column(6, _headline, _headlineDetail, _summary));
-        var topics = Ui.List(["Look at"], [205], new Vector2(220, 400));
+        var topics = Ui.List(["Look at"], [205], new Vector2(220, 400), sortable: false);
         var root = topics.CreateItem();
         var details = Ui.Column(8);
         var pages = new Dictionary<string, Control>();

@@ -619,7 +619,7 @@ public partial class CarDetails : VBoxContainer
             if (!quote.RecommendRecon && quote.ImmediateWholesaleProfit >= quote.UnrepairedRetailProfit)
                 return ("Sell to a dealer", $"The dealer offer of {Ui.Money(quote.ImmediateWholesaleValue)} looks better than waiting for a customer.", UiTheme.Accent);
             if (!quote.RecommendRecon)
-                return ("Price it for its condition", $"Repairs may cost more than they add. Try the guide price of {Ui.Money(guide)} and tell buyers about the known problems.", UiTheme.Accent);
+                return ("Price as it is", $"Repairs may cost more than they add. Try the guide price of {Ui.Money(guide)} and tell buyers about the known problems.", UiTheme.Accent);
         }
 
         if (!car.ReconInspected && sim.CanRecon)

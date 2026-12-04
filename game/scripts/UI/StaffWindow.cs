@@ -28,7 +28,7 @@ public partial class StaffWindow : HudWindow
         _mode = new OptionButton { FocusMode = FocusModeEnum.None };
         _mode.AddItem("Your employees"); _mode.AddItem("People you can hire"); _mode.Select(_candidates ? 1 : 0);
         _mode.ItemSelected += index => { _candidates = index == 1; _selected = 0; _roster = ""; Refresh(); };
-        _list = Ui.List(["Name", "Job", "Daily pay", "Status"], [170, 115, 85, 130], new Vector2(510, 430));
+        _list = Ui.List(["Name", "Job", "Daily pay", "Status"], [170, 115, 96, 130], new Vector2(515, 430));
         _list.ItemSelected += () => { if (_list.GetSelected() is { } item) { _selected = (int)item.GetMetadata(0); RefreshDetails(); } };
         Ui.OnRowContextClick(_list, OpenStaffMenu);
         Ui.OnRowDoubleClick(_list, id => _session.LocateStaff(id.AsInt32()));

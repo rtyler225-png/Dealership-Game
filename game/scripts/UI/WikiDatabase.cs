@@ -34,15 +34,15 @@ public sealed class WikiDatabase(Simulation sim)
         WikiCategory.ModelYears => ["Model / trim", "Maker", "Year", "HP", "MPG", "New price"],
         WikiCategory.Makers => ["Maker", "Region", "Founded", "Status", "Models", "Notices"],
         WikiCategory.Engines => ["Engine", "Maker", "Litres", "Layout", "HP", "First year"],
-        WikiCategory.Transmissions => ["Transmission", "Maker", "Gears", "Type", "Models", "First year"],
-        WikiCategory.Chassis => ["Platform", "Maker", "Body", "Drive", "Weight lb", "First year"],
-        WikiCategory.Rivals => ["Dealer", "Town", "Founded", "Cars bought", "Spent", "Beat you"],
-        WikiCategory.Vehicles => ["Car", "Year", "Miles shown", "Where", "Guide price", "Problems"],
+        WikiCategory.Transmissions => ["Transmission", "Maker", "Gears", "Type", "Models", "Since"],
+        WikiCategory.Chassis => ["Platform", "Maker", "Body", "Drive", "Weight lb", "Since"],
+        WikiCategory.Rivals => ["Dealer", "Town", "Since", "Bought", "Spent", "Beat you"],
+        WikiCategory.Vehicles => ["Car", "Year", "Miles", "Where", "Guide", "Problems"],
         WikiCategory.Staff => ["Person", "Job", "Skill / 5", "Daily pay", "Specialty", "Status"],
         WikiCategory.Parts => ["Part type", "Unit price", "Stock", "Order days", "Supply", "Price x"],
-        WikiCategory.Markets => ["Car type", "Body", "Dealer x", "Guide x", "Change %", "Your cars"],
-        WikiCategory.Notices => ["Notice", "Maker", "Year", "Month", "Type", "Models"],
-        WikiCategory.Findings => ["Problem", "Maker", "Known since", "Cases", "Severity", "Area"],
+        WikiCategory.Markets => ["Car type", "Body", "Dealers", "Guide", "Change", "Yours"],
+        WikiCategory.Notices => ["Notice", "Maker", "Year", "Mo.", "Type", "Models"],
+        WikiCategory.Findings => ["Problem", "Maker", "First seen", "Cases", "Severity", "Area"],
         _ => ["Date", "Event", "Category", "Model", "Maker", "Dealer"],
     };
     public static bool HasMaker(WikiCategory c) => c is WikiCategory.Models or WikiCategory.ModelYears or WikiCategory.Engines or WikiCategory.Transmissions or WikiCategory.Chassis or WikiCategory.Notices or WikiCategory.Findings or WikiCategory.WorldLog or WikiCategory.Vehicles;
@@ -113,8 +113,11 @@ public sealed class WikiDatabase(Simulation sim)
                 foreach (var t in Catalog.Transmissions.Values.Where(t => t.FirstYear <= Year))
                 {
                     int models = Catalog.ModelYearSpecs.Where(s => s.Year <= Year && s.TransmissionId == t.Id).Select(s => s.ModelId).Distinct().Count();
-                    yield return Row("trans:" + t.Id, [t.Name, Maker(t.ManufacturerId), t.Gears.ToString(), TransmissionName(t.Kind), models.ToString(), t.FirstYear.ToString()],
-                        [null, null, t.Gears, null, models, t.FirstYear], t.ManufacturerId, first: t.FirstYear, last: t.LastYear, current: IsCurrent(t.LastYear, t.ManufacturerId));
+                    int speeds = t.Name.IndexOf($" {t.Gears}-Speed", StringComparison.Ordinal);
+                    string kind = t.Kind == TransmissionKind.OverdriveAuto ? "Overdrive auto" : TransmissionName(t.Kind);
+                    yield return Row("trans:" + t.Id, [speeds > 0 ? t.Name[..speeds] : t.Name, Maker(t.ManufacturerId), t.Gears.ToString(), kind, models.ToString(), t.FirstYear.ToString()],
+                        [null, null, t.Gears, null, models, t.FirstYear], t.ManufacturerId, first: t.FirstYear, last: t.LastYear, current: IsCurrent(t.LastYear, t.ManufacturerId),
+                        terms: t.Name + " " + TransmissionName(t.Kind));
                 }
                 break;
             case WikiCategory.Chassis:
@@ -134,10 +137,12 @@ public sealed class WikiDatabase(Simulation sim)
                 foreach (var c in sim.Cars.Values.Concat(sim.State.AuctionCars.Values).DistinctBy(c => c.Id))
                 {
                     var m = Catalog.FindModel(c.ModelId);
-                    string where = VehicleLocation(c);
+                    string where = VehicleLocation(c), full = sim.Describe(c);
+                    where = where.StartsWith("Sold to ", StringComparison.Ordinal) ? "Rival bought" : where == "Auction listing" ? "For auction" : where;
+                    string name = full.StartsWith($"{c.Year} ", StringComparison.Ordinal) ? full[(c.Year.ToString().Length + 1)..] : full;
                     int known = c.KnownDefects.Count();
-                    yield return Row("car:" + c.Id, [sim.Describe(c), c.Year.ToString(), c.DisplayedMileage.ToString("N0", Culture), where, Money(sim.Guide.Retail(c)), known > 0 ? known.ToString() : c.ReconInspected ? "None found" : "Not inspected"],
-                        [null, c.Year, c.DisplayedMileage, null, sim.Guide.Retail(c), known], m?.ManufacturerId ?? "", m?.BodyType ?? "", c.Year, c.Year);
+                    yield return Row("car:" + c.Id, [name, c.Year.ToString(), c.DisplayedMileage.ToString("N0", Culture), where, Money(sim.Guide.Retail(c)), known > 0 ? known.ToString() : c.ReconInspected ? "None found" : "Not checked"],
+                        [null, c.Year, c.DisplayedMileage, null, sim.Guide.Retail(c), known], m?.ManufacturerId ?? "", m?.BodyType ?? "", c.Year, c.Year, terms: full);
                 }
                 break;
             case WikiCategory.Staff:
@@ -163,7 +168,7 @@ public sealed class WikiDatabase(Simulation sim)
                 {
                     var s = sim.Market.FindSegment(d.Id); double price = s?.WholesaleIndex ?? 1, guide = s?.PublishedBookIndex ?? 1;
                     double change = 100 * (guide / Math.Max(.01, s?.PreviousBookIndex ?? 1) - 1); int cars = sim.Cars.Values.Count(c => sim.Guide.SegmentIdFor(c) == d.Id);
-                    yield return Row("market:" + d.Id, [d.Name, d.BodyType, N(price), N(guide), N(change), cars.ToString()],
+                    yield return Row("market:" + d.Id, [d.Name, d.BodyType, "×" + N(price), "×" + N(guide), N(change) + "%", cars.ToString()],
                         [null, null, price, guide, change, cars], body: d.BodyType, terms: s?.DriverSummary ?? "");
                 }
                 break;

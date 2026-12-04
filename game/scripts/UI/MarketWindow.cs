@@ -33,7 +33,7 @@ public partial class MarketWindow : HudWindow
         _session = session;
         session.SimEventRaised += OnOrderEvent;
         _parts = OS.GetCmdlineUserArgs().Contains("--parts-tab");
-        BuildFrame("Market", new Vector2(1010, 0));
+        BuildFrame("Market", new Vector2(1090, 0));
         _summary = Ui.Text("", 970, UiTheme.Muted, 14); Body.AddChild(_summary);
         _carsTab = Ui.Button("Car prices", () => Switch(false));
         _partsTab = Ui.Button("Parts and stock", () => Switch(true));
@@ -41,7 +41,8 @@ public partial class MarketWindow : HudWindow
         _filter = new OptionButton { FocusMode = FocusModeEnum.None };
         foreach (string name in new[] { "All car types", "Sedans", "Pickups", "Hatchbacks", "Domestic cars", "Imported cars" }) _filter.AddItem(name);
         _filter.ItemSelected += _ => { _key = ""; Refresh(); };
-        _list = Ui.List(["Car type", "Guide change", "Dealers pay"], [235, 95, 95], new Vector2(440, 430));
+        _list = Ui.List(["Car type", "Guide change", "Dealers pay"], [285, 122, 112], new Vector2(535, 430));
+        ListSorter.SortByValue(_list, 1);
         Ui.OnTextRowContextClick(_list, OpenRowMenu);
         _list.ItemSelected += () =>
         {
@@ -143,12 +144,12 @@ public partial class MarketWindow : HudWindow
             _key = key; _list.Clear(); _items.Clear();
             _list.Columns = _parts ? 4 : 3;
             _list.SetColumnCustomMinimumWidth(0, _parts ? 155 : 235);
-            _list.SetColumnCustomMinimumWidth(1, _parts ? 80 : 95);
-            _list.SetColumnCustomMinimumWidth(2, _parts ? 66 : 95);
+            _list.SetColumnCustomMinimumWidth(1, _parts ? 100 : 122);
+            _list.SetColumnCustomMinimumWidth(2, _parts ? 80 : 108);
             if (_parts)
             {
                 _list.SetColumnTitle(3, "To buy");
-                _list.SetColumnCustomMinimumWidth(3, 60);
+                _list.SetColumnCustomMinimumWidth(3, 72);
                 _list.SetColumnClipContent(3, true);
                 _list.SetColumnExpand(3, false);
                 _list.SetColumnTitleAlignment(3, HorizontalAlignment.Left);
@@ -173,7 +174,7 @@ public partial class MarketWindow : HudWindow
                 var def = _session.Content.PartCategories.Get(id); var state = sim.PartsMarket.FindCategory(id);
                 int days = state?.LeadDays ?? def.BaseLeadDays;
                 item.SetText(0, def.Name); item.SetTooltipText(0, def.Name);
-                item.SetText(1, days == 0 ? "Same day" : $"{days} day{(days == 1 ? "" : "s")}"); item.SetText(2, sim.PartsMarket.StockCount(id).ToString());
+                item.SetText(1, days == 0 ? "Same day" : $"{days} day{(days == 1 ? "" : "s")}"); item.SetMetadata(1, days); item.SetText(2, sim.PartsMarket.StockCount(id).ToString());
             }
             else
             {

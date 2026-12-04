@@ -120,7 +120,7 @@ public static class Ui
     /// The list half of a list + details screen: a few plain columns, whole-row selection. <paramref name="widths"/>
     /// gives each column's minimum width; the first column stretches.
     /// </summary>
-    public static Tree List(string[] columns, int[] widths, Vector2 minSize)
+    public static Tree List(string[] columns, int[] widths, Vector2 minSize, bool sortable = true)
     {
         var tree = new Tree
         {
@@ -143,8 +143,28 @@ public static class Ui
             tree.SetColumnTitleAlignment(i, HorizontalAlignment.Left);
         }
 
+        if (sortable)
+        {
+            ListSorter.Attach(tree);
+        }
+
         return tree;
     }
+
+    /// <summary>
+    /// The car's name as a list shows it, short enough for a column: "'81 Maker Model", or "New Maker Model" for a
+    /// factory-new one. The full name is on the car's card and in the cell's tooltip.
+    /// </summary>
+    public static string ShortCarName(string description, int year, bool factoryNew = false) =>
+        description.StartsWith($"{year} ", StringComparison.Ordinal)
+            ? (factoryNew ? "New " : $"'{year % 100:00} ") + description[(year.ToString().Length + 1)..]
+            : description;
+
+    /// <summary>The same for a car only known by its description, such as one already sold.</summary>
+    public static string ShortCarName(string description) =>
+        description.Length > 5 && description[4] == ' ' && int.TryParse(description.AsSpan(0, 4), out int year)
+            ? ShortCarName(description, year)
+            : description;
 
     /// <summary>Routes a right-click on a row with an integer ID to the screen's context actions.</summary>
     public static void OnRowContextClick(Tree tree, Action<int, Vector2> open)
@@ -330,7 +350,8 @@ public static class Ui
         {
             MinValue = min,
             MaxValue = max,
-            Step = step,
+            Step = 1,
+            CustomArrowStep = step,
             Value = value,
             Prefix = "$",
             CustomMinimumSize = new Vector2(120, 0),

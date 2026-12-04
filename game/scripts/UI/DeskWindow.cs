@@ -80,7 +80,7 @@ public sealed partial class DeskWindow : HudWindow
         _filter = new OptionButton { FocusMode = FocusModeEnum.None };
         foreach (var filter in Filters) _filter.AddItem(filter.Label);
         _filter.ItemSelected += _ => RefreshWork();
-        _workList = Ui.List(["Action needed", "Car, person or area"], [175, 276], new Vector2(490, 300));
+        _workList = Ui.List(["Action needed", "Car, person or area"], [170, 290], new Vector2(490, 300));
         _workList.ItemSelected += () =>
         {
             if (_rebuilding) return;
@@ -143,7 +143,8 @@ public sealed partial class DeskWindow : HudWindow
 
     private void BuildHistoryPage()
     {
-        _days = Ui.List(["Day", "Retail", "Gross", "Cash change"], [132, 52, 72, 90], new Vector2(388, 262));
+        _days = Ui.List(["Day", "Retail", "Gross", "Cash change"], [110, 64, 72, 114], new Vector2(388, 262));
+        ListSorter.SortByValue(_days, 0);
         _days.ItemSelected += () =>
         {
             if (_rebuilding || _days.GetSelected() is not { } item) return;
@@ -152,7 +153,7 @@ public sealed partial class DeskWindow : HudWindow
             RefreshDay(day);
         };
         _selectedDay = Ui.Text(string.Empty, 335, UiTheme.Muted, 14);
-        _transactions = Ui.List(["Car or payment", "Type", "Amount"], [150, 84, 73], new Vector2(360, 242));
+        _transactions = Ui.List(["Car or payment", "Type", "Amount"], [190, 96, 82], new Vector2(462, 242));
         var money = Ui.Button("Open Money", () => Follow("finances", () => _session.ShowWindow("finances")));
         var historyDetail = Ui.Column(6, _selectedDay, _transactions);
         historyDetail.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -225,7 +226,7 @@ public sealed partial class DeskWindow : HudWindow
             string key = RowKey(item);
             row.SetMetadata(0, key);
             row.SetText(0, item.Issue);
-            row.SetText(1, item.Subject);
+            row.SetText(1, Ui.ShortCarName(item.Subject));
             row.SetTooltipText(1, item.Subject);
             if (item.Key.Kind is WorkKind.Money or WorkKind.Deal) row.SetCustomColor(0, UiTheme.Accent);
             if (key == _selectedKey) selected = row;
@@ -436,8 +437,9 @@ public sealed partial class DeskWindow : HudWindow
                 DisposalKind.Stolen => "Theft",
                 _ => "Returned",
             };
-            var row = AddRow(_transactions, root, car.Description, type, car.Kind == DisposalKind.Stolen ? "—" : Ui.Money(car.Price));
+            var row = AddRow(_transactions, root, Ui.ShortCarName(car.Description), type, car.Kind == DisposalKind.Stolen ? "—" : Ui.Money(car.Price));
             row.SetMetadata(0, $"car:{i}");
+            row.SetTooltipText(0, car.Description);
             row.SetTooltipText(2, car.Kind == DisposalKind.Stolen ? $"Car cost {Ui.Money(car.Invested)}"
                 : $"Receipt {Ui.Money(car.Price)} · Car cost {Ui.Money(car.Invested)} · Gross {Ui.SignedMoney(car.Profit)}");
         }
@@ -446,10 +448,40 @@ public sealed partial class DeskWindow : HudWindow
             // Sales with an accompanying car record appear above. Loan payoffs and fees are separate cash movements.
             var entry = payments[i];
             if (entry.Category is LedgerCategory.CarSales or LedgerCategory.Wholesale) continue;
-            var row = AddRow(_transactions, root, entry.Memo, entry.Amount > 0 ? "Cash in" : "Payment", Ui.SignedMoney(entry.Amount));
+            var (subject, kind) = ShortMemo(entry);
+            var row = AddRow(_transactions, root, subject, kind, Ui.SignedMoney(entry.Amount));
+            row.SetTooltipText(0, entry.Memo);
             row.SetMetadata(0, $"payment:{i}");
         }
         Ui.RestoreListPosition(_transactions, anchor);
+    }
+
+    /// <summary>
+    /// A payment memo such as "Cleaning: 1985 Maker Model" as the car (or thing) and, in a word or two, what the
+    /// money was for. The whole memo stays on hover.
+    /// </summary>
+    private static (string Subject, string Type) ShortMemo(LedgerEntry entry)
+    {
+        string direction = entry.Amount > 0 ? "Cash in" : "Payment";
+        int colon = entry.Memo.IndexOf(": ", StringComparison.Ordinal);
+        if (colon < 0) return (Ui.ShortCarName(entry.Memo), direction);
+        string label = entry.Memo[..colon], rest = entry.Memo[(colon + 2)..];
+        string type = label switch
+        {
+            "Factory delivery" => "Delivery",
+            "Car loan paid back" => "Loan payoff",
+            "Car loan early paydown" => "Loan paydown",
+            "Auction no-sale fee" => "No-sale fee",
+            "Repair and costs for a hidden problem" => "Comeback",
+            "State fine" => "Fine",
+            "Insurance deductible" => "Insurance",
+            "Parts for stock" => "Parts stock",
+            _ when label.StartsWith("Specialist", StringComparison.Ordinal) => "Specialist",
+            _ when label.StartsWith("Repair", StringComparison.Ordinal) => "Repair",
+            _ => label,
+        };
+        var car = System.Text.RegularExpressions.Regex.Match(rest, @"\b(19|20)\d\d .*");
+        return (car.Success ? Ui.ShortCarName(car.Value) : rest, type);
     }
 
     private static string DayLabel(Simulation sim, int day)
