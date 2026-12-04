@@ -46,6 +46,13 @@ public sealed record FireCommand(int StaffId) : ISimCommand
                 return CommandResult.Fail($"{staff.Name} is out driving. Try again in a minute.");
             }
 
+            // A negotiation in progress ends with them; otherwise it stays open with nobody to sign it.
+            if (sim.FindDeal(mind.DealId) is { } deal)
+            {
+                sim.CloseDeal(deal);
+                sim.Publish(new DealFellThrough(sim.Clock.Tick, deal.CarId, $"{staff.Name} was let go mid-deal"));
+            }
+
             // Hand the customer back to the queue.
             if (sim.FindPerson(mind.CustomerId) is { Customer: { } customer } buyer)
             {

@@ -52,6 +52,22 @@ public class DealTests
     }
 
     [Fact]
+    public void Letting_the_salesperson_go_mid_deal_closes_the_deal()
+    {
+        var (sim, deal) = RunUntilDeal();
+        InventoryTests.Run(sim, new TakeOverDealCommand(deal.Id));
+        var seller = sim.State.Staff.Single(s => s.PersonId == deal.SalespersonPersonId);
+
+        var events = InventoryTests.Run(sim, new FireCommand(seller.Id));
+
+        Assert.Empty(events.OfType<CommandRejected>());
+        Assert.Null(sim.FindDeal(deal.Id));
+        Assert.DoesNotContain(sim.OpenDeals, d => d.Id == deal.Id);
+        Assert.Contains(events.OfType<DealFellThrough>(), e => e.CarId == deal.CarId);
+        Assert.NotEqual(deal.SalespersonPersonId, sim.FindPerson(deal.CustomerPersonId)?.Customer?.SalespersonId);
+    }
+
+    [Fact]
     public void Customers_come_up_toward_their_limit_then_walk_if_pushed()
     {
         var (sim, deal) = RunUntilDeal(seed: 9);

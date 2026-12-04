@@ -2,8 +2,8 @@
 
 ## Current handoff
 
-Build 75 (`a745a7c`) is the latest gameplay build. The full `./tools/dev.ps1 check` passed all 298 tests and
-the headless demo. A separate headless UI check opened Sales floor during a negotiation, located the assigned
+Build 76 is the latest build. It fixes deals left open after their salesperson is let go. The full
+`./tools/dev.ps1 check` passed all 299 tests and the headless demo. Build 75 (`a745a7c`) added the features below. A separate headless UI check opened Sales floor during a negotiation, located the assigned
 salesperson on the lot, and opened Repairs from the dock. Saves remain at format v17.
 
 - **Dealership Desk** is clickable beside Live and Build, or opens with O. It has an owner action queue,

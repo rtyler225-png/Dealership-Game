@@ -1285,3 +1285,12 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - Shop is now **Repairs** in the dock, its panel, and linked actions. K still opens it. No save-format change.
 - The full headless check passed all 298 tests. A separate UI check opened the Desk during a negotiation,
   located the assigned salesperson from Sales floor, and opened Repairs from the dock.
+
+## Build 76: Close the deal when its salesperson is let go
+
+- Review of Build 75 found no problems in the new sales floor logic. It did turn up an older bug: letting a
+  salesperson go during a negotiation left the deal open with nobody to sign it. The deal stayed in the Deal
+  window and on the Desk indefinitely, and a second salesperson could open another deal for the same car.
+- `FireCommand` now closes the salesperson's open deal and publishes `DealFellThrough` before returning the
+  customer to the queue. New test `Letting_the_salesperson_go_mid_deal_closes_the_deal` fails without the fix.
+- The full headless check passed all 299 tests. No save-format change.
