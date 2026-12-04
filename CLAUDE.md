@@ -6,13 +6,19 @@ The owner is playtesting (started 2026-12-04) and sends issues as they find them
 pause, wheel over windows, middle-drag over windows, and finding cars (double-click the picture; windows stay open).
 Build 91 added the parking request (take a car off sale; spaces for sale, waiting for repair or off sale).
 Build 92 made every list sortable with text that fits, any number typeable, Ctrl+A in Cars and Auction, and
-Space pause from a window's text boxes. Still waiting for an agreed design: clearer staff stats and interviews
-that reveal what is hidden until you do one.
+Space pause from a window's text boxes. Build 93 grows the auction list, applicants and shoppers with the store and
+sends shoppers to a salesperson. Build 94 takes cars waiting on a repair off sale (the owner's call, reversing
+Build 85) and holds new arrivals below a standard the owner sets. Build 95 adds drag-a-box selection of spaces and
+cars with a right-click menu.
+
+Waiting for the owner: approval of [the living-industry design](docs/living-industry-design.md) (rivals and
+manufacturers with real books, charts, car history and VINs; nothing built), and a design for clearer staff stats
+and interviews that reveal what is hidden until you do one.
 
 Build 89 lights the premade lots' parking and Build 88 raises a repaired car's price (both owner's calls). Build 87 says plainly that a bankrupt store gets no more shoppers. Builds 82–84 came from headless balancing and playtest passes. The specialist text now says nothing outside
 their repair area gets checked (82). The Desk flags used cars priced more than 12% over the guide and can
 reprice them in bulk (83). A car still waiting for a mechanic can be taken out of the repair line (84), and
-waiting cars now stay on sale until a mechanic reaches them (85, owner's call). Auction bid fields start at
+waiting cars stayed on sale until a mechanic reached them (85, since reversed by 94). Auction bid fields start at
 110% of the dealer price, because a limit at 100% mostly won the cars others passed on (86, owner's call).
 Random-action soak runs and random UI clicking found no crashes.
 

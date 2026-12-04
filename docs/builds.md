@@ -1537,3 +1537,9 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - A car standing in an Off sale space now reads "Off sale" and is offered only "Put on sale", and the Desk no
   longer lists it as a problem.
 
+## Build 96: Design the living industry, charts and car history
+
+- Design only, for the owner's approval: [living-industry-design.md](living-industry-design.md). Rival dealers and
+  manufacturers with real books that can fail, records and charts for your own and other companies, and VINs with
+  ownership and damage history hidden as it was in the era.
+

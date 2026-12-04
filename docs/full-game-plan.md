@@ -207,6 +207,8 @@ trade-in (skill decides accuracy), a test drive, a recon tech's inspection, a hi
 
 ### 4.6 History
 
+*Owner request 2026-12-04, design awaiting approval: see [living-industry-design.md](living-industry-design.md).*
+
 Each car keeps a short log: owners (count, type: private, fleet, rental, lease), accidents, title events, major
 repairs, odometer readings, where it was sold, recalls (later). Shown on the card as far as the store knows it.
 
@@ -548,6 +550,8 @@ dealer hurts" mechanic.
 
 ### 11.2 Manufacturers in the game
 
+*Owner request 2026-12-04, design awaiting approval: see [living-industry-design.md](living-industry-design.md).*
+
 Each manufacturer is **procedurally generated per career** during the Software Inc–style 1970–1985 pre-game industry
 simulation (`WorldCatalog` in [vehicle-simulation.md](vehicle-simulation.md)), shaped by era-indexed national profiles
 (`USA`, `Japan`, `Europe`, later `Emerging`) and individual Company DNA. Each manufacturer is an AI with:
@@ -709,6 +713,8 @@ traffic is the kind of long-term pressure that makes a multi-decade game interes
 - **Selling a store**: sell to a rival or the manufacturer's preferred buyer, with blue sky for a franchise.
 
 ## 14. Rival dealers
+
+*Owner request 2026-12-04, design awaiting approval: see [living-industry-design.md](living-industry-design.md).*
 
 Rival dealers today exist only as auction bidders. In the full game each is an AI business on the region map:
 
