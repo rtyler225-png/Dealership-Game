@@ -11,6 +11,7 @@
 [ext_resource type="Script" path="res://scripts/Audio/SoundBoard.cs" id="9_sound"]
 [ext_resource type="Script" path="res://scripts/Rendering/TrafficLayer.cs" id="10_traffic"]
 [ext_resource type="Script" path="res://scripts/Rendering/NightLayer.cs" id="11_night"]
+[ext_resource type="Script" path="res://scripts/Rendering/SelectionBox.cs" id="12_select"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1_root")
@@ -34,6 +35,9 @@ script = ExtResource("8_people")
 
 [node name="BuildController" type="Node2D" parent="World"]
 script = ExtResource("6_build")
+
+[node name="SelectionBox" type="Node2D" parent="World"]
+script = ExtResource("12_select")
 
 [node name="TileCursor" type="Node2D" parent="World"]
 script = ExtResource("3_cursor")

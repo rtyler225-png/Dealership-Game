@@ -1,3 +1,4 @@
+using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Game.Core;
 using DealershipTycoon.Sim;
 using DealershipTycoon.Sim.Catalog;
@@ -609,6 +610,8 @@ public partial class CarDetails : VBoxContainer
                 ? ("Below standard", "It arrived below your standard for new arrivals, so it's off sale. Fix it up, or put it on sale as it is.", UiTheme.Accent)
                 : car.HeldOffSale
                 ? ("Off sale", "You took it off sale, so nobody can buy it. It still costs loan interest.", UiTheme.Muted)
+                : sim.World.FindStall(car.StallId)!.Role == StallRole.OffSale
+                ? ("Off sale", "It's parked in an Off sale space, so nobody can buy it. Put it on sale to change that.", UiTheme.Muted)
                 : ("Not for sale here", $"Its space is marked \"{SpaceUse.Name(sim.World.FindStall(car.StallId)!.Role)}\", so nobody can buy it. Put it on sale, or take it off sale to keep it there.", UiTheme.Accent);
         }
 

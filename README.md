@@ -107,6 +107,7 @@ your OK or for parts. New arrivals below your standard are held off sale: set it
 | Find a car or person on the lot | Double-click the car's picture or the person's list row, or choose **Show on lot** |
 | Select a car / move it / close its card | Click it / drag it onto another stall / right-click empty ground |
 | Open contextual actions / dismiss the menu | Right-click an item or row / Esc |
+| Select many spaces and cars | Drag a box from empty ground (or Shift-drag), then right-click inside it |
 | Pick more than one car or auction lot | Shift-click a range, or Ctrl-click individual rows |
 | Pick every row shown in Cars or Auction | Ctrl+A |
 | Sort a list | Click a column title: up, down, then back to the usual order |

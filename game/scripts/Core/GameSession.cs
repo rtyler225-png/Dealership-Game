@@ -9,7 +9,11 @@ using Godot;
 
 namespace DealershipTycoon.Game.Core;
 
-public sealed record ContextOption(string Label, Action Run, string? Unavailable = null, string? Confirmation = null);
+public sealed record ContextOption(string Label, Action Run, string? Unavailable = null, string? Confirmation = null)
+{
+    /// <summary>A line between groups of options.</summary>
+    public static ContextOption Separator { get; } = new(string.Empty, () => { });
+}
 public readonly record struct MapSpot(WorldPos Position, int Floor);
 
 /// <summary>Play mode runs the dealership; Build mode places floors, walls and objects.</summary>

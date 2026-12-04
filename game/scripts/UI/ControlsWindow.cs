@@ -25,6 +25,8 @@ public partial class ControlsWindow : HudWindow
             ("Double-click a person in a list", "Show them on the lot"),
             ("Drag a car to a parking space", "Move it there"),
             ("Right-click an item or row", "Show actions for it"),
+            ("Drag on empty ground (or Shift-drag)", "Select the parking spaces and cars in a box"),
+            ("Right-click inside the box", "Mark the spaces or act on the cars; Esc drops the box"),
             ("Right-click empty ground", "Close the car card or cancel a parking move"),
         ]),
         ("Build (the game pauses)", [

@@ -48,7 +48,10 @@ public sealed partial class Simulation
 
     /// <summary>True when "Take off sale" applies: the owner hasn't already, and the car isn't away or on the move.</summary>
     public bool CanTakeOffSale(Car car) => !car.HeldOffSale
-        && car.Status is CarStatus.OnStall or CarStatus.AwaitingStall or CarStatus.InRecon or CarStatus.Sublet;
+        && car.Status is CarStatus.OnStall or CarStatus.AwaitingStall or CarStatus.InRecon or CarStatus.Sublet
+        // A car standing in a space shoppers don't look in is off sale already, unless a repair is what's holding it.
+        && !(car.Status == CarStatus.OnStall && !IsAwaitingRepair(car)
+            && World.FindStall(car.StallId) is { Role: not StallRole.Display });
 
     /// <summary>True when "Put back on sale" applies: taken off sale, or parked in a space shoppers don't look in.</summary>
     public bool CanPutOnSale(Car car) => car.Status is not (CarStatus.Moving or CarStatus.Consigned or CarStatus.OnTestDrive)

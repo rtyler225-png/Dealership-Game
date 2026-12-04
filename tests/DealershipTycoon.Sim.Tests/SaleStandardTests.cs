@@ -122,6 +122,19 @@ public class SaleStandardTests
     }
 
     [Fact]
+    public void Marking_a_cars_space_off_sale_stops_it_selling_and_offers_only_to_put_it_back()
+    {
+        var sim = Store();
+        var car = OnSale(sim);
+
+        InventoryTests.Run(sim, new SetStallRoleCommand([car.StallId], Grid.StallRole.OffSale));
+
+        Assert.False(sim.IsForSale(car));
+        Assert.False(sim.CanTakeOffSale(car));
+        Assert.True(sim.CanPutOnSale(car));
+    }
+
+    [Fact]
     public void The_standard_and_a_held_car_survive_a_save()
     {
         var sim = LotWithStandard(100);

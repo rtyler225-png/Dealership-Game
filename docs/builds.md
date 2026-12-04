@@ -1527,3 +1527,13 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - A car a shopper is in the middle of buying can't be sent to repairs.
 - Save version 21.
 
+## Build 95: Drag a box and act on it
+
+- Owner's request, after Software Inc's box select. In Live mode, drag from empty ground (or Shift-drag from
+  anywhere) to select the parking spaces and cars in a box; right-click inside it for the actions. The menu narrows
+  to **only parking spaces** or **only cars**. Spaces can be marked For sale, Waiting for repair or Off sale;
+  cars get the same bulk actions as in the Cars window. Esc or a click elsewhere drops the box.
+- People, furniture and walls are not selected.
+- A car standing in an Off sale space now reads "Off sale" and is offered only "Put on sale", and the Desk no
+  longer lists it as a problem.
+

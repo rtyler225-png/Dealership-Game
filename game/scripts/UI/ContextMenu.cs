@@ -35,6 +35,12 @@ public partial class ContextMenu : PopupMenu
         for (int i = 0; i < options.Count; i++)
         {
             var option = options[i];
+            if (ReferenceEquals(option, ContextOption.Separator))
+            {
+                AddSeparator(string.Empty, i);
+                continue;
+            }
+
             AddItem(option.Label, i);
             if (option.Unavailable is { } reason)
             {

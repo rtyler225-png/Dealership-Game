@@ -12,8 +12,16 @@ public static class CarActions
     public static void OpenMenu(GameSession session, Vector2 position, int clickedId, IReadOnlyList<int> ids,
         Action? closeForParking = null, bool showDetailsLink = true, string source = "car")
     {
+        var options = Options(session, clickedId, ids, closeForParking, showDetailsLink, source);
+        if (options.Count > 0) session.ShowContextMenu(position, options);
+    }
+
+    /// <summary>What can be done with these cars right now. Empty if the clicked car is gone.</summary>
+    public static List<ContextOption> Options(GameSession session, int clickedId, IReadOnlyList<int> ids,
+        Action? closeForParking = null, bool showDetailsLink = true, string source = "car")
+    {
         var sim = session.Sim;
-        if (sim.FindCar(clickedId) is not { } clicked) return;
+        if (sim.FindCar(clickedId) is not { } clicked) return [];
 
         var cars = ids.Select(sim.FindCar).OfType<Car>().ToList();
         bool group = cars.Count > 1;
@@ -124,7 +132,7 @@ public static class CarActions
         if (consigned.Length > 0)
             options.Add(new($"Take {Count(consigned.Length)} back from auction", () => session.Issue(new WithdrawConsignmentsCommand(consigned))));
 
-        session.ShowContextMenu(position, options);
+        return options;
     }
 
     private static bool CanPark(Car car) => car.Status is CarStatus.OnStall or CarStatus.AwaitingStall;
