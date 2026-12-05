@@ -100,7 +100,7 @@ is 0.22%. `ScenarioEconomyBalanceReport` covers the three-space starter, idle pr
 months of restocking Regional. Build 76 fixes the orphaned deal when a salesperson is dismissed.
 
 - **Dealership Desk** is clickable beside Live and Build, or opens with O. It has an owner action queue,
-  seven-day trading history, and a Sales floor tab showing each shopper's requested body style, progress,
+  seven-day trading history, and a Sales floor tab showing what car each shopper is after, their progress,
   and assigned salesperson. The Desk can locate people or open an active negotiation. Repairs retains K.
 - **Sales floor** behavior lives in `Systems/SalesWork.cs` and `Systems/CustomerSystem.cs` under the sim.
   Available salespeople prioritize shoppers already waiting, then approach browsers and show reachable
