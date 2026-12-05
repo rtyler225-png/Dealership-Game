@@ -238,7 +238,7 @@ public partial class BuildCatalog : PanelContainer
         _hintLabel.Text = _session.Tool?.Kind switch
         {
             BuildToolKind.Floor => "Drag on the map to paint a rectangle",
-            BuildToolKind.Room => "Drag a box on the map: floor, walls and a door. R turns the door",
+            BuildToolKind.Room => "Drag a box: floor, walls and a door (R turns it). Overlap a room to make it bigger",
             BuildToolKind.Walls => "Drag along the grid: a wall, or a box for a whole room",
             BuildToolKind.Door or BuildToolKind.Window => "Click a wall to fit it",
             BuildToolKind.Object or BuildToolKind.Stall => $"Click to place. R rotates ({_session.BuildRotation.Degrees()}°)",
@@ -341,7 +341,7 @@ public partial class BuildCatalog : PanelContainer
         _categories.Add(new Category("Lot", "Outside, between your building and the road. Customers walk in from the road.", null, lot));
 
         _categories.Add(new Category("Rooms",
-            "Drag a box and get the floor, walls all around and a door in one go. Then furnish it from the room tabs to make it a showroom, office, restroom and so on.",
+            "Drag a box and get the floor, walls all around and a door in one go. Then furnish it from the room tabs to make it a showroom, office, restroom and so on. To make a room bigger, drag a box that starts inside it and reaches outside.",
             null,
             [
                 RoomItem(content, "Office", "carpet", "Carpet. For a sales office or a break room."),

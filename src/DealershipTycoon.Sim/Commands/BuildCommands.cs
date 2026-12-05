@@ -187,6 +187,11 @@ public sealed record BuildRoomCommand(int Level, TileRect Rect, string FloorType
             grid.SetFloor(tile, plan.Floor);
         }
 
+        foreach (var edge in plan.RemovedEdges)
+        {
+            grid.SetEdge(edge, EdgeKind.None);
+        }
+
         foreach (var edge in plan.NewWalls)
         {
             grid.SetEdge(edge, EdgeKind.Wall);
@@ -197,7 +202,8 @@ public sealed record BuildRoomCommand(int Level, TileRect Rect, string FloorType
             grid.SetEdge(plan.Door, EdgeKind.Door);
         }
 
-        sim.Pay(LedgerCategory.Construction, check.Cost, $"{plan.FloorName} room, {Rect.Width}×{Rect.Height}");
+        sim.Pay(LedgerCategory.Construction, check.Cost,
+            plan.Extends is { } room ? $"Made the {room.ToLowerInvariant()} bigger" : $"{plan.FloorName} room, {Rect.Width}×{Rect.Height}");
         return CommandResult.Ok;
     }
 }

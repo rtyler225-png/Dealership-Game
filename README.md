@@ -36,7 +36,7 @@ A checklist on the left walks you through the first sale.
 
 1. **Build (Tab).** You start with an office trailer and three stalls. Add stalls on the gravel (Lot tab); stalls
    near the road, under a light pole or inside a showroom are seen first. Drag a box on the Rooms tab for a whole
-   room (floor, walls, door), then furnish it; rooms are named by what's in them:
+   room (floor, walls, door), or over an existing room to make it bigger, then furnish it; rooms are named by what's in them:
    reception desk = showroom, desk + 2 chairs = sales office, table + coffee machine = break room,
    toilet + sink = restroom, lift + toolbox = recon bay.
 2. **Buy (U).** A new list comes out every four days, a quarter more cars than your parking spaces (12 at least).
@@ -117,7 +117,7 @@ your OK or for parts. New arrivals below your standard are held off sale: set it
 | Build mode (pauses the game) / rotate | Tab (or B), or LIVE / BUILD at the bottom left / R |
 | Cancel an active placement or Build tool | Right-click. Esc also cancels tools in Build mode |
 | Move a stall or object (Build mode) | Click it with no tool selected, then click where it goes (free) |
-| Demolish (Build mode) | Hold Ctrl and click, or drag a box |
+| Demolish (Build mode) | The Demolish tab, or hold Ctrl; click, or drag a box |
 | Leave Build mode by picking a speed | Space, 1–4 or a speed button |
 | Cars, Auction, Repairs, Staff, Money, Wiki, Market | I, U, K, H, F, C, M |
 | Dealership Desk | Bottom dock button or O |

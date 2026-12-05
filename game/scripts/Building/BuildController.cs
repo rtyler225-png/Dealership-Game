@@ -32,6 +32,7 @@ public partial class BuildController : Node2D, ISessionView
     private readonly List<Rect2> _previewRects = [];
     private readonly List<(Vector2 A, Vector2 B)> _previewLines = [];
     private (Vector2 A, Vector2 B)? _previewDoor;
+    private readonly List<(Vector2 A, Vector2 B)> _removedLines = [];
     private bool _previewOk;
     private static readonly Color DoorPreview = new(0.95f, 0.7f, 0.35f);
 
@@ -364,6 +365,7 @@ public partial class BuildController : Node2D, ISessionView
         var session = _session!;
         _previewRects.Clear();
         _previewLines.Clear();
+        _removedLines.Clear();
         _previewDoor = null;
         session.BuildPreviewText = null;
 
@@ -437,14 +439,23 @@ public partial class BuildController : Node2D, ISessionView
             {
                 var rect = TileSpan(from, _mouse);
                 var side = DoorSide(session.BuildRotation);
-                (check, _) = BuildRules.BuildRoom(sim, level, rect, tool.Id!, side);
+                (check, var room) = BuildRules.BuildRoom(sim, level, rect, tool.Id!, side);
+                _previewRects.Add(projection.RectToCanvas(rect));
                 if (_dragStart is null)
                 {
                     check = new BuildCheck(true, 0, null);
-                    hint = $"Drag a box. Door on the {side.ToString().ToLowerInvariant()} side (R to turn)";
+                    hint = $"Drag a box. Door on the {side.ToString().ToLowerInvariant()} side (R to turn). Overlap a room to make it bigger";
+                }
+                else if (room is { Extends: { } name })
+                {
+                    // Show what gets built and, in red, what comes down.
+                    AddEdgeLines(room.NewWalls);
+                    foreach (var edge in room.RemovedEdges) _removedLines.Add(EdgeLine(edge));
+                    if (room.NewDoor) _previewDoor = EdgeLine(room.Door);
+                    if (check.Ok) hint = $"Make the {name.ToLowerInvariant()} bigger  ·  {(check.Cost < 0 ? $"refund ${-check.Cost:N0}" : $"${check.Cost:N0}")}";
+                    break;
                 }
 
-                _previewRects.Add(projection.RectToCanvas(rect));
                 AddEdgeLines(EdgeCoord.Between(new TileCoord(rect.X, rect.Y), new TileCoord(rect.Right, rect.Bottom)));
                 _previewDoor = EdgeLine(BuildRules.RoomDoorEdge(rect, side));
                 break;
@@ -602,6 +613,11 @@ public partial class BuildController : Node2D, ISessionView
         foreach (var (a, b) in _previewLines)
         {
             DrawLine(a, b, line, 4f);
+        }
+
+        foreach (var (a, b) in _removedLines)
+        {
+            DrawLine(a, b, BadLine, 4f);
         }
 
         if (_previewDoor is { } door)

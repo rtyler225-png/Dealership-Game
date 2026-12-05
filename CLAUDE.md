@@ -21,7 +21,9 @@ counts once, where repeat visits used to stack condition (104, save v22). Builds
 the owner has not played them yet.
 
 Build 105 answers "nothing sells": shoppers look a shown car over before deciding, and the Desk's Sales floor tab
-says why shoppers left today. Selling worked; the departures were instant and silent.
+says why shoppers left today. Selling worked; the departures were instant and silent. Build 106 makes the Demolish
+tab pick up its tool (it only opened a page before). Build 107 lets a room box that overlaps a room make it bigger.
+The project is on GitHub (private, `origin`), pushed once at Build 105 at the owner's request.
 
 Waiting for the owner: approval of [the living-industry design](docs/living-industry-design.md) (rivals and
 manufacturers with real books, charts, car history and VINs; nothing built), and a design for clearer staff stats

@@ -1622,3 +1622,13 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
   and holding Ctrl seemed to be the only way to delete.
 - The tab now picks the tool straight up, and the dock says how to use it and how to put it away.
 - Switching Build tabs puts away whatever was in hand, so a tool can't stay armed with nothing highlighted.
+
+## Build 107: Make a room bigger
+
+- There was no way to enlarge a room short of demolishing it and building again.
+- With a room tool, drag a box that overlaps a room and reaches outside it. The room grows to cover the box: the
+  new part takes the room's own floor, walls go round the new outline and the ones left inside come down for half
+  their price back. A box over two rooms and open ground joins them.
+- A door is added only if the room would lose its way out. Outdoor items in the new part have to be moved first.
+- While dragging, the preview names the room and the cost, with the walls coming down drawn in red.
+- A box wholly inside or wholly beside a room still builds a separate room, as before.

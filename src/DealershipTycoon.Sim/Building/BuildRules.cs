@@ -21,7 +21,14 @@ public sealed record RoomPlan(
     IReadOnlyList<TileCoord> FloorTiles,
     IReadOnlyList<EdgeCoord> NewWalls,
     EdgeCoord Door,
-    bool NewDoor);
+    bool NewDoor)
+{
+    /// <summary>The name of the room being made bigger, or null for a new room.</summary>
+    public string? Extends { get; init; }
+
+    /// <summary>Walls, doors and windows that come down because both sides end up in the same room.</summary>
+    public IReadOnlyList<EdgeCoord> RemovedEdges { get; init; } = [];
+}
 
 /// <summary>What <see cref="BuildRules.DemolishArea"/> would remove.</summary>
 public sealed record DemolishPlan(
@@ -202,6 +209,15 @@ public static class BuildRules
         }
 
         var grid = sim.World.Floors[level];
+
+        // A box that overlaps a room and reaches outside it makes that room bigger.
+        var rooms = sim.RoomsOn(level);
+        var touched = rect.Tiles().Select(rooms.RoomAt).OfType<Room>().Distinct().ToList();
+        if (touched.Count > 0 && rect.Tiles().Any(tile => !rooms.IsIndoor(tile)))
+        {
+            return ExtendRoom(sim, level, rect, touched, doorSide);
+        }
+
         var handle = sim.Content.FloorHandle(floorTypeId);
         var floorTiles = new List<TileCoord>();
         foreach (var tile in rect.Tiles())
@@ -240,6 +256,109 @@ public static class BuildRules
         long cost = (long)floorTiles.Count * floorDef.Cost + (long)newWalls.Count * balance.WallCost + (newDoor ? balance.DoorCost : 0);
         var plan = new RoomPlan(rect, handle, floorDef.Name, floorTiles, newWalls, door, newDoor);
         return (Affordable(sim, new BuildCheck(true, cost, null, rect.Width * rect.Height)), plan);
+    }
+
+    /// <summary>
+    /// The touched room (or rooms) and the box become one room. The new part takes the room's own floor, walls go
+    /// round the new outline and the ones left inside come down. A door is added only if the way out was lost.
+    /// </summary>
+    private static (BuildCheck Check, RoomPlan? Plan) ExtendRoom(Simulation sim, int level, TileRect rect, List<Room> touched, Direction doorSide)
+    {
+        var grid = sim.World.Floors[level];
+        var rooms = sim.RoomsOn(level);
+        var balance = sim.Content.Balance.Building;
+        var main = touched.OrderByDescending(room => room.Tiles.Count(rect.Contains)).ThenBy(room => room.Index).First();
+        var handle = grid.GetFloor(main.Tiles.First(rect.Contains));
+        string floorName = sim.Content.FloorType(handle)?.Name ?? "Floor";
+        string name = main.TypeId is { } type && sim.Content.Rooms.TryGet(type, out var def) ? def.Name : "room";
+
+        var whole = new HashSet<TileCoord>(rect.Tiles());
+        foreach (var room in touched) whole.UnionWith(room.Tiles);
+
+        var added = rect.Tiles().Where(tile => !rooms.IsIndoor(tile)).ToList();
+        var floorTiles = new List<TileCoord>();
+        foreach (var tile in added)
+        {
+            switch (CheckPaintTile(sim, grid, tile, handle))
+            {
+                case null:
+                    floorTiles.Add(tile);
+                    break;
+                case { Length: > 0 } problem:
+                    return (BuildCheck.Fail(problem), null);
+            }
+
+            if (grid.ObjectAt(tile) is { } placed && sim.Content.Objects.TryGet(placed.DefId, out var thing)
+                && thing.Placement == PlacementArea.Outdoor)
+            {
+                return (BuildCheck.Fail($"{thing.Name} goes outdoors. Move it first."), null);
+            }
+        }
+
+        var directions = new[] { Direction.North, Direction.South, Direction.East, Direction.West };
+        var outline = new List<(TileCoord Tile, Direction Side, EdgeCoord Edge)>();
+        var removed = new HashSet<EdgeCoord>();
+        foreach (var tile in whole.OrderBy(t => t.Y).ThenBy(t => t.X))
+        {
+            foreach (var direction in directions)
+            {
+                var edge = EdgeCoord.Of(tile, direction);
+                if (!whole.Contains(tile.Neighbor(direction))) outline.Add((tile, direction, edge));
+                else if (grid.InBounds(edge) && grid.GetEdge(edge) != EdgeKind.None) removed.Add(edge);
+            }
+        }
+
+        var newWalls = new List<EdgeCoord>();
+        foreach (var (_, _, edge) in outline)
+        {
+            if (grid.GetEdge(edge) != EdgeKind.None) continue;
+            switch (CheckEdge(sim, grid, edge, EdgeKind.Wall))
+            {
+                case null:
+                    newWalls.Add(edge);
+                    break;
+                case { Length: > 0 } problem:
+                    return (BuildCheck.Fail(problem), null);
+            }
+        }
+
+        // Does a door still lead outside? Only add one if the room lost its way out.
+        bool Outdoors(TileCoord tile) => !whole.Contains(tile) && !rooms.IsIndoor(tile);
+        bool anyDoor = outline.Any(side => grid.GetEdge(side.Edge) == EdgeKind.Door);
+        bool doorOutside = outline.Any(side => grid.GetEdge(side.Edge) == EdgeKind.Door && Outdoors(side.Tile.Neighbor(side.Side)));
+        bool lostDoor = removed.Any(edge => grid.GetEdge(edge) == EdgeKind.Door);
+        var door = RoomDoorEdge(rect, doorSide);
+        bool newDoor = false;
+        if (!anyDoor || (lostDoor && !doorOutside))
+        {
+            bool Clear(TileCoord tile) => !grid.InBounds(tile) || grid.ObjectIdAt(tile) == 0;
+            var places = outline.Where(side => Outdoors(side.Tile.Neighbor(side.Side))
+                    && Clear(side.Tile) && Clear(side.Tile.Neighbor(side.Side)))
+                .ToList();
+            if (places.Count == 0) return (BuildCheck.Fail("There'd be no way in. Clear a space by one of the new walls."), null);
+            var wanted = RoomDoorEdge(rect, doorSide);
+            door = places.OrderBy(side => side.Side == doorSide ? 0 : 1)
+                .ThenBy(side => Math.Abs(side.Edge.X - wanted.X) + Math.Abs(side.Edge.Y - wanted.Y))
+                .First().Edge;
+            newDoor = true;
+        }
+
+        long refund = 0;
+        foreach (var edge in removed)
+        {
+            var kind = grid.GetEdge(edge);
+            long built = EdgeCost(balance, kind) + (kind == EdgeKind.Wall ? 0 : balance.WallCost);
+            refund += (long)Math.Round(built * balance.DemolishRefundRate);
+        }
+
+        long cost = (long)floorTiles.Count * (sim.Content.FloorType(handle)?.Cost ?? 0) + (long)newWalls.Count * balance.WallCost
+            + (newDoor ? balance.DoorCost : 0) - refund;
+        var plan = new RoomPlan(rect, handle, floorName, floorTiles, newWalls, door, newDoor)
+        {
+            Extends = name,
+            RemovedEdges = removed.OrderBy(e => e.Y).ThenBy(e => e.X).ThenBy(e => e.Axis).ToList(),
+        };
+        return (Affordable(sim, new BuildCheck(true, cost, null, whole.Count)), plan);
     }
 
     /// <summary>The door goes in the middle of the chosen side.</summary>
