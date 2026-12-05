@@ -80,6 +80,22 @@ public sealed record PlaceObjectCommand(int Level, string ObjectId, TileCoord Or
     }
 }
 
+public sealed record BuyLandCommand(LandSide Side) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        var (check, strip) = BuildRules.BuyLand(sim, Side);
+        if (!check.Ok || strip is not { } land)
+        {
+            return CommandResult.Fail(check.Reason!);
+        }
+
+        sim.GrowLot(land);
+        sim.Pay(LedgerCategory.Construction, check.Cost, $"{check.Count} m² of land to the {Side.ToString().ToLowerInvariant()}");
+        return CommandResult.Ok;
+    }
+}
+
 public sealed record PlaceStallCommand(int Level, TileCoord Origin, GridRotation Rotation) : ISimCommand
 {
     public CommandResult Execute(Simulation sim)

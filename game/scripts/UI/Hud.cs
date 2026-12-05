@@ -522,9 +522,12 @@ public partial class Hud : Control, ISessionView
 
     private const string BuildHint = "Click a thing to move it  ·  hold Ctrl to demolish  ·  R rotate  ·  right-click cancel";
 
-    private void RefreshBuildHint() => _buildHint.Text = _session?.Tool?.Kind == Building.BuildToolKind.Demolish
-        ? "Demolishing: click a thing, or drag a box  ·  right-click to stop"
-        : BuildHint;
+    private void RefreshBuildHint() => _buildHint.Text = _session?.Tool?.Kind switch
+    {
+        Building.BuildToolKind.Demolish => "Demolishing: click a thing, or drag a box  ·  right-click to stop",
+        Building.BuildToolKind.Land => "Buying land: click an outlined strip  ·  right-click to stop",
+        _ => BuildHint,
+    };
 
     private void RefreshMode()
     {

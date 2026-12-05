@@ -34,6 +34,8 @@ public partial class BuildController : Node2D, ISessionView
     private (Vector2 A, Vector2 B)? _previewDoor;
     private readonly List<(Vector2 A, Vector2 B)> _removedLines = [];
     private bool _previewOk;
+    private readonly List<(Rect2 Rect, string Label, bool Ok, bool Hovered)> _landStrips = [];
+    private static readonly Color LandLine = new(1f, 0.85f, 0.35f, 0.95f);
     private static readonly Color DoorPreview = new(0.95f, 0.7f, 0.35f);
 
     public void Bind(GameSession session)
@@ -114,7 +116,11 @@ public partial class BuildController : Node2D, ISessionView
                 return;
             }
 
-            if (IsDragTool(tool.Kind))
+            if (tool.Kind == BuildToolKind.Land)
+            {
+                if (LandSideAt(pos) is { } side) AskToBuyLand(session, side);
+            }
+            else if (IsDragTool(tool.Kind))
             {
                 _dragStart = pos;
                 _dragTool = tool; // keep the tool the drag began with, even if Ctrl is let go
@@ -367,7 +373,14 @@ public partial class BuildController : Node2D, ISessionView
         _previewLines.Clear();
         _removedLines.Clear();
         _previewDoor = null;
+        _landStrips.Clear();
         session.BuildPreviewText = null;
+
+        if (session.Mode == InteractionMode.Build && ActiveTool?.Kind == BuildToolKind.Land)
+        {
+            PreviewLand();
+            return;
+        }
 
         if (session.Mode != InteractionMode.Build || session.HoveredTile is null)
         {
@@ -564,6 +577,53 @@ public partial class BuildController : Node2D, ISessionView
                 : check.Cost == 0 ? "Free" : $"${check.Cost:N0}");
     }
 
+    /// <summary>Which buyable strip of ground a spot on the map falls in, if any.</summary>
+    private LandSide? LandSideAt(WorldPos pos)
+    {
+        var tile = TileCoord.FromWorld(pos);
+        foreach (var side in Enum.GetValues<LandSide>())
+        {
+            if (BuildRules.BuyLand(_session!.Sim, side).Strip is { } strip && strip.Contains(tile)) return side;
+        }
+
+        return null;
+    }
+
+    /// <summary>Every strip that can still be bought, with its price; the one under the mouse is filled in.</summary>
+    private void PreviewLand()
+    {
+        var session = _session!;
+        var hovered = session.HoveredTile is null ? null : LandSideAt(_mouse);
+        foreach (var side in Enum.GetValues<LandSide>())
+        {
+            var (check, strip) = BuildRules.BuyLand(session.Sim, side);
+            if (strip is not { } land) continue;
+            _landStrips.Add((session.Projection.RectToCanvas(land), $"${check.Cost:N0}", check.Ok, side == hovered));
+            if (side != hovered) continue;
+            session.BuildPreviewOk = check.Ok;
+            session.BuildPreviewText = check.Ok
+                ? $"Land to the {side.ToString().ToLowerInvariant()}: ${check.Cost:N0}  ·  click to buy"
+                : check.Reason;
+        }
+    }
+
+    /// <summary>Land can't be sold back, so buying it asks first.</summary>
+    public static void AskToBuyLand(GameSession session, LandSide side)
+    {
+        var (check, strip) = BuildRules.BuyLand(session.Sim, side);
+        if (!check.Ok || strip is not { } land)
+        {
+            session.Issue(new BuyLandCommand(side)); // refused: the reason shows as an alert
+            return;
+        }
+
+        int depth = Math.Min(land.Width, land.Height);
+        session.RequestConfirm(
+            $"Buy {depth} m more land to the {side.ToString().ToLowerInvariant()} for ${check.Cost:N0}?\n"
+            + "It comes as grass: pave it before you park on it. Land can't be sold back.",
+            () => session.Issue(new BuyLandCommand(side)));
+    }
+
     private (Vector2 A, Vector2 B) EdgeLine(EdgeCoord edge)
     {
         var a = new WorldPos(edge.X, edge.Y);
@@ -597,6 +657,17 @@ public partial class BuildController : Node2D, ISessionView
 
     public override void _Draw()
     {
+        // The labels stay readable however far out the camera is.
+        float zoom = Math.Max(0.1f, GetCanvasTransform().Scale.X);
+        foreach (var (rect, label, ok, hovered) in _landStrips)
+        {
+            var color = ok ? LandLine : BadLine;
+            DrawRect(rect, new Color(color, hovered ? 0.35f : 0.12f));
+            DrawRect(rect, color, filled: false, width: 2f / zoom);
+            Rendering.WorldView.DrawPill(this, ThemeDB.FallbackFont, rect.GetCenter(), label, (int)(14 / zoom),
+                new Color(0.08f, 0.10f, 0.14f, 0.85f), ok ? Colors.White : BadLine);
+        }
+
         if (_previewRects.Count == 0 && _previewLines.Count == 0)
         {
             return;

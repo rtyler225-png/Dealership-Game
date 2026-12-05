@@ -1652,3 +1652,15 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - Every map is wider, with open ground around the lot. `LotPlan` writes a premade lot in lot coordinates.
 - Tests check that every space can be driven to and every room walked into from the road.
 - Saved games keep their old layout. The new lots need a new game.
+
+## Build 110: Buy land beside the lot
+
+- There was no way to get more room to build on.
+- Build mode has a Land tab. It offers a strip 8 m deep to the west, north or east (the road is south), drawn on the
+  map with its price. Clicking a card or a strip asks first. Land costs $20 a square meter (`landCostPerTile`),
+  comes as grass and can't be sold back.
+- Premade lots can grow three times on each side. A new career has room to the east, one strip to the north and a
+  half strip to the west.
+- Visibility is now measured against the depth the store started with, so land bought at the back doesn't make
+  every car easier to see.
+- Balance check (seed 3, Crossroads): a space on bought land, paved, costs about $737; a sale there earned $1,049.

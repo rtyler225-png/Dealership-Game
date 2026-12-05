@@ -202,7 +202,9 @@ public sealed partial class Simulation
     {
         var lot = World.LotBounds;
         double distanceToRoad = Math.Max(0, lot.Bottom - pos.Y);
-        double road = 1 - Math.Clamp(distanceToRoad / Math.Max(1, lot.Height), 0, 1);
+        // Measured against the depth the store started with, so buying land at the back doesn't make every car easier to see.
+        int depth = Content.Scenarios.Get(State.ScenarioId).Map.LotBounds.Height;
+        double road = 1 - Math.Clamp(distanceToRoad / Math.Max(1, depth), 0, 1);
 
         var grid = World.Floors[level];
         bool lit = grid.Objects.Any(o => o.DefId == "light_pole"

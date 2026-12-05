@@ -13,7 +13,9 @@
     "wallCost": 45,
     "doorCost": 220,
     "windowCost": 160,
-    "stallCost": 90
+    "stallCost": 90,
+    // Buying more ground beside the lot, per square meter.
+    "landCostPerTile": 20
   },
   "floorplan": {
     // Game-time compressed: a playtest covers weeks, not years, so carrying cost is charged per day at

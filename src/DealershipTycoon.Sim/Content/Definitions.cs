@@ -241,6 +241,9 @@ public sealed record BuildingBalanceDef
 
     /// <summary>Cost of painting one 3x6 parking stall.</summary>
     public required int StallCost { get; init; }
+
+    /// <summary>What a square meter of the neighbouring ground costs when the lot grows.</summary>
+    public required int LandCostPerTile { get; init; }
 }
 
 public sealed record FloorplanBalanceDef

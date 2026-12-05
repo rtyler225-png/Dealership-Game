@@ -38,6 +38,14 @@ public sealed record DemolishPlan(
     IReadOnlyList<(TileCoord Tile, FloorTypeHandle Ground)> Floors,
     int StallsKeptForCars);
 
+/// <summary>A side of the lot that can grow. The road is on the south side.</summary>
+public enum LandSide
+{
+    West,
+    North,
+    East,
+}
+
 public static class BuildRules
 {
     public const int StallWidth = 3;
@@ -649,6 +657,39 @@ public static class BuildRules
         }
 
         return count == 0 ? BuildCheck.Fail("No walls there.") : new BuildCheck(true, -refund, null, count);
+    }
+
+    /// <summary>How deep a strip of land is. The last one on a side may be shallower.</summary>
+    public const int LandStripDepth = 8;
+
+    /// <summary>
+    /// The next strip of ground that can be bought on one side of the lot, and its price. The road is to the south,
+    /// so the lot grows west, north and east until it reaches the edge of the map.
+    /// </summary>
+    public static (BuildCheck Check, TileRect? Strip) BuyLand(Simulation sim, LandSide side)
+    {
+        var lot = sim.World.LotBounds;
+        int room = side switch
+        {
+            LandSide.West => lot.X,
+            LandSide.North => lot.Y,
+            _ => sim.World.Width - lot.Right,
+        };
+        int depth = Math.Min(LandStripDepth, room);
+        if (depth <= 0)
+        {
+            return (BuildCheck.Fail($"There's no more land to the {side.ToString().ToLowerInvariant()}."), null);
+        }
+
+        var strip = side switch
+        {
+            LandSide.West => new TileRect(lot.X - depth, lot.Y, depth, lot.Height),
+            LandSide.North => new TileRect(lot.X, lot.Y - depth, lot.Width, depth),
+            _ => new TileRect(lot.Right, lot.Y, depth, lot.Height),
+        };
+        int tiles = strip.Width * strip.Height;
+        long cost = (long)tiles * sim.Content.Balance.Building.LandCostPerTile;
+        return (Affordable(sim, new BuildCheck(true, cost, null, tiles)), strip);
     }
 
     private static BuildCheck Affordable(Simulation sim, BuildCheck check) =>

@@ -22,6 +22,7 @@ public partial class WorldView : Node2D, ISessionView
     private Color[] _colorByHandle = [];
     private int _drawnRevision = -1;
     private FloorGrid? _drawnFloor;
+    private TileRect _drawnLot;
 
     public void Bind(GameSession session)
     {
@@ -42,7 +43,7 @@ public partial class WorldView : Node2D, ISessionView
         }
 
         var floor = _session.CurrentFloorGrid;
-        if (floor != _drawnFloor || floor.Revision != _drawnRevision)
+        if (floor != _drawnFloor || floor.Revision != _drawnRevision || _session.Sim.World.LotBounds != _drawnLot)
         {
             QueueRedraw();
         }
@@ -59,6 +60,7 @@ public partial class WorldView : Node2D, ISessionView
         var projection = _session.Projection;
         _drawnFloor = floor;
         _drawnRevision = floor.Revision;
+        _drawnLot = _session.Sim.World.LotBounds;
 
         DrawTiles(floor);
         DrawRoadMarkings(floor);

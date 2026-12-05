@@ -1,5 +1,6 @@
 using DealershipTycoon.Game.Building;
 using DealershipTycoon.Game.Core;
+using DealershipTycoon.Sim.Building;
 using DealershipTycoon.Sim.Content;
 using DealershipTycoon.Sim.Grid;
 using Godot;
@@ -136,7 +137,9 @@ public partial class BuildCatalog : PanelContainer
         if (_session is not { } session) return;
         var items = _categories[index].Items;
         if (items.Any(item => item.Tool == session.Tool)) return;
-        session.SetTool(items is [{ Tool.Kind: BuildToolKind.Demolish } demolish] ? demolish.Tool : null);
+        session.SetTool(items is [{ Tool.Kind: BuildToolKind.Demolish } demolish] ? demolish.Tool
+            : items is [{ Tool.Kind: BuildToolKind.Land }, ..] ? new BuildTool(BuildToolKind.Land)
+            : null);
     }
 
     private void ShowCategory(int index)
@@ -195,10 +198,23 @@ public partial class BuildCatalog : PanelContainer
         card.AddChild(column);
         column.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect, LayoutPresetMode.KeepSize, 6);
 
-        card.Pressed += () => _session?.SetTool(_session.Tool == item.Tool ? null : item.Tool);
+        bool land = item.Tool.Kind == BuildToolKind.Land;
+        if (land)
+        {
+            card.ToggleMode = false; // pressing it buys (after asking); there's nothing to hold
+            card.Pressed += () =>
+            {
+                if (_session is { } owner) BuildController.AskToBuyLand(owner, SideOf(item));
+            };
+        }
+        else
+        {
+            card.Pressed += () => _session?.SetTool(_session.Tool == item.Tool ? null : item.Tool);
+        }
+
         Ui.OnContextClick(card, position =>
         {
-            if (_session is not { } session) return;
+            if (land || _session is not { } session) return;
             var options = new List<ContextOption> { new($"Use {item.Name}", () => session.SetTool(item.Tool)) };
             if (item.Tool.Kind is BuildToolKind.Object or BuildToolKind.Stall or BuildToolKind.Room)
                 options.Add(new("Use and rotate", () => { session.SetTool(item.Tool); session.RotateBuild(); }));
@@ -244,6 +260,7 @@ public partial class BuildCatalog : PanelContainer
             BuildToolKind.Object or BuildToolKind.Stall => $"Click to place. R rotates ({_session.BuildRotation.Degrees()}°)",
             BuildToolKind.SpaceUse => "Click a parking space, or drag a box over several",
             BuildToolKind.Demolish => "Click one thing, or drag a box to clear an area. Right-click to stop",
+            BuildToolKind.Land => "Click a card, or an outlined strip on the map. Right-click to stop",
             _ => "Pick something to build",
         };
 
@@ -263,7 +280,16 @@ public partial class BuildCatalog : PanelContainer
         long cash = sim.Ledger.Cash;
         foreach (var (item, _, cost) in _cards)
         {
-            cost.Modulate = !sandbox && item.Cost > cash ? UiTheme.Negative : UiTheme.Accent;
+            long price = item.Cost;
+            if (item.Tool.Kind == BuildToolKind.Land)
+            {
+                // The price follows the lot: a longer side makes a bigger strip.
+                var (check, strip) = BuildRules.BuyLand(sim, SideOf(item));
+                price = strip is null ? 0 : check.Cost;
+                cost.Text = strip is null ? "None left" : Ui.Money(check.Cost);
+            }
+
+            cost.Modulate = !sandbox && price > cash ? UiTheme.Negative : UiTheme.Accent;
         }
 
         RefreshInfo();
@@ -280,7 +306,7 @@ public partial class BuildCatalog : PanelContainer
         if ((_hovered ?? selected) is { } item)
         {
             _infoTitle.Text = item.Name;
-            _infoMeta.Text = CostText(item) + "  ·  " + item.Details;
+            _infoMeta.Text = item.Tool.Kind == BuildToolKind.Land ? LandText(item) : CostText(item) + "  ·  " + item.Details;
             _infoMeta.Modulate = UiTheme.Muted;
             _infoMeta.Visible = true;
             _infoBody.Text = item.Description;
@@ -304,6 +330,14 @@ public partial class BuildCatalog : PanelContainer
         }
 
         _infoMeta.Visible = _infoMeta.Text.Length > 0;
+    }
+
+    private static LandSide SideOf(Item item) => Enum.Parse<LandSide>(item.Tool.Id!);
+
+    private string LandText(Item item)
+    {
+        var (check, strip) = BuildRules.BuyLand(_session!.Sim, SideOf(item));
+        return strip is { } land ? $"{Ui.Money(check.Cost)}  ·  {land.Width} × {land.Height} m" : check.Reason!;
     }
 
     /// <summary>Opens a category tab by its position (used by the <c>--build=N</c> developer flag).</summary>
@@ -375,6 +409,13 @@ public partial class BuildCatalog : PanelContainer
             string name = room?.Name ?? Title(group.Key);
             _categories.Add(new Category(name, $"{name} items.", room, group.Select(ObjectItem).ToList()));
         }
+
+        _categories.Add(new Category("Land",
+            "Buy the ground beside your lot to make room for more cars and buildings. The road is to the south, so the lot grows west, north and east.",
+            null,
+            Enum.GetValues<LandSide>().Select(side => new Item($"Land {side.ToString().ToLowerInvariant()}", 0, "", "A strip 8 m deep",
+                "Adds a strip of ground on this side of your lot. It comes as grass: paint paving on it before parking cars there. Land can't be sold back.",
+                new BuildTool(BuildToolKind.Land, side.ToString()), Swatch(image => DrawLand(image, side)))).ToList()));
 
         _categories.Add(new Category("Demolish", "Click an object, stall, wall, door or window to remove it.", null,
         [
@@ -465,6 +506,21 @@ public partial class BuildCatalog : PanelContainer
         {
             image.FillRect(new Rect2I(rect.Position.X, y, rect.Size.X, 1), line);
         }
+    }
+
+    /// <summary>The lot, with the strip being offered in gold on one side.</summary>
+    private static void DrawLand(Image image, LandSide side)
+    {
+        image.FillRect(Centered(68, 42), Grass);
+        var lot = Centered(36, 24);
+        image.FillRect(lot, Asphalt);
+        var strip = side switch
+        {
+            LandSide.West => new Rect2I(lot.Position.X - 12, lot.Position.Y, 12, lot.Size.Y),
+            LandSide.East => new Rect2I(lot.End.X, lot.Position.Y, 12, lot.Size.Y),
+            _ => new Rect2I(lot.Position.X, lot.Position.Y - 8, lot.Size.X, 8),
+        };
+        image.FillRect(strip, new Color(1f, 0.85f, 0.35f));
     }
 
     private static void DrawRoomOutline(Image image)

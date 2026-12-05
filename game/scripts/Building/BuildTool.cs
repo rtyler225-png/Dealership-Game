@@ -13,6 +13,9 @@ public enum BuildToolKind
     SpaceUse,
     Demolish,
 
+    /// <summary>Buying the ground beside the lot: click one of the outlined strips.</summary>
+    Land,
+
     /// <summary>Drag a box: floor, walls all around and a door. <see cref="BuildTool.Id"/> is the floor type.</summary>
     Room,
 

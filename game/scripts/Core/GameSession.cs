@@ -309,6 +309,10 @@ public sealed partial class GameSession
     public event Action<Vector2, IReadOnlyList<ContextOption>>? ContextMenuRequested;
     public void ShowContextMenu(Vector2 position, IReadOnlyList<ContextOption> options) => ContextMenuRequested?.Invoke(position, options);
 
+    /// <summary>Asks "are you sure?" before doing something that costs a lot or can't be undone.</summary>
+    public event Action<string, Action>? ConfirmRequested;
+    public void RequestConfirm(string message, Action run) => ConfirmRequested?.Invoke(message, run);
+
     public event Action<string>? WikiPageRequested;
     public void ShowWikiPage(string address) => WikiPageRequested?.Invoke(address);
 

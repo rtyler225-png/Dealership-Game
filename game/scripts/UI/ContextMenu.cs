@@ -13,6 +13,7 @@ public partial class ContextMenu : PopupMenu
     public void Bind(GameSession session)
     {
         session.ContextMenuRequested += Open;
+        session.ConfirmRequested += Confirm;
         session.SimulationReplaced += CancelAll;
         session.ModeChanged += CancelAll;
         IdPressed += Choose;
@@ -63,7 +64,12 @@ public partial class ContextMenu : PopupMenu
             return;
         }
 
-        _confirmed = option.Run;
+        Confirm(message, option.Run);
+    }
+
+    private void Confirm(string message, Action run)
+    {
+        _confirmed = run;
         _confirmation.DialogText = message;
         _confirmation.PopupCentered();
     }

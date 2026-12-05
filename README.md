@@ -93,6 +93,9 @@ use the separate quicksave slot. On the title screen, **Continue** opens the mos
 To hold a car back, open it and choose **Take off sale**. A porter moves it to an **Off sale** space if there is one.
 Mark spaces in Build mode under **Lot** (click one, or drag over several). Only cars in **For sale** spaces can be sold.
 
+Out of room? The **Land** tab in Build mode sells strips of ground to the west, north and east of your lot. Click a card
+or an outlined strip on the map. New land is grass: pave it before parking on it.
+
 A car waiting for repairs is off sale until the work is done; **Skip repairs** gives up on a plan that is waiting for
 your OK or for parts. New arrivals below your standard are held off sale: set it in **Cars** under **New arrivals**
 (it starts at fair shape or better).

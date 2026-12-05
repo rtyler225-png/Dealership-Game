@@ -7,6 +7,9 @@ namespace DealershipTycoon.Sim.Events;
 
 public abstract record SimEvent(long Tick);
 
+/// <summary>The store bought the ground in <paramref name="Strip"/> and the lot now includes it.</summary>
+public sealed record LotGrown(long Tick, DealershipTycoon.Sim.Grid.TileRect Strip) : SimEvent(Tick);
+
 /// <summary>Midnight passed. <paramref name="DayIndex"/> counts days since the scenario start (0 is the first day).</summary>
 public sealed record DayStarted(long Tick, int DayIndex, Core.GameDate Date) : SimEvent(Tick);
 

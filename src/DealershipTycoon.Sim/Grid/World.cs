@@ -51,7 +51,7 @@ public sealed class World
     public TileRect Bounds => new(0, 0, Width, Height);
 
     /// <summary>The property the player owns and may build on. Everything outside is road, sidewalk or neighbors.</summary>
-    public TileRect LotBounds { get; }
+    public TileRect LotBounds { get; internal set; }
 
     /// <summary>Road node where vehicles enter the map.</summary>
     public TileCoord VehicleEntry { get; }
