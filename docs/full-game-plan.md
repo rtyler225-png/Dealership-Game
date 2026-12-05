@@ -515,6 +515,8 @@ Deeper version:
 
 ### 10.1 Buy Here Pay Here (in-house financing) (owner request, 2026-12-03)
 
+A narrower [build plan](bhph-design.md) is waiting for the owner's yes.
+
 The owner wants real BHPH gameplay for the small used lot. Build 47's Route 9 Motors scenario is only the demo's
 used-lot setup: customers pay cash or bring their own bank loan. BHPH makes the **store itself the lender**.
 
