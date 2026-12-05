@@ -71,8 +71,8 @@ public class SaveTests
         var sim = TestContent.NewGame();
         var floor = SaveMapper.EncodeFloor(sim.World.Ground, sim.Content);
 
-        // 64x40 map with a handful of rectangles: far fewer runs than tiles.
+        // 96x40 map with a handful of rectangles: far fewer runs than tiles.
         Assert.True(floor.Runs.Count / 2 < 200, $"{floor.Runs.Count / 2} runs");
-        Assert.Equal(64 * 40, floor.Runs.Where((_, i) => i % 2 == 1).Sum());
+        Assert.Equal(96 * 40, floor.Runs.Where((_, i) => i % 2 == 1).Sum());
     }
 }

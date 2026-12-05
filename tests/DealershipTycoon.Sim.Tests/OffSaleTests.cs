@@ -10,7 +10,13 @@ namespace DealershipTycoon.Sim.Tests;
 /// <summary>Taking cars off sale and the kinds of parking space.</summary>
 public class OffSaleTests
 {
-    private static Simulation Lot() => PlayableScenarios.Create(TestContent.Database, "crossroads_mid", 3);
+    /// <summary>The mid-size store with every space for sale, so each test says which spaces are for something else.</summary>
+    private static Simulation Lot()
+    {
+        var sim = PlayableScenarios.Create(TestContent.Database, "crossroads_mid", 3);
+        InventoryTests.Run(sim, new SetStallRoleCommand(sim.World.Ground.Stalls.Select(s => s.Id).ToList(), StallRole.Display));
+        return sim;
+    }
 
     private static Car ParkedCar(Simulation sim) =>
         sim.Cars.Values.Where(sim.IsForSale).OrderBy(c => c.Id).First();

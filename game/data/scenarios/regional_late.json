@@ -11,22 +11,22 @@
   "startingCash": 750000,
   "floorplanCreditLimit": 2000000,
   "map": {
-    "width": 128,
-    "height": 88,
+    "width": 168,
+    "height": 109,
     "maxFloors": 1,
     "lotBounds": {
-      "x": 4,
-      "y": 4,
+      "x": 24,
+      "y": 24,
       "width": 120,
       "height": 80
     },
     "vehicleEntry": {
       "x": 0,
-      "y": 86
+      "y": 107
     },
     "vehicleExit": {
-      "x": 127,
-      "y": 86
+      "x": 167,
+      "y": 107
     },
     "terrain": [
       {
@@ -34,16 +34,25 @@
         "rect": {
           "x": 0,
           "y": 0,
-          "width": 128,
-          "height": 88
+          "width": 168,
+          "height": 109
+        }
+      },
+      {
+        "floor": "sidewalk",
+        "rect": {
+          "x": 0,
+          "y": 104,
+          "width": 168,
+          "height": 1
         }
       },
       {
         "floor": "road",
         "rect": {
           "x": 0,
-          "y": 84,
-          "width": 128,
+          "y": 105,
+          "width": 168,
           "height": 4
         }
       }

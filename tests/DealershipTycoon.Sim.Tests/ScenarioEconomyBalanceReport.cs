@@ -50,7 +50,7 @@ public class ScenarioEconomyBalanceReport(ITestOutputHelper output)
             if (sim.Calendar.IsAuctionDay(sim.Today) && sim.Today != lastAuction)
             {
                 lastAuction = sim.Today;
-                BuyAtGuide(sim, sim.World.Ground.Stalls.Count);
+                BuyAtGuide(sim, sim.SaleSpaces); // the off-sale space is no place to hold stock
             }
 
             TradeDay(sim, events);

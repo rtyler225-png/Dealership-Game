@@ -20,69 +20,31 @@ public static class PlayableScenarios
         var layout = sim.Content.Scenarios.Get(sim.State.ScenarioId).Layout;
         if (layout == ScenarioLayout.Starter) { StarterLot.Build(sim); return; }
         sim.MarkEstablished(); // an established dealership already uses every system
-        var commands = new List<ISimCommand>();
-        void Add(ISimCommand c) => commands.Add(c);
-        void Object(string id, int x, int y) => Add(new PlaceObjectCommand(0, id, new(x, y), GridRotation.R0));
-        void Room(int x, int y, int width, int height, string floor) => Add(new BuildRoomCommand(0, new(x, y, width, height), floor, Direction.South));
-        void Office(int x, int y)
-        {
-            Room(x, y, 8, 8, "carpet"); Object("desk", x+1, y+1); Object("chair", x+1, y+3); Object("chair", x+3, y+3);
-            Object("filing_cabinet", x+5, y+1);
-        }
-        void Break(int x, int y, int width = 10)
-        { Room(x,y,width,8,"linoleum"); Object("break_table",x+1,y+1); Object("coffee_machine",x+width-2,y+1); }
-        void Restroom(int x,int y)
-        { Room(x,y,6,8,"linoleum"); Object("toilet",x+1,y+1); Object("sink",x+3,y+1); }
-        void Parts(int x,int y,int width,int shelves)
-        { Room(x,y,width,6,"shop_floor"); for(int i=0;i<shelves;i++) Object("parts_shelf",x+1+3*i,y+1); }
-        void Bay(int x,int y,int width,bool equipped,int specialty)
-        {
-            Room(x,y,width,12,"shop_floor"); Object("vehicle_lift",x+1,y+2); Object("toolbox",x+1,y+9);
-            if (equipped)
-            {
-                Object("compression_tester",x+5,y+9); Object("timing_light",x+6,y+9);
-                Object("exhaust_analyzer",x+5,y+10); Object("obd_scanner",x+6,y+10);
-                if (specialty == 0) Object("paint_booth",x+4,y+2);
-                if (specialty == 1) Object("tire_machine",x+5,y+3);
-                if (specialty == 2) Object("alignment_rack",x+5,y+2);
-            }
-        }
-        void Showroom(int x,int y,int width,int height,bool twoRows)
-        {
-            Room(x,y,width,height,"showroom_tile"); Object("reception_desk",x+1,y+1); Object("waiting_sofa",x+5,y+1); Object("potted_plant",x+width-2,y+1);
-            for(int col=x+2;col+3<x+width-1;col+=8)
-            {
-                Add(new PlaceStallCommand(0,new(col,y+6),GridRotation.R0));
-                if(twoRows) Add(new PlaceStallCommand(0,new(col,y+16),GridRotation.R180));
-            }
-            Add(new BuildEdgesCommand(0, EdgeCoord.Between(new(x+1,y+height), new(x+width/2-2,y+height)), EdgeKind.Window));
-        }
-        Add(new PaintFloorCommand(0,sim.World.LotBounds,"asphalt"));
+
+        var plan = new LotPlan(sim.World.LotBounds);
         int used, fresh, sales, porters, techs;
-        if(layout == ScenarioLayout.UsedLot)
+        if (layout == ScenarioLayout.UsedLot)
         {
-            Showroom(8,6,18,12,false); Office(28,6); Break(8,20); Restroom(20,20); Bay(40,6,12,false,0); Parts(40,20,12,3);
-            for(int x=8;x<=36;x+=4) Add(new PlaceStallCommand(0,new(x,29),GridRotation.R180));
-            used=8; fresh=0; sales=porters=techs=1;
+            Early(plan);
+            used = 8; fresh = 0; sales = porters = techs = 1;
         }
-        else if(layout == ScenarioLayout.MixedDealer)
+        else if (layout == ScenarioLayout.MixedDealer)
         {
-            Showroom(8,6,32,18,false); Office(42,6); Office(52,6); Break(42,16); Restroom(54,16);
-            Bay(64,6,10,true,1); Bay(76,6,10,true,2); Parts(64,20,22,6);
-            foreach(int y in new[]{32,46}) for(int x=8;x<=83;x+=5) Add(new PlaceStallCommand(0,new(x,y),GridRotation.R180));
-            used=18; fresh=8; sales=3; porters=2; techs=2;
+            Mid(plan);
+            used = 18; fresh = 8; sales = 3; porters = 2; techs = 2;
         }
         else
         {
-            Showroom(8,6,48,24,true); Office(60,6); Office(72,6); Office(84,6); Break(60,17,16); Restroom(78,17); Parts(60,30,30,9);
-            // Staff rooms right behind the big showroom too, so salespeople aren't walking the whole lot for lunch.
-            Restroom(36,32); Break(44,32);
-            for(int row=0;row<2;row++) for(int col=0;col<3;col++) Bay(94+10*col,6+15*row,9,true,col);
-            foreach(int y in new[]{44,56,68,78}) for(int x=8;x<=120;x+=4) Add(new PlaceStallCommand(0,new(x,y),GridRotation.R180));
-            used=36; fresh=24; sales=6; porters=3; techs=6;
+            Late(plan);
+            used = 36; fresh = 24; sales = 6; porters = 3; techs = 6;
         }
-        Object("lot_sign",5,sim.World.LotBounds.Bottom-2);
-        sim.RunFree(commands);
+
+        // Every wall and door goes up before any furniture, so nothing is put where a later room hangs its door.
+        sim.RunFree(plan.Commands());
+        foreach (var (role, spaces) in plan.Marked(sim.World.Ground))
+        {
+            sim.RunFree([new SetStallRoleCommand(spaces, role)]);
+        }
         LightParking(sim);
         void Hire(string role,int count)
         {
@@ -112,6 +74,80 @@ public static class PlayableScenarios
         // The first lists were drawn up before the lot was built.
         StaffPayroll.TopUpCandidates(sim);
         AuctionSystem.TopUp(sim);
+    }
+
+    // Every premade lot reads the same way from the road: cars for sale out front, one building with the showroom,
+    // the staff rooms and the shop side by side, repair spaces beside the shop and off-sale parking behind it.
+    // Positions are meters from the lot's north-west corner.
+
+    private static void Early(LotPlan p)
+    {
+        p.Paint(0, 0, p.Width, p.Height, "asphalt");
+        p.Showroom(4, 12, 18, 14, [6, 14], [18]);
+        p.Office(22, 12, 12, 8, Direction.West);
+        p.Restroom(22, 20, 4, 6, Direction.West);
+        p.Break(26, 20, 8, 6, Direction.South);
+        p.Parts(34, 12, 6, 14, Direction.East, 3);
+        p.Bay(40, 12, 10, 14, Direction.South, equipped: false, specialty: 0);
+        p.Paint(4, 26, 46, 2, "concrete");
+
+        p.Row(6, 32, 4, 12, GridRotation.R180);
+        p.Column(54, 12, 3, StallRole.ServiceQueue);
+        p.Row(34, 0, 4, 5, GridRotation.R0, StallRole.OffSale);
+        p.Object("lot_sign", 1, p.Height - 2);
+    }
+
+    private static void Mid(LotPlan p)
+    {
+        p.Paint(0, 0, p.Width, p.Height, "asphalt");
+        p.Showroom(2, 12, 32, 18, [4, 12, 20, 28], [18]);
+        p.Corridor(34, 12, 3, 18, showroomDoorRow: 20);
+        p.Restroom(37, 12, 13, 4, Direction.West);
+        p.Office(37, 16, 13, 5, Direction.West);
+        p.Office(37, 21, 13, 5, Direction.West);
+        p.Break(37, 26, 13, 4, Direction.West);
+        p.Parts(50, 12, 8, 18, Direction.East, 6);
+        p.Bay(58, 12, 10, 18, Direction.South, equipped: true, specialty: 1);
+        p.Bay(68, 12, 10, 18, Direction.South, equipped: true, specialty: 2);
+        p.Paint(2, 30, 76, 2, "concrete");
+
+        p.Row(4, 36, 5, 16, GridRotation.R180);
+        p.Row(4, 48, 5, 16, GridRotation.R180);
+        p.Column(82, 12, 6, StallRole.ServiceQueue);
+        p.Row(52, 0, 4, 8, GridRotation.R0, StallRole.OffSale);
+        p.Object("lot_sign", 1, p.Height - 2);
+    }
+
+    private static void Late(LotPlan p)
+    {
+        p.Paint(0, 0, p.Width, p.Height, "asphalt");
+        p.Showroom(2, 12, 48, 28, [4, 12, 20, 28, 36, 44], [18, 28]);
+        p.Corridor(50, 12, 3, 28, showroomDoorRow: 25);
+        p.Restroom(53, 12, 13, 4, Direction.West);
+        p.Office(53, 16, 13, 6, Direction.West);
+        p.Office(53, 22, 13, 6, Direction.West);
+        p.Office(53, 28, 13, 6, Direction.West);
+        p.Break(53, 34, 13, 6, Direction.West);
+        // A second break room and restroom beside the shop, so mechanics aren't crossing the building for lunch.
+        p.Break(66, 12, 8, 8, Direction.North);
+        p.Restroom(66, 20, 8, 6, Direction.East);
+        p.Parts(66, 26, 8, 14, Direction.East, 9);
+        for (int bay = 0; bay < 3; bay++)
+        {
+            p.Bay(74 + 10 * bay, 12, 10, 14, Direction.North, equipped: true, specialty: bay);
+            p.Bay(74 + 10 * bay, 26, 10, 14, Direction.South, equipped: true, specialty: bay);
+        }
+
+        p.Paint(2, 40, 102, 2, "concrete");
+
+        // Two double rows, nose to nose, each with its own aisle.
+        p.Row(2, 46, 4, 29, GridRotation.R180);
+        p.Row(2, 52, 4, 29, GridRotation.R0);
+        p.Row(2, 64, 4, 29, GridRotation.R180);
+        p.Row(2, 70, 4, 29, GridRotation.R0);
+        p.Column(110, 12, 9, StallRole.ServiceQueue);
+        p.Row(46, 0, 4, 18, GridRotation.R0, StallRole.OffSale);
+        p.Object("lot_sign", 0, p.Height - 2);
     }
 
     /// <summary>

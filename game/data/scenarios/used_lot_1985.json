@@ -11,18 +11,18 @@
   "startTime": "08:00",
 
   "map": {
-    "width": 64,
+    "width": 96,
     "height": 40,
     "maxFloors": 1,
     "lotBounds": { "x": 4, "y": 8, "width": 56, "height": 27 },
     "vehicleEntry": { "x": 0, "y": 37 },
-    "vehicleExit": { "x": 63, "y": 37 },
+    "vehicleExit": { "x": 95, "y": 37 },
     "terrain": [
-      { "floor": "grass", "rect": { "x": 0, "y": 0, "width": 64, "height": 40 } },
+      { "floor": "grass", "rect": { "x": 0, "y": 0, "width": 96, "height": 40 } },
       { "floor": "dirt", "rect": { "x": 44, "y": 10, "width": 12, "height": 6 } },
       { "floor": "gravel", "rect": { "x": 10, "y": 20, "width": 30, "height": 15 } },
-      { "floor": "sidewalk", "rect": { "x": 0, "y": 35, "width": 64, "height": 1 } },
-      { "floor": "road", "rect": { "x": 0, "y": 36, "width": 64, "height": 4 } }
+      { "floor": "sidewalk", "rect": { "x": 0, "y": 35, "width": 96, "height": 1 } },
+      { "floor": "road", "rect": { "x": 0, "y": 36, "width": 96, "height": 4 } }
     ]
   },
 

@@ -34,7 +34,7 @@ Developer launch flags go after `--`, for example
 You start on a Monday morning in March 1985 with $40,000, a $60,000 floorplan line and an empty gravel lot.
 A checklist on the left walks you through the first sale.
 
-1. **Build (Tab).** You start with an office trailer and three stalls. Add stalls on the gravel (Lot tab); stalls
+1. **Build (Tab).** You start with an office trailer, three spaces for sale and one off sale. Add stalls on the gravel (Lot tab); stalls
    near the road, under a light pole or inside a showroom are seen first. Drag a box on the Rooms tab for a whole
    room (floor, walls, door), or over an existing room to make it bigger, then furnish it; rooms are named by what's in them:
    reception desk = showroom, desk + 2 chairs = sales office, table + coffee machine = break room,

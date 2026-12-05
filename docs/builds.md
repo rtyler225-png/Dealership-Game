@@ -1641,3 +1641,14 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - A known problem or an unexplained symptom brings the offer back; a newly noticed symptom also clears the record.
   Hidden faults make no difference to what's offered, so the buttons give nothing away.
 - Bulk fix-ups skip cars with nothing left to do. A factory-new car with nothing wrong is offered a full inspection but not an ordinary fix-up.
+
+## Build 109: The starting lots rebuilt
+
+- The premade lots had no Repair or Off sale spaces, and their rooms were separate boxes scattered over the asphalt.
+- Each premade store is now one building (showroom, staff rooms, parts and repair bays sharing walls), cars for sale
+  out front by the road, repair spaces beside the shop and off-sale parking behind it. Early: 14 for sale, 3 repair,
+  5 off sale. Mid: 36, 6, 8. Late: 128, 9, 18.
+- A new career gets one lit off-sale space beside the trailer, next to its three spaces for sale.
+- Every map is wider, with open ground around the lot. `LotPlan` writes a premade lot in lot coordinates.
+- Tests check that every space can be driven to and every room walked into from the road.
+- Saved games keep their old layout. The new lots need a new game.

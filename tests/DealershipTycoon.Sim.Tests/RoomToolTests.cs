@@ -197,7 +197,7 @@ public class RoomToolTests
         long cash = sim.Ledger.Cash;
 
         // Outside the trailer: a desk goes indoors.
-        var outdoors = Run(sim, new MoveObjectCommand(0, desk.Id, new TileCoord(30, 22), GridRotation.R0)).OfType<CommandRejected>();
+        var outdoors = Run(sim, new MoveObjectCommand(0, desk.Id, new TileCoord(35, 22), GridRotation.R0)).OfType<CommandRejected>();
         Assert.Contains("indoors", Assert.Single(outdoors).Reason);
 
         // Turned and moved along inside: fine, free, same object.
@@ -210,7 +210,7 @@ public class RoomToolTests
     }
 
     [Fact]
-    public void A_new_career_starts_with_a_free_sales_office_washroom_and_three_stalls()
+    public void A_new_career_starts_with_a_free_sales_office_washroom_and_parking()
     {
         var sim = TestContent.NewGame();
         long cash = sim.Ledger.Cash;
@@ -219,7 +219,8 @@ public class RoomToolTests
 
         Assert.Equal(cash, sim.Ledger.Cash);
         Assert.Equal(["restroom", "sales_office"], sim.RoomsOn(0).Rooms.Select(r => r.TypeId).Order());
-        Assert.Equal(3, sim.World.Ground.Stalls.Count);
+        Assert.Equal(3, sim.World.Ground.Stalls.Count(s => s.Role == StallRole.Display));
+        Assert.Single(sim.World.Ground.Stalls, s => s.Role == StallRole.OffSale);
         Assert.Contains(sim.World.Ground.Objects, o => o.DefId == "light_pole");
 
         // Spending works normally afterwards.

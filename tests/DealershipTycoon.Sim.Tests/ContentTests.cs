@@ -128,8 +128,8 @@ public class ContentTests
         var source = TestContent.CopyOfShipped();
         source.Replace(
             "scenarios/used_lot_1985.json",
-            "\"rect\": { \"x\": 0, \"y\": 36, \"width\": 64, \"height\": 4 }",
-            "\"rect\": { \"x\": 0, \"y\": 36, \"width\": 64, \"height\": 5 }");
+            "\"rect\": { \"x\": 0, \"y\": 36, \"width\": 96, \"height\": 4 }",
+            "\"rect\": { \"x\": 0, \"y\": 36, \"width\": 96, \"height\": 5 }");
 
         var ex = Assert.Throws<ContentLoadException>(() => ContentDatabase.Load(source));
 
