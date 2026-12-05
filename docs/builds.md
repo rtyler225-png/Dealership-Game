@@ -1672,3 +1672,10 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
   showroom floor stay spread out.
 - Break rooms and restrooms opened straight outdoors in places. Every one now opens off the showroom, a hall or the
   shop, and the parts room has a door through to the break room. The new career's washroom opens off the office.
+
+## Build 112: Widen a room by one row
+
+- Your starter game's log showed a two-by-one drag over a room's wall refused with "Drag at least 2×2 tiles",
+  followed by demolishing the room and building it again.
+- The two-by-two minimum now applies only to a new room. A box that overlaps a room and reaches outside it can be
+  any size, so a single row or column can be added.

@@ -206,11 +206,6 @@ public static class BuildRules
     /// </summary>
     public static (BuildCheck Check, RoomPlan? Plan) BuildRoom(Simulation sim, int level, TileRect rect, string floorTypeId, Direction doorSide)
     {
-        if (rect.Width < 2 || rect.Height < 2)
-        {
-            return (BuildCheck.Fail("Drag at least 2×2 tiles for a room."), null);
-        }
-
         if (!sim.Content.FloorTypes.TryGet(floorTypeId, out var floorDef) || floorDef.Layer == FloorLayer.Terrain || !floorDef.Buildable)
         {
             return (BuildCheck.Fail($"'{floorTypeId}' isn't a floor you can build."), null);
@@ -224,6 +219,12 @@ public static class BuildRules
         if (touched.Count > 0 && rect.Tiles().Any(tile => !rooms.IsIndoor(tile)))
         {
             return ExtendRoom(sim, level, rect, touched, doorSide);
+        }
+
+        // A new room needs space to stand in. Widening one by a single row, above, doesn't.
+        if (rect.Width < 2 || rect.Height < 2)
+        {
+            return (BuildCheck.Fail("Drag at least 2×2 tiles for a room."), null);
         }
 
         var handle = sim.Content.FloorHandle(floorTypeId);

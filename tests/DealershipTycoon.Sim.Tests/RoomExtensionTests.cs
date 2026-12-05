@@ -35,6 +35,32 @@ public class RoomExtensionTests
     }
 
     [Fact]
+    public void A_one_tile_strip_over_a_wall_widens_the_room()
+    {
+        var sim = TestContent.NewGame();
+        Room(sim, 10, 10, 5, 3);
+
+        // One column past the east wall: from the last tile inside to the first outside.
+        var events = Room(sim, 14, 10, 2, 1);
+
+        Assert.Empty(events.OfType<CommandRejected>());
+        var room = Assert.Single(sim.RoomsOn(0).Rooms);
+        Assert.Equal(16, room.Tiles.Count);
+        Assert.Equal(1, Doors(sim));
+    }
+
+    [Fact]
+    public void A_one_tile_strip_on_open_ground_is_too_small_for_a_new_room()
+    {
+        var sim = TestContent.NewGame();
+
+        var events = Room(sim, 10, 10, 2, 1);
+
+        Assert.Equal("Drag at least 2×2 tiles for a room.", Assert.Single(events.OfType<CommandRejected>()).Reason);
+        Assert.Empty(sim.RoomsOn(0).Rooms);
+    }
+
+    [Fact]
     public void Extending_past_the_door_puts_a_new_one_on_the_outside()
     {
         var sim = TestContent.NewGame();
