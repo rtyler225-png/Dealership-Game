@@ -1694,3 +1694,8 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - Drag with the Parking Stall tool to lay a row of touching spaces toward the cursor; a click still places one.
 - While dragging, spaces that will be built are shown with the count and total cost, and anything in the way gets a
   red outline. Spaces that don't fit, or that cash no longer covers, are left out.
+
+## Build 115: Say "parking space" everywhere
+
+- Screens said "stall" in some places and "space" in others. Player-facing text now says parking space throughout.
+- The new-game message still promised three stalls, even on a stocked premade lot. It now matches the lot started.

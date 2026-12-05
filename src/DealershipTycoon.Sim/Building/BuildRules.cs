@@ -196,7 +196,7 @@ public static class BuildRules
             int stallA = grid.StallIdAt(a), stallB = grid.StallIdAt(b);
             if ((objA != 0 && objA == objB) || (stallA != 0 && stallA == stallB))
             {
-                return "A wall can't cut through an object or stall.";
+                return "A wall can't cut through an object or parking space.";
             }
         }
 
@@ -452,7 +452,7 @@ public static class BuildRules
         var roomIndexes = footprint.Tiles().Select(t => rooms.RoomAt(t)?.Index ?? -1).Distinct().Count();
         if (roomIndexes > 1)
         {
-            return BuildCheck.Fail("A stall can't straddle a wall.");
+            return BuildCheck.Fail("A parking space can't straddle a wall.");
         }
 
         return free ? new BuildCheck(true, 0, null, 1) : Affordable(sim, new BuildCheck(true, sim.Content.Balance.Building.StallCost, null, 1));
@@ -490,7 +490,7 @@ public static class BuildRules
 
             if (grid.StallIdAt(tile) is var stallId and not 0 && stallId != ignoreStallId)
             {
-                return "A parking stall is already there.";
+                return "A parking space is already there.";
             }
 
             var floor = sim.Content.FloorType(grid.GetFloor(tile));
@@ -501,7 +501,7 @@ public static class BuildRules
 
             if (needsPavement && floor.Layer == FloorLayer.Terrain)
             {
-                return "Stalls need pavement: paint gravel, asphalt or concrete first.";
+                return "Parking spaces need pavement: paint gravel, asphalt or concrete first.";
             }
 
             // Walls inside the footprint would cut it in two.
@@ -534,7 +534,7 @@ public static class BuildRules
         {
             if (stall.CarId != 0 || stall.ReservedForCarId != 0)
             {
-                return BuildCheck.Fail("Move the car off this stall first.");
+                return BuildCheck.Fail("Move the car off this space first.");
             }
 
             return new BuildCheck(true, -(long)Math.Round(sim.Content.Balance.Building.StallCost * rate), null, 1);
@@ -645,7 +645,7 @@ public static class BuildRules
         int count = objects.Count + stalls.Count + edges.Count + floors.Count;
         if (count == 0)
         {
-            return (BuildCheck.Fail(stallsKept > 0 ? "Move the cars off these stalls first." : "Nothing to demolish here."), null);
+            return (BuildCheck.Fail(stallsKept > 0 ? "Move the cars off these spaces first." : "Nothing to demolish here."), null);
         }
 
         var plan = new DemolishPlan(objects.ToList(), stalls.ToList(), edges, floors, stallsKept);

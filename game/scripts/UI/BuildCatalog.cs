@@ -363,11 +363,11 @@ public partial class BuildCatalog : PanelContainer
         var lot = new List<Item>();
         foreach (var floor in content.FloorTypes.Where(f => f.Layer == FloorLayer.Paving && f.Buildable))
         {
-            lot.Add(FloorItem(floor, "Outdoor paving. Cars drive and park only on paving; stalls need it underneath."));
+            lot.Add(FloorItem(floor, "Outdoor paving. Cars drive and park only on paving; parking spaces need it underneath."));
         }
 
-        lot.Add(new Item("Parking Stall", building.StallCost, "", "3×6 tiles  ·  on paving",
-            "Cars for sale park here. Stalls near the road, under a light pole or inside a showroom get noticed first.",
+        lot.Add(new Item("Parking Space", building.StallCost, "", "3×6 tiles  ·  on paving",
+            "Cars for sale park here. Spaces near the road, under a light pole or inside a showroom get noticed first.",
             new BuildTool(BuildToolKind.Stall), Swatch(DrawStalls)));
         lot.Add(SpaceItem("For Sale Spaces", StallRole.Display, "Shoppers look at and buy cars parked here. Every new space starts like this."));
         lot.Add(SpaceItem("Repair Spaces", StallRole.ServiceQueue, "Where a car you've taken off sale waits for a mechanic. Nobody can buy cars here."));
@@ -380,7 +380,7 @@ public partial class BuildCatalog : PanelContainer
             null,
             [
                 RoomItem(content, "Office", "carpet", "Carpet. For a sales office or a break room."),
-                RoomItem(content, "Showroom", "showroom_tile", "Showroom tile. Big enough for stalls inside, so cars are seen first and never stolen."),
+                RoomItem(content, "Showroom", "showroom_tile", "Showroom tile. Big enough for parking spaces inside, so cars are seen first and never stolen."),
                 RoomItem(content, "Garage", "shop_floor", "Sealed concrete. For a repair shop: a lift needs 3×6 tiles."),
                 RoomItem(content, "Back Room", "linoleum", "Linoleum. For a restroom or a break room."),
             ]));
@@ -418,9 +418,9 @@ public partial class BuildCatalog : PanelContainer
                 "Adds a strip of ground on this side of your lot. It comes as grass: paint paving on it before parking cars there. Land can't be sold back.",
                 new BuildTool(BuildToolKind.Land, side.ToString()), Swatch(image => DrawLand(image, side)))).ToList()));
 
-        _categories.Add(new Category("Demolish", "Click an object, stall, wall, door or window to remove it.", null,
+        _categories.Add(new Category("Demolish", "Click an object, parking space, wall, door or window to remove it.", null,
         [
-            new Item("Demolish", 0, "", "Gives back half of what it cost", "Click an object, stall, wall, door or window to remove it, or an empty tile to take up its floor. Drag a box to clear everything in it at once (stalls with cars stay). You get half of what it cost back.",
+            new Item("Demolish", 0, "", "Gives back half of what it cost", "Click an object, parking space, wall, door or window to remove it, or an empty tile to take up its floor. Drag a box to clear everything in it at once (spaces with cars stay). You get half of what it cost back.",
                 new BuildTool(BuildToolKind.Demolish), Swatch(DrawCross), "50% back"),
         ]));
     }

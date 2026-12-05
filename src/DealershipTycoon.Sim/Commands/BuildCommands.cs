@@ -108,7 +108,7 @@ public sealed record PlaceStallCommand(int Level, TileCoord Origin, GridRotation
 
         var footprint = BuildRules.StallFootprint(Origin, Rotation);
         sim.World.Floors[Level].AddStall(new ParkingStall(sim.State.NewId(), Level, footprint, Rotation));
-        sim.Pay(LedgerCategory.Construction, check.Cost, "Parking stall");
+        sim.Pay(LedgerCategory.Construction, check.Cost, "Parking space");
         return CommandResult.Ok;
     }
 }
@@ -174,12 +174,12 @@ public sealed record MoveStallCommand(int Level, int StallId, TileCoord Origin, 
         var grid = sim.World.Floors[Level];
         if (grid.FindStall(StallId) is not { } stall)
         {
-            return CommandResult.Fail("That stall's not there anymore.");
+            return CommandResult.Fail("That space isn't there anymore.");
         }
 
         if (stall.ReservedForCarId != 0)
         {
-            return CommandResult.Fail("A car is on its way to that stall.");
+            return CommandResult.Fail("A car is on its way to that space.");
         }
 
         var car = sim.FindCar(stall.CarId);
@@ -266,7 +266,7 @@ public sealed record DemolishAtCommand(int Level, TileCoord Tile) : ISimCommand
         else if (grid.StallIdAt(Tile) != 0)
         {
             grid.RemoveStall(grid.StallIdAt(Tile));
-            memo = "Parking stall";
+            memo = "Parking space";
         }
         else
         {

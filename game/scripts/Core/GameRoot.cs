@@ -5,6 +5,7 @@ using DealershipTycoon.Sim.Content;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Dev;
 using DealershipTycoon.Sim.Events;
+using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Save;
 using Godot;
 
@@ -383,7 +384,12 @@ public partial class GameRoot : Node
         }
 
         _session.ReplaceSimulation(sim);
-        _session.Notify(demo ? "New game with a demo store" : "New game: you have an office trailer and three stalls. Buy some cars and sell them");
+        // A premade lot opens stocked; the new career opens with a few empty spaces.
+        int offSale = sim.World.Floors.Sum(floor => floor.Stalls.Count(s => s.Role == StallRole.OffSale));
+        _session.Notify(demo ? "New game with a demo store"
+            : sim.Cars.Count == 0
+                ? $"New game: an office trailer, {sim.SaleSpaces} spaces for sale and {offSale} off sale. Buy some cars at auction (U) and sell them"
+                : $"New game: {sim.Cars.Count} cars in stock. The Dealership Desk (O) shows what needs you");
     }
 
     public void QuickSave()

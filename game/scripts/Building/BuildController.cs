@@ -571,7 +571,7 @@ public partial class BuildController : Node2D, ISessionView
                     AddEdgeLines(plan.Edges);
                     if (check.Ok && plan.StallsKeptForCars > 0)
                     {
-                        hint = $"Refund ${-check.Cost:N0}  ·  {plan.StallsKeptForCars} stall(s) with cars stay";
+                        hint = $"Refund ${-check.Cost:N0}  ·  {plan.StallsKeptForCars} space(s) with cars stay";
                     }
                 }
 

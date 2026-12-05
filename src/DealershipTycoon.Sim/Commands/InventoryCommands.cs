@@ -125,7 +125,7 @@ public sealed record MoveCarCommand(int CarId, int StallId) : ISimCommand
 
         if (sim.World.FindStall(StallId) is not { } stall)
         {
-            return CommandResult.Fail("There's no stall there.");
+            return CommandResult.Fail("There's no parking space there.");
         }
 
         if (stall.Id == car!.StallId)
@@ -135,7 +135,7 @@ public sealed record MoveCarCommand(int CarId, int StallId) : ISimCommand
 
         if (!stall.IsFree)
         {
-            return CommandResult.Fail("That stall is taken.");
+            return CommandResult.Fail("That space is taken.");
         }
 
         // Moving a car into a For sale space is the player offering it again.

@@ -24,7 +24,7 @@
       "requires": [ { "tag": "table" }, { "tag": "coffee_machine" } ]
     },
     {
-      "id": "showroom", "name": "Showroom", "priority": 5, "description": "Cars on stalls inside get noticed first and are never stolen.",
+      "id": "showroom", "name": "Showroom", "priority": 5, "description": "Cars parked inside get noticed first and are never stolen.",
       "requires": [ { "tag": "reception_desk" } ]
     }
   ]

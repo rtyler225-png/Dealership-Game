@@ -29,6 +29,6 @@
     { "id": "paint_booth", "name": "Paint & Body Booth", "category": "recon", "width": 4, "height": 6, "cost": 6500, "placement": "indoor", "tags": ["equip_paint"], "placeholderColor": "#8E526A", "description": "Paint, rust and body work cost 15% less and go 25% faster, without sending cars out." },
 
     { "id": "lot_sign", "name": "Dealership Sign", "category": "lot", "width": 2, "height": 1, "cost": 1200, "placement": "outdoor", "tags": ["sign"], "placeholderColor": "#E0B43A", "description": "Brings more customers in off the street." },
-    { "id": "light_pole", "name": "Light Pole", "category": "lot", "width": 1, "height": 1, "cost": 800, "placement": "outdoor", "tags": ["light"], "placeholderColor": "#D8D3B0", "description": "Lights the stalls around it: cars get noticed, more evening customers, far less theft." }
+    { "id": "light_pole", "name": "Light Pole", "category": "lot", "width": 1, "height": 1, "cost": 800, "placement": "outdoor", "tags": ["light"], "placeholderColor": "#D8D3B0", "description": "Lights the parking spaces around it: cars get noticed, more evening customers, far less theft." }
   ]
 }

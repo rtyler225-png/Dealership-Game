@@ -210,7 +210,7 @@ public partial class Hud : Control, ISessionView
         // Live / Build, like The Sims and Software Inc.
         var group = new ButtonGroup();
         _liveButton = UiTheme.Mode(new Button { Text = "LIVE", ButtonGroup = group, TooltipText = "Run the store (Tab switches)" });
-        _buildButton = UiTheme.Mode(new Button { Text = "BUILD", ButtonGroup = group, TooltipText = "Build: floors, walls, rooms, stalls, furniture. The game pauses. (Tab switches)" });
+        _buildButton = UiTheme.Mode(new Button { Text = "BUILD", ButtonGroup = group, TooltipText = "Build: floors, walls, rooms, parking spaces, furniture. The game pauses. (Tab switches)" });
         _liveButton.CustomMinimumSize = new Vector2(96, 0);
         _buildButton.CustomMinimumSize = new Vector2(96, 0);
         _liveButton.Pressed += () => _session?.SetMode(InteractionMode.Play);
