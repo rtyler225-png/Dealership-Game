@@ -33,6 +33,12 @@ building each with For sale, Repair and Off sale spaces, and a new career has on
 strips west, north and east at $20/m² (`landCostPerTile`). The owner has not seen either on screen yet. Premade
 saves keep their old layout. The starter map can't offer more than one strip north without moving the whole lot.
 
+The owner played 109–110 on 2026-12-04 ("first impressions are good") and asked for Build 111: spaces touch unless
+a lamp or decoration stands between them, and break rooms and restrooms open indoors. Showroom-floor spaces are
+still spread out (offered, unanswered). On 2026-12-05, polishing while the owner was away, Builds 112–115 came from
+friction in those play logs: a one-row drag can widen a room (112), the pricing buttons say what they did (113),
+dragging the parking tool lays a row (114), and screens say "parking space" throughout (115). None seen on screen yet.
+
 Waiting for the owner: approval of [the living-industry design](docs/living-industry-design.md) (rivals and
 manufacturers with real books, charts, car history and VINs; nothing built), and a design for clearer staff stats
 and interviews that reveal what is hidden until you do one.
