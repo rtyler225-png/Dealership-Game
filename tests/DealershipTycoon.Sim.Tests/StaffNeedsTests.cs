@@ -47,7 +47,7 @@ public class StaffNeedsTests
         static bool Timed(StaffMind? m) => m?.Task is StaffTask.Inspecting or StaffTask.Repairing or StaffTask.Detailing;
         for (int t = 0; t < SimTime.TicksPerDay * 2 && !Timed(sim.FindPerson(tech.PersonId)?.Staff); t++)
         {
-            if (sim.State.ReconQueue.Count == 0 && sim.Cars.Values.FirstOrDefault(c => c.Status == CarStatus.OnStall) is { } car)
+            if (sim.State.ReconQueue.Count == 0 && sim.Cars.Values.FirstOrDefault(c => c.Status == CarStatus.OnStall && sim.ShopCouldHelp(c)) is { } car)
             {
                 new SendToReconCommand(car.Id).Execute(sim);
             }

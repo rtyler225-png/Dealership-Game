@@ -175,6 +175,10 @@ public sealed record CarSave
     public bool ReconInspected { get; init; }
 
     public bool Detailed { get; init; }
+
+    /// <summary>Null only in saves from before v23.</summary>
+    public ShopCheck? ShopChecked { get; init; }
+
     public string? ReconStep { get; init; }
     public long ReconTicksLeft { get; init; }
     public bool DeepTeardownRequested { get; init; }
@@ -538,6 +542,7 @@ internal static partial class SaveMapper
         CurtailmentPaid = car.CurtailmentPaid,
         ReconInspected = car.ReconInspected,
         Detailed = car.Detailed,
+        ShopChecked = car.ShopChecked,
         ReconStep = car.ReconStep,
         ReconTicksLeft = car.ReconTicksLeft,
         DeepTeardownRequested = car.DeepTeardownRequested,
@@ -604,6 +609,9 @@ internal static partial class SaveMapper
             CurtailmentPaid = save.CurtailmentPaid,
             ReconInspected = save.ReconInspected,
             Detailed = save.Detailed,
+            // Older saves: a finished inspection with no work in progress counts as one standard visit.
+            ShopChecked = save.ShopChecked
+                ?? (save.ReconInspected && save.ReconStep is null ? ShopCheck.Standard : ShopCheck.None),
             ReconStep = save.ReconStep,
             ReconTicksLeft = Math.Max(0, save.ReconTicksLeft),
             DeepTeardownRequested = save.DeepTeardownRequested,

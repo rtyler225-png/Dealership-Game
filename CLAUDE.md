@@ -23,6 +23,8 @@ the owner has not played them yet.
 Build 105 answers "nothing sells": shoppers look a shown car over before deciding, and the Desk's Sales floor tab
 says why shoppers left today. Selling worked; the departures were instant and silent. Build 106 makes the Demolish
 tab pick up its tool (it only opened a page before). Build 107 lets a room box that overlaps a room make it bigger.
+Build 108 hides Fix it up once the store knows of nothing left to do (`Car.ShopChecked`, save v23). Noticed and not
+changed: nightly outdoor wear recalculates condition, so a cleaning's gain lasts one night on an outdoor car.
 The project is on GitHub (private, `origin`), pushed once at Build 105 at the owner's request.
 
 Waiting for the owner: approval of [the living-industry design](docs/living-industry-design.md) (rivals and

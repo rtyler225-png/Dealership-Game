@@ -80,6 +80,7 @@ public static class SymptomEngine
     internal static bool RecordObservation(Car car, SymptomDef symptom)
     {
         bool added = car.AddObservedSymptom(symptom.Id);
+        if (added) car.ShopChecked = ShopCheck.None; // something new to look into
         foreach (var candidate in symptom.Candidates)
         {
             if (VehicleComponentCatalog.TryFromContentId(candidate.PartId, out var partId))

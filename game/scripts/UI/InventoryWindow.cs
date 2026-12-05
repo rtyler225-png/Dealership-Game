@@ -279,10 +279,10 @@ public partial class InventoryWindow : HudWindow
             "Choose the first empty parking space on the lot. The cars use nearby empty spaces on that floor.");
         int canFix = cars.Count(c => CarActions.CanQueueRepairs(sim, c));
         string? noShop = !sim.CanRecon ? "You need a repair shop (a lift and a toolbox) and a mechanic." : null;
-        string? noneFixable = canFix == 0 ? "None of these can go in now: they're already in the shop, moving, or waiting on parts or your OK." : null;
+        string? noneFixable = canFix == 0 ? "None of these need the shop now: already done, already in it, moving, or waiting on parts or your OK." : null;
         _bulkFix.Text = $"Fix up {canFix}";
         Ui.Allow(_bulkFix, noShop ?? noneFixable,
-            "Inspection, repairs under your shop policy, and a detail, one car after another. Cars already in the shop are skipped. "
+            "Inspection, repairs under your shop policy, and a detail, one car after another. Cars already in the shop or with nothing left to do are skipped. "
             + "Cars are off sale while they wait and go back on sale when the work is done.");
     }
 

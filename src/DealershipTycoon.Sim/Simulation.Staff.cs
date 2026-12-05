@@ -171,6 +171,18 @@ public sealed partial class Simulation
     /// <summary>True when there's a recon bay and a recon tech on staff.</summary>
     public bool CanRecon => ReconLifts().Any() && State.Staff.Any(s => s.Role == "recon_tech");
 
+    /// <summary>
+    /// Whether the shop could still do something for a car, going only by what the store knows: it hasn't had this
+    /// kind of look yet, or it has a known problem or a symptom nobody has explained. Hidden faults don't count.
+    /// </summary>
+    public bool ShopCouldHelp(Car car, bool fullInspection = false)
+    {
+        // A car straight from the factory needs no ordinary fix-up, though it can still have a full inspection.
+        var had = car.IsFactoryNew && car.ShopChecked == ShopCheck.None ? ShopCheck.Standard : car.ShopChecked;
+        return had < (fullInspection ? ShopCheck.Full : ShopCheck.Standard)
+            || Guide.KnownRepairCost(car) > 0 || car.ObservedSymptoms.Count > 0;
+    }
+
     internal CommandResult QueueRecon(int carId, bool deepTeardown = false)
     {
         if (FindCar(carId) is not { } car)
@@ -210,6 +222,11 @@ public sealed partial class Simulation
 
         if (car.ActiveReconPlan is { AwaitingApproval: true }) return CommandResult.Fail("Review and approve the existing repair plan in Shop first.");
         if (car.WaitingForPartsUntilDay > Today) return CommandResult.Fail("Parts are already on order. Work resumes when they arrive.");
+        if (!ShopCouldHelp(car, deepTeardown))
+        {
+            return CommandResult.Fail("Your shop has already done what it can on this car.");
+        }
+
         car.DeepTeardownRequested = deepTeardown;
         car.ReconInspected = false;
         car.ReconStep = null;

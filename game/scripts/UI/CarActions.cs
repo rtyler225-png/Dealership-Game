@@ -53,18 +53,22 @@ public static class CarActions
             options.Add(new(group ? $"Put {Count(putOn.Length)} on sale" : "Put back on sale",
                 () => session.Issue(group ? new PutCarsOnSaleCommand(putOn) : new PutCarOnSaleCommand(clickedId))));
 
-        int fixable = cars.Count(c => CanQueueRepairs(sim, c));
-        if (fixable > 0)
+        string? noShop = sim.CanRecon ? null : "You need a repair shop and a mechanic first.";
+        int[] fixable = cars.Where(c => CanQueueRepairs(sim, c)).Select(c => c.Id).ToArray();
+        if (fixable.Length > 0)
         {
-            string? noShop = sim.CanRecon ? null : "You need a repair shop and a mechanic first.";
-            options.Add(new(group ? $"Fix up {Count(fixable)}" : "Fix it up", () =>
+            options.Add(new(group ? $"Fix up {Count(fixable.Length)}" : "Fix it up", () =>
             {
-                if (group) session.Issue(new SendCarsToReconCommand(ids));
+                if (group) session.Issue(new SendCarsToReconCommand(fixable));
                 else SendForRepairs(session, clickedId, full: false, source);
             }, noShop));
-            options.Add(new(group ? $"Full inspection ({fixable})" : "Full inspection", () =>
+        }
+        int[] inspectable = cars.Where(c => CanQueueRepairs(sim, c, full: true)).Select(c => c.Id).ToArray();
+        if (inspectable.Length > 0)
+        {
+            options.Add(new(group ? $"Full inspection ({inspectable.Length})" : "Full inspection", () =>
             {
-                if (group) session.Issue(new SendCarsToReconCommand(ids, DeepTeardown: true));
+                if (group) session.Issue(new SendCarsToReconCommand(inspectable, DeepTeardown: true));
                 else SendForRepairs(session, clickedId, full: true, source);
             }, noShop));
         }
@@ -159,8 +163,8 @@ public static class CarActions
         }, carId);
     }
 
-    public static bool CanQueueRepairs(Simulation sim, Car car) => CanPark(car)
-        && !sim.State.ReconQueue.Contains(car.Id)
+    public static bool CanQueueRepairs(Simulation sim, Car car, bool full = false) => CanPark(car)
+        && sim.ShopCouldHelp(car, full) && !sim.State.ReconQueue.Contains(car.Id)
         && car.ActiveReconPlan is not { AwaitingApproval: true } && car.WaitingForPartsUntilDay <= sim.Today;
 
     public static void SendForRepairs(GameSession session, int carId, bool full, string source)

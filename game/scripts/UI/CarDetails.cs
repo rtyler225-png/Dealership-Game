@@ -46,6 +46,7 @@ public partial class CarDetails : VBoxContainer
     private PanelContainer _callout = null!;
     private StyleBoxFlat _calloutStyle = null!;
     private Label _nextStep = null!;
+    private Label _shopNote = null!;
     private Button _arbitrate = null!;
     private Button _approve = null!;
     private Button _openShop = null!;
@@ -134,6 +135,8 @@ public partial class CarDetails : VBoxContainer
             _session.Issue(_session.Sim.CanPutOnSale(car) ? new PutCarOnSaleCommand(CarId) : new TakeCarOffSaleCommand(CarId));
         });
         AddChild(Ui.Row(6, _recon, _jumpStart, _sale, actions));
+        _shopNote = Ui.Text(string.Empty, Width, UiTheme.Muted, 13);
+        AddChild(_shopNote);
         AddChild(new HSeparator());
 
         // ---- Price and profit. ----
@@ -431,7 +434,10 @@ public partial class CarDetails : VBoxContainer
         // The main buttons: only the ones that can apply to this car right now; the rest are hidden, not greyed.
         bool consigned = car.Status == CarStatus.Consigned;
         bool parked = car.Status is CarStatus.OnStall or CarStatus.AwaitingStall;
-        _recon.Visible = parked && !awaitingApproval && !queued;
+        _recon.Visible = parked && !awaitingApproval && !queued && sim.ShopCouldHelp(car);
+        _shopNote.Visible = !queued && car.Status != CarStatus.InRecon && car.ShopChecked != ShopCheck.None;
+        _shopNote.Text = (car.ShopChecked == ShopCheck.Full ? "Your shop gave it a full inspection." : "Your shop has been over it.")
+            + (sim.ShopCouldHelp(car) ? " There's still something it could look at." : " Nothing known is left to fix.");
         Ui.Allow(_recon, sim.CanRecon ? null : "You need a repair shop first: build a room with a lift and a toolbox, and hire a mechanic.",
             Glossary.Explain("Fix it up")!);
         _jumpStart.Visible = car.BatteryFlat && parked;
@@ -630,7 +636,7 @@ public partial class CarDetails : VBoxContainer
                 return ("Price as it is", $"Repairs may cost more than they add. Try the guide price of {Ui.Money(guide)} and tell buyers about the known problems.", UiTheme.Accent);
         }
 
-        if (!car.ReconInspected && sim.CanRecon)
+        if (!car.ReconInspected && sim.CanRecon && sim.ShopCouldHelp(car))
         {
             return ("Fix it up", "A mechanic can find hidden problems and clean up the car. Check the estimated repair cost before sending it to the shop.", UiTheme.Accent);
         }

@@ -57,6 +57,7 @@ public static class SaveSerializer
                 // v20 -> v21: the arrival standard defaults to "fair or better"; no car already in stock is held by it.
                 // v19 -> v20: cars gained HeldOffSale (false), and spaces may be Off sale.
                 // v18 -> v19: older cars don't record their value when priced, so a repair leaves their price alone.
+                // v22 -> v23: cars remember their shop visits; SaveMapper reads older ones from ReconInspected.
                 // v17 -> v18: queued repairs with no saved step start that step from the beginning.
                 // v16 -> v17: missing Naming defaults to Legacy so older names and auction records match.
                 // v15 -> v16: parts gained CheckedHealth (an inspection's reading); older parts have none.

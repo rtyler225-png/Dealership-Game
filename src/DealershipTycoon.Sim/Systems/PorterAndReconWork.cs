@@ -378,6 +378,8 @@ internal static class ReconWork
                 car.ReconStep = null;
                 car.ReconTicksLeft = 0;
                 car.ReconInspected = true;
+                var check = car.DeepTeardownRequested ? ShopCheck.Full : ShopCheck.Standard;
+                if (check > car.ShopChecked) car.ShopChecked = check;
                 car.DeepTeardownRequested = false;
                 car.WaitingForPartsUntilDay = 0;
                 car.ActiveReconPlan = null;

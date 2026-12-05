@@ -1632,3 +1632,12 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - A door is added only if the room would lose its way out. Outdoor items in the new part have to be moved first.
 - While dragging, the preview names the room and the cost, with the walls coming down drawn in red.
 - A box wholly inside or wholly beside a room still builds a separate room, as before.
+
+## Build 108: Fix it up is offered only when the shop can still do something
+
+- A car that had been through the shop looked no different, so the same button invited a pointless second visit.
+- A car now remembers how closely your shop has been over it (save v23). Fix it up is hidden once there's nothing
+  left that the store knows about, and the car card says so. Full inspection stays offered until it's had one.
+- A known problem or an unexplained symptom brings the offer back; a newly noticed symptom also clears the record.
+  Hidden faults make no difference to what's offered, so the buttons give nothing away.
+- Bulk fix-ups skip cars with nothing left to do. A factory-new car with nothing wrong is offered a full inspection but not an ordinary fix-up.

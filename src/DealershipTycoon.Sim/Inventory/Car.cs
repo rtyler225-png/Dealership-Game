@@ -29,6 +29,14 @@ public enum CarStatus
     Consigned,
 }
 
+/// <summary>The most thorough visit a car has had from the store's own shop.</summary>
+public enum ShopCheck
+{
+    None,
+    Standard,
+    Full,
+}
+
 /// <summary>A problem with a car. Unknown defects are real but nobody at the store knows about them yet.</summary>
 public sealed class CarDefect
 {
@@ -166,6 +174,9 @@ public sealed class Car
 
     /// <summary>Its condition already includes a shop cleaning, so another adds nothing until the car is reassessed.</summary>
     public bool Detailed { get; internal set; }
+
+    /// <summary>How closely the store's own shop has been over it. A newly noticed symptom clears this.</summary>
+    public ShopCheck ShopChecked { get; internal set; }
 
     /// <summary>The inspection, part repair or cleaning step in progress, with working time left.</summary>
     public string? ReconStep { get; internal set; }
