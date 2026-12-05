@@ -16,6 +16,8 @@ public sealed partial class DeskWindow
     private Button _findSalesperson = null!, _openVisitorDeal = null!;
     private Visitor[] _shownVisitors = [];
     private int _visitorId;
+    private HBoxContainer _finds = null!;
+    private string _findsShown = string.Empty;
 
     private void BuildSalesPage()
     {
@@ -56,7 +58,8 @@ public sealed partial class DeskWindow
         var row = Ui.Row(12, _visitors, _visitorCard);
         row.SizeFlagsVertical = SizeFlags.ExpandFill;
         _departures = Ui.Text(string.Empty, 740, UiTheme.Muted, 15);
-        var page = Ui.Column(8, _departures, _salesEmpty, row);
+        _finds = Ui.Row(8);
+        var page = Ui.Column(8, _departures, _finds, _salesEmpty, row);
         page.Name = "Sales floor";
         _pages.AddChild(page);
     }
@@ -74,10 +77,42 @@ public sealed partial class DeskWindow
     private void RefreshDepartures()
     {
         _departures.Visible = _leftDay == _session.Sim.Today && _leftToday.Count > 0;
+        RefreshFinds();
         if (!_departures.Visible) return;
         _departures.Text = $"Left without buying today: {_leftToday.Values.Sum()}\n" + string.Join(",  ",
             _leftToday.OrderByDescending(entry => entry.Value).ThenBy(entry => entry.Key)
                 .Select(entry => $"{entry.Key.ToLowerInvariant()} ({entry.Value})"));
+    }
+
+    /// <summary>A shortcut to the auction for each body style shoppers came for today and didn't find.</summary>
+    private void RefreshFinds()
+    {
+        // The reason is the sim's "No sedan for sale"; match it against the body styles rather than pick it apart.
+        var missing = !_departures.Visible ? [] : _session.Content.BodyTypes
+            .Select(type => (type.Name, Count: _leftToday.GetValueOrDefault($"No {type.Name.ToLowerInvariant()} for sale")))
+            .Where(type => type.Count > 0)
+            .OrderByDescending(type => type.Count).Take(3).Select(type => type.Name).ToList();
+        _finds.Visible = missing.Count > 0;
+
+        // Rebuild only when the list changes, so a button can't vanish from under the mouse.
+        string shown = string.Join('|', missing);
+        if (shown == _findsShown) return;
+        _findsShown = shown;
+        foreach (var child in _finds.GetChildren())
+        {
+            _finds.RemoveChild(child);
+            child.QueueFree();
+        }
+
+        foreach (string name in missing)
+        {
+            string body = name.ToLowerInvariant();
+            _finds.AddChild(Ui.Button($"Find a {body} at auction", () => Follow("auction", () =>
+            {
+                _session.SearchAuction(body);
+                _session.ShowWindow("auction");
+            }), "Open the auction showing only cars of this body style"));
+        }
     }
 
     private void ResetSalesPage()

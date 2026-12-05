@@ -298,6 +298,10 @@ public sealed partial class GameSession
     public event Action<string>? WindowShowRequested;
     public void ShowWindow(string name) => WindowShowRequested?.Invoke(name);
 
+    /// <summary>Asks the auction window to show only cars matching these words.</summary>
+    public event Action<string>? AuctionSearchRequested;
+    public void SearchAuction(string words) => AuctionSearchRequested?.Invoke(words);
+
     public event Action<string, string, int?, Action>? LinkedWindowRequested;
 
     public void FollowLink(string source, string destination, Action open, int? sourceRow = null)

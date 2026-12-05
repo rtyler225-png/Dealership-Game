@@ -1734,3 +1734,9 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
   no way to find them.
 - The Auction window has the same search box as Cars: year, maker, model, trim or body style, Ctrl+F. "All",
   Ctrl+A and bulk bids act only on the cars shown.
+
+## Build 121: From "No sedan for sale" to the sedans at auction
+
+- The Desk's Sales floor tab counted shoppers who left for want of a body style but offered nothing to do about it.
+- Under that count there is now a button for each missing style, such as "Find a sedan at auction". It opens the
+  auction searched for it, with "Back to Desk" to return.

@@ -156,6 +156,11 @@ public partial class AuctionWindow : HudWindow
         Body.AddChild(Ui.ListAndDetails(left, right, Width + 22, 540, out _detailScroll));
         _autoStart = OS.GetCmdlineUserArgs().Contains("--live-auction");
         _devPick = OS.GetCmdlineUserArgs().Contains("--pick-cars");
+        session.AuctionSearchRequested += words =>
+        {
+            _search.Text = words;
+            _signature = string.Empty;
+        };
         session.SimulationReplaced += () =>
         {
             _signature = string.Empty;
