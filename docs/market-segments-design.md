@@ -11,37 +11,53 @@ Status: **waiting for the owner's yes.** Nothing here is built. Written 2026-12-
   guide and auction prices, so the Market screen doesn't tell you who is coming through the door.
 - The names promise things the cars don't have. A "4x4 & Heavy Truck" is any expensive pickup, 4x4 or not.
 
-## The idea to borrow from Automation
+## The list, from Automation's demographics
 
-Automation sorts the market by **what the buyer needs**, and judges each car on its numbers to see which buyers it
-suits, with cheaper and dearer versions of a need. Body shape alone doesn't decide it. I couldn't get its exact list
-from its wiki or forum, so this description is from memory and the list below is this game's own, not a copy. A
-screenshot of its list would be worth having if you want it closer.
+The owner supplied Automation's 60 demographics (from spinthewheel.app/automation-car-demographics). Most of them
+are one need repeated at different price levels (Family Budget, Family, Family Premium). **This game doesn't need
+those:** every shopper already has a budget, so a poor family and a rich family are the same demographic with
+different money.
 
-## Proposed list
+### Now, with sedans, hatchbacks and pickups
 
-| Buyer | Wants | Cars that suit, today | Added by a later body style |
+| Demographic | Wants | Cars that suit | Covers Automation's |
 |---|---|---|---|
-| Budget | Anything that runs and fits the money | Any car priced low enough | |
-| Commuter | Cheap to run, reliable | Hatchbacks, small thrifty sedans | |
-| Family | Room and reliability | Mid-size and large sedans | Wagon, minivan |
-| Premium | Comfort, equipment, a good badge | Expensive sedans | |
-| Sport | Power | High power for their weight | Coupe, convertible |
-| Work truck | A truck for the job | Two-wheel-drive pickups | Van |
-| 4×4 | Goes anywhere | Four-wheel-drive pickups | SUV |
+| Commuter | Cheap to run, reliable | Hatchbacks, small thrifty sedans | City, City Eco, Commuter |
+| Family | Room and reliability | Mid-size and large sedans | Family |
+| Premium | Comfort, equipment, a good badge | Expensive sedans | Premium, Luxury |
+| Sport | Power and handling | High power for their weight | Sport, Light Sport, Fun, Family Sport |
+| Utility | A truck for the job | Two-wheel-drive pickups | Utility |
+| Offroad | Goes anywhere | Four-wheel-drive pickups | Offroad, Offroad Utility |
 
-- A car shows **one** of Commuter, Family, Premium, Sport, Work truck or 4×4, worked out from its body, price when
-  new, power, weight and drive wheels. Budget is a kind of shopper, not a kind of car: any car cheap enough counts.
+### Later, each arriving with its body style
+
+| Demographic | Needs | Covers Automation's |
+|---|---|---|
+| Muscle | Coupe | Muscle, Pony |
+| GT | Coupe | GT |
+| Convertible | Convertible | all the Convertible ones |
+| Family Utility | Wagon, minivan, SUV | Family Utility, Utility Sport |
+| Delivery | Van | Delivery, Light Delivery |
+
+### Left out
+
+Track, Super, Hyper, Heavy Delivery, Heavy Utility and Passenger Fleet. A small 1985 lot wouldn't stock those cars;
+fleet sales could return as contracts much later.
+
+## How it works
+
+- A car shows **one** demographic, worked out from its body, price when new, power, weight and drive wheels.
+- A shopper has a demographic and a budget. Some are open to anything, as 3 in 10 are today.
 - Domestic or import stops being a segment. It still matters when tariff news arrives.
-- A test will require every segment to contain cars, so empty ones can't come back.
+- A test will require every demographic to contain cars, so empty ones can't come back.
 
 ## What changes in play
 
-The decision it adds: **which kinds of buyers am I stocking for?**
+The decision it adds: **which buyers am I stocking for?**
 
-- Shoppers arrive as one of these buyers instead of asking for a body style. The Desk would say "Left: nothing for a
-  family" and jump to the auction filtered to family cars.
-- The Market screen has 6 car segments instead of 18, and each one's demand drives both prices and who walks in.
+- The Desk would say "Left: nothing for a family" and open the auction filtered to family cars.
+- The Market screen has 6 demographics instead of 18 segments, and each one's demand drives both prices and who
+  walks in.
 - Gas, rate and tariff news move those 6.
 
 ## Cost and risk
@@ -49,16 +65,16 @@ The decision it adds: **which kinds of buyers am I stocking for?**
 - Prices, shopper demand and the starting stock all shift, so the balance reports need rerunning and tuning.
 - It needs save version 24. Old saves keep their cars; the market history restarts. (Antigravity's planned vehicle
   pack was told to use 24 or later and would take 25.)
-- About three Builds: the new segments and Market screen; shoppers shopping by them; Desk, auction and cards.
+- About three Builds: the demographics and Market screen; shoppers shopping by them; Desk, auction and cards.
+- The starting lots would cover the demographics' cars instead of one per body style.
 
 ## Body styles afterwards
 
-Each needs drawings (map and side view), catalog generation and trim names. Suggested order: coupe (gives Sport real
-cars), wagon, SUV, van and minivan.
+Each needs drawings (map and side view), catalog generation and trim names. Suggested order: coupe (adds Muscle and
+GT, and gives Sport real cars), wagon, SUV, van and minivan, convertible.
 
 ## Questions
 
 1. Is this the right list?
-2. Should shoppers shop by these segments instead of body style? I recommend yes; otherwise segments stay a price
-   chart.
-3. Do you want a new body style as part of this, or after? I recommend after.
+2. Should shoppers shop by these instead of body style? I recommend yes; otherwise they stay a price chart.
+3. New body styles as part of this, or after? I recommend after.
