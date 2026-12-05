@@ -617,4 +617,35 @@ public class BalanceReport
         Assert.True(maxSingleDayDropPct < 0.08, $"Expected smooth depreciation without severe cliff (got {maxSingleDayDropPct:P2}).");
         Assert.True(collectorGainPct < annualFloorplanCostPct * 0.6, $"Collector appreciation ({collectorGainPct:P1}) must remain well below floorplan cost ({annualFloorplanCostPct:P1}).");
     }
+
+    /// <summary>Shoppers can only buy what turns up used, so no kind of buyer may want far more than the market offers.</summary>
+    [Fact]
+    public void BalanceReport_used_cars_on_offer_against_the_buyers_who_want_them()
+    {
+        const int seeds = 8, draws = 600;
+        var supply = Market.Demographics.All.ToDictionary(id => id, _ => 0);
+        var price = Market.Demographics.All.ToDictionary(id => id, _ => new List<long>());
+        for (ulong seed = 1; seed <= seeds; seed++)
+        {
+            var sim = TestContent.NewGame(seed: seed);
+            var rng = new Core.SimRandom(seed);
+            for (int i = 0; i < draws; i++)
+            {
+                var car = Inventory.CarFactory.Create(sim.Content, sim.State.Catalog, rng, i + 1, 1985);
+                string id = sim.Guide.SegmentIdFor(car);
+                supply[id]++;
+                price[id].Add(sim.Guide.Retail(car));
+            }
+        }
+
+        var wanted = TestContent.Database.Segments.ToDictionary(d => d.Id, d => d.BuyerShare);
+        double allWanted = wanted.Values.Sum();
+        foreach (string id in Market.Demographics.All)
+        {
+            double offered = supply[id] / (double)(seeds * draws), asked = wanted[id] / allWanted;
+            var sorted = price[id].Order().ToList();
+            _output.WriteLine($"{id}: {offered:P1} of used cars, {asked:P1} of buyers who want one thing, middle price {sorted[sorted.Count / 2]:N0}");
+            Assert.True(offered >= asked * 0.6, $"{id}: {offered:P1} offered against {asked:P1} wanted.");
+        }
+    }
 }

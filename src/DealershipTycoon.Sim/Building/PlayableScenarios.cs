@@ -21,7 +21,8 @@ public static class PlayableScenarios
         if (layout == ScenarioLayout.Starter)
         {
             StarterLot.Build(sim);
-            foreach (var body in sim.Content.BodyTypes) Stock(sim, FirstSaleCar(sim, body.Id));
+            // Three spaces, so one car for each of the three kinds of buyer most likely to walk in.
+            foreach (string demographic in MostWanted(sim).Take(3)) Stock(sim, FirstSaleCar(sim, demographic));
             // The lot comes stocked, so the first-week list starts at selling one.
             sim.State.MutableCompletedGoals.Add(Goals.BuyThree);
             return;
@@ -70,11 +71,12 @@ public static class PlayableScenarios
             var result=new OrderNewCarCommand(lineup[(i * 7) % lineup.Count].Id).Execute(sim);
             if(!result.Succeeded) throw new InvalidOperationException(result.Error);
         }
-        var bodies=sim.Content.BodyTypes.Select(b=>b.Id).ToList();
+        var demographics=MostWanted(sim).ToList();
         for(int i=0;i<used;i++)
         {
-            // The first few cover every body style at a price walk-ins can pay; the rest are whatever came along.
-            Stock(sim, i<bodies.Count ? FirstSaleCar(sim,bodies[i])
+            // The first few cover every kind of buyer, priced to sell where that kind of car can be; the rest are
+            // whatever came along.
+            Stock(sim, i<demographics.Count ? FirstSaleCar(sim,demographics[i])
                 : CarFactory.Create(sim.Content,sim.State.Catalog,sim.State.Random,sim.State.NewId(),sim.Clock.CurrentDate.Year));
         }
         sim.State.Reputation = layout == ScenarioLayout.UsedLot ? .5 : layout == ScenarioLayout.MixedDealer ? .7 : .85;
@@ -90,21 +92,26 @@ public static class PlayableScenarios
         sim.AcquireCar(car, cost, Simulation.StartingStock);
     }
 
-    /// <summary>A used car of this body style, in fair shape, that a typical walk-in can afford.</summary>
-    private static Car FirstSaleCar(Simulation sim, string body)
+    private static IEnumerable<string> MostWanted(Simulation sim) =>
+        sim.Content.Segments.OrderByDescending(d => d.BuyerShare).Select(d => d.Id);
+
+    /// <summary>
+    /// A used car for this kind of buyer, in fair shape, that a typical walk-in can afford. Where none is that cheap
+    /// (a premium car can be out of reach of an early lot's shoppers) it's the cheapest one found.
+    /// </summary>
+    private static Car FirstSaleCar(Simulation sim, string demographic)
     {
         int id = sim.State.NewId();
         double affordable = sim.TypicalBuyerBudget / (1 + sim.Content.Balance.Inventory.DefaultMarkup);
         Car? cheapest = null;
-        for (int attempt = 0; attempt < 400; attempt++)
+        for (int attempt = 0; attempt < 60; attempt++)
         {
-            var car = CarFactory.Create(sim.Content, sim.State.Catalog, sim.State.Random, id, sim.Clock.CurrentDate.Year);
-            if (sim.GetModelInfo(car.ModelId).BodyType != body) continue;
+            var car = CarFactory.Create(sim.Content, sim.State.Catalog, sim.State.Random, id, sim.Clock.CurrentDate.Year, demographic);
             if (car.Condition >= 45 && sim.Guide.Retail(car) <= affordable) return car;
             if (cheapest is null || sim.Guide.Retail(car) < sim.Guide.Retail(cheapest)) cheapest = car;
         }
 
-        return cheapest ?? throw new InvalidOperationException($"No used {body} can be built for the starting lot.");
+        return cheapest!;
     }
 
     // Every premade lot reads the same way from the road: cars for sale out front, one building with the showroom,

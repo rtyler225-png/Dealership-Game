@@ -47,12 +47,21 @@ public static class CarFactory
         return new Car(id, model.Id, year, mileage, condition, paint.Id, defects);
     }
 
-    public static Car Create(ContentDatabase content, WorldCatalog catalog, SimRandom rng, int id, int currentYear)
+    /// <param name="demographic">Draw only a car for this kind of buyer, if the world has ever built one.</param>
+    public static Car Create(ContentDatabase content, WorldCatalog catalog, SimRandom rng, int id, int currentYear,
+        string? demographic = null)
     {
         var specs = catalog.SpecsUpTo(currentYear - 1, Math.Max(1970, currentYear - 10)).ToList();
         if (specs.Count == 0)
         {
             specs = catalog.SpecsUpTo(currentYear).ToList();
+        }
+
+        if (demographic is not null)
+        {
+            var suited = specs.Where(s => s.MarketSegmentId == demographic).ToList();
+            if (suited.Count == 0) suited = catalog.SpecsUpTo(currentYear).Where(s => s.MarketSegmentId == demographic).ToList();
+            if (suited.Count > 0) specs = suited;
         }
 
         // Most used stock is 2 to 6 years old, weighted by sales volume.

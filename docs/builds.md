@@ -1784,3 +1784,12 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - Shoppers say what they're after, salespeople only show cars that suit them, and the Desk says why they left, such as
   "no family car for sale", with a button that opens the auction showing those cars.
 - Auction and stock searches also match the kind of buyer: "family", "4x4", "work truck".
+
+## Build 126: Start with the cars shoppers come for
+
+- A new career's three cars are now a commuter car, a family car and a work truck. Premade lots open with all six
+  kinds of car on the lot, then whatever else came along.
+- A seeded balance report compares the used cars on offer with the buyers who want them.
+- Measured on the same seeds as before the change: the premade lots sell as much or more (Route 9 went from 2, 7 and
+  7 sales in the first month to 6, 7 and 9). The starter test now asks for two purchases and three sales, because one
+  seed sold four cars and bought two.

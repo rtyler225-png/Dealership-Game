@@ -46,10 +46,11 @@ asks before a demolish drag removes more than twenty things, and 120 adds a sear
 owner wants men's and women's restrooms (stalls and urinals) later; one unisex restroom is right for testing.
 
 Later on 2026-12-05 the owner asked for three things: a way back into the shop after an inspection, typed asking
-prices (Build 122) and starting lots with one car of each body style (Build 123, the new career now has three cars).
-They also asked to redo the market segments, "currently a clusterfuck", taking inspiration from Automation: The Car
-Company Tycoon Game. Show a proposed segment list and get a yes before changing `segments.json`: it drives demand
-and prices.
+prices (Build 122) and starting lots with one car of each body style (Build 123). They then approved six buyer
+demographics in place of the 18 market segments ([design](docs/market-segments-design.md)): Builds 124–126 sort cars
+and shoppers into Commuter, Family, Premium, Sport, Utility and Off-road (save v24), and a new career starts with a
+commuter car, a family car and a work truck. Used-car supply is weighted so family cars turn up. The owner has not
+played any of this. Muscle, GT and the rest wait for new body styles (coupe first).
 
 Waiting for the owner: approval of [the living-industry design](docs/living-industry-design.md) (rivals and
 manufacturers with real books, charts, car history and VINs; nothing built), and a design for clearer staff stats

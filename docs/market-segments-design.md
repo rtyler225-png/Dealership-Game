@@ -1,6 +1,6 @@
-# Market segments: proposal
+# Buyer demographics
 
-Status: **waiting for the owner's yes.** Nothing here is built. Written 2026-12-05.
+Status: **built** (Builds 124–126), approved by the owner on 2026-12-05. "Later" below arrives with new body styles.
 
 ## What's wrong now
 
@@ -60,21 +60,16 @@ The decision it adds: **which buyers am I stocking for?**
   walks in.
 - Gas, rate and tariff news move those 6.
 
-## Cost and risk
+## As built
 
-- Prices, shopper demand and the starting stock all shift, so the balance reports need rerunning and tuning.
-- It needs save version 24. Old saves keep their cars; the market history restarts. (Antigravity's planned vehicle
-  pack was told to use 24 or later and would take 25.)
-- About three Builds: the demographics and Market screen; shoppers shopping by them; Desk, auction and cards.
-- The starting lots would cover the demographics' cars instead of one per body style.
+- Cut-offs are constants in `Market/Demographics.cs`: sport at 42 horsepower per 1,000 lb, premium sedans at $15,500
+  new, commuter sedans under $11,000 and at least 22 mpg. Pickups are Utility or Off-road by drive wheels.
+- `game/data/segments.json` holds each demographic's text, share of buyers, supply weight and sensitivities.
+- Used-car supply is weighted because family sedans were only about 6% of what the world generated. It's about 13%
+  now, against 20% of the shoppers who want one thing.
+- Import taxes became a small factor on each imported car (`importTariffPriceWeight`).
 
 ## Body styles afterwards
 
 Each needs drawings (map and side view), catalog generation and trim names. Suggested order: coupe (adds Muscle and
 GT, and gives Sport real cars), wagon, SUV, van and minivan, convertible.
-
-## Questions
-
-1. Is this the right list?
-2. Should shoppers shop by these instead of body style? I recommend yes; otherwise they stay a price chart.
-3. New body styles as part of this, or after? I recommend after.
