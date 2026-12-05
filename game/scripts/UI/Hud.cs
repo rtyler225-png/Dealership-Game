@@ -102,6 +102,7 @@ public partial class Hud : Control, ISessionView
         session.SpeedChanged += RefreshSpeed;
         session.FloorChanged += RefreshFloor;
         session.ModeChanged += RefreshMode;
+        session.ToolChanged += RefreshBuildHint;
         session.SimulationReplaced += RefreshAll;
         session.SimEventRaised += OnSimEvent;
         session.Notified += message => ShowToast(message, null);
@@ -229,7 +230,7 @@ public partial class Hud : Control, ISessionView
         row.AddChild(_liveTabs);
 
         // Build: a reminder of the keys (the tray above has everything else).
-        _buildHint = Ui.Label("Click a thing to move it  ·  hold Ctrl to demolish  ·  R rotate  ·  right-click cancel", UiTheme.Muted, 14);
+        _buildHint = Ui.Label(BuildHint, UiTheme.Muted, 14);
         _buildHint.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         _buildHint.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _buildHint.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
@@ -518,6 +519,12 @@ public partial class Hud : Control, ISessionView
         _floorLabel.Visible = _session.Sim.World.Floors.Count > 1;
         _floorLabel.Text = _session.CurrentFloor == 0 ? "· ground floor" : $"· floor {_session.CurrentFloor + 1}";
     }
+
+    private const string BuildHint = "Click a thing to move it  ·  hold Ctrl to demolish  ·  R rotate  ·  right-click cancel";
+
+    private void RefreshBuildHint() => _buildHint.Text = _session?.Tool?.Kind == Building.BuildToolKind.Demolish
+        ? "Demolishing: click a thing, or drag a box  ·  right-click to stop"
+        : BuildHint;
 
     private void RefreshMode()
     {

@@ -1615,3 +1615,10 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - They now look the car over before answering, and anyone leaving stands a moment first.
 - The Desk's Sales floor tab counts why shoppers went home today (no car of the kind they wanted, over their
   budget, asking price too high, just looking, and so on). The count is for the day and isn't saved.
+
+## Build 106: The Demolish tab picks up the tool
+
+- Opening Demolish only showed its page. The tool was a second click on the card, so clicking the map did nothing
+  and holding Ctrl seemed to be the only way to delete.
+- The tab now picks the tool straight up, and the dock says how to use it and how to put it away.
+- Switching Build tabs puts away whatever was in hand, so a tool can't stay armed with nothing highlighted.

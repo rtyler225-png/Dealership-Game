@@ -105,7 +105,7 @@ public partial class BuildCatalog : PanelContainer
             var tab = UiTheme.Tab(new Button { Text = _categories[i].Name, ButtonGroup = group, Alignment = HorizontalAlignment.Left });
             tab.AddThemeFontSizeOverride("font_size", 14);
             tab.CustomMinimumSize = new Vector2(128, 0);
-            tab.Pressed += () => ShowCategory(index);
+            tab.Pressed += () => OpenCategory(index);
             grid.AddChild(tab);
             _tabs.Add(tab);
         }
@@ -124,6 +124,19 @@ public partial class BuildCatalog : PanelContainer
         _hintLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _hintLabel.CustomMinimumSize = new Vector2(320, 0);
         return Ui.Column(3, _infoTitle, _infoMeta, _infoBody, _hintLabel);
+    }
+
+    /// <summary>
+    /// A tab click. Whatever was in hand from another tab is put away, so it can't stay armed out of sight, and
+    /// the Demolish tab picks its tool straight up.
+    /// </summary>
+    private void OpenCategory(int index)
+    {
+        ShowCategory(index);
+        if (_session is not { } session) return;
+        var items = _categories[index].Items;
+        if (items.Any(item => item.Tool == session.Tool)) return;
+        session.SetTool(items is [{ Tool.Kind: BuildToolKind.Demolish } demolish] ? demolish.Tool : null);
     }
 
     private void ShowCategory(int index)
@@ -230,7 +243,7 @@ public partial class BuildCatalog : PanelContainer
             BuildToolKind.Door or BuildToolKind.Window => "Click a wall to fit it",
             BuildToolKind.Object or BuildToolKind.Stall => $"Click to place. R rotates ({_session.BuildRotation.Degrees()}°)",
             BuildToolKind.SpaceUse => "Click a parking space, or drag a box over several",
-            BuildToolKind.Demolish => "Click one thing, or drag a box to clear an area",
+            BuildToolKind.Demolish => "Click one thing, or drag a box to clear an area. Right-click to stop",
             _ => "Pick something to build",
         };
 
