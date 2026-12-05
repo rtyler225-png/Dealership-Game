@@ -173,6 +173,8 @@ public sealed record CarSave
     public long ReconSpent { get; init; }
     public bool CurtailmentPaid { get; init; }
     public bool ReconInspected { get; init; }
+
+    public bool Detailed { get; init; }
     public string? ReconStep { get; init; }
     public long ReconTicksLeft { get; init; }
     public bool DeepTeardownRequested { get; init; }
@@ -535,6 +537,7 @@ internal static partial class SaveMapper
         ReconSpent = car.ReconSpent,
         CurtailmentPaid = car.CurtailmentPaid,
         ReconInspected = car.ReconInspected,
+        Detailed = car.Detailed,
         ReconStep = car.ReconStep,
         ReconTicksLeft = car.ReconTicksLeft,
         DeepTeardownRequested = car.DeepTeardownRequested,
@@ -600,6 +603,7 @@ internal static partial class SaveMapper
             ReconSpent = save.ReconSpent,
             CurtailmentPaid = save.CurtailmentPaid,
             ReconInspected = save.ReconInspected,
+            Detailed = save.Detailed,
             ReconStep = save.ReconStep,
             ReconTicksLeft = Math.Max(0, save.ReconTicksLeft),
             DeepTeardownRequested = save.DeepTeardownRequested,

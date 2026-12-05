@@ -265,12 +265,14 @@ public sealed class MarketGuide
         long estReconCost;
         int leadDays = 0;
         long projectedGain;
+        bool repairs;
         if (car.ActiveReconPlan is { } plan)
         {
             // Only work still to do: finished items are already in TotalInvested (and in the car's value).
             var remaining = plan.Items.Where(i => !i.Completed && i.Tier != RepairTier.Skip).ToList();
-            estReconCost = remaining.Sum(i => i.EstimatedCost) + (long)sim.Content.Balance.Staff.DetailCost;
+            estReconCost = remaining.Sum(i => i.EstimatedCost);
             projectedGain = remaining.Sum(i => i.ProjectedRetailGain);
+            repairs = remaining.Count > 0;
             foreach (var item in remaining)
             {
                 leadDays = Math.Max(leadDays, DiagnosticEngine.ComputeLeadDays(sim.Content, sim.State.Catalog, sim.State.PartsMarket, car, item.PartId, item.Tier));
@@ -280,9 +282,24 @@ public sealed class MarketGuide
         {
             // Fixing every known issue undoes exactly the guide's known-repair deduction, no more.
             long knownCost = KnownRepairCost(car);
-            estReconCost = knownCost + (long)sim.Content.Balance.Staff.DetailCost;
+            estReconCost = knownCost;
             projectedGain = (long)Math.Round(knownCost * 1.2);
+            repairs = knownCost > 0;
         }
+
+        // Every visit with repairs ends in a cleaning. It only adds to a car not already shining from the last one:
+        // a repair has the condition reassessed, and cleaning then puts back what it had.
+        if (repairs || !car.Detailed)
+        {
+            estReconCost += (long)sim.Content.Balance.Staff.DetailCost;
+        }
+
+        int cleanedCondition = car.Detailed ? car.Condition
+            : Math.Max(car.Condition, Math.Min(98, car.Condition + sim.Content.Balance.Staff.DetailConditionGain));
+
+        long cleaningGain = (long)Math.Round(
+            RetailBeforeDefects(car, useActualMileage: false, includeHiddenState: false, ValuationBasis.PrintedBook, cleanedCondition)
+            - RetailBeforeDefects(car, useActualMileage: false, includeHiddenState: false, ValuationBasis.PrintedBook));
 
         double baselinePrime = Math.Max(0.01, sim.Content.Balance.Market.BaselinePrimeRate);
         double rateMult = sim.State.Rules.FreezeMarket ? 1.0 : Math.Clamp(sim.Market.PrimeRate / baselinePrime, 0.4, 2.2);
@@ -292,17 +309,18 @@ public sealed class MarketGuide
 
         // A repaired car can't list above its clean (no-known-defect) guide value. Without this cap a car pinned at
         // the salvage floor would "gain" its whole repair bill back and recon would always look profitable.
-        long cleanRetail = RoundTo(Math.Max(SalvageFloor, RetailBeforeDefects(car, useActualMileage: false, includeHiddenState: false, ValuationBasis.PrintedBook)), 25);
+        long cleanRetail = RoundTo(Math.Max(SalvageFloor, RetailBeforeDefects(car, useActualMileage: false, includeHiddenState: false, ValuationBasis.PrintedBook, cleanedCondition)), 25);
         long retail = Retail(car);
-        long projectedRetail = RoundTo(Math.Min(cleanRetail, Math.Max(SalvageFloor, retail + projectedGain)), 25);
+        long projectedRetail = RoundTo(Math.Min(cleanRetail, Math.Max(SalvageFloor, retail + projectedGain + cleaningGain)), 25);
         long retailProfit = projectedRetail - car.TotalInvested - estReconCost - estInterest;
         long unrepairedProfit = retail - car.TotalInvested - dailyCarry * estimatedRetailDays;
         return new ReconRoiEstimate(estReconCost, leadDays, estInterest, projectedRetail, retailProfit, unrepairedProfit,
             immediateWholesale, wholesaleProfit, retailProfit > Math.Max(wholesaleProfit, unrepairedProfit));
     }
 
-    private double RetailBeforeDefects(Car car, bool useActualMileage, bool includeHiddenState, ValuationBasis basis)
+    private double RetailBeforeDefects(Car car, bool useActualMileage, bool includeHiddenState, ValuationBasis basis, int? condition = null)
     {
+        int shape = condition ?? car.Condition;
         var (msrp, popularity, maker) = ResolveModelMetrics(car);
         int dayIndex = _dayIndexProvider();
         double age = _calendar.FractionalAgeYears(dayIndex, car.Year);
@@ -318,7 +336,7 @@ public sealed class MarketGuide
             // Sharp buyers notice worn pedals/paint on a "low-mile" old 5-digit car and suspect rollover (TMU).
             // Each cue ramps in smoothly (age over the sixth year, miles below 45k, wear below condition 60) so the
             // book never jumps overnight when a car crosses a threshold.
-            double wearCue = Math.Clamp((60 - car.Condition) / 28.0, 0, 0.85);
+            double wearCue = Math.Clamp((60 - shape) / 28.0, 0, 0.85);
             double suspicion = includeHiddenState
                 ? (car.ActualMileage >= 100_000 ? wearCue : 0)
                 : Math.Clamp(age - 5.0, 0, 1) * Math.Clamp((45_000 - car.DisplayedMileage) / 15_000.0, 0, 1) * wearCue;
@@ -332,7 +350,7 @@ public sealed class MarketGuide
         double mileageFactor = MileageBandFactor(apparentMiles, expectedMiles);
 
         // Condition 0-100 maps to 55%-100%; hidden powertrain health is never leaked in the public book.
-        double conditionFactor = 0.55 + 0.45 * Math.Clamp(car.Condition, 0, 100) / 100.0;
+        double conditionFactor = 0.55 + 0.45 * Math.Clamp(shape, 0, 100) / 100.0;
         double componentFactor = 1.0;
         double bulletproofFactor = 1.0;
         if (!string.IsNullOrEmpty(car.ModelYearSpecId))
@@ -355,7 +373,7 @@ public sealed class MarketGuide
         string segmentId = SegmentIdFor(car);
         double collectorFactor = 1.0;
         if (age >= Balance.CollectorMinAgeYears
-            && car.Condition >= Balance.CollectorMinCondition
+            && shape >= Balance.CollectorMinCondition
             && _content.Segments.TryGet(segmentId, out var segDef)
             && segDef.PriceTier != MarketPriceTier.Economy)
         {

@@ -281,6 +281,34 @@ public class PartsAndSubletTests
     }
 
     [Fact]
+    public void A_second_cleaning_adds_no_condition_and_the_estimate_counts_the_first()
+    {
+        var sim = CustomerTests.StockedLot(cars: 1, seed: 44);
+        var car = sim.Cars.Values.Single();
+        car.MutableDefects.Clear();
+        foreach (var part in car.Parts)
+        {
+            part.ExactHealth = 80;
+            part.FaultState = PartFaultState.Healthy;
+        }
+
+        car.Condition = 60;
+        car.Detailed = false;
+        var before = sim.Guide.EstimateReconRoi(sim, car);
+        Assert.True(before.ProjectedRetailValue > sim.Guide.Retail(car), "cleaning should raise the projected price");
+        Assert.Equal((long)sim.Content.Balance.Staff.DetailCost, before.EstReconCost);
+
+        car.Condition = 66; // as the first cleaning leaves it
+        car.Detailed = true;
+        var after = sim.Guide.EstimateReconRoi(sim, car);
+
+        Assert.Equal(sim.Guide.Retail(car), after.ProjectedRetailValue);
+        Assert.Equal(0, after.EstReconCost);
+        var loaded = Simulation.FromSave(TestContent.Database, SaveSerializer.Deserialize(SaveSerializer.Serialize(sim.CreateSave())));
+        Assert.True(loaded.FindCar(car.Id)!.Detailed);
+    }
+
+    [Fact]
     public void Specialist_quotes_one_known_symptom_and_prefers_a_part_diagnosis()
     {
         var sim = CustomerTests.StockedLot(cars: 1, seed: 44);
@@ -341,6 +369,7 @@ public class PartsAndSubletTests
         var plan = new ReconPlan();
         plan.MutableItems.Add(new ReconPlanItem(PartId.Tires, RepairTier.Oem, 100, 1, 0));
         car.ActiveReconPlan = plan;
+        car.Detailed = true; // already cleaned, so the visit adds only what the tires add: nothing
 
         var quote = sim.Guide.EstimateReconRoi(sim, car);
 

@@ -164,6 +164,9 @@ public sealed class Car
     /// <summary>A recon tech has inspected it during this recon visit, so work resumes with the repairs after closing time.</summary>
     public bool ReconInspected { get; internal set; }
 
+    /// <summary>Its condition already includes a shop cleaning, so another adds nothing until the car is reassessed.</summary>
+    public bool Detailed { get; internal set; }
+
     /// <summary>The inspection, part repair or cleaning step in progress, with working time left.</summary>
     public string? ReconStep { get; internal set; }
 
@@ -339,6 +342,7 @@ public sealed class Car
         int severePenalty = _parts.Count(p => p.FaultState == PartFaultState.Failed) * 4
                             + _parts.Count(p => p.FaultState == PartFaultState.Failing) * 2;
         Condition = Math.Clamp((int)Math.Round(total - severePenalty), 8, 99);
+        Detailed = false; // reassessed from its parts, so the last cleaning's shine is no longer counted
     }
 
     public int DaysInStock(int today) => Math.Max(0, today - AcquiredDay);

@@ -366,11 +366,12 @@ internal static class ReconWork
                 }
 
                 var balance = sim.Content.Balance.Staff;
-                if (sim.CanAfford((long)balance.DetailCost))
+                if (!car.Detailed && sim.CanAfford((long)balance.DetailCost))
                 {
                     sim.Pay(LedgerCategory.Recon, (long)balance.DetailCost, $"Cleaning: {sim.Describe(car)}");
                     car.ReconSpent += (long)balance.DetailCost;
                     car.Condition = Math.Min(98, car.Condition + balance.DetailConditionGain);
+                    car.Detailed = true;
                 }
 
                 sim.FreeLift(mind.LiftObjectId);

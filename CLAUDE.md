@@ -13,6 +13,13 @@ cars with a right-click menu. Build 97 sizes the auction list at 125% of the lot
 Build 98 refuses auction bids once there's no parking space left for the car (owner's call);
 trade-ins and factory orders are not limited.
 
+Builds 99–104 came from a polish and balance pass the owner asked for. Bulk actions follow the list's sort order
+(99); time can no longer pass while a car is on the auction block, which could crash (100); rivals now outbid the
+110% starting bid about one time in five (101, `rivalBidSpread`); bulk bids and repair orders say what they cost
+(102); selling at auction nets about 10% more than a dealer's offer (103, `consignmentPremium`); and a shop cleaning
+counts once, where repeat visits used to stack condition (104, save v22). Builds 101 and 103 change the economy and
+the owner has not played them yet.
+
 Waiting for the owner: approval of [the living-industry design](docs/living-industry-design.md) (rivals and
 manufacturers with real books, charts, car history and VINs; nothing built), and a design for clearer staff stats
 and interviews that reveal what is hidden until you do one.
@@ -29,8 +36,6 @@ Open balance questions for the owner, measured but deliberately unchanged:
   recommended repairs) and about break even at Route 9. Fixing every car is no better than none at Route 9.
 - The guide values a factory-new car a few percent above its MSRP, so "price at guide" marks new cars up past
   sticker. Factory ordering itself is profitable and sells quickly at MSRP.
-- `EstimateReconRoi` charges the $40 cleaning but ignores the condition it adds, so its repaired-car profit
-  runs low for cars that get cleaned.
 - Late-game stores that keep prices current pile up millions with nothing to spend it on.
 - Under the default $250 As Is goodwill limit the store still pays for most shock and exhaust comebacks.
 - Opening hours cannot be changed in the UI. If they ever can, wages need to scale with them: 8–21 daily earned

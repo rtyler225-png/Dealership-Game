@@ -1599,3 +1599,11 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - On a car the store sends in, the room now bids 8% above its usual limits (`consignmentPremium` in
   `balance.json`). Measured over 1,440 cars it nets about 1.1x the dealer's offer. Buying lots and sending them
   straight back still loses money ($138 a car at the starting bid), and a seeded test holds both.
+
+## Build 104: A shop cleaning counts once
+
+- Nothing stopped a car going back to the shop again and again, and each visit's cleaning added condition for $40.
+  A tired car with nothing to repair could be washed up toward near-new value.
+- A cleaned car now remembers it (save v22). Another cleaning adds nothing and costs nothing until repairs have the
+  car's condition reassessed.
+- The repair estimate on a car now counts what the cleaning adds to its price, as well as what it costs.
