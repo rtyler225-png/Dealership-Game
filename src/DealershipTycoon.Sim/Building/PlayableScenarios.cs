@@ -85,8 +85,8 @@ public static class PlayableScenarios
         p.Paint(0, 0, p.Width, p.Height, "asphalt");
         p.Showroom(4, 12, 18, 14, [6, 14], [18]);
         p.Office(22, 12, 12, 5, Direction.West);
-        p.Break(22, 17, 12, 5, Direction.West);
-        p.Restroom(22, 22, 12, 4, Direction.West);
+        p.Break(22, 17, 12, 9, Direction.West);
+        p.Restroom(22, 23, Direction.West); // in the break room's front corner
         p.Parts(34, 12, 6, 14, Direction.East, 3);
         p.Door(34, 19, Direction.West); // parts room to break room
         p.Bay(40, 12, 10, 14, Direction.South, equipped: false, specialty: 0);
@@ -103,10 +103,10 @@ public static class PlayableScenarios
         p.Paint(0, 0, p.Width, p.Height, "asphalt");
         p.Showroom(2, 12, 32, 18, [4, 12, 20, 28], [18]);
         p.Corridor(34, 12, 3, 18, showroomDoorRow: 20);
-        p.Restroom(37, 12, 13, 4, Direction.West);
-        p.Office(37, 16, 13, 5, Direction.West);
-        p.Office(37, 21, 13, 5, Direction.West);
-        p.Break(37, 26, 13, 4, Direction.West);
+        p.Office(37, 12, 13, 5, Direction.West);
+        p.Office(37, 17, 13, 5, Direction.West);
+        p.Break(37, 22, 13, 8, Direction.West);
+        p.Restroom(37, 27, Direction.West);
         p.Parts(50, 12, 8, 18, Direction.East, 6);
         p.Door(50, 27, Direction.West); // parts room to break room
         p.Bay(58, 12, 10, 18, Direction.South, equipped: true, specialty: 1);
@@ -125,15 +125,15 @@ public static class PlayableScenarios
         p.Paint(0, 0, p.Width, p.Height, "asphalt");
         p.Showroom(2, 12, 48, 28, [4, 12, 20, 28, 36, 44], [18, 28]);
         p.Corridor(50, 12, 3, 28, showroomDoorRow: 25);
-        p.Restroom(53, 12, 13, 4, Direction.West);
-        p.Office(53, 16, 13, 6, Direction.West);
-        p.Office(53, 22, 13, 6, Direction.West);
-        p.Office(53, 28, 13, 6, Direction.West);
-        p.Break(53, 34, 13, 6, Direction.West);
+        p.Office(53, 12, 13, 6, Direction.West);
+        p.Office(53, 18, 13, 6, Direction.West);
+        p.Office(53, 24, 13, 6, Direction.West);
+        p.Break(53, 30, 13, 10, Direction.West);
+        p.Restroom(53, 37, Direction.West);
         // A second break room and restroom beside the shop, so mechanics aren't crossing the building for lunch.
-        p.Break(66, 12, 8, 8, Direction.East);
-        p.Restroom(66, 20, 8, 6, Direction.East);
-        p.Parts(66, 26, 8, 14, Direction.East, 9);
+        p.Break(66, 12, 8, 10, Direction.East);
+        p.Restroom(71, 19, Direction.East);
+        p.Parts(66, 22, 8, 18, Direction.East, 9);
         p.Door(66, 37, Direction.West); // parts room to the other break room
         for (int bay = 0; bay < 3; bay++)
         {

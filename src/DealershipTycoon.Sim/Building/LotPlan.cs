@@ -111,11 +111,14 @@ internal sealed class LotPlan(TileRect lot)
         Object("coffee_machine", x + width - 2, y + 1);
     }
 
-    public void Restroom(int x, int y, int width, int height, Direction door)
+    /// <summary>
+    /// A one-person restroom. Built into a corner of a bigger room, it leaves that room L-shaped around it.
+    /// </summary>
+    public void Restroom(int x, int y, Direction door)
     {
-        Room(x, y, width, height, "linoleum", door);
-        Object("toilet", x + 1, y + 1);
-        Object("sink", x + 2, y + 1);
+        Room(x, y, 3, 3, "linoleum", door);
+        Object("toilet", x + 1, y);
+        Object("sink", x + 2, y);
     }
 
     /// <summary>Shelves in two columns along the walls, away from the door in the east wall.</summary>

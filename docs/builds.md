@@ -1699,3 +1699,11 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 
 - Screens said "stall" in some places and "space" in others. Player-facing text now says parking space throughout.
 - The new-game message still promised three stalls, even on a stocked premade lot. It now matches the lot started.
+
+## Build 116: Small restrooms, with the break room wrapped around them
+
+- The premade lots' restrooms were as long as the break rooms: Route 9's was 12 by 4 meters.
+- Every premade restroom is now 3 by 3 meters, built into a corner of the break room, which is L-shaped around it.
+- Rooms can already be any shape in your own builds: a room box dragged wholly inside a room makes a room of its own
+  in that corner, and a box that overlaps a room and reaches outside makes it bigger.
+- Premade saves keep their old layout; start a new game to see it.

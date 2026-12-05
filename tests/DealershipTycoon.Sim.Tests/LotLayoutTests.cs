@@ -99,6 +99,30 @@ public class LotLayoutTests
         }
     }
 
+    [Theory]
+    [MemberData(nameof(Scenarios))]
+    public void Restrooms_are_small(string scenario)
+    {
+        var sim = PlayableScenarios.Create(TestContent.Database, scenario, 3);
+        var restrooms = sim.RoomsOn(0).Rooms.Where(r => r.TypeId == "restroom").ToList();
+        Assert.NotEmpty(restrooms);
+        Assert.All(restrooms, room => Assert.True(room.Tiles.Count <= 9, $"{scenario}: a {room.Tiles.Count} m² restroom at {room.Bounds}"));
+    }
+
+    [Theory]
+    [InlineData("route9_early", 1)]
+    [InlineData("crossroads_mid", 1)]
+    [InlineData("regional_late", 2)]
+    public void A_break_room_wraps_around_each_restroom(string scenario, int count)
+    {
+        var sim = PlayableScenarios.Create(TestContent.Database, scenario, 3);
+        var rooms = sim.RoomsOn(0);
+        var wrapped = rooms.Rooms.Where(r => r.TypeId == "break_room" && r.Tiles.Count < r.Bounds.Width * r.Bounds.Height).ToList();
+
+        Assert.Equal(count, wrapped.Count);
+        Assert.All(wrapped, room => Assert.Contains(room.Bounds.Tiles(), tile => rooms.RoomAt(tile)?.TypeId == "restroom"));
+    }
+
     [Fact]
     public void A_new_career_starts_with_a_lit_off_sale_space()
     {
