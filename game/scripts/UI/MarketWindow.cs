@@ -195,6 +195,14 @@ public partial class MarketWindow : HudWindow
         }
     }
 
+    /// <summary>Hides a fact and its label where it doesn't apply, to cars or to parts.</summary>
+    private void ShowFact(string name, bool show)
+    {
+        var value = _facts[name];
+        value.Visible = show;
+        ((Control)value.GetParent().GetChild(value.GetIndex() - 1)).Visible = show;
+    }
+
     private void SyncOrderQuantity()
     {
         int units = _order.GetValueOrDefault(_selected);
@@ -294,7 +302,8 @@ public partial class MarketWindow : HudWindow
                 : days > 0 ? $"Keeping these parts in stock can avoid a {days}-day wait when a car needs them." : "Orders currently arrive the same day.";
             _description.Text = "Buying stock pays now and stores parts for future repairs. Your mechanics use stocked parts automatically.";
             _facts["Current price"].Text = $"{Ui.Money(price)} per stock unit ({index:0.00}x normal)";
-            _facts["Price guide"].Text = "Not applicable to parts";
+            ShowFact("Price guide", false);
+            ShowFact("Wait for an order", true);
             _facts["Wait for an order"].Text = days == 0 ? "Same day" : $"{days} day{(days == 1 ? "" : "s")}";
             _facts["In your stock"].Text = $"{sim.PartsMarket.StockCount(_selected)} units. {Math.Max(0, cap - used)} storage spaces free.";
         }
@@ -307,7 +316,8 @@ public partial class MarketWindow : HudWindow
                 + "Prices are multipliers against the long-run average; each car's age, condition and faults still set its own price.";
             _facts["Current price"].Text = $"Dealers pay {state?.WholesaleIndex ?? 1:0.00}x normal";
             _facts["Price guide"].Text = $"{state?.PublishedBookIndex ?? 1:0.00}x normal";
-            _facts["Wait for an order"].Text = "Not applicable to cars";
+            ShowFact("Price guide", true);
+            ShowFact("Wait for an order", false);
             _facts["In your stock"].Text = sim.Cars.Values.Count(c => sim.Guide.SegmentIdFor(c) == _selected).ToString() + " cars";
         }
     }

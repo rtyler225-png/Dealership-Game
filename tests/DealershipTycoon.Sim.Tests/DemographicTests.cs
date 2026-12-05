@@ -1,3 +1,5 @@
+using DealershipTycoon.Sim.Grid;
+using DealershipTycoon.Sim.People;
 using DealershipTycoon.Sim.Catalog;
 using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.Market;
@@ -68,4 +70,29 @@ public class DemographicTests
         Assert.True(Share(Demographics.Family) > family * 1.3);
         Assert.True(Share(Demographics.Offroad) < offroad);
     }
+
+    /// <summary>With six kinds of car, a shopper picking at random would often leave without seeing theirs.</summary>
+    [Fact]
+    public void A_shopper_heads_for_the_kind_of_car_they_came_for()
+    {
+        var sim = CustomerTests.StockedLot(cars: 12);
+        while (!sim.IsStoreOpen) sim.Tick();
+        var onSale = sim.Cars.Values.Where(sim.IsForSale).ToList();
+        var rarest = onSale.GroupBy(sim.Guide.SegmentIdFor).OrderBy(g => g.Count()).First();
+        Assert.True(onSale.Count > rarest.Count() * 3);
+
+        for (int shopper = 0; shopper < 8; shopper++)
+        {
+            var entrance = new TileCoord(10, sim.World.LotBounds.Bottom);
+            var person = sim.AddPerson(PersonKind.Customer, entrance.Center);
+            person.Customer = new CustomerMind
+            {
+                Budget = 50_000, WantedDemographic = rarest.Key, PatienceMinutes = 240, Haggle = HaggleStyle.Normal,
+                CarsToBrowse = 2, Entrance = entrance, State = CustomerState.Looking,
+            };
+            for (int tick = 0; tick < 200 && person.Customer.SeenCars.Count == 0; tick++) sim.Tick();
+            Assert.Contains(person.Customer.SeenCars.First(), rarest.Select(car => car.Id));
+        }
+    }
 }
+

@@ -45,7 +45,7 @@ public sealed partial class WikiPages(Simulation sim)
         entries.AddRange(sim.Cars.Values.Concat(sim.State.AuctionCars.Values).Select(c => ("car:" + c.Id, sim.Describe(c) + " (individual car)")));
         entries.AddRange(sim.Staff.Concat(sim.State.Candidates).Select(p => ("staff:" + p.Id, p.Name)));
         entries.AddRange(sim.Content.PartCategories.Select(p => ("part:" + p.Id, p.Name)));
-        entries.AddRange(sim.Content.Segments.Select(p => ("market:" + p.Id, p.Name)));
+        entries.AddRange(sim.Content.Segments.Select(p => ("market:" + p.Id, p.Name + " buyers")));
         entries.AddRange(Catalog.Quirks.Where(q => Catalog.IsKnownIssue(q.Id) || published.Contains(q.Id)).Select(q => ("issue:" + q.Id, q.Name)));
         entries.Add(("notices", "Recalls & bulletins"));
         entries.Add(("findings", "Your shop's findings"));

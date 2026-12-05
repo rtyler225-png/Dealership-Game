@@ -208,7 +208,7 @@ public partial class CarDetails : VBoxContainer
             "Outside specialists and auction options"));
         BuildOther(other);
 
-        AddChild(Ui.Section("Details", allOpen, out var details, "Engine, car type, mileage, condition"));
+        AddChild(Ui.Section("Details", allOpen, out var details, "Engine, who it suits, mileage, condition"));
         _specs = Ui.Text(string.Empty, Width - 10, UiTheme.Muted, 13);
         details.AddChild(_specs);
         _orphanBadge = Ui.Explain(Ui.Label("Maker went out of business: parts are scarce", UiTheme.Accent, 13),

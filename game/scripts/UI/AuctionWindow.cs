@@ -305,7 +305,7 @@ public partial class AuctionWindow : HudWindow
         _lotSub = Ui.Text(string.Empty, Width, UiTheme.Muted, 14);
         _picture = new CarSideView { CustomMinimumSize = new Vector2(Width - 20, 84) };
         Ui.OnDoubleClick(_picture, _ => { if (FindLot(_selectedLotId) is { } lot) _session.LocateCar(lot.CarId); });
-        var facts = Ui.Facts(out _lotFacts, "Dealers usually pay", "Guide price", "Bidding opens at");
+        var facts = Ui.Facts(out _lotFacts, "Suits", "Dealers usually pay", "Guide price", "Bidding opens at");
         _problems = Ui.Text(string.Empty, Width, null, 13);
 
         _advice = Ui.Text(string.Empty, Width - 30, null, 14);
@@ -683,6 +683,8 @@ public partial class AuctionWindow : HudWindow
 
         long wholesale = sim.Guide.AuctionWholesale(car);
         long retail = sim.Guide.Retail(car);
+        string buyers = sim.Guide.SegmentIdFor(car);
+        _lotFacts["Suits"].Text = content.Segments.TryGet(buyers, out var demographic) ? $"{demographic.Name} buyers" : buyers;
         _lotFacts["Dealers usually pay"].Text = Ui.Money(wholesale);
         _lotFacts["Guide price"].Text = Ui.Money(retail);
         _lotFacts["Bidding opens at"].Text = Ui.Money(lot.OpeningBid);

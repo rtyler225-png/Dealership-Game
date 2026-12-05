@@ -346,12 +346,13 @@ internal sealed class CustomerSystem : ISimSystem
             return;
         }
 
-        // Better-placed cars catch the eye first; so does the kind of car they came for.
-        var car = CarFactory.PickWeighted(rng, candidates, c =>
+        // Someone after a kind of car heads for those first and only then glances at the rest. Better-placed cars
+        // catch the eye first.
+        var suited = candidates.Where(c => Suits(sim, mind, c)).ToList();
+        var car = CarFactory.PickWeighted(rng, suited.Count > 0 ? suited : candidates, c =>
         {
             double visibility = sim.World.FindStall(c.StallId) is { } stall ? sim.StallVisibility(stall) : 0.2;
-            double match = Suits(sim, mind, c) ? 1.6 : 1.0;
-            return (0.15 + visibility) * (0.15 + visibility) * match;
+            return (0.15 + visibility) * (0.15 + visibility);
         });
 
         mind.MutableSeenCars.Add(car.Id);

@@ -35,34 +35,46 @@ public class ScenarioEconomyBalanceReport(ITestOutputHelper output)
             $"Most starts should cover their costs for the first short month: {string.Join(", ", results)}");
     }
 
-    [Theory]
-    [InlineData(3UL)]
-    [InlineData(17UL)]
-    [InlineData(41UL)]
-    public void A_new_owner_can_trade_profitably_on_the_default_lot(ulong seed)
+    /// <summary>
+    /// Judged over a dozen careers together: one career's month is mostly luck (the same seed can sell one car or
+    /// five after any change to what a shopper looks at), so it says nothing alone.
+    /// </summary>
+    [Fact]
+    public void A_new_owner_can_trade_profitably_on_the_default_lot()
     {
-        var sim = PlayableScenarios.Create(TestContent.Database, TestContent.Scenario, seed);
-        long start = Equity(sim);
-        var events = new List<SimEvent>();
-        int lastAuction = -1;
-        for (int day = 0; day < 24; day++)
+        const int careers = 12;
+        int bought = 0, sold = 0, ahead = 0;
+        for (ulong seed = 1; seed <= careers; seed++)
         {
-            if (sim.Calendar.IsAuctionDay(sim.Today) && sim.Today != lastAuction)
+            var sim = PlayableScenarios.Create(TestContent.Database, TestContent.Scenario, seed);
+            long start = Equity(sim);
+            var events = new List<SimEvent>();
+            int lastAuction = -1;
+            for (int day = 0; day < 24; day++)
             {
-                lastAuction = sim.Today;
-                BuyAtGuide(sim, sim.SaleSpaces); // the off-sale space is no place to hold stock
+                if (sim.Calendar.IsAuctionDay(sim.Today) && sim.Today != lastAuction)
+                {
+                    lastAuction = sim.Today;
+                    BuyAtGuide(sim, sim.SaleSpaces); // the off-sale space is no place to hold stock
+                }
+
+                TradeDay(sim, events);
             }
 
-            TradeDay(sim, events);
+            int won = events.OfType<AuctionWon>().Count(), gone = events.OfType<CarSold>().Count();
+            long change = Equity(sim) - start;
+            output.WriteLine($"Starter seed {seed}: {won} bought, {gone} sold, equity change {change:N0}");
+            Assert.False(sim.State.Rules.Bankrupt, $"Seed {seed} went bankrupt.");
+            bought += won;
+            sold += gone;
+            if (change > 0) ahead++;
         }
 
-        int bought = events.OfType<AuctionWon>().Count();
-        int sold = events.OfType<CarSold>().Count();
-        long change = Equity(sim) - start;
-        output.WriteLine($"Starter seed {seed}: {bought} bought, {sold} sold, equity change {change:N0}");
-        // The lot starts with three cars: it has to sell through them and buy more to keep going.
-        Assert.True(bought >= 2 && sold >= 3, "The starter lot should sell and replenish its stock.");
-        Assert.True(change > 0 && !sim.State.Rules.Bankrupt, "Trading at guide on the starter lot should be viable.");
+        // The lot starts with three cars: on average it has to sell through them and buy more to keep going.
+        output.WriteLine($"Starter: {bought / (double)careers:0.0} bought and {sold / (double)careers:0.0} sold on average; {ahead} of {careers} ahead");
+        Assert.True(sold >= careers * 4, "The starter lot should sell through its stock.");
+        Assert.True(bought >= careers * 2, "The starter lot should be able to replenish.");
+        Assert.True(ahead >= careers * 3 / 4, "Trading at guide on the starter lot should be viable.");
     }
 
     [Fact]

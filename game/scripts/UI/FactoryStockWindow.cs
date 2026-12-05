@@ -22,7 +22,7 @@ public partial class FactoryStockWindow : HudWindow
         _session = session;
         BuildFrame("Order factory-new cars", new Vector2(1040, 0));
         _summary = Ui.Text("", 920, UiTheme.Muted, 14); Body.AddChild(_summary);
-        _list = Ui.List(["Model", "Body", "Sticker price", "You pay"], [270, 100, 122, 100], new Vector2(605, 430));
+        _list = Ui.List(["Model", "Suits", "Sticker price", "You pay"], [270, 100, 122, 100], new Vector2(605, 430));
         _list.ItemSelected += () => { if (_list.GetSelected() is { } item) { _selected = item.GetMetadata(0).AsString(); RefreshDetails(); } };
         Ui.OnTextRowContextClick(_list, (id, position) =>
         {
@@ -54,7 +54,7 @@ public partial class FactoryStockWindow : HudWindow
         _count.ValueChanged += _ => RefreshDetails();
         _reason = Ui.Text("", 380, UiTheme.Negative, 13);
         var details = Ui.Column(8, _title, Ui.Callout(_advice, UiTheme.Accent),
-            Ui.Facts(out _facts, "Engine", "Power", "Fuel economy", "Sticker price", "Factory invoice", "Delivery", "Profit at sticker", "On your lot now"),
+            Ui.Facts(out _facts, "Suits", "Body", "Engine", "Power", "Fuel economy", "Sticker price", "Factory invoice", "Delivery", "Profit at sticker", "On your lot now"),
             Ui.Row(8, Ui.Label("How many"), _count, _order), _reason,
             Ui.Text("New cars come straight from the factory: no previous owners, no wear and nothing to inspect. They can still have a fault the maker hasn't found yet.", 380, UiTheme.Muted, 13));
         Body.AddChild(Ui.ListAndDetails(_list, details, 400, 470));
@@ -85,7 +85,7 @@ public partial class FactoryStockWindow : HudWindow
                 var item = _list.CreateItem(root); item.SetMetadata(0, spec.Id); _items[spec.Id] = item;
                 string name = $"{maker} {model?.Name ?? spec.ModelId} {spec.TrimName}".Trim();
                 item.SetText(0, name); item.SetTooltipText(0, name);
-                item.SetText(1, BodyName(model?.BodyType ?? ""));
+                item.SetText(1, BuyerName(spec.MarketSegmentId));
                 item.SetText(2, Ui.Money(spec.Msrp));
                 item.SetText(3, Ui.Money(OrderNewCarCommand.Invoice(spec) + OrderNewCarCommand.DeliveryFee));
                 if (spec.Id == _selected) item.Select(0);
@@ -93,6 +93,9 @@ public partial class FactoryStockWindow : HudWindow
         }
         RefreshDetails();
     }
+
+    private string BuyerName(string demographic) =>
+        _session.Content.Segments.TryGet(demographic, out var buyers) ? buyers.Name : demographic;
 
     private static string BodyName(string bodyType) => bodyType.Length == 0 ? "" : char.ToUpperInvariant(bodyType[0]) + bodyType[1..];
 
@@ -115,6 +118,8 @@ public partial class FactoryStockWindow : HudWindow
         _title.Text = $"{spec.Year} {maker} {model?.Name ?? spec.ModelId} {spec.TrimName}".Trim();
         _advice.Text = $"Costs you {Ui.Money(total)}. Sold at the full sticker price, it makes about {Ui.Money(spec.Msrp - total)} before interest and commission. "
             + "Customers will haggle, so expect a bit less.";
+        _facts["Suits"].Text = $"{BuyerName(spec.MarketSegmentId)} buyers";
+        _facts["Body"].Text = BodyName(model?.BodyType ?? "");
         _facts["Engine"].Text = engine is null ? "-" : $"{engine.DisplacementL:0.0} litre {engine.Layout}";
         _facts["Power"].Text = $"{spec.Horsepower} horsepower, 0-60 mph in {spec.ZeroToSixtySec:0.0} s";
         _facts["Fuel economy"].Text = $"{spec.CombinedMpg:0.0} miles per gallon";

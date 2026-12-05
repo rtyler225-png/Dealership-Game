@@ -1802,3 +1802,13 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
   starter lot that makes it 48% of premium cars and 52% of family cars; larger lots are higher still.
 - The Market screen gives each kind of buyer's typical budget. Starting cars stay cheap enough for any walk-in.
 - A seeded balance report requires at least 35% of each kind of car to be within its buyers' budgets.
+
+## Build 128: Shoppers go to the cars they came for
+
+- A shopper after a kind of car still wandered the lot almost at random. With six kinds, many looked at a few wrong
+  cars and left while a suitable one sat there. They now look at their kind first.
+- The auction card and the factory order screen say which buyers each car suits, so there's no need to search to find
+  out. The factory list shows it as a column.
+- The Market screen no longer shows "Not applicable" rows.
+- Over 96 starter careers the change made no clear difference to sales; the bigger test lots sold a little more. The
+  starter economy test now judges twelve careers together, since one career's month is mostly luck.
