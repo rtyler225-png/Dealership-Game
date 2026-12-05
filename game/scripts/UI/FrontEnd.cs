@@ -96,7 +96,7 @@ public partial class FrontEnd : Control
     {
         Clear("New Game",1);var scenario=_content.Scenarios.Get("used_lot_1985");
         _page.AddChild(Ui.Text(scenario.Description,600,null,16));
-        _page.AddChild(Ui.Text("Starts with a small sales office, restroom and three parking spaces. No cars or employees yet.",600,UiTheme.Muted,14));
+        _page.AddChild(Ui.Text("Starts with a small sales office, restroom and three used cars for sale, one of each body style, bought on car loans. No employees yet.",600,UiTheme.Muted,14));
         var seed=SeedBox();_page.AddChild(UiTheme.Primary(Ui.Button("Start new game",()=>Start(scenario.Id,seed))));
     }
     private void ShowScenarios()

@@ -45,6 +45,12 @@ the Land tool on reopening. The same day, while the owner was out, 118 keeps roo
 asks before a demolish drag removes more than twenty things, and 120 adds a search box to the auction list. The
 owner wants men's and women's restrooms (stalls and urinals) later; one unisex restroom is right for testing.
 
+Later on 2026-12-05 the owner asked for three things: a way back into the shop after an inspection, typed asking
+prices (Build 122) and starting lots with one car of each body style (Build 123, the new career now has three cars).
+They also asked to redo the market segments, "currently a clusterfuck", taking inspiration from Automation: The Car
+Company Tycoon Game. Show a proposed segment list and get a yes before changing `segments.json`: it drives demand
+and prices.
+
 Waiting for the owner: approval of [the living-industry design](docs/living-industry-design.md) (rivals and
 manufacturers with real books, charts, car history and VINs; nothing built), and a design for clearer staff stats
 and interviews that reveal what is hidden until you do one.

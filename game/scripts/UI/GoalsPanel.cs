@@ -27,7 +27,7 @@ public partial class GoalsPanel : PanelContainer
         Goals.HireSalesperson => ("Hire a salesperson", "When sales are steady enough to cover daily pay, open Staff and compare candidates. Until then, you can sell cars yourself.", "Open Staff"),
         Goals.BreakRoom => ("Build a break room", "Staff need somewhere to eat. Click Build, then Rooms: drag out a Back Room and put a table and a coffee machine in it.", "Build it"),
         Goals.FixOne => ("Fix up a car", "Use Fix it up if you have a repair bay and mechanic. For a known problem, open the car and look under Specialists for an outside repair quote.", "Open Cars"),
-        Goals.SellForProfit => ("Sell a car for a profit", "Let time run while the store is open. You can make the first sale yourself. Speed up with the arrows at the bottom right.", "Start time"),
+        Goals.SellForProfit => ("Sell a car for a profit", "Let time run while the store is open. You can make the first sale yourself. Speed up with the arrows at the bottom right, and restock at the Auction.", "Start time"),
         Goals.ProfitTarget => ($"Make {Ui.Money(Goals.ProfitTargetDollars)} profit on car sales", "Buy cars cheaply, fix the worst problems and price them close to the guide.", ""),
         _ => (goalId, "", ""),
     };

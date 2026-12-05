@@ -1752,3 +1752,12 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - A full inspection now settles parts that an earlier look only suspected or estimated.
 - The asking price on a car's card is a box you can type in. The step buttons stay.
 - Fix it up says why it's unavailable while a shopper is buying the car.
+
+## Build 123: Start with something to sell
+
+- The new career opened with no cars, and the premade lots drew their used stock at random, so a lot could open with
+  no sedan or no pickup (a Route 9 log had 24 shoppers leave for want of one).
+- Every starting lot now has one used car of each body style, in fair shape and priced where a typical walk-in can pay.
+  The new career gets three, on car loans like the premade lots' stock, and its first-week list starts at selling one.
+- Waiting alone in 12 test careers, the first sale came within a day in 5 and within five days in 11.
+- The starter economy test now expects three purchases instead of four, since three replaces the whole opening stock.
