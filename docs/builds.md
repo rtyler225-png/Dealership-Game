@@ -1774,3 +1774,13 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - Save version 24. Older saves keep their cars; the market history restarts at normal.
 - Shoppers still ask for a body style until Build 125. The starter economy test is marginal on one seed (2 bought,
   2 sold) until shoppers and starting stock are tuned.
+
+## Build 125: Shoppers shop by kind of buyer
+
+- A shopper now comes for a kind of car (a family car, a work truck, a 4x4 and so on) in place of a body style, or is
+  open to anything, as 3 in 10 still are.
+- Who walks in follows demand: when a demographic's price index rises, more of its shoppers turn up. The Market
+  screen shows the share of shoppers after each one.
+- Shoppers say what they're after, salespeople only show cars that suit them, and the Desk says why they left, such as
+  "no family car for sale", with a button that opens the auction showing those cars.
+- Auction and stock searches also match the kind of buyer: "family", "4x4", "work truck".

@@ -51,8 +51,8 @@ public sealed class CustomerMind
 
     public required long Budget { get; init; }
 
-    /// <summary>Body type they came for, or null if they're open to anything.</summary>
-    public required string? WantedBody { get; init; }
+    /// <summary>The demographic they shop as (an id from segments.json), or null if they're open to anything.</summary>
+    public required string? WantedDemographic { get; init; }
 
     /// <summary>How many in-game minutes they'll wait for a salesperson.</summary>
     public required double PatienceMinutes { get; init; }

@@ -60,7 +60,7 @@ public partial class InventoryWindow : HudWindow
         {
             PlaceholderText = "Find a car",
             ClearButtonEnabled = true,
-            TooltipText = "Search by year, maker, model, trim or body style (Ctrl+F).",
+            TooltipText = "Search by year, maker, model, trim, body style or buyers such as family or 4x4 (Ctrl+F).",
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
         _search.TextChanged += _ => ApplyFilters();

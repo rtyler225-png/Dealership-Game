@@ -55,4 +55,17 @@ public class DemographicTests
         Assert.Equal(Demographics.All.Order(), restored.Market.Segments.Keys.Order());
         Assert.All(restored.Market.Segments.Values, segment => Assert.Equal(1.0, segment.WholesaleIndex));
     }
+
+    [Fact]
+    public void Demand_changes_who_walks_in()
+    {
+        var sim = TestContent.NewGame(seed: 5);
+        double Share(string id) => Demographics.ShareOfShoppers(sim.Content, sim.Market, id);
+        Assert.Equal(Demographics.ShoppersWithAWant, Demographics.All.Sum(Share), 6);
+
+        double family = Share(Demographics.Family), offroad = Share(Demographics.Offroad);
+        sim.Market.MutableSegments[Demographics.Family].RetailIndex = 1.2;
+        Assert.True(Share(Demographics.Family) > family * 1.3);
+        Assert.True(Share(Demographics.Offroad) < offroad);
+    }
 }

@@ -79,7 +79,7 @@ public class ShopperHelpTests
         var person = sim.AddPerson(PersonKind.Customer, sim.ViewingSpot(car, entrance.Center)!.Value.Center);
         person.Customer = new CustomerMind
         {
-            Budget = 50_000, WantedBody = null, PatienceMinutes = 240, Haggle = HaggleStyle.Normal,
+            Budget = 50_000, WantedDemographic = null, PatienceMinutes = 240, Haggle = HaggleStyle.Normal,
             CarsToBrowse = 1, Entrance = entrance, State = CustomerState.Looking, TargetCarId = 0,
             GreetedBySalesperson = true,
         };

@@ -1,6 +1,7 @@
 using DealershipTycoon.Game.Core;
 using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Events;
+using DealershipTycoon.Sim.Market;
 using DealershipTycoon.Sim.Parts;
 using Godot;
 
@@ -38,6 +39,7 @@ public partial class MarketWindow : HudWindow
         Body.AddChild(Ui.Row(8, _carsTab, _partsTab));
         _list = Ui.List(["Buyers", "Guide change", "Dealers pay"], [285, 122, 112], new Vector2(535, 430));
         ListSorter.SortByValue(_list, 1);
+        ListSorter.SortByValue(_list, 3);
         Ui.OnTextRowContextClick(_list, OpenRowMenu);
         _list.ItemSelected += () =>
         {
@@ -124,25 +126,22 @@ public partial class MarketWindow : HudWindow
         _partsTab.Modulate = _parts ? UiTheme.Accent : Colors.White;
         int cap = PartsMarketState.PartsCapacity(sim);
         _summary.Text = _parts ? $"{sim.PartsMarket.TotalStockUnits} of {cap} stock spaces used. Parts kept here avoid repair-order waits."
-            : $"New price guide in {sim.Calendar.DaysUntilNextBook(sim.Today)} days. Pick a kind of buyer to see what is moving the prices of their cars.";
+            : $"New price guide in {sim.Calendar.DaysUntilNextBook(sim.Today)} days. Shoppers is the share walking in for each kind of car; {1 - Demographics.ShoppersWithAWant:P0} are open to anything.";
         var ids = _parts ? _session.Content.PartCategories.OrderBy(c => c.Name).Select(c => c.Id).ToList()
             : _session.Content.Segments.Select(segment => segment.Id).ToList();
         string key = $"{_parts}|" + string.Join(',', ids);
         if (key != _key)
         {
             _key = key; _list.Clear(); _items.Clear();
-            _list.Columns = _parts ? 4 : 3;
-            _list.SetColumnCustomMinimumWidth(0, _parts ? 155 : 235);
+            _list.Columns = 4;
+            _list.SetColumnCustomMinimumWidth(0, _parts ? 155 : 163);
             _list.SetColumnCustomMinimumWidth(1, _parts ? 100 : 122);
             _list.SetColumnCustomMinimumWidth(2, _parts ? 80 : 108);
-            if (_parts)
-            {
-                _list.SetColumnTitle(3, "To buy");
-                _list.SetColumnCustomMinimumWidth(3, 72);
-                _list.SetColumnClipContent(3, true);
-                _list.SetColumnExpand(3, false);
-                _list.SetColumnTitleAlignment(3, HorizontalAlignment.Left);
-            }
+            _list.SetColumnTitle(3, _parts ? "To buy" : "Shoppers");
+            _list.SetColumnCustomMinimumWidth(3, _parts ? 72 : 82);
+            _list.SetColumnClipContent(3, true);
+            _list.SetColumnExpand(3, false);
+            _list.SetColumnTitleAlignment(3, HorizontalAlignment.Left);
             var root = _list.CreateItem();
             _list.SetColumnTitle(0, _parts ? "Part type" : "Buyers");
             _list.SetColumnTitle(1, _parts ? "Order wait" : "Guide change");
@@ -172,6 +171,9 @@ public partial class MarketWindow : HudWindow
                 item.SetText(0, def.Name); item.SetTooltipText(0, def.Name);
                 item.SetText(1, $"{(book / Math.Max(.01, previous) - 1):+0.0%;-0.0%;0.0%}");
                 item.SetText(2, $"{state?.WholesaleIndex ?? 1:0.00}x");
+                double share = Demographics.ShareOfShoppers(_session.Content, sim.Market, id);
+                item.SetText(3, $"{share:P0}"); item.SetMetadata(3, share);
+                item.SetTooltipText(3, $"About {share:P0} of today's shoppers are after a {def.Car}.");
             }
         }
         if (_parts) RefreshOrder();

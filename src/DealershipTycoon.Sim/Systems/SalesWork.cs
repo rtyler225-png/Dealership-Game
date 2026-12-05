@@ -304,7 +304,7 @@ internal static class SalesWork
             .Select(p => p.Staff!.CarId).ToHashSet();
         foreach (var car in sim.Cars.Values.Where(c => sim.IsForSale(c) && !c.BatteryFlat && !occupied.Contains(c.Id)
                      && (!cm.SeenCars.Contains(c.Id) || choices.ContainsKey(c.Id)) && c.Id != mind.CarId && c.StickerPrice <= cm.Budget * 1.1
-                     && (cm.WantedBody is null || sim.GetModelInfo(c.ModelId).BodyType == cm.WantedBody))
+                     && CustomerSystem.Suits(sim, cm, c))
                  .OrderByDescending(c => choices.GetValueOrDefault(c.Id, double.NegativeInfinity))
                  .ThenBy(c => c.StickerPrice).ThenBy(c => c.Position.DistanceSquaredTo(customer.Position)).ThenBy(c => c.Id))
         {

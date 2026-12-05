@@ -19,6 +19,25 @@ public static class Demographics
 
     public static IReadOnlyList<string> All { get; } = [Commuter, Family, Premium, Sport, Utility, Offroad];
 
+    /// <summary>Share of shoppers who came for one kind of car; the rest are open to anything.</summary>
+    public const double ShoppersWithAWant = 0.7;
+
+    /// <summary>How strongly today's demand changes who walks in: a 10% hotter market brings about a third more of them.</summary>
+    private const double TrafficPerDemand = 3;
+
+    /// <summary>How likely a shopper who wants something is to want this, against the other demographics.</summary>
+    public static double BuyerWeight(MarketSegmentDef demographic, MarketState market) =>
+        demographic.BuyerShare * Math.Pow(market.FindSegment(demographic.Id)?.RetailIndex ?? 1.0, TrafficPerDemand);
+
+    /// <summary>The share of all shoppers walking in today who came for this kind of car.</summary>
+    public static double ShareOfShoppers(ContentDatabase content, MarketState market, string demographicId)
+    {
+        double total = content.Segments.Sum(d => BuyerWeight(d, market));
+        return content.Segments.TryGet(demographicId, out var demographic) && total > 0
+            ? ShoppersWithAWant * BuyerWeight(demographic, market) / total
+            : 0;
+    }
+
     /// <summary>Horsepower per 1,000 lb of car from which a sedan or hatchback is a sports car.</summary>
     public const double SportPowerPerThousandLbs = 42;
 

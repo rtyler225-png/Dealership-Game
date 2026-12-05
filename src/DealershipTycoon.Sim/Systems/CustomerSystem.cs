@@ -3,6 +3,7 @@ using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Events;
 using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.Market;
 using DealershipTycoon.Sim.People;
 
 namespace DealershipTycoon.Sim.Systems;
@@ -117,14 +118,14 @@ internal sealed class CustomerSystem : ISimSystem
         }
 
         var content = sim.Content;
-        string? wanted = rng.Chance(0.7)
-            ? CarFactory.PickWeighted(rng, content.BodyTypes.ToList(), b => b.Id switch { "sedan" => 0.45, "pickup" => 0.35, _ => 0.2 }).Id
+        string? wanted = rng.Chance(Demographics.ShoppersWithAWant)
+            ? CarFactory.PickWeighted(rng, content.Segments.ToList(), d => Demographics.BuyerWeight(d, sim.Market)).Id
             : null;
         var mind = new CustomerMind
         {
             Budget = MarketGuide.RoundTo(sim.TypicalBuyerBudget
                 * Math.Exp(CarFactory.Normal(rng, 0, balance.BudgetSpread)), 100),
-            WantedBody = wanted,
+            WantedDemographic = wanted,
             PatienceMinutes = rng.Range(balance.MinPatienceMinutes, balance.MaxPatienceMinutes),
             Haggle = (HaggleStyle)rng.NextInt(3),
             CarsToBrowse = rng.Range(balance.MinCarsToBrowse, balance.MaxCarsToBrowse + 1),
@@ -349,7 +350,7 @@ internal sealed class CustomerSystem : ISimSystem
         var car = CarFactory.PickWeighted(rng, candidates, c =>
         {
             double visibility = sim.World.FindStall(c.StallId) is { } stall ? sim.StallVisibility(stall) : 0.2;
-            double match = mind.WantedBody is null || sim.GetModelInfo(c.ModelId).BodyType == mind.WantedBody ? 1.6 : 1.0;
+            double match = Suits(sim, mind, c) ? 1.6 : 1.0;
             return (0.15 + visibility) * (0.15 + visibility) * match;
         });
 
@@ -366,6 +367,10 @@ internal sealed class CustomerSystem : ISimSystem
         mind.StateUntil = sim.Clock.Tick;
     }
 
+    /// <summary>Whether the car is the kind this shopper came for (any car, if they're open to anything).</summary>
+    internal static bool Suits(Simulation sim, CustomerMind mind, Car car) =>
+        mind.WantedDemographic is not { } wanted || sim.Guide.SegmentIdFor(car) == wanted;
+
     /// <summary>Judges a car: the most they'd pay for it, and the thought it gives them.</summary>
     internal static void Evaluate(Simulation sim, Person person, CustomerMind mind, Car car)
     {
@@ -374,10 +379,10 @@ internal sealed class CustomerSystem : ISimSystem
         var modelInfo = sim.GetModelInfo(car.ModelId);
         long guide = sim.Guide.BuyerValue(car);
         long now = sim.Clock.Tick;
-        bool bodyMatch = mind.WantedBody is null || modelInfo.BodyType == mind.WantedBody;
+        bool suits = Suits(sim, mind, car);
 
         double appeal = CarFactory.Normal(rng, 1.0, 0.07) + (modelInfo.Popularity - 0.5) * 0.1;
-        appeal += mind.WantedBody is null ? 0 : bodyMatch ? 0.05 : -0.3;
+        appeal += mind.WantedDemographic is null ? 0 : suits ? 0.05 : -0.3;
         if (car.BuyersGuide == BuyersGuide.Warranty30 && !car.IsFactoryNew)
         {
             appeal += Comebacks.WarrantyPremium; // peace of mind is worth paying for
@@ -385,12 +390,11 @@ internal sealed class CustomerSystem : ISimSystem
 
         long maxPay = (long)(guide * appeal);
 
-        string body = content.BodyTypes.TryGet(modelInfo.BodyType, out var b) ? b.Name.ToLowerInvariant() : "car";
         string paint = content.PaintColors.TryGet(car.PaintId, out var p) ? p.Name.Split(' ')[^1].ToLowerInvariant() : string.Empty;
 
-        if (!bodyMatch)
+        if (!suits)
         {
-            person.Think($"I need a {mind.WantedBody}, not a {body}", now + ThoughtTicks, false);
+            person.Think($"I'm after a {content.Segments.Get(mind.WantedDemographic!).Car}, not this", now + ThoughtTicks, false);
             return;
         }
 
@@ -416,6 +420,7 @@ internal sealed class CustomerSystem : ISimSystem
             return;
         }
 
+        string body = content.BodyTypes.TryGet(modelInfo.BodyType, out var b) ? b.Name.ToLowerInvariant() : "car";
         double score = (maxPay - car.StickerPrice) / (double)Math.Max(1, guide) + appeal;
         mind.MutableShortlist.Add(new ShortlistEntry(car.Id, Math.Min(maxPay, (long)(mind.Budget * 1.1)), score));
         person.Think(car.StickerPrice <= maxPay * 0.95 ? $"Love that {paint} {body}!" : $"That {modelInfo.Name} looks nice", now + ThoughtTicks, true);
@@ -492,11 +497,10 @@ internal sealed class CustomerSystem : ISimSystem
     {
         var onSale = sim.Cars.Values.Where(sim.IsForSale).ToList();
         if (onSale.Count == 0) return "No cars for sale";
-        if (mind.WantedBody is { } wanted)
+        if (mind.WantedDemographic is { } wanted)
         {
-            onSale = onSale.Where(c => sim.GetModelInfo(c.ModelId).BodyType == wanted).ToList();
-            string body = sim.Content.BodyTypes.TryGet(wanted, out var style) ? style.Name.ToLowerInvariant() : wanted;
-            if (onSale.Count == 0) return $"No {body} for sale";
+            onSale = onSale.Where(c => Suits(sim, mind, c)).ToList();
+            if (onSale.Count == 0) return $"No {sim.Content.Segments.Get(wanted).Car} for sale";
         }
 
         if (onSale.All(c => c.StickerPrice > mind.Budget * 1.1)) return "Over their budget";

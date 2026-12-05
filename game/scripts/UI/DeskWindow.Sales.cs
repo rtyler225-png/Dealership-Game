@@ -84,14 +84,14 @@ public sealed partial class DeskWindow
                 .Select(entry => $"{entry.Key.ToLowerInvariant()} ({entry.Value})"));
     }
 
-    /// <summary>A shortcut to the auction for each body style shoppers came for today and didn't find.</summary>
+    /// <summary>A shortcut to the auction for each kind of car shoppers came for today and didn't find.</summary>
     private void RefreshFinds()
     {
-        // The reason is the sim's "No sedan for sale"; match it against the body styles rather than pick it apart.
-        var missing = !_departures.Visible ? [] : _session.Content.BodyTypes
-            .Select(type => (type.Name, Count: _leftToday.GetValueOrDefault($"No {type.Name.ToLowerInvariant()} for sale")))
-            .Where(type => type.Count > 0)
-            .OrderByDescending(type => type.Count).Take(3).Select(type => type.Name).ToList();
+        // The reason is the sim's "No family car for sale"; match it against the demographics rather than pick it apart.
+        var missing = !_departures.Visible ? [] : _session.Content.Segments
+            .Select(demographic => (demographic.Car, Count: _leftToday.GetValueOrDefault($"No {demographic.Car} for sale")))
+            .Where(demographic => demographic.Count > 0)
+            .OrderByDescending(demographic => demographic.Count).Take(3).Select(demographic => demographic.Car).ToList();
         _finds.Visible = missing.Count > 0;
 
         // Rebuild only when the list changes, so a button can't vanish from under the mouse.
@@ -104,14 +104,13 @@ public sealed partial class DeskWindow
             child.QueueFree();
         }
 
-        foreach (string name in missing)
+        foreach (string car in missing)
         {
-            string body = name.ToLowerInvariant();
-            _finds.AddChild(Ui.Button($"Find a {body} at auction", () => Follow("auction", () =>
+            _finds.AddChild(Ui.Button($"Find a {car} at auction", () => Follow("auction", () =>
             {
-                _session.SearchAuction(body);
+                _session.SearchAuction(car);
                 _session.ShowWindow("auction");
-            }), "Open the auction showing only cars of this body style"));
+            }), "Open the auction showing only cars these buyers want"));
         }
     }
 
@@ -154,8 +153,8 @@ public sealed partial class DeskWindow
     private static Visitor ReadVisitor(Simulation sim, Person person, CustomerMind customer)
     {
         var seller = sim.FindPerson(customer.SalespersonId)?.Staff;
-        string sought = customer.WantedBody is { } body && sim.Content.BodyTypes.TryGet(body, out var style)
-            ? style.Name : "Any body style";
+        string sought = customer.WantedDemographic is { } wanted && sim.Content.Segments.TryGet(wanted, out var demographic)
+            ? char.ToUpperInvariant(demographic.Car[0]) + demographic.Car[1..] : "Anything";
         string stage = seller?.Task switch
         {
             StaffTask.GoingToCustomer => "Approaching",
