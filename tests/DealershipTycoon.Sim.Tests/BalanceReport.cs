@@ -648,4 +648,46 @@ public class BalanceReport
             Assert.True(offered >= asked * 0.6, $"{id}: {offered:P1} offered against {asked:P1} wanted.");
         }
     }
+
+    /// <summary>A kind of buyer who can rarely afford the cars they came for is a kind the player can't sell to.</summary>
+    [Theory]
+    [InlineData("used_lot_1985")]
+    [InlineData("route9_early")]
+    [InlineData("crossroads_mid")]
+    [InlineData("regional_late")]
+    public void BalanceReport_shoppers_who_can_afford_the_cars_they_came_for(string scenario)
+    {
+        const int seeds = 6, cars = 150, shoppers = 400;
+        var results = new Dictionary<string, double>();
+        foreach (string id in Market.Demographics.All)
+        {
+            long within = 0, pairs = 0;
+            var prices = new List<long>();
+            for (ulong seed = 1; seed <= seeds; seed++)
+            {
+                var sim = Building.PlayableScenarios.Create(TestContent.Database, scenario, seed);
+                var rng = new Core.SimRandom(seed * 31);
+                var asked = Enumerable.Range(0, cars).Select(i => Inventory.MarketGuide.StickerFor(
+                    sim.Guide.Retail(Inventory.CarFactory.Create(sim.Content, sim.State.Catalog, rng, 100_000 + i, 1985, id)),
+                    sim.Content.Balance.Inventory.DefaultMarkup)).ToList();
+                prices.AddRange(asked);
+                for (int i = 0; i < shoppers; i++)
+                {
+                    double budget = sim.TypicalBudgetFor(id)
+                        * Math.Exp(Inventory.CarFactory.Normal(rng, 0, sim.Content.Balance.Customers.BudgetSpread));
+                    within += asked.Count(price => price <= budget * 1.1);
+                    pairs += asked.Count;
+                }
+            }
+
+            results[id] = within / (double)pairs;
+            prices.Sort();
+            _output.WriteLine($"{scenario} {id}: middle asking price {prices[prices.Count / 2]:N0}, within budget {results[id]:P0}");
+        }
+
+        foreach (var (id, share) in results)
+        {
+            Assert.True(share >= 0.35, $"{scenario}: only {share:P0} of {id} cars are within a {id} shopper's budget.");
+        }
+    }
 }

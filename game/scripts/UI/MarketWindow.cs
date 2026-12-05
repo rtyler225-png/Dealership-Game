@@ -1,6 +1,7 @@
 using DealershipTycoon.Game.Core;
 using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Events;
+using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.Market;
 using DealershipTycoon.Sim.Parts;
 using Godot;
@@ -178,7 +179,7 @@ public partial class MarketWindow : HudWindow
         }
         if (_parts) RefreshOrder();
         RefreshDetails();
-        _macro.Text = $"Typical shopper budget: {Ui.Money((long)Math.Round(sim.TypicalBuyerBudget))}.\n"
+        _macro.Text = $"Typical budget of a shopper open to anything: {Ui.Money((long)Math.Round(sim.TypicalBuyerBudget))}.\n"
             + $"Interest rate: {sim.Market.PrimeRate:P1}.\nGas prices: {sim.Market.GasPriceIndex:0.00} times normal.\n"
             + $"Buyer confidence: {sim.Market.ConsumerConfidence:0.00} times normal.\nImport taxes: {sim.Market.ImportTariffIndex:0.00} times normal.\n"
             + $"New guide in {sim.Calendar.DaysUntilNextBook(sim.Today)} days."
@@ -302,7 +303,8 @@ public partial class MarketWindow : HudWindow
             var def = _session.Content.Segments.Get(_selected); var state = sim.Market.FindSegment(_selected);
             _title.Text = $"{def.Name} buyers";
             _advice.Text = state?.DriverSummary ?? "Balanced demand";
-            _description.Text = $"{def.Wants} Prices are multipliers against the long-run average; each car's age, condition and faults still set its own price.";
+            _description.Text = $"{def.Wants} Their typical budget is {Ui.Money(MarketGuide.RoundTo(sim.TypicalBudgetFor(_selected), 100))}.\n"
+                + "Prices are multipliers against the long-run average; each car's age, condition and faults still set its own price.";
             _facts["Current price"].Text = $"Dealers pay {state?.WholesaleIndex ?? 1:0.00}x normal";
             _facts["Price guide"].Text = $"{state?.PublishedBookIndex ?? 1:0.00}x normal";
             _facts["Wait for an order"].Text = "Not applicable to cars";

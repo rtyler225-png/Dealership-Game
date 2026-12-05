@@ -49,8 +49,8 @@ Later on 2026-12-05 the owner asked for three things: a way back into the shop a
 prices (Build 122) and starting lots with one car of each body style (Build 123). They then approved six buyer
 demographics in place of the 18 market segments ([design](docs/market-segments-design.md)): Builds 124–126 sort cars
 and shoppers into Commuter, Family, Premium, Sport, Utility and Off-road (save v24), and a new career starts with a
-commuter car, a family car and a work truck. Used-car supply is weighted so family cars turn up. The owner has not
-played any of this. Muscle, GT and the rest wait for new body styles (coupe first).
+commuter car, a family car and a work truck. Used-car supply is weighted so family cars turn up, and Build 127 gives
+family and premium shoppers bigger budgets (owner's call). The owner has not played any of this. Muscle, GT and the rest wait for new body styles (coupe first).
 
 Waiting for the owner: approval of [the living-industry design](docs/living-industry-design.md) (rivals and
 manufacturers with real books, charts, car history and VINs; nothing built), and a design for clearer staff stats

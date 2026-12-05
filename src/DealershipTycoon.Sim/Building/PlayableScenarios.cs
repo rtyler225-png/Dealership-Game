@@ -96,8 +96,8 @@ public static class PlayableScenarios
         sim.Content.Segments.OrderByDescending(d => d.BuyerShare).Select(d => d.Id);
 
     /// <summary>
-    /// A used car for this kind of buyer, in fair shape, that a typical walk-in can afford. Where none is that cheap
-    /// (a premium car can be out of reach of an early lot's shoppers) it's the cheapest one found.
+    /// A used car for this kind of buyer, in fair shape and cheap enough for any typical walk-in, so it sells early.
+    /// Where none is that cheap it's the cheapest one found.
     /// </summary>
     private static Car FirstSaleCar(Simulation sim, string demographic)
     {

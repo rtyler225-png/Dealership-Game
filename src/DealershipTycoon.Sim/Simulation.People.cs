@@ -23,6 +23,10 @@ public sealed partial class Simulation
     /// <summary>Median budget used to generate shoppers in this market.</summary>
     public double TypicalBuyerBudget => Content.Balance.Customers.MedianBudget * (Scenario?.BuyerBudgetMultiplier ?? 1);
 
+    /// <summary>The middle budget of shoppers after this kind of car; null is a shopper open to anything.</summary>
+    public double TypicalBudgetFor(string? demographic) => TypicalBuyerBudget
+        * (demographic is not null && Content.Segments.TryGet(demographic, out var buyers) ? buyers.BudgetFactor : 1.0);
+
     public int CustomersOnLot => _people.Values.Count(p => p.Kind == PersonKind.Customer);
 
     public Person? FindPerson(int id) => _people.GetValueOrDefault(id);

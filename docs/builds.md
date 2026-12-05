@@ -1793,3 +1793,12 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - Measured on the same seeds as before the change: the premade lots sell as much or more (Route 9 went from 2, 7 and
   7 sales in the first month to 6, 7 and 9). The starter test now asks for two purchases and three sales, because one
   seed sold four cars and bought two.
+
+## Build 127: Family and premium buyers bring more money
+
+- Every shopper drew from the same budgets, so on the starter lot only 15% of used premium cars and 34% of family cars
+  were within reach of the people who came for them (69% for commuter cars).
+- Family shoppers now bring 35% more than a typical walk-in and premium shoppers 80% more (`budgetFactor`). On the
+  starter lot that makes it 48% of premium cars and 52% of family cars; larger lots are higher still.
+- The Market screen gives each kind of buyer's typical budget. Starting cars stay cheap enough for any walk-in.
+- A seeded balance report requires at least 35% of each kind of car to be within its buyers' budgets.

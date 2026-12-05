@@ -791,6 +791,9 @@ public sealed record MarketSegmentDef : IContentDef
     /// <summary>Share of the shoppers who want something in particular, before today's demand.</summary>
     public required double BuyerShare { get; init; }
 
+    /// <summary>What these shoppers can spend, against a typical walk-in's money.</summary>
+    public double BudgetFactor { get; init; } = 1.0;
+
     /// <summary>How much more (or less) often these cars turn up used than their factory sales alone would give.</summary>
     public required double SupplyWeight { get; init; }
 

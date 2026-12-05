@@ -67,6 +67,8 @@ The decision it adds: **which buyers am I stocking for?**
 - `game/data/segments.json` holds each demographic's text, share of buyers, supply weight and sensitivities.
 - Used-car supply is weighted because family sedans were only about 6% of what the world generated. It's about 13%
   now, against 20% of the shoppers who want one thing.
+- Family shoppers bring 35% more money than a typical walk-in and premium shoppers 80% more (Build 127, the
+  owner's call). The "no rich and poor versions" idea above still holds; the kinds just differ in what they can spend.
 - Import taxes became a small factor on each imported car (`importTariffPriceWeight`).
 
 ## Body styles afterwards

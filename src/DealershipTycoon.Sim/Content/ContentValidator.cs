@@ -910,6 +910,7 @@ internal sealed partial class ContentValidator
             }
 
             CheckRange(file, seg.Id, "buyerShare", seg.BuyerShare, 0.01, 1.0);
+            CheckRange(file, seg.Id, "budgetFactor", seg.BudgetFactor, 0.3, 4.0);
             CheckRange(file, seg.Id, "supplyWeight", seg.SupplyWeight, 0.1, 10.0);
             CheckRange(file, seg.Id, "gasSensitivity", seg.GasSensitivity, -2.0, 2.0);
             CheckRange(file, seg.Id, "rateSensitivity", seg.RateSensitivity, -2.0, 2.0);

@@ -123,7 +123,7 @@ internal sealed class CustomerSystem : ISimSystem
             : null;
         var mind = new CustomerMind
         {
-            Budget = MarketGuide.RoundTo(sim.TypicalBuyerBudget
+            Budget = MarketGuide.RoundTo(sim.TypicalBudgetFor(wanted)
                 * Math.Exp(CarFactory.Normal(rng, 0, balance.BudgetSpread)), 100),
             WantedDemographic = wanted,
             PatienceMinutes = rng.Range(balance.MinPatienceMinutes, balance.MaxPatienceMinutes),
