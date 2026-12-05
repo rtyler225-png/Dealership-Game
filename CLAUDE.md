@@ -27,6 +27,12 @@ Build 108 hides Fix it up once the store knows of nothing left to do (`Car.ShopC
 changed: nightly outdoor wear recalculates condition, so a cleaning's gain lasts one night on an outdoor car.
 The project is on GitHub (private, `origin`), pushed once at Build 105 at the owner's request.
 
+Builds 109 and 110 answer three must-haves for the next big playtest. The premade lots were rebuilt as one
+building each with For sale, Repair and Off sale spaces, and a new career has one off-sale space (`LotPlan`,
+`PlayableScenarios`; layout tests drive to every space and walk into every room). Build mode's Land tab sells 8 m
+strips west, north and east at $20/m² (`landCostPerTile`). The owner has not seen either on screen yet. Premade
+saves keep their old layout. The starter map can't offer more than one strip north without moving the whole lot.
+
 Waiting for the owner: approval of [the living-industry design](docs/living-industry-design.md) (rivals and
 manufacturers with real books, charts, car history and VINs; nothing built), and a design for clearer staff stats
 and interviews that reveal what is hidden until you do one.
