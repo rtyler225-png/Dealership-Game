@@ -1679,3 +1679,11 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
   followed by demolishing the room and building it again.
 - The two-by-two minimum now applies only to a new room. A box that overlaps a room and reaches outside it can be
   any size, so a single row or column can be added.
+
+## Build 113: Say what the pricing buttons did
+
+- Your logs showed "Apply to every car" pressed five times in a row, and "Price at guide" three times on the same
+  car. Neither said anything, and when the price already matched, nothing on screen changed.
+- "Apply to every car" now says how many cars it repriced, or that they were all priced that way already. "Price at
+  guide" on one car says the new price, or that it already matched, and adds that the car isn't on sale yet when it
+  isn't.

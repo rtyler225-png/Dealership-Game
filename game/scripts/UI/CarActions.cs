@@ -180,7 +180,28 @@ public static class CarActions
 
     public static void PriceAtGuide(GameSession session, int carId)
     {
-        if (session.Sim.FindCar(carId) is { } car)
-            session.Issue(new SetStickerPriceCommand(carId, MarketGuide.StickerFor(session.Sim.Guide.Retail(car), 0)));
+        var sim = session.Sim;
+        if (sim.FindCar(carId) is not { } car) return;
+
+        // The button changes nothing on screen when the price already matches, so say what happened either way.
+        long price = MarketGuide.StickerFor(sim.Guide.Retail(car), 0);
+        string name = Ui.ShortCarName(sim.Describe(car), car.Year);
+        string told = price == car.StickerPrice
+            ? $"{name} is already at the guide price, {Ui.Money(price)}."
+            : $"{name} now asks {Ui.Money(price)}, the guide price.";
+        session.Notify(sim.IsForSale(car) ? told : told + " It isn't on sale yet.");
+        session.Issue(new SetStickerPriceCommand(carId, price));
+    }
+
+    public static void PriceEveryCar(GameSession session, double markup)
+    {
+        var sim = session.Sim;
+        int changed = sim.Cars.Values.Count(car => MarketGuide.StickerFor(sim.Guide.Retail(car), markup) != car.StickerPrice);
+        double percent = Math.Round(markup * 100);
+        string at = percent == 0 ? "the guide price" : $"guide {(percent > 0 ? "+" : "−")}{Math.Abs(percent):0}%";
+        session.Notify(sim.Cars.Count == 0 ? "You have no cars to price."
+            : changed == 0 ? $"Every car is already priced at {at}."
+            : $"Repriced {changed} car{(changed == 1 ? string.Empty : "s")} to {at}.");
+        session.Issue(new PriceAllAtGuideCommand(markup));
     }
 }

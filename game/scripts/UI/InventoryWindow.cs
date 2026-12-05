@@ -95,7 +95,7 @@ public partial class InventoryWindow : HudWindow
         pricingBody.AddChild(Ui.Row(8,
             Ui.Label("Guide price +"),
             _markup,
-            Ui.Button("Apply to every car", () => _session.Issue(new PriceAllAtGuideCommand(_markup.Value / 100.0)),
+            Ui.Button("Apply to every car", () => CarActions.PriceEveryCar(_session, _markup.Value / 100.0),
                 "Set every asking price to the guide price plus this much. Around +8% leaves room for haggling.")));
         var left = Ui.Column(6, Ui.Row(6, _search, _filter), picks, _tree, BuildBulk(), pricing, BuildArrivals());
 
