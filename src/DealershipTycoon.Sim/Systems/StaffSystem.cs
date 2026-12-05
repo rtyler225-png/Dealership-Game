@@ -614,9 +614,7 @@ internal static class StaffPayroll
     {
         var rng = sim.State.Random;
         var content = sim.Content;
-        var firstNames = sim.State.Catalog.Naming == CareerNaming.Expanded ? content.Names.Expanded.Starts : content.Names.FirstNames;
-        var lastNames = sim.State.Catalog.Naming == CareerNaming.Expanded ? content.Names.Expanded.Ends : content.Names.LastNames;
-        string name = $"{firstNames[rng.NextInt(firstNames.Count)]} {lastNames[rng.NextInt(lastNames.Count)]}";
+        string name = sim.RandomName();
         double skill = Math.Round(Math.Clamp(CarFactory.Normal(rng, 0.5, 0.2), 0.1, 0.95), 2);
 
         var traits = new List<string>();

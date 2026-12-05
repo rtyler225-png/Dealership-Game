@@ -1,6 +1,7 @@
 using DealershipTycoon.Sim.Catalog;
 using DealershipTycoon.Sim.Content;
 using DealershipTycoon.Sim.Core;
+using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.Market;
@@ -23,6 +24,11 @@ public sealed record GameplaySave
 
     /// <summary>Recent retail sales that can still come back (v14+).</summary>
     public IReadOnlyList<SoldCarSave> SoldCars { get; init; } = [];
+
+    /// <summary>Sales the store lent on, and the cars still owed on (v25+).</summary>
+    public IReadOnlyList<LoanSave> Loans { get; init; } = [];
+
+    public IReadOnlyList<CarSave> LoanCars { get; init; } = [];
 
     /// <summary>Days consumer complaints were filed (v15+).</summary>
     public IReadOnlyList<int> Complaints { get; init; } = [];
@@ -47,6 +53,10 @@ public sealed record HiddenProblemSave(string Name, long RepairCost, double Chan
     bool Concealed = false);
 
 public sealed record SoldCarSave(int CarId, string Description, int SoldDay, long Price, string Guide, IReadOnlyList<HiddenProblemSave> Problems);
+
+public sealed record LoanSave(int Id, string BuyerName, int CarId, string CarDescription, string Credit, int SoldDay,
+    long DownPayment, long Financed, int PaymentsDue, long Invested, int PaymentsMade, int PaymentsMissed, bool Stopped,
+    int NextDueDay, long Collected, string Status);
 
 public sealed record PartCategorySave(string CategoryId, double PriceIndex, int LeadDays, double NoiseState, string? ActiveShockHeadline, int ShockEndsDay);
 
@@ -220,6 +230,10 @@ internal static partial class SaveMapper
         CompletedGoals = state.CompletedGoals.Order(StringComparer.Ordinal).ToList(),
         SoldCars = state.SoldCars.Select(c => new SoldCarSave(c.CarId, c.Description, c.SoldDay, c.Price, c.Guide.ToString(),
             c.Problems.Select(p => new HiddenProblemSave(p.Name, p.RepairCost, p.Chance, p.WarrantyOnly, p.Concealed)).ToList())).ToList(),
+        Loans = state.Loans.Select(l => new LoanSave(l.Id, l.BuyerName, l.CarId, l.CarDescription, l.Credit.ToString(), l.SoldDay,
+            l.DownPayment, l.Financed, l.PaymentsDue, l.Invested, l.PaymentsMade, l.PaymentsMissed, l.Stopped,
+            l.NextDueDay, l.Collected, l.Status.ToString())).ToList(),
+        LoanCars = state.LoanCars.Values.OrderBy(c => c.Id).Select(SaveCar).ToList(),
         Complaints = state.Complaints.ToList(),
         LicenceSuspendedUntilDay = state.LicenceSuspendedUntilDay,
         Cars = state.Cars.Values.OrderBy(c => c.Id).Select(SaveCar).ToList(),
@@ -300,6 +314,31 @@ internal static partial class SaveMapper
         state.MutableSoldCars.AddRange(save.SoldCars.Select(c => new SoldCar(c.CarId, c.Description, c.SoldDay, c.Price,
             Enum.TryParse<BuyersGuide>(c.Guide, out var guide) ? guide : BuyersGuide.AsIs,
             c.Problems.Select(p => new HiddenProblem(p.Name, p.RepairCost, p.Chance, p.WarrantyOnly, p.Concealed)))));
+        state.MutableLoans.AddRange(save.Loans.Select(l => new StoreLoan
+        {
+            Id = l.Id,
+            BuyerName = l.BuyerName,
+            CarId = l.CarId,
+            CarDescription = l.CarDescription,
+            Credit = Enum.TryParse<CreditGrade>(l.Credit, out var credit) ? credit : CreditGrade.Fair,
+            SoldDay = l.SoldDay,
+            DownPayment = l.DownPayment,
+            Financed = l.Financed,
+            PaymentsDue = l.PaymentsDue,
+            Invested = l.Invested,
+            PaymentsMade = l.PaymentsMade,
+            PaymentsMissed = l.PaymentsMissed,
+            Stopped = l.Stopped,
+            NextDueDay = l.NextDueDay,
+            Collected = l.Collected,
+            Status = Enum.TryParse<LoanStatus>(l.Status, out var loanStatus) ? loanStatus : LoanStatus.Open,
+        }));
+        foreach (var carSave in save.LoanCars)
+        {
+            var car = LoadCar(content, state.Catalog, carSave);
+            state.MutableLoanCars.Add(car.Id, car);
+        }
+
         state.MutableComplaints.AddRange(save.Complaints);
         state.LicenceSuspendedUntilDay = save.LicenceSuspendedUntilDay;
 

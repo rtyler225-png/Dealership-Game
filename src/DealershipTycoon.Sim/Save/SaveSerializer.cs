@@ -53,6 +53,7 @@ public static class SaveSerializer
                         $"The save is from an older prototype build (save format {version}) and can't be loaded by this one.");
                 }
 
+                // v24 -> v25: Buy Here Pay Here arrived: lending is off and there are no loans.
                 // v23 -> v24: market segments became six buyer demographics; SaveMapper drops the old histories and
                 // starts the new ones at normal.
                 // v21 -> v22: no car is recorded as already cleaned.

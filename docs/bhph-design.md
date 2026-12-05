@@ -1,6 +1,7 @@
 # Buy Here Pay Here: build plan
 
-Status: **waiting for the owner's yes** (written 2026-12-05). Nothing is built. This narrows section 10.1 of the
+Status: **step 1 of the build order is built** (Build 129), approved by the owner on 2026-12-05. Steps 2 to 4 are not
+built. This narrows section 10.1 of the
 [full game plan](full-game-plan.md) to what the [single-lot 1.0 gate](full-game-plan.md#single-lot-10-release-gate)
 needs.
 
@@ -12,7 +13,8 @@ someone who may stop paying.
 ## How a loan works
 
 - Lending is off until you turn it on. Then people who can't pay cash or get a bank loan start coming in. They are
-  extra shoppers, so a store that doesn't lend sells exactly as it does today.
+  extra shoppers, so a store that doesn't lend sells exactly as it does today. They take any kind of car and, paying
+  over time, look at dearer ones than their pocket would buy outright.
 - You set two things: the weakest buyer you'll take (**Fair**, **Shaky** or **Bad** credit) and the smallest down
   payment (a percentage you can type).
 - Your salespeople write the loan on those terms. A loan buyer doesn't haggle: the price is the asking price plus
@@ -35,7 +37,8 @@ A used car you paid $2,350 for, asking $3,250.
 
 ## Average profit on one loan
 
-Rough estimate from a small calculation outside the game, for the car above. Compare with $740 for a cash sale.
+The estimate the plan was approved on, for the car above; compare with $740 for a cash sale. The built game measured
+within about $50 of it over 1,500 loans of each kind (`StoreLoanBalanceReport`).
 
 | Buyer's credit | 10% down | 20% down | 30% down |
 |---|---|---|---|

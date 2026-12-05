@@ -61,6 +61,12 @@ public sealed class CustomerMind
 
     public required int CarsToBrowse { get; init; }
 
+    /// <summary>Set for a buyer who needs the store to lend them the money; null pays cash or brings a bank loan.</summary>
+    public Economy.CreditGrade? Credit { get; init; }
+
+    /// <summary>The most a loan buyer can put down, as a percentage of the price.</summary>
+    public int CanPutDown { get; init; }
+
     /// <summary>Only browsing today: they look and talk, but most leave without buying (good reputation wins some over).</summary>
     public bool JustLooking { get; init; }
 

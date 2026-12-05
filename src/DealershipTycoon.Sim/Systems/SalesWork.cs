@@ -104,7 +104,7 @@ internal static class SalesWork
                     customer.Think(found is null ? "What's your best price?" : $"Hmm... {found.ToLowerInvariant()}?", now + ThoughtTicks, found is null ? null : false);
                     mind.Task = StaffTask.Negotiating;
                     mind.TaskUntil = now + (long)(SimTime.TicksPerMinute * 6 / speed);
-                    mind.DealId = sim.OpenDeal(customer, cm, person, staff, car).Id;
+                    mind.DealId = cm.Credit is null ? sim.OpenDeal(customer, cm, person, staff, car).Id : 0;
                 }
 
                 break;
@@ -134,7 +134,11 @@ internal static class SalesWork
                         break;
                     }
 
-                    if (openDeal is { HasTradeIn: true, TradeInAccepted: false } && sim.State.Random.Chance(0.25))
+                    if (cm.Credit is not null)
+                    {
+                        (agreed, price, reason) = AgreeLoan(sim, cm, car);
+                    }
+                    else if (openDeal is { HasTradeIn: true, TradeInAccepted: false } && sim.State.Random.Chance(0.25))
                     {
                         (agreed, price, reason) = (false, 0, "They wouldn't take my trade");
                     }
@@ -199,6 +203,12 @@ internal static class SalesWork
                         return;
                     }
 
+                    if (cm.Credit is not null && StoreLoans.WhyNot(sim, cm, car) is { } refused)
+                    {
+                        Abort(sim, person, mind, customer, cm, refused);
+                        return;
+                    }
+
                     staff.CarsSold++;
                     staff.GrossProfit += mind.AgreedPrice - car.TotalInvested;
                     if (staff.Traits.Contains("honest"))
@@ -207,7 +217,15 @@ internal static class SalesWork
                     }
 
                     var signedDeal = sim.FindDeal(mind.DealId);
-                    sim.CompleteSale(customer, car, mind.AgreedPrice, staff.Id);
+                    if (cm.Credit is null)
+                    {
+                        sim.CompleteSale(customer, car, mind.AgreedPrice, staff.Id);
+                    }
+                    else
+                    {
+                        sim.CompleteLoanSale(customer, car, staff.Id);
+                    }
+
                     if (signedDeal is { TradeInAccepted: true })
                     {
                         sim.TakeTradeIn(signedDeal);
@@ -293,6 +311,12 @@ internal static class SalesWork
             return;
         }
 
+        if (cm.Credit is not null && StoreLoans.WhyNot(sim, cm, car) is { } turnedAway)
+        {
+            Abort(sim, person, mind, customer, cm, turnedAway);
+            return;
+        }
+
         BeginTestDrive(sim, person, mind, customer, cm, car);
     }
 
@@ -347,6 +371,18 @@ internal static class SalesWork
         if (noMatch) person.Think("Nothing that fits your search right now", sim.Clock.Tick + ThoughtTicks);
         CustomerSystem.ReleaseFromSalesperson(sim, customer, cm, retryPurchase: false);
         StaffSystem.BackToPost(sim, person, mind);
+    }
+
+    /// <summary>
+    /// A loan buyer doesn't haggle: they take the loan on the store's terms unless the drive turned something up that
+    /// makes the car not worth its asking price to them.
+    /// </summary>
+    private static (bool Deal, long Price, string Reason) AgreeLoan(Simulation sim, CustomerMind cm, Car car)
+    {
+        if (StoreLoans.WhyNot(sim, cm, car) is { } refused) return (false, 0, refused);
+        if (car.StickerPrice > cm.TargetMaxPay * 1.06) return (false, 0, "Not worth it after the test drive");
+        var terms = StoreLoans.TermsFor(car.StickerPrice, sim.State.Rules.MinDownPercent);
+        return (true, terms.Total, string.Empty);
     }
 
     /// <summary>

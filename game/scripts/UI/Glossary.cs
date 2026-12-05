@@ -17,6 +17,7 @@ public static class Glossary
         ["Model year"] = "The year a version of a car was sold as new. Its engine and equipment can change from one model year to the next.",
         ["Car loan"] = "Floorplan: a credit line that pays for your stock. Each car's share is repaid when it sells, "
                        + "and interest accrues daily while it sits.",
+        ["Store loan losses"] = "Money buyers never paid on your store loans, less cars you got back, plus repossession fees.",
         ["Car loan owed"] = "Floorplan balance on this car, repaid automatically from the sale.",
         ["Interest"] = "Floorplan interest, charged daily on every financed car.",
         ["Interest so far"] = "Loan interest this car has cost you while it waited to sell.",

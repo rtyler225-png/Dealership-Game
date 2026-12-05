@@ -38,6 +38,15 @@ public sealed class GameRules
     /// <summary>Store policy: also hold arrivals that have problems the store knows about.</summary>
     public bool HoldKnownProblems { get; internal set; }
 
+    /// <summary>Store policy: lend buyers the money (Buy Here Pay Here, <see cref="Systems.StoreLoans"/>).</summary>
+    public bool LendingEnabled { get; internal set; }
+
+    /// <summary>The weakest credit the store lends to.</summary>
+    public CreditGrade WeakestCredit { get; internal set; } = CreditGrade.Fair;
+
+    /// <summary>The smallest down payment the store takes, as a percentage of the price.</summary>
+    public int MinDownPercent { get; internal set; } = Systems.StoreLoans.DefaultDownPercent;
+
     /// <summary>When true, macro and segment indexes remain frozen at 1.00 (for controlled baseline tests).</summary>
     public bool FreezeMarket { get; internal set; }
 }
@@ -58,6 +67,14 @@ public sealed class SimState
     /// <summary>Recent retail sales that can still come back (see <see cref="Systems.Comebacks"/>).</summary>
     public IReadOnlyList<SoldCar> SoldCars => _soldCars;
     internal List<SoldCar> MutableSoldCars => _soldCars;
+    private readonly List<StoreLoan> _loans = [];
+    /// <summary>Every sale the store has lent on, finished ones included.</summary>
+    public IReadOnlyList<StoreLoan> Loans => _loans;
+    internal List<StoreLoan> MutableLoans => _loans;
+    private readonly Dictionary<int, Car> _loanCars = [];
+    /// <summary>Cars out with buyers who still owe on them, by id: they can come back.</summary>
+    public IReadOnlyDictionary<int, Car> LoanCars => _loanCars;
+    internal Dictionary<int, Car> MutableLoanCars => _loanCars;
     private readonly List<int> _complaints = [];
     /// <summary>Days consumer complaints were filed against the store (the last year's count toward a suspension).</summary>
     public IReadOnlyList<int> Complaints => _complaints;

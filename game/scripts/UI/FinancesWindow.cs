@@ -2,6 +2,7 @@ using DealershipTycoon.Game.Core;
 using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.Systems;
 using Godot;
 
 namespace DealershipTycoon.Game.UI;
@@ -29,6 +30,14 @@ public partial class FinancesWindow : HudWindow
     private int _shownEntries = -1;
 
     private int _shownMonth = -1, _shownDisposals = -1, _shownCars = -1;
+    private CheckBox _lending = null!;
+    private OptionButton _weakest = null!;
+    private SpinBox _minDown = null!;
+    private Label _loanSummary = null!;
+    private Label _noLoans = null!;
+    private Tree _loans = null!;
+    private (int Count, int Day, long Owed, int Missed)? _shownLoans;
+    private Action _showLoanPage = () => { };
     private DealershipTycoon.Sim.Simulation? _lastSim;
 
     public void Bind(GameSession session)
@@ -53,13 +62,37 @@ public partial class FinancesWindow : HudWindow
         _cashOutlook = Ui.Text("", 650, null, 14);
         _stock = Ui.Text("", 650, null, 14);
         Page("Overview", _cashOutlook, Ui.Label("This month at a glance", UiTheme.Accent, 20), _overview, new HSeparator(), _stock,
-            Ui.Text("Profit is counted when a car leaves the store. Construction and paying down the car loan move cash but not profit: see Cash in and out.", 650, UiTheme.Muted, 13));
+            Ui.Text("Profit is counted when a car leaves the store. Construction and paying down the car loan move cash but not profit: see Cash in and out. A store loan counts in full on the day of the sale; what never arrives is written off.", 650, UiTheme.Muted, 13));
         _flows = new GridContainer { Columns = 3 }; _flows.AddThemeConstantOverride("h_separation", 24);
         Page("Cash in and out", Ui.Label("Cash in and out", UiTheme.Accent, 20), _flows);
         _cars = Ui.Text("", 650, null, 14);
         Page("Cars sold", Ui.Label("Cars this month", UiTheme.Accent, 20), _cars);
         _recent = Ui.Text("", 650, null, 14);
         Page("Recent payments", Ui.Label("Recent payments", UiTheme.Accent, 20), _recent);
+        _lending = new CheckBox { Text = "Offer store loans", FocusMode = FocusModeEnum.None };
+        _lending.Toggled += _ => IssueLendingPolicy();
+        _weakest = new OptionButton { FocusMode = FocusModeEnum.None };
+        foreach (var grade in Enum.GetValues<CreditGrade>()) _weakest.AddItem(grade.ToString(), (int)grade);
+        _weakest.ItemSelected += _ => IssueLendingPolicy();
+        _minDown = new SpinBox
+        {
+            MinValue = StoreLoans.MinDownPercent, MaxValue = StoreLoans.MaxDownPercent, Step = 1, CustomArrowStep = 5,
+            Value = StoreLoans.DefaultDownPercent, Suffix = "%", CustomMinimumSize = new Vector2(100, 0), SelectAllOnFocus = true,
+        };
+        _minDown.ValueChanged += _ => IssueLendingPolicy();
+        _loanSummary = Ui.Text("", 650, null, 14);
+        _loans = Ui.List(["Buyer", "Car", "Credit", "Paid", "Owed", "Next", "Status"], [118, 150, 58, 48, 70, 70, 120], new Vector2(650, 190));
+        ListSorter.SortByValue(_loans, 5);
+        _noLoans = Ui.Text("No store loans yet.", 650, UiTheme.Muted, 13);
+        Page("Store loans", Ui.Label("Store loans", UiTheme.Accent, 20),
+            Ui.Text("Sell to buyers the banks turn down and collect the money yourself (Buy Here Pay Here). While you offer loans, extra shoppers come who need one.", 650, null, 14),
+            _lending,
+            Ui.Row(8, Ui.Label("Weakest credit you'll lend to:"), _weakest, Ui.Label("Smallest down payment:"), _minDown),
+            Ui.Text($"The price is your asking price plus {StoreLoans.PriceMarkup:P0}, plus {StoreLoans.FinanceCharge:P0} on the money borrowed, "
+                + $"in {StoreLoans.Payments} payments {StoreLoans.DaysBetweenPayments} days apart. The bank is paid for the car the day it leaves. "
+                + $"Weaker credit stops paying more often; more money down keeps people paying. Miss {StoreLoans.MissesBeforeRepossession} payments "
+                + $"and the car is repossessed for {Ui.Money(StoreLoans.RepossessionFee)}, if it can be found.", 650, UiTheme.Muted, 13),
+            new HSeparator(), _loanSummary, _noLoans, _loans);
         _tradeIns = new CheckBox { Text = "Salespeople take trade-ins", FocusMode = FocusModeEnum.None };
         _tradeIns.Toggled += on => _session.Issue(new SetTradeInPolicyCommand(on));
         _sandbox = new CheckBox { Text = "Sandbox: unlimited cash, no bankruptcy", FocusMode = FocusModeEnum.None };
@@ -80,6 +113,12 @@ public partial class FinancesWindow : HudWindow
             Ui.Text("Using sandbox marks this career as a sandbox game, even if you switch it off later.", 650, UiTheme.Muted, 13));
         void ShowPage(string title) { foreach (var page in pages) page.Value.Visible = page.Key == title; }
         topics.ItemSelected += () => { if (topics.GetSelected() is { } item) ShowPage(item.GetMetadata(0).AsString()); };
+        _showLoanPage = () =>
+        {
+            for (var item = root.GetFirstChild(); item is not null; item = item.GetNext())
+                if (item.GetMetadata(0).AsString() == "Store loans") item.Select(0);
+            ShowPage("Store loans");
+        };
         Ui.OnTextRowContextClick(topics, (title, position) =>
         {
             var options = new List<ContextOption> { new("Open " + title, () =>
@@ -101,6 +140,69 @@ public partial class FinancesWindow : HudWindow
         Body.AddChild(Ui.ListAndDetails(topics, details, 690, 440));
     }
 
+    /// <summary>Opens the Store loans page, for a message about a loan.</summary>
+    public void ShowLoans() => _showLoanPage();
+
+    private void IssueLendingPolicy() =>
+        _session.Issue(new SetLendingPolicyCommand(_lending.ButtonPressed, (CreditGrade)_weakest.GetSelectedId(), (int)_minDown.Value));
+
+    private void RefreshLoans(DealershipTycoon.Sim.Simulation sim)
+    {
+        var rules = sim.State.Rules;
+        _lending.SetPressedNoSignal(rules.LendingEnabled);
+        if (!_minDown.GetLineEdit().HasFocus())
+        {
+            _weakest.Select(_weakest.GetItemIndex((int)rules.WeakestCredit));
+            _minDown.SetValueNoSignal(rules.MinDownPercent);
+        }
+
+        var all = sim.Loans;
+        var key = (all.Count, sim.Today, all.Sum(l => l.Owed), all.Sum(l => l.Status == LoanStatus.Open ? l.PaymentsMissed : 0));
+        if (ReferenceEquals(sim, _lastSim) && _shownLoans == key) return;
+        _shownLoans = key;
+
+        var open = all.Where(l => l.Status == LoanStatus.Open).ToList();
+        int behind = open.Count(l => l.PaymentsMissed > 0);
+        long lost = sim.Ledger.Disposals.Where(d => d.Kind == DisposalKind.WriteOff).Sum(d => d.Invested - d.Price);
+        _loanSummary.Text = $"{open.Count} open loan{(open.Count == 1 ? "" : "s")}, {Ui.Money(open.Sum(l => l.Owed))} still owed to you"
+            + (behind > 0 ? $", {behind} behind" : "") + ".\n"
+            + $"Due in the next {DealershipTycoon.Sim.Economy.CashOutlook.Days} days if everyone pays: {Ui.Money(sim.LoanPaymentsDueWithin(DealershipTycoon.Sim.Economy.CashOutlook.Days))}."
+            + (lost > 0 ? $"  Written off so far: {Ui.Money(lost)}." : "");
+
+        var anchor = Ui.CaptureListPosition(_loans);
+        _loans.Clear();
+        var root = _loans.CreateItem();
+        // Open loans first, the late ones at the top, then finished ones, newest first.
+        foreach (var loan in all.OrderBy(l => l.Status != LoanStatus.Open).ThenByDescending(l => l.PaymentsMissed).ThenByDescending(l => l.Id))
+        {
+            var item = _loans.CreateItem(root);
+            bool isOpen = loan.Status == LoanStatus.Open;
+            item.SetText(0, loan.BuyerName);
+            item.SetText(1, Ui.ShortCarName(loan.CarDescription));
+            item.SetTooltipText(1, loan.CarDescription);
+            item.SetText(2, loan.Credit.ToString());
+            item.SetText(3, $"{loan.PaymentsMade} of {loan.PaymentsDue}");
+            item.SetText(4, Ui.Money(loan.Owed));
+            int days = loan.NextDueDay - sim.Today;
+            item.SetText(5, !isOpen ? "—" : days <= 1 ? "Tomorrow" : $"{days} days");
+            item.SetMetadata(5, isOpen ? days : int.MaxValue);
+            item.SetTooltipText(5, isOpen ? $"{Ui.Money(loan.NextPayment)} due" : "");
+            item.SetText(6, loan.Status switch
+            {
+                LoanStatus.PaidOff => "Paid off",
+                LoanStatus.Repossessed => "Repossessed",
+                LoanStatus.Lost => "Car not found",
+                _ => loan.PaymentsMissed > 0 ? $"Missed {loan.PaymentsMissed}" : "Paying",
+            });
+            if (isOpen && loan.PaymentsMissed > 0) item.SetCustomColor(6, UiTheme.Negative);
+            else if (!isOpen) for (int column = 0; column < _loans.Columns; column++) item.SetCustomColor(column, UiTheme.Muted);
+        }
+
+        _loans.Visible = all.Count > 0;
+        _noLoans.Visible = all.Count == 0;
+        Ui.RestoreListPosition(_loans, anchor);
+    }
+
     private void IssueSalesPolicy() =>
         _session.Issue(new SetSalesPolicyCommand((BuyersGuide)_defaultGuide.GetSelectedId(), (long)_goodwill.Value));
 
@@ -117,6 +219,8 @@ public partial class FinancesWindow : HudWindow
             _goodwill.SetValueNoSignal(rules.AsIsGoodwillLimit);
         }
 
+        RefreshLoans(sim);
+
         string health = rules.Bankrupt
             ? "  ·  BANKRUPT: no more customers"
             : ledger.DaysNegativeCash > 0 ? $"  ·  {ledger.DaysNegativeCash} days in the red" : string.Empty;
@@ -132,7 +236,8 @@ public partial class FinancesWindow : HudWindow
         _cashOutlook.Visible = !rules.Sandbox;
         _cashOutlook.Text = $"Next {CashOutlook.Days} days at today's costs · {Ui.Money(outlook.Bills)} in bills\n"
             + $"Wages {Ui.Money(outlook.Wages)} · Upkeep {Ui.Money(outlook.Upkeep)} · Interest {Ui.Money(outlook.Interest)} · Early car-loan payments {Ui.Money(outlook.LoanPaydowns)}\n"
-            + $"Cash after those bills, with no new sales or purchases: {Ui.Money(outlook.CashAfterBills)}.";
+            + $"Cash after those bills, with no new sales or purchases: {Ui.Money(outlook.CashAfterBills)}."
+            + (sim.LoanPaymentsDueWithin(CashOutlook.Days) is > 0 and var due ? $"\nNot counted: {Ui.Money(due)} due from store loans, if everyone pays." : "");
         _cashOutlook.Modulate = outlook.CashAfterBills < 0 ? UiTheme.Negative : UiTheme.Muted;
 
         int month = sim.Calendar.MonthIndexOf(sim.Today);
@@ -187,21 +292,23 @@ public partial class FinancesWindow : HudWindow
         long carProfit = monthDisposals.Sum(d => d.Profit);
         long running = ledger.Entries
             .Where(e => e.Category is LedgerCategory.Wages or LedgerCategory.Utilities or LedgerCategory.Theft or LedgerCategory.Other
-                            or LedgerCategory.Comebacks
+                            or LedgerCategory.Comebacks or LedgerCategory.Repossession
                         && InMonth(e.DayIndex, thisMonthIdx))
             .Sum(e => e.Amount);
         long profit = carProfit + running;
         _headline.Text = $"{thisMonth.FullMonthName} so far: {Ui.SignedMoney(profit)} profit";
         _headline.Modulate = profit >= 0 ? UiTheme.Positive : UiTheme.Negative;
-        _headlineDetail.Text = $"Cars out: {monthDisposals.Count} ({Ui.SignedMoney(carProfit)})  ·  running costs {Ui.Money(running)}";
+        _headlineDetail.Text = $"Cars out: {monthDisposals.Count(d => d.Kind != DisposalKind.WriteOff)} ({Ui.SignedMoney(carProfit)})  ·  running costs {Ui.Money(running)}";
         RefreshOverview(sim, thisMonthIdx, lastMonthIdx);
         var retail = monthDisposals.Where(d => d.Kind == DisposalKind.Retail).ToList();
         var wholesale = monthDisposals.Where(d => d.Kind == DisposalKind.Wholesale).ToList();
         var stolen = monthDisposals.Where(d => d.Kind == DisposalKind.Stolen).ToList();
         var auctioned = monthDisposals.Where(d => d.Kind == DisposalKind.Auction).ToList();
         var returned = monthDisposals.Where(d => d.Kind == DisposalKind.Returned).ToList();
+        var written = monthDisposals.Where(d => d.Kind == DisposalKind.WriteOff).ToList();
+        int lent = retail.Count(d => d.OnStoreLoan);
         _cars.Text =
-            $"Sold to customers: {retail.Count}\n"
+            $"Sold to customers: {retail.Count}{(lent > 0 ? $" ({lent} on store loans)" : "")}\n"
             + (retail.Count > 0
                 ? $"  profit {Ui.SignedMoney(retail.Sum(d => d.Profit))}, about {Ui.Money(retail.Sum(d => d.Profit) / retail.Count)} a car\n"
                   + $"  on the lot {retail.Average(d => d.DaysInStock):0} days on average\n"
@@ -210,6 +317,7 @@ public partial class FinancesWindow : HudWindow
             + $"Sold at auction: {auctioned.Count}{(auctioned.Count > 0 ? $" ({Ui.SignedMoney(auctioned.Sum(d => d.Profit))})" : string.Empty)}\n"
             + $"Returned to the auction: {returned.Count}{(returned.Count > 0 ? $" ({Ui.SignedMoney(returned.Sum(d => d.Profit))})" : string.Empty)}\n"
             + $"Stolen: {stolen.Count}{(stolen.Count > 0 ? $" ({Ui.Money(-stolen.Sum(d => d.Invested))})" : string.Empty)}\n"
+            + (written.Count > 0 ? $"Store loans written off: {written.Count} ({Ui.SignedMoney(written.Sum(d => d.Profit))})\n" : "")
             + $"In stock now: {sim.Cars.Count}";
 
         _recent.Text = string.Join("\n", ledger.Entries.TakeLast(9).Reverse()
@@ -235,7 +343,8 @@ public partial class FinancesWindow : HudWindow
         long Spent(int m, params LedgerCategory[] categories) =>
             ledger.Entries.Where(e => categories.Contains(e.Category) && calendar.MonthIndexOf(e.DayIndex) == m).Sum(e => e.Amount);
         long Profit(int m) => Out(m).Sum(d => d.Profit)
-            + Spent(m, LedgerCategory.Wages, LedgerCategory.Utilities, LedgerCategory.Theft, LedgerCategory.Other, LedgerCategory.Comebacks);
+            + Spent(m, LedgerCategory.Wages, LedgerCategory.Utilities, LedgerCategory.Theft, LedgerCategory.Other, LedgerCategory.Comebacks,
+                LedgerCategory.Repossession);
 
         string Retail(int m, Func<List<CarDisposal>, string> show)
         {
@@ -267,6 +376,12 @@ public partial class FinancesWindow : HudWindow
         Row("Sold to dealers / auction", Elsewhere);
         Row("Car loan interest", m => Ui.Money(-Spent(m, LedgerCategory.FloorplanInterest)));
         Row("Comebacks", m => Ui.Money(-Spent(m, LedgerCategory.Comebacks)));
+        if (sim.Loans.Count > 0)
+        {
+            Row("Store loan losses", m => Ui.Money(-Out(m).Where(d => d.Kind == DisposalKind.WriteOff).Sum(d => d.Profit)
+                - Spent(m, LedgerCategory.Repossession)));
+        }
+
         Row("Wages and running costs", m => Ui.Money(-Spent(m, LedgerCategory.Wages, LedgerCategory.Utilities, LedgerCategory.Other)));
 
         long invested = sim.Cars.Values.Sum(c => c.TotalInvested);
@@ -296,6 +411,8 @@ public partial class FinancesWindow : HudWindow
         LedgerCategory.DemolitionRefund => "Demolition refunds",
         LedgerCategory.Theft => "Theft (insurance deductible)",
         LedgerCategory.Comebacks => "Comebacks (warranty and goodwill repairs)",
+        LedgerCategory.LoanPayments => "Store loan payments",
+        LedgerCategory.Repossession => "Repossession fees",
         _ => "Other",
     };
 }

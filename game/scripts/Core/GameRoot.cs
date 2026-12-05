@@ -140,6 +140,18 @@ public partial class GameRoot : Node
             }
             _session.SetSpeed(GameSpeed.Paused);
         }
+        // A week of lending, so the Store loans page has loans to show.
+        if (preview == "loans")
+        {
+            sim.Commands.Enqueue(new DealershipTycoon.Sim.Commands.SetLendingPolicyCommand(true, DealershipTycoon.Sim.Economy.CreditGrade.Bad, 10));
+            sim.ProcessCommands();
+            for (int tick = 0; tick < SimTime.TicksPerDay * 7; tick++)
+            {
+                sim.Tick(); sim.DrainEvents(_eventBuffer); _eventBuffer.Clear();
+            }
+            GD.Print($"Preview: {sim.Loans.Count} store loans, {sim.Loans.Count(l => l.PaymentsMissed > 0)} behind.");
+            _session.SetSpeed(GameSpeed.Paused);
+        }
         BindViews(this, _session);
         if (previewDealId != 0) _session.RequestDeal(previewDealId);
         if (preview == "shop") _session.RequestWindow("recon");

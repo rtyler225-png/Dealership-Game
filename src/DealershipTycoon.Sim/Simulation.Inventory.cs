@@ -143,7 +143,8 @@ public sealed partial class Simulation
     }
 
     /// <summary>Takes a car off the books: frees its stall and pays off its floorplan from the proceeds.</summary>
-    internal void RemoveCar(Car car, long proceeds, LedgerCategory category, string memo, DisposalKind? kindOverride = null)
+    internal void RemoveCar(Car car, long proceeds, LedgerCategory category, string memo, DisposalKind? kindOverride = null,
+        long? disposalPrice = null)
     {
         if (car.StallId != 0 && World.FindStall(car.StallId) is { } stall)
         {
@@ -165,7 +166,7 @@ public sealed partial class Simulation
             LedgerCategory.Wholesale => DisposalKind.Wholesale,
             _ => DisposalKind.Stolen,
         };
-        Ledger.MutableDisposals.Add(new CarDisposal(Today, kind, Describe(car), proceeds, car.TotalInvested, car.DaysInStock(Today), car.ModelId));
+        Ledger.MutableDisposals.Add(new CarDisposal(Today, kind, Describe(car), disposalPrice ?? proceeds, car.TotalInvested, car.DaysInStock(Today), car.ModelId));
         Receive(category, proceeds, memo);
         if (car.FloorplanOwed > 0)
         {

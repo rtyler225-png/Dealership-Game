@@ -18,6 +18,10 @@ public enum LedgerCategory
     Theft,
     Other,
     Comebacks,
+
+    /// <summary>Payments buyers make on the store's own loans.</summary>
+    LoanPayments,
+    Repossession,
 }
 
 public sealed record LedgerEntry(long Tick, int DayIndex, LedgerCategory Category, long Amount, string Memo);
@@ -33,10 +37,14 @@ public enum DisposalKind
 
     /// <summary>Sent back to the auction through arbitration.</summary>
     Returned,
+
+    /// <summary>Money owed on a store loan that isn't coming: the unpaid balance, less a car taken back.</summary>
+    WriteOff,
 }
 
 /// <summary>A car leaving the books, with what it made or lost after everything spent on it.</summary>
-public sealed record CarDisposal(int DayIndex, DisposalKind Kind, string Description, long Price, long Invested, int DaysInStock, string ModelId = "")
+public sealed record CarDisposal(int DayIndex, DisposalKind Kind, string Description, long Price, long Invested, int DaysInStock, string ModelId = "",
+    bool OnStoreLoan = false)
 {
     public long Profit => Price - Invested;
 }

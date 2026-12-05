@@ -86,16 +86,21 @@ internal sealed class CustomerSystem : ISimSystem
             return;
         }
 
-        if (!sim.State.Random.Chance(ArrivalsPerHour(sim) / SimTime.TicksPerHour))
+        double perTick = ArrivalsPerHour(sim) / SimTime.TicksPerHour;
+        if (sim.State.Random.Chance(perTick))
         {
-            return;
+            Spawn(sim);
         }
 
-        Spawn(sim);
+        // Buyers who need a loan come on top, and only to a store that offers one.
+        if (sim.State.Rules.LendingEnabled && sim.State.Random.Chance(perTick * StoreLoans.ShopperShare))
+        {
+            Spawn(sim, loanBuyer: true);
+        }
     }
 
     /// <summary>A customer walks in from the sidewalk now, if there's a way in. Tests use it to fill a lot.</summary>
-    internal static Person? Spawn(Simulation sim)
+    internal static Person? Spawn(Simulation sim, bool loanBuyer = false)
     {
         var balance = sim.Content.Balance.Customers;
         var rng = sim.State.Random;
@@ -118,25 +123,32 @@ internal sealed class CustomerSystem : ISimSystem
         }
 
         var content = sim.Content;
-        string? wanted = rng.Chance(Demographics.ShoppersWithAWant)
+        // Someone the banks turned down takes whatever kind of car will have them.
+        string? wanted = !loanBuyer && rng.Chance(Demographics.ShoppersWithAWant)
             ? CarFactory.PickWeighted(rng, content.Segments.ToList(), d => Demographics.BuyerWeight(d, sim.Market)).Id
             : null;
+        (Economy.CreditGrade Credit, int CanPutDown)? borrower = loanBuyer ? StoreLoans.DrawBuyer(rng) : null;
         var mind = new CustomerMind
         {
+            Credit = borrower?.Credit,
+            CanPutDown = borrower?.CanPutDown ?? 0,
             Budget = MarketGuide.RoundTo(sim.TypicalBudgetFor(wanted)
+                * (loanBuyer ? StoreLoans.BudgetFactor : 1)
                 * Math.Exp(CarFactory.Normal(rng, 0, balance.BudgetSpread)), 100),
             WantedDemographic = wanted,
             PatienceMinutes = rng.Range(balance.MinPatienceMinutes, balance.MaxPatienceMinutes),
             Haggle = (HaggleStyle)rng.NextInt(3),
             CarsToBrowse = rng.Range(balance.MinCarsToBrowse, balance.MaxCarsToBrowse + 1),
-            JustLooking = rng.Chance(balance.JustLookingShare),
+            JustLooking = rng.Chance(loanBuyer ? StoreLoans.JustLookingShare : balance.JustLookingShare),
             Entrance = door,
         };
 
         var person = sim.AddPerson(PersonKind.Customer, door.Center);
         person.Customer = mind;
         sim.Publish(new CustomerArrived(sim.Clock.Tick, person.Id));
-        if (sim.HasSalesStaffOnShift && !sim.Cars.Values.Any(sim.IsForSale))
+        // A loan buyer the store's terms rule out hears it at the door, before taking up anyone's time.
+        if (loanBuyer && StoreLoans.WhyNot(sim, mind) is not null
+            || sim.HasSalesStaffOnShift && !sim.Cars.Values.Any(sim.IsForSale))
             mind.StateUntil = sim.Clock.Tick + SimTime.TicksFromMinutes(5);
         else
             PickNextCar(sim, person, mind);
@@ -160,7 +172,9 @@ internal sealed class CustomerSystem : ISimSystem
         switch (mind.State)
         {
             case CustomerState.Arriving:
-                if (now >= mind.StateUntil) PickNextCar(sim, person, mind);
+                if (now < mind.StateUntil) break;
+                if (mind.Credit is not null && StoreLoans.WhyNot(sim, mind) is { } atTheDoor) Leave(sim, person, mind, atTheDoor);
+                else PickNextCar(sim, person, mind);
                 break;
             case CustomerState.Browsing:
                 if (TargetGone(sim, mind))
@@ -230,8 +244,19 @@ internal sealed class CustomerSystem : ISimSystem
                 {
                     if (sim.FindCar(mind.TargetCarId) is { Status: CarStatus.OnStall } car)
                     {
-                        person.Think("I'll take it!", now + ThoughtTicks, true);
-                        sim.CompleteSale(person, car, car.StickerPrice, 0);
+                        if (mind.Credit is null)
+                        {
+                            person.Think("I'll take it!", now + ThoughtTicks, true);
+                            sim.CompleteSale(person, car, car.StickerPrice, 0);
+                        }
+                        else if (StoreLoans.WhyNot(sim, mind, car) is { } refused)
+                        {
+                            Leave(sim, person, mind, refused);
+                        }
+                        else
+                        {
+                            sim.CompleteLoanSale(person, car, 0);
+                        }
                     }
                     else
                     {
@@ -455,6 +480,13 @@ internal sealed class CustomerSystem : ISimSystem
         }
 
         var car = sim.FindCar(choice.CarId)!;
+        if (mind.Credit is not null && StoreLoans.WhyNot(sim, mind, car) is { } turnedAway)
+        {
+            person.Think(turnedAway, now + ThoughtTicks, false);
+            Leave(sim, person, mind, turnedAway);
+            return;
+        }
+
         mind.TargetCarId = car.Id;
         mind.TargetMaxPay = choice.MaxPay;
 
@@ -515,7 +547,8 @@ internal sealed class CustomerSystem : ISimSystem
     private static bool SeeksHelpNow(Simulation sim, Person person, CustomerMind mind, Car car)
     {
         if (mind.JustLooking || !sim.HasSalesStaffOnShift
-            || mind.Shortlist.FirstOrDefault(e => e.CarId == car.Id) is not { } liked || car.StickerPrice > liked.MaxPay)
+            || mind.Shortlist.FirstOrDefault(e => e.CarId == car.Id) is not { } liked || car.StickerPrice > liked.MaxPay
+            || mind.Credit is not null && StoreLoans.WhyNot(sim, mind, car) is not null)
         {
             return false;
         }

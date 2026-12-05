@@ -1812,3 +1812,28 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - The Market screen no longer shows "Not applicable" rows.
 - Over 96 starter careers the change made no clear difference to sales; the bigger test lots sold a little more. The
   starter economy test now judges twelve careers together, since one career's month is mostly luck.
+
+## Build 129: Buy Here Pay Here, the first part
+
+The store can now lend buyers the money ([plan](bhph-design.md), approved by the owner).
+
+- **Money has a Store loans page.** Turn lending on, choose the weakest credit you'll take (Fair, Shaky or Bad) and
+  the smallest down payment (5% to 50%). The page lists every loan: buyer, car, credit, payments made, money still
+  owed, next due date and whether it's late. Lending starts off, and a store that never turns it on plays as before.
+- **Loan buyers are extra shoppers.** Those outside your terms are turned away at the door, and the Desk's Sales floor
+  tab counts why. Those inside shop like anyone else, take any kind of car, look at dearer ones than their budget would
+  buy outright, and don't haggle or trade in.
+- **The loan** is the asking price plus 10%, then 8% on the money borrowed, in six payments four days apart. The bank
+  is paid for the car the day it leaves, so a salesperson won't write a loan your cash can't cover.
+- **Late payers:** two missed payments bring a repossession ($200). Six times in ten the car comes back, worn, and can
+  be sold again. Otherwise the money still owed is written off.
+- **The books** count the whole loan as the sale; write-offs show up when they happen. Save version 25.
+- Balance, over 1,500 loans of each kind on typical used cars (a cash sale clears about $720): Fair credit earns
+  $1,100 to $1,250, Shaky $520 to $970 and Bad from a $190 loss at 10% down to $690 at 30% down.
+- Lending doesn't sell more cars by itself. On a scripted Route 9 (10 careers, 48 days) the store sold about as many
+  cars as it could get in, so loan buyers mostly took cars cash buyers would have bought: 33.7 sales with no lending,
+  32.1 with Fair lending (8.4 of them on loans). Loan buyers also bring no trade-in, which is one less way cars come in.
+  Counting money still owed at 90%, lending still earned more ($12.7k against $9.8k). Two more salespeople alone did
+  not help (their wages ate the profit). With them and four more cars of stock, lending sold 42.2 cars against 39.7 and
+  earned $12.2k against $7.3k. Over the first 24 days lending is behind, because the money is still out.
+- Not built yet: choosing what to do about a late loan, selling loans for cash, and Route 9 starting as a lending lot.

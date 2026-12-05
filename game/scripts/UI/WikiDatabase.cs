@@ -1,4 +1,5 @@
 using System.Globalization;
+using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim;
 using DealershipTycoon.Sim.Catalog;
 using DealershipTycoon.Sim.Core;
@@ -244,7 +245,9 @@ public sealed class WikiDatabase(Simulation sim)
         {
             var d = sim.Ledger.Disposals[i];
             events.Add(new("disposal:" + i, d.DayIndex, "Your dealership", $"{d.Description}: {DisposalName(d.Kind.ToString())}",
-                $"Received {Money(d.Price)}. Invested {Money(d.Invested)}. Profit/loss {Money(d.Profit)}. {d.DaysInStock} days on your lot.", d.ModelId, Catalog.FindModel(d.ModelId)?.ManufacturerId ?? ""));
+                d.Kind == DisposalKind.WriteOff ? $"{Money(d.Invested)} was still owed. A car taken back is worth {Money(d.Price)}."
+                    : d.OnStoreLoan ? $"Sold on a store loan for {Money(d.Price)} in all. Invested {Money(d.Invested)}. {d.DaysInStock} days on your lot."
+                    : $"Received {Money(d.Price)}. Invested {Money(d.Invested)}. Profit/loss {Money(d.Profit)}. {d.DaysInStock} days on your lot.", d.ModelId, Catalog.FindModel(d.ModelId)?.ManufacturerId ?? ""));
         }
         // Old saves retain the rolling headlines they still have. Archive them until new journal entries take over.
         foreach (var n in sim.Market.News.Where(n => !sim.State.WorldHistory.Any(e => e.Day == n.DayIndex && e.Headline == n.Headline)))
@@ -256,10 +259,11 @@ public sealed class WikiDatabase(Simulation sim)
     public string VehicleLocation(Car car)
     {
         if (sim.Cars.ContainsKey(car.Id)) return CarStatusName(car.Status);
+        if (sim.State.LoanCars.ContainsKey(car.Id)) return "Out on a store loan";
         var lot = sim.State.Auction.Lots.FirstOrDefault(l => l.CarId == car.Id);
         return lot?.Status == LotStatus.Lost ? lot.SoldTo is { } buyer ? "Sold to " + buyer : "Auction passed" : "Auction listing";
     }
     public static string DriveName(DrivetrainKind kind) => kind == DrivetrainKind.Fwd ? "Front-wheel" : kind == DrivetrainKind.Rwd ? "Rear-wheel" : "Four-wheel";
     public static string CarStatusName(CarStatus status) => status switch { CarStatus.OnStall => "On your lot", CarStatus.InRecon => "In your shop", CarStatus.Sublet => "At specialist", CarStatus.Consigned => "At auction", CarStatus.OnTestDrive => "Test drive", CarStatus.Moving => "Moving", _ => "Needs parking" };
-    private static string DisposalName(string kind) => kind switch { "Retail" => "sold to customer", "Wholesale" => "sold to dealer", "Auction" => "sold at auction", "Stolen" => "stolen", "Returned" => "returned", _ => kind };
+    private static string DisposalName(string kind) => kind switch { "Retail" => "sold to customer", "Wholesale" => "sold to dealer", "Auction" => "sold at auction", "Stolen" => "stolen", "Returned" => "returned", "WriteOff" => "store loan written off", _ => kind };
 }

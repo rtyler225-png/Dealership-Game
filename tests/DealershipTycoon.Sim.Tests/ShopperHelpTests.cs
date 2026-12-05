@@ -49,7 +49,7 @@ public class ShopperHelpTests
     }
 
     /// <summary>An open, stocked lot with a showroom and one salesperson standing idle in it.</summary>
-    private static (Simulation, StaffMember) StoreWithSalesperson()
+    internal static (Simulation, StaffMember) StoreWithSalesperson()
     {
         var sim = CustomerTests.StockedLot(cars: 8, markup: -.2);
         var room = new TileRect(10, 9, 8, 6);
@@ -72,7 +72,7 @@ public class ShopperHelpTests
     }
 
     /// <summary>A shopper at the end of a look round, ready to buy a car they liked.</summary>
-    private static (Person, Car) ShopperDoneLooking(Simulation sim)
+    internal static (Person, Car) ShopperDoneLooking(Simulation sim)
     {
         var car = sim.Cars.Values.Where(sim.IsForSale).OrderBy(c => c.Id).First(c => !c.BatteryFlat);
         var entrance = new TileCoord(10, sim.World.LotBounds.Bottom);

@@ -1,0 +1,334 @@
+using DealershipTycoon.Sim.Commands;
+using DealershipTycoon.Sim.Core;
+using DealershipTycoon.Sim.Economy;
+using DealershipTycoon.Sim.Events;
+using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.People;
+using DealershipTycoon.Sim.Save;
+using DealershipTycoon.Sim.Systems;
+
+namespace DealershipTycoon.Sim.Tests;
+
+public class StoreLoanTests
+{
+    private static Simulation Lender(CreditGrade weakest = CreditGrade.Bad, int down = 20)
+    {
+        var sim = TestContent.NewGame(seed: 21);
+        sim.State.Rules.MinSaleCondition = 0;
+        InventoryTests.Run(sim, new SetLendingPolicyCommand(true, weakest, down));
+        return sim;
+    }
+
+    private static StoreLoan SellOne(Simulation sim, out Car car, CreditGrade credit = CreditGrade.Fair)
+    {
+        car = AddUsedCar(sim);
+        return sim.CompleteLoanSale(Borrower(sim, credit), car, 0);
+    }
+
+    private static List<SimEvent> Days(Simulation sim, int days)
+    {
+        var events = new List<SimEvent>();
+        for (int day = 0; day < days; day++)
+        {
+            InventoryTests.RunToNextMidnight(sim, events);
+            sim.DrainEvents(events);
+        }
+
+        return events;
+    }
+
+    [Fact]
+    public void The_terms_add_ten_percent_to_the_price_and_charge_eight_on_the_money_borrowed()
+    {
+        var terms = StoreLoans.TermsFor(3_250, 20);
+
+        Assert.Equal(3_575, terms.Price);
+        Assert.Equal(715, terms.DownPayment);
+        Assert.Equal(3_089, terms.Financed);
+        Assert.Equal(6, terms.Payments);
+        Assert.Equal(514, terms.Payment);
+    }
+
+    [Fact]
+    public void A_loan_sale_takes_the_down_payment_pays_the_bank_and_sends_the_car_away()
+    {
+        var sim = Lender();
+        var car = AddUsedCar(sim);
+        long cash = sim.Ledger.Cash, floored = sim.Ledger.FloorplanBalance, owed = car.FloorplanOwed;
+        var terms = StoreLoans.TermsFor(car.StickerPrice, 20);
+
+        var loan = sim.CompleteLoanSale(Borrower(sim, CreditGrade.Shaky), car, 0);
+
+        Assert.Equal(cash + terms.DownPayment - owed, sim.Ledger.Cash);
+        Assert.Equal(floored - owed, sim.Ledger.FloorplanBalance);
+        Assert.Null(sim.FindCar(car.Id));
+        Assert.True(sim.State.LoanCars.ContainsKey(car.Id));
+        Assert.Equal(terms.Financed, loan.Owed);
+        Assert.Equal(sim.Today + 4, loan.NextDueDay);
+        var sale = sim.Ledger.Disposals[^1];
+        Assert.Equal(DisposalKind.Retail, sale.Kind);
+        Assert.Equal(terms.Total, sale.Price);
+    }
+
+    [Fact]
+    public void A_buyer_who_keeps_paying_pays_six_times_four_days_apart()
+    {
+        // Whether a buyer stops is drawn as payments fall due, so look for a career where this one doesn't.
+        for (ulong seed = 1; seed <= 20; seed++)
+        {
+            var sim = TestContent.NewGame(seed);
+            sim.State.Rules.MinSaleCondition = 0;
+            InventoryTests.Run(sim, new SetLendingPolicyCommand(true, CreditGrade.Fair, 50));
+            var loan = SellOne(sim, out var car);
+            var events = Days(sim, 24);
+            if (loan.Status != LoanStatus.PaidOff) continue;
+
+            var paid = sim.Ledger.Entries.Where(e => e.Category == LedgerCategory.LoanPayments).ToList();
+            Assert.Equal(6, paid.Count);
+            Assert.Equal(Enumerable.Range(1, 6).Select(n => loan.SoldDay + n * 4), paid.Select(e => e.DayIndex));
+            Assert.Equal(loan.Financed, paid.Sum(e => e.Amount));
+            Assert.Equal(0, loan.Owed);
+            Assert.False(sim.State.LoanCars.ContainsKey(car.Id));
+            Assert.Contains(events, e => e is LoanPaidOff);
+            return;
+        }
+
+        Assert.Fail("No buyer in twenty careers paid a loan off.");
+    }
+
+    [Fact]
+    public void A_new_car_that_comes_back_is_a_used_car()
+    {
+        for (ulong seed = 1; seed <= 20; seed++)
+        {
+            var sim = TestContent.NewGame(seed);
+            InventoryTests.Run(sim, new SetLendingPolicyCommand(true, CreditGrade.Bad, 10));
+            var car = AddUsedCar(sim);
+            car.IsFactoryNew = true;
+            car.ArbitrationUntilDay = sim.Today + 30;
+            var loan = sim.CompleteLoanSale(Borrower(sim, CreditGrade.Bad), car, 0);
+            loan.Stopped = true;
+            Days(sim, 8);
+            if (loan.Status != LoanStatus.Repossessed) continue;
+
+            Assert.False(car.IsFactoryNew);
+            Assert.Equal(0, car.ArbitrationUntilDay);
+            return;
+        }
+
+        Assert.Fail("No car came back in twenty careers.");
+    }
+
+    [Fact]
+    public void Two_missed_payments_bring_a_repossession()
+    {
+        int back = 0, gone = 0;
+        for (ulong seed = 1; seed <= 20 && (back == 0 || gone == 0); seed++)
+        {
+            var sim = TestContent.NewGame(seed);
+            sim.State.Rules.MinSaleCondition = 0;
+            InventoryTests.Run(sim, new SetLendingPolicyCommand(true, CreditGrade.Bad, 10));
+            var loan = SellOne(sim, out var car, CreditGrade.Bad);
+            loan.Stopped = true;
+            int condition = car.Condition;
+
+            var events = Days(sim, 4);
+            Assert.Equal(1, loan.PaymentsMissed);
+            Assert.Contains(events, e => e is LoanPaymentMissed);
+            Assert.Equal(LoanStatus.Open, loan.Status);
+
+            events = Days(sim, 4);
+            Assert.False(sim.State.LoanCars.ContainsKey(car.Id));
+            Assert.Contains(sim.Ledger.Entries, e => e.Category == LedgerCategory.Repossession && e.Amount == -StoreLoans.RepossessionFee);
+            var writeOff = sim.Ledger.Disposals[^1];
+            Assert.Equal(DisposalKind.WriteOff, writeOff.Kind);
+            Assert.Equal(loan.Financed - loan.Collected, writeOff.Invested);
+            if (loan.Status == LoanStatus.Repossessed)
+            {
+                back++;
+                var returned = sim.FindCar(car.Id)!;
+                Assert.True(returned.Condition < condition);
+                Assert.Equal(0, returned.FloorplanOwed);
+                Assert.Equal(writeOff.Price, returned.PurchaseCost);
+                Assert.Equal(ShopCheck.None, returned.ShopChecked);
+                Assert.Contains(events, e => e is CarRepossessed);
+            }
+            else
+            {
+                gone++;
+                Assert.Equal(LoanStatus.Lost, loan.Status);
+                Assert.Null(sim.FindCar(car.Id));
+                Assert.Equal(0, writeOff.Price);
+                Assert.Contains(events, e => e is LoanCarLost);
+            }
+        }
+
+        Assert.True(back > 0 && gone > 0, $"{back} came back and {gone} didn't.");
+    }
+
+    [Fact]
+    public void The_store_turns_away_buyers_outside_its_terms()
+    {
+        var sim = Lender(CreditGrade.Shaky, 20);
+        var car = AddUsedCar(sim);
+
+        Assert.Equal("Turned down for credit", StoreLoans.WhyNot(sim, Borrower(sim, CreditGrade.Bad).Customer!, car));
+        Assert.Equal("Couldn't make the down payment", StoreLoans.WhyNot(sim, Borrower(sim, CreditGrade.Fair, 19).Customer!, car));
+        Assert.Null(StoreLoans.WhyNot(sim, Borrower(sim, CreditGrade.Shaky, 20).Customer!, car));
+
+        sim.Pay(LedgerCategory.Other, sim.Ledger.Cash - 10, "Spent");
+        Assert.Equal("Not enough cash to lend", StoreLoans.WhyNot(sim, Borrower(sim, CreditGrade.Fair).Customer!, car));
+
+        InventoryTests.Run(sim, new SetLendingPolicyCommand(false, CreditGrade.Bad, 10));
+        Assert.Equal("No store loans on offer", StoreLoans.WhyNot(sim, Borrower(sim, CreditGrade.Fair).Customer!, car));
+    }
+
+    [Theory]
+    [InlineData(4)]
+    [InlineData(51)]
+    public void The_down_payment_has_limits(int percent)
+    {
+        var sim = Lender();
+
+        Assert.False(new SetLendingPolicyCommand(true, CreditGrade.Fair, percent).Execute(sim).Succeeded);
+        Assert.Equal(20, sim.State.Rules.MinDownPercent);
+    }
+
+    [Fact]
+    public void A_salesperson_writes_the_loan_without_haggling()
+    {
+        var (sim, _) = ShopperHelpTests.StoreWithSalesperson();
+        InventoryTests.Run(sim, new SetLendingPolicyCommand(true, CreditGrade.Bad, 10));
+        int loans = 0;
+        for (int attempt = 0; attempt < 8 && loans == 0; attempt++)
+        {
+            var (shopper, car) = ShopperHelpTests.ShopperDoneLooking(sim);
+            shopper.Customer = Borrowing(shopper.Customer!, CreditGrade.Fair);
+            shopper.Customer.MutableSeenCars.Add(car.Id);
+            shopper.Customer.MutableShortlist.Add(new ShortlistEntry(car.Id, 50_000, 1));
+            for (int t = 0; t < SimTime.TicksPerHour * 3 && sim.People.ContainsKey(shopper.Id); t++)
+            {
+                sim.Tick();
+                Assert.Empty(sim.OpenDeals);
+            }
+
+            loans = sim.Loans.Count;
+        }
+
+        Assert.Equal(1, loans);
+    }
+
+    [Fact]
+    public void A_shopper_with_bad_credit_is_turned_away_before_a_test_drive()
+    {
+        var (sim, _) = ShopperHelpTests.StoreWithSalesperson();
+        InventoryTests.Run(sim, new SetLendingPolicyCommand(true, CreditGrade.Fair, 10));
+        var (shopper, car) = ShopperHelpTests.ShopperDoneLooking(sim);
+        shopper.Customer = Borrowing(shopper.Customer!, CreditGrade.Bad);
+        shopper.Customer.MutableSeenCars.Add(car.Id);
+        shopper.Customer.MutableShortlist.Add(new ShortlistEntry(car.Id, 50_000, 1));
+        var events = new List<SimEvent>();
+        for (int t = 0; t < SimTime.TicksPerHour * 3 && sim.People.ContainsKey(shopper.Id); t++)
+        {
+            sim.Tick();
+            sim.DrainEvents(events);
+            Assert.NotEqual(CarStatus.OnTestDrive, car.Status);
+        }
+
+        Assert.Contains(events, e => e is CustomerLeft { Reason: "Turned down for credit" });
+        Assert.Empty(sim.Loans);
+    }
+
+    private static CustomerMind Borrowing(CustomerMind from, CreditGrade credit) => new()
+    {
+        Budget = from.Budget, WantedDemographic = null, PatienceMinutes = from.PatienceMinutes, Haggle = from.Haggle,
+        CarsToBrowse = 1, Entrance = from.Entrance, State = CustomerState.Looking, GreetedBySalesperson = true,
+        Credit = credit, CanPutDown = 40,
+    };
+
+    [Fact]
+    public void Loan_shoppers_only_come_to_a_store_that_lends()
+    {
+        int Borrowers(bool lending)
+        {
+            var sim = CustomerTests.StockedLot();
+            sim.State.Rules.LendingEnabled = lending;
+            var seen = new HashSet<int>();
+            for (int t = 0; t < SimTime.TicksPerDay * 3; t++)
+            {
+                sim.Tick();
+                foreach (var person in sim.People.Values.Where(p => p.Customer?.Credit is not null)) seen.Add(person.Id);
+                if (sim.PendingEventCount > 100) sim.DrainEvents([]);
+            }
+
+            return seen.Count;
+        }
+
+        Assert.Equal(0, Borrowers(false));
+        Assert.True(Borrowers(true) > 0);
+    }
+
+    [Fact]
+    public void Loans_and_the_cars_owed_on_survive_a_save()
+    {
+        var sim = Lender(CreditGrade.Shaky, 25);
+        var loan = SellOne(sim, out var car, CreditGrade.Shaky);
+        Days(sim, 4);
+
+        string json = SaveSerializer.Serialize(sim.CreateSave() with { SavedAtUtc = DateTime.UnixEpoch });
+        var loaded = Simulation.FromSave(TestContent.Database, SaveSerializer.Deserialize(json));
+
+        Assert.Equal(json, SaveSerializer.Serialize(loaded.CreateSave() with { SavedAtUtc = DateTime.UnixEpoch }));
+        Assert.True(loaded.State.Rules.LendingEnabled);
+        Assert.Equal(CreditGrade.Shaky, loaded.State.Rules.WeakestCredit);
+        Assert.Equal(25, loaded.State.Rules.MinDownPercent);
+        var restored = Assert.Single(loaded.Loans);
+        Assert.Equal((loan.BuyerName, loan.Owed, loan.PaymentsMade, loan.PaymentsMissed, loan.NextDueDay),
+            (restored.BuyerName, restored.Owed, restored.PaymentsMade, restored.PaymentsMissed, restored.NextDueDay));
+        Assert.Equal(car.Condition, loaded.State.LoanCars[car.Id].Condition);
+    }
+
+    /// <summary>A used car a typical shopper could be looking at, bought at auction price on the car loan.</summary>
+    internal static Car AddUsedCar(Simulation sim)
+    {
+        Car car;
+        do
+        {
+            car = CarFactory.Create(sim.Content, sim.State.Catalog, sim.State.Random, sim.State.NewId(), sim.Clock.CurrentDate.Year);
+        }
+        while (sim.Guide.Retail(car) > sim.TypicalBuyerBudget);
+
+        sim.AcquireCar(car, sim.Guide.AuctionWholesale(car), "auction");
+        return car;
+    }
+
+    internal static Person Borrower(Simulation sim, CreditGrade credit, int canPutDown = 40)
+    {
+        var door = new Grid.TileCoord(sim.World.LotBounds.X + 1, sim.World.LotBounds.Bottom);
+        var person = sim.AddPerson(PersonKind.Customer, door.Center);
+        person.Customer = new CustomerMind
+        {
+            Budget = 5_000,
+            WantedDemographic = null,
+            PatienceMinutes = 60,
+            Haggle = HaggleStyle.Normal,
+            CarsToBrowse = 3,
+            Entrance = door,
+            Credit = credit,
+            CanPutDown = canPutDown,
+        };
+        return person;
+    }
+
+    /// <summary>Runs one loan to its end, a due date at a time, and returns the value of any car that came back.</summary>
+    internal static long RunOut(Simulation sim, StoreLoan loan)
+    {
+        while (loan.Status == LoanStatus.Open)
+        {
+            loan.NextDueDay = sim.Today;
+            StoreLoans.CollectDaily(sim);
+        }
+
+        return loan.Status == LoanStatus.Repossessed ? sim.FindCar(loan.CarId)!.PurchaseCost : 0;
+    }
+}

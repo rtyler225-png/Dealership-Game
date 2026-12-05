@@ -1,0 +1,179 @@
+using DealershipTycoon.Sim.Economy;
+using DealershipTycoon.Sim.Events;
+using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.People;
+using DealershipTycoon.Sim.Vehicles;
+
+namespace DealershipTycoon.Sim.Systems;
+
+/// <summary>The price and payments of a store loan on one asking price.</summary>
+public readonly record struct LoanTerms(long Price, long DownPayment, long Financed, int Payments)
+{
+    public long Payment => Financed / Payments;
+
+    /// <summary>The down payment and every payment together.</summary>
+    public long Total => DownPayment + Financed;
+}
+
+/// <summary>
+/// Buy Here Pay Here (docs/bhph-design.md): the store sells to buyers banks turn down and collects the money itself.
+/// The owner chooses the weakest credit and the smallest down payment they'll accept. A buyer who misses
+/// <see cref="MissesBeforeRepossession"/> payments gets the car repossessed, and sometimes it can't be found.
+/// </summary>
+public static class StoreLoans
+{
+    public const int Payments = 6;
+    public const int DaysBetweenPayments = 4;
+    public const int MissesBeforeRepossession = 2;
+    public const double PriceMarkup = 0.10;
+    public const double FinanceCharge = 0.08;
+    public const long RepossessionFee = 200;
+    public const double RecoveryChance = 0.6;
+
+    public const int MinDownPercent = 5;
+    public const int MaxDownPercent = 50;
+    public const int DefaultDownPercent = 20;
+
+    /// <summary>Loan buyers walk in on top of everyone else, at this share of the usual rate.</summary>
+    public const double ShopperShare = 0.6;
+
+    /// <summary>Paying over time, they look at dearer cars than their pocket would buy outright.</summary>
+    public const double BudgetFactor = 1.3;
+
+    /// <summary>Loan buyers are mostly there to drive something home.</summary>
+    public const double JustLookingShare = 0.2;
+
+    /// <summary>How likely a buyer who stops paying does so after 0, 1, 2... payments.</summary>
+    private static readonly double[] StopTiming = [0.55, 0.25, 0.10, 0.05, 0.03, 0.02];
+
+    public static LoanTerms TermsFor(long askingPrice, int downPercent)
+    {
+        long price = MarketGuide.RoundTo(askingPrice * (1 + PriceMarkup), 5);
+        long down = MarketGuide.RoundTo(price * (downPercent / 100.0), 5);
+        long financed = (long)Math.Round((price - down) * (1 + FinanceCharge));
+        return new LoanTerms(price, down, financed, Payments);
+    }
+
+    /// <summary>The chance a buyer stops paying before the loan is done. Money down keeps people paying.</summary>
+    internal static double StopChance(CreditGrade credit, double downShare)
+    {
+        double usual = credit switch { CreditGrade.Fair => 0.15, CreditGrade.Shaky => 0.40, _ => 0.70 };
+        return usual * Math.Clamp(1.35 - 2 * downShare, 0.4, 1.3);
+    }
+
+    /// <summary>A new loan shopper's credit, and the most they can put down as a share of the price.</summary>
+    internal static (CreditGrade Credit, int CanPutDown) DrawBuyer(Core.SimRandom rng)
+    {
+        double grade = rng.NextDouble();
+        var credit = grade < 0.45 ? CreditGrade.Fair : grade < 0.75 ? CreditGrade.Shaky : CreditGrade.Bad;
+        double money = rng.NextDouble();
+        int down = money < 0.40 ? rng.Range(30, 41) : money < 0.75 ? rng.Range(20, 30) : rng.Range(10, 20);
+        return (credit, down);
+    }
+
+    /// <summary>
+    /// Why the store won't write this loan, in the words the owner sees, or null if it will. Cash only matters once
+    /// there's a car: the bank is paid for it the day it leaves.
+    /// </summary>
+    internal static string? WhyNot(Simulation sim, CustomerMind mind, Car? car = null)
+    {
+        var rules = sim.State.Rules;
+        if (!rules.LendingEnabled) return "No store loans on offer";
+        if (mind.Credit > rules.WeakestCredit) return "Turned down for credit";
+        if (mind.CanPutDown < rules.MinDownPercent) return "Couldn't make the down payment";
+        if (car is not null && !rules.Sandbox
+            && sim.Ledger.Cash + TermsFor(car.StickerPrice, rules.MinDownPercent).DownPayment < car.FloorplanOwed)
+        {
+            return "Not enough cash to lend";
+        }
+
+        return null;
+    }
+
+    /// <summary>Once a day: take the payments that are due, and repossess from buyers who have missed too many.</summary>
+    internal static void CollectDaily(Simulation sim)
+    {
+        var rng = sim.State.Random;
+        foreach (var loan in sim.State.Loans.Where(l => l.Status == LoanStatus.Open && l.NextDueDay <= sim.Today)
+                     .OrderBy(l => l.Id).ToList())
+        {
+            if (!loan.Stopped)
+            {
+                double p = StopChance(loan.Credit, loan.DownPayment / (double)Math.Max(1, PriceOf(loan)));
+                double earlier = StopTiming.Take(loan.PaymentsMade).Sum();
+                double now = StopTiming[Math.Min(loan.PaymentsMade, StopTiming.Length - 1)];
+                loan.Stopped = rng.Chance(p * now / Math.Max(0.01, 1 - p * earlier));
+            }
+
+            loan.NextDueDay += DaysBetweenPayments;
+            if (loan.Stopped)
+            {
+                loan.PaymentsMissed++;
+                if (loan.PaymentsMissed >= MissesBeforeRepossession)
+                {
+                    Repossess(sim, loan);
+                }
+                else
+                {
+                    sim.Publish(new LoanPaymentMissed(sim.Clock.Tick, loan.Id, loan.BuyerName, loan.CarDescription));
+                }
+
+                continue;
+            }
+
+            long payment = loan.NextPayment;
+            loan.PaymentsMade++;
+            loan.Collected += payment;
+            sim.Receive(LedgerCategory.LoanPayments, payment, $"Loan payment from {loan.BuyerName}: {loan.CarDescription}");
+            if (loan.PaymentsMade >= loan.PaymentsDue)
+            {
+                loan.Status = LoanStatus.PaidOff;
+                sim.State.MutableLoanCars.Remove(loan.CarId);
+                sim.Publish(new LoanPaidOff(sim.Clock.Tick, loan.Id, loan.BuyerName, loan.CarDescription));
+            }
+        }
+    }
+
+    /// <summary>The price the loan was written at: the down payment plus what was borrowed before the charge.</summary>
+    private static long PriceOf(StoreLoan loan) => loan.DownPayment + (long)Math.Round(loan.Financed / (1 + FinanceCharge));
+
+    private static void Repossess(Simulation sim, StoreLoan loan)
+    {
+        var rng = sim.State.Random;
+        sim.Pay(LedgerCategory.Repossession, RepossessionFee, $"Repossession: {loan.CarDescription}");
+        long unpaid = loan.Owed;
+        sim.State.MutableSoldCars.RemoveAll(s => s.CarId == loan.CarId); // they no longer have it to bring back
+        sim.State.MutableLoanCars.Remove(loan.CarId, out var car);
+        if (car is null || !rng.Chance(RecoveryChance))
+        {
+            loan.Status = LoanStatus.Lost;
+            sim.WriteOff(loan, unpaid, car?.ModelId ?? string.Empty);
+            sim.Publish(new LoanCarLost(sim.Clock.Tick, loan.Id, loan.BuyerName, loan.CarDescription, unpaid));
+            return;
+        }
+
+        loan.Status = LoanStatus.Repossessed;
+        Wear(sim, car);
+        sim.TakeBack(car, loan, unpaid);
+        sim.Publish(new CarRepossessed(sim.Clock.Tick, loan.Id, car.Id, loan.BuyerName, loan.CarDescription));
+    }
+
+    /// <summary>What a car goes through with someone who has stopped paying for it.</summary>
+    private static void Wear(Simulation sim, Car car)
+    {
+        var rng = sim.State.Random;
+        car.ActualMileage += rng.Range(500, 3_000);
+        PartId[] neglected = [PartId.BodyPanelsPaint, PartId.Tires, PartId.Brakes, PartId.Battery];
+        foreach (var part in neglected)
+        {
+            car.Part(part).ApplyWear(rng.Range(30, 56));
+        }
+
+        for (int i = 0; i < VehicleComponentCatalog.PartCount; i++)
+        {
+            car.Part((PartId)i).ApplyWear(rng.Range(8, 19));
+        }
+
+        car.RecalculateCondition(sim.Content);
+    }
+}

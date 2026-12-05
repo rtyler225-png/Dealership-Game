@@ -54,6 +54,7 @@ internal sealed class DailySystem : ISimSystem
         FlagAgedCars(sim);
         Unlocks.CheckDaily(sim);
         Comebacks.CheckDaily(sim);
+        StoreLoans.CollectDaily(sim);
 
         if (sim.Calendar.IsAuctionDay(sim.Today))
         {

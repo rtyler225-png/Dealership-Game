@@ -58,12 +58,13 @@ internal static partial class SaveMapper
                     .Select(e => new LedgerEntrySave(e.Tick, e.DayIndex, e.Category.ToString(), e.Amount, e.Memo))
                     .ToList(),
                 Disposals = ledger.Disposals
-                    .Select(d => new DisposalSave(d.DayIndex, d.Kind.ToString(), d.Description, d.Price, d.Invested, d.DaysInStock, d.ModelId))
+                    .Select(d => new DisposalSave(d.DayIndex, d.Kind.ToString(), d.Description, d.Price, d.Invested, d.DaysInStock, d.ModelId, d.OnStoreLoan))
                     .ToList(),
             },
             Rules = new RulesSave(state.Rules.Sandbox, state.Rules.Bankrupt, state.Rules.EverSandbox, state.Rules.AcceptTradeIns, state.Rules.FreezeMarket,
                 state.Rules.DefaultBuyersGuide.ToString(), state.Rules.AsIsGoodwillLimit,
-                state.Rules.MinSaleCondition, state.Rules.HoldKnownProblems),
+                state.Rules.MinSaleCondition, state.Rules.HoldKnownProblems,
+                state.Rules.LendingEnabled, state.Rules.WeakestCredit.ToString(), state.Rules.MinDownPercent),
             NextId = state.NextId,
             Extra = SaveExtra(state, content),
         };
@@ -134,7 +135,7 @@ internal static partial class SaveMapper
                 d.Description,
                 d.Price,
                 d.Invested,
-                d.DaysInStock, d.ModelId)));
+                d.DaysInStock, d.ModelId, d.OnStoreLoan)));
 
             int catalogYear = save.CatalogYear > 0 ? save.CatalogYear : content.Scenarios.Get(save.ScenarioId).Year;
             var catalog = WorldCatalogGenerator.Generate(content, save.CareerSeed, catalogYear, save.Naming);
@@ -158,6 +159,9 @@ internal static partial class SaveMapper
             state.Rules.AsIsGoodwillLimit = Math.Max(0, save.Rules.AsIsGoodwillLimit);
             state.Rules.MinSaleCondition = Math.Clamp(save.Rules.MinSaleCondition, 0, 100);
             state.Rules.HoldKnownProblems = save.Rules.HoldKnownProblems;
+            state.Rules.LendingEnabled = save.Rules.LendingEnabled;
+            state.Rules.WeakestCredit = Enum.TryParse<CreditGrade>(save.Rules.WeakestCredit, out var weakest) ? weakest : CreditGrade.Fair;
+            state.Rules.MinDownPercent = Math.Clamp(save.Rules.MinDownPercent, Systems.StoreLoans.MinDownPercent, Systems.StoreLoans.MaxDownPercent);
             LoadExtra(state, content, save.Extra);
             return state;
         }

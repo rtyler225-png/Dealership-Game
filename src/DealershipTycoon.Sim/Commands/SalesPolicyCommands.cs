@@ -1,4 +1,6 @@
+using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.Systems;
 
 namespace DealershipTycoon.Sim.Commands;
 
@@ -63,6 +65,23 @@ public sealed record SetDisclosureCommand(int CarId, bool Disclose) : ISimComman
         long before = sim.Guide.BuyerValue(car);
         car.DiscloseProblems = Disclose;
         car.PricedAtValue = (long)Math.Round(car.PricedAtValue * (double)sim.Guide.BuyerValue(car) / Math.Max(1, before));
+        return CommandResult.Ok;
+    }
+}
+
+/// <summary>Store loan policy: whether to lend, the weakest credit to take and the smallest down payment.</summary>
+public sealed record SetLendingPolicyCommand(bool Enabled, CreditGrade WeakestCredit, int MinDownPercent) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        if (MinDownPercent is < StoreLoans.MinDownPercent or > StoreLoans.MaxDownPercent)
+        {
+            return CommandResult.Fail($"Pick a down payment between {StoreLoans.MinDownPercent}% and {StoreLoans.MaxDownPercent}%.");
+        }
+
+        sim.State.Rules.LendingEnabled = Enabled;
+        sim.State.Rules.WeakestCredit = WeakestCredit;
+        sim.State.Rules.MinDownPercent = MinDownPercent;
         return CommandResult.Ok;
     }
 }

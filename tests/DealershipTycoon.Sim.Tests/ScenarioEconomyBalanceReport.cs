@@ -114,6 +114,55 @@ public class ScenarioEconomyBalanceReport(ITestOutputHelper output)
             "Restocking should build equity without draining cash.");
     }
 
+    /// <summary>A store that turns lending on has to see loan buyers often enough for the choice to matter.</summary>
+    [Fact]
+    public void BalanceReport_what_lending_does_to_a_used_lot()
+    {
+        foreach (var (name, weakest, down) in new[] { ("no loans", (CreditGrade?)null, 20), ("Fair, 20% down", CreditGrade.Fair, 20),
+                     ("Shaky, 20% down", CreditGrade.Shaky, 20), ("Bad, 10% down", CreditGrade.Bad, 10) })
+        {
+            int sales = 0, loans = 0;
+            long cash = 0, stock = 0, owed = 0, lowest = 0;
+            const int careers = 4, days = 24;
+            for (ulong seed = 1; seed <= careers; seed++)
+            {
+                var sim = PlayableScenarios.Create(TestContent.Database, "route9_early", seed);
+                sim.State.Rules.MinSaleCondition = 0; // the scripted owner never repairs, so nothing may be held back
+                if (weakest is { } credit)
+                {
+                    sim.Commands.Enqueue(new SetLendingPolicyCommand(true, credit, down));
+                    sim.ProcessCommands();
+                }
+
+                var events = new List<SimEvent>();
+                int target = sim.Cars.Count, lastAuction = -1;
+                long low = sim.Ledger.Cash;
+                for (int day = 0; day < days; day++)
+                {
+                    if (sim.Calendar.IsAuctionDay(sim.Today) && sim.Today != lastAuction)
+                    {
+                        lastAuction = sim.Today;
+                        BuyAtGuide(sim, target);
+                    }
+
+                    TradeDay(sim, events);
+                    low = Math.Min(low, sim.Ledger.Cash);
+                }
+
+                sales += events.OfType<CarSold>().Count();
+                loans += sim.Loans.Count;
+                cash += sim.Ledger.Cash;
+                stock += sim.Cars.Values.Sum(car => car.PurchaseCost) - sim.Ledger.FloorplanBalance;
+                owed += sim.Loans.Sum(loan => loan.Owed);
+                lowest += low;
+            }
+
+            output.WriteLine($"{name}: {sales / (double)careers:0.0} sales ({loans / (double)careers:0.0} on loan), cash {cash / careers:N0}, "
+                + $"lowest cash {lowest / careers:N0}, stock equity {stock / careers:N0}, still owed to the store {owed / careers:N0}");
+            if (weakest is not null) Assert.True(loans >= careers * 2, $"{name}: only {loans / (double)careers:0.0} loans in {days} days.");
+        }
+    }
+
     private static void BuyAtGuide(Simulation sim, int stockTarget)
     {
         foreach (var lot in sim.State.Auction.Lots.Where(lot => lot.Status == LotStatus.Open).ToArray())

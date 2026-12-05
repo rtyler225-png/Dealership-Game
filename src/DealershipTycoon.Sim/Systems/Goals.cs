@@ -24,9 +24,9 @@ public static class Goals
     /// <summary>In the order a new dealer meets them.</summary>
     public static readonly IReadOnlyList<string> All = [BuyThree, SellForProfit, HireSalesperson, BreakRoom, FixOne, ProfitTarget];
 
-    /// <summary>Profit from every car sold to a customer or at the auction.</summary>
+    /// <summary>Profit from every car sold to a customer or at the auction, less what store loans wrote off.</summary>
     public static long SalesProfit(Simulation sim) =>
-        sim.Ledger.Disposals.Where(d => d.Kind is DisposalKind.Retail or DisposalKind.Wholesale or DisposalKind.Auction).Sum(d => d.Profit);
+        sim.Ledger.Disposals.Where(d => d.Kind is DisposalKind.Retail or DisposalKind.Wholesale or DisposalKind.Auction or DisposalKind.WriteOff).Sum(d => d.Profit);
 
     /// <summary>Reads state only; no randomness.</summary>
     internal static void Check(Simulation sim)

@@ -50,7 +50,15 @@ prices (Build 122) and starting lots with one car of each body style (Build 123)
 demographics in place of the 18 market segments ([design](docs/market-segments-design.md)): Builds 124–126 sort cars
 and shoppers into Commuter, Family, Premium, Sport, Utility and Off-road (save v24), and a new career starts with a
 commuter car, a family car and a work truck. Used-car supply is weighted so family cars turn up, and Build 127 gives
-family and premium shoppers bigger budgets (owner's call). The owner has not played any of this. Muscle, GT and the rest wait for new body styles (coupe first).
+family and premium shoppers bigger budgets (owner's call). The owner has not played any of this. Muscle, GT and the
+rest wait for new body styles (coupe first). Build 128 sends shoppers to the cars of their kind first.
+
+Build 129 is the first part of Buy Here Pay Here ([plan](docs/bhph-design.md), approved 2026-12-05): a Store loans page
+under Money, extra loan shoppers, six payments, automatic repossession (save v25). Rules in `Systems/StoreLoans.cs`.
+Not yet played by the owner. Measured: sales are limited by cars in stock, so lending earns more mainly through
+price and finance charge, and sells more only if the owner also buys more. Next in the plan: choices for late
+loans, then selling loans, then Route 9 as a lending lot. Check it with
+`--scenario=route9_early --window=finances "--money-page=Store loans" --preview=loans`.
 
 Waiting for the owner: approval of [the living-industry design](docs/living-industry-design.md) (rivals and
 manufacturers with real books, charts, car history and VINs; nothing built), and a design for clearer staff stats
@@ -73,8 +81,8 @@ Open balance questions for the owner, measured but deliberately unchanged:
 - Opening hours cannot be changed in the UI. If they ever can, wages need to scale with them: 8–21 daily earned
   $22k–$41k more over 96 days at no extra cost.
 
-The biggest gap to the single-lot 1.0 gate is Buy Here Pay Here (Phase 5b, plan section 10.1): none of it is
-built. The gate also still needs the owner's own playtest sign-off.
+For the single-lot 1.0 gate, Buy Here Pay Here (Phase 5b, plan section 10.1) is partly built, and the gate still
+needs the owner's own playtest sign-off.
 
 A one-change-at-a-time comparison found asking 8% over guide, disclosing problems and taking trade-ins clearly
 worthwhile. Warranty against As Is and the goodwill limit were close to even.

@@ -155,6 +155,7 @@ public sealed partial class DeskWindow
         var seller = sim.FindPerson(customer.SalespersonId)?.Staff;
         string sought = customer.WantedDemographic is { } wanted && sim.Content.Segments.TryGet(wanted, out var demographic)
             ? char.ToUpperInvariant(demographic.Car[0]) + demographic.Car[1..] : "Anything";
+        if (customer.Credit is not null) sought += " (loan)";
         string stage = seller?.Task switch
         {
             StaffTask.GoingToCustomer => "Approaching",
@@ -185,7 +186,8 @@ public sealed partial class DeskWindow
         if (visitor is null) return;
         var sim = _session.Sim;
         _visitorSubject.Text = visitor.LookingFor;
-        _visitorDetail.Text = visitor.Stage + (sim.FindCar(visitor.CarId) is { } car ? $"\n{sim.Describe(car)}" : string.Empty);
+        _visitorDetail.Text = visitor.Stage + (sim.FindCar(visitor.CarId) is { } car ? $"\n{sim.Describe(car)}" : string.Empty)
+            + (sim.FindPerson(visitor.Id)?.Customer?.Credit is { } credit ? $"\nNeeds a store loan · {credit} credit" : string.Empty);
         _findSalesperson.Visible = visitor.StaffId != 0;
         _openVisitorDeal.Visible = visitor.DealId != 0;
     }

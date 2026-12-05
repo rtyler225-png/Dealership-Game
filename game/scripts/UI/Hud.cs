@@ -69,6 +69,7 @@ public partial class Hud : Control, ISessionView
     private BuildCatalog _catalog = null!;
     private WindowManager _windows = null!;
     private DeskWindow _desk = null!;
+    private FinancesWindow _finances = null!;
     private ContextMenu _contextMenu = null!;
     private long _shownMinute = -1;
     private long _shownCash = long.MinValue;
@@ -347,6 +348,7 @@ public partial class Hud : Control, ISessionView
         yield return ("market", market);
 
         var finances = new FinancesWindow();
+        _finances = finances;
         finances.Bind(session);
         yield return ("finances", finances);
 
@@ -613,7 +615,14 @@ public partial class Hud : Control, ISessionView
         (string Text, bool? Good)? note = simEvent switch
         {
             CommandRejected rejected => (rejected.Reason, false),
+            CarSold { LoanId: > 0 } lent when _session?.Sim.Loans.FirstOrDefault(l => l.Id == lent.LoanId) is { } loan =>
+                ($"Sold {lent.Description} to {loan.BuyerName} on a store loan: {Ui.Money(loan.DownPayment)} down, "
+                    + $"{Ui.Money(loan.Financed)} more in {loan.PaymentsDue} payments", true),
             CarSold sold => ($"Sold {sold.Description} for {Ui.Money(sold.Price)} ({Ui.SignedMoney(sold.Profit)})", true),
+            LoanPaymentMissed missed => ($"{missed.BuyerName} missed a payment on the {missed.Description}", false),
+            LoanPaidOff paid => ($"{paid.BuyerName} paid off the {paid.Description}", true),
+            CarRepossessed repo => ($"Repossessed the {repo.Description} from {repo.BuyerName}. It's back in stock and needs the shop", null),
+            LoanCarLost gone => ($"{gone.BuyerName} and the {gone.Description} can't be found. You wrote off {Ui.Money(gone.Unpaid)}", false),
             CarStolen stolen => ($"Stolen overnight: {stolen.Description}. You lost {Ui.Money(stolen.Invested)} plus the deductible. Light poles help.", false),
             StaffHired hired => ($"{hired.Name} joined the team", true),
             StaffLeft { Quit: true } quit => ($"{quit.Name} quit: {quit.Reason.ToLowerInvariant()}", false),
@@ -693,6 +702,8 @@ public partial class Hud : Control, ISessionView
             else _session.Notify("Those repairs no longer need approval.");
         }),
         CarNeedsStall waiting => ("Open car", () => CarActions.OpenInCars(_session!, waiting.CarId)),
+        CarRepossessed repo => ("Open car", () => CarActions.OpenInCars(_session!, repo.CarId)),
+        LoanPaymentMissed or LoanCarLost => ("Open loans", () => { _session!.ShowWindow("finances"); _finances.ShowLoans(); }),
         _ => null,
     };
 
