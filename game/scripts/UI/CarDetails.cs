@@ -499,7 +499,7 @@ public partial class CarDetails : VBoxContainer
         _auctionReserve.Visible = !consigned;
         _auctionNoReserve.Visible = !consigned;
         Ui.Allow(_auctionReserve, notHere,
-            $"Send it to the next auction (in {saleIn} day{(saleIn == 1 ? string.Empty : "s")}). Other dealers bid. "
+            $"Send it to the next auction (in {saleIn} day{(saleIn == 1 ? string.Empty : "s")}). Other dealers bid, usually a little more than a dealer would offer you today. "
             + $"If nobody bids {Ui.Money(reserve)} it comes back and you pay a {Ui.Money(_session.Content.Balance.Auction.NoSaleFee)} fee. "
             + $"If it sells, the auction keeps {Ui.Money(sim.SellerFeeFor(reserve))}.");
         Ui.Allow(_auctionNoReserve, notHere, "Sell to the highest bidder at the next auction, whatever it brings");

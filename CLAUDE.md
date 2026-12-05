@@ -27,8 +27,6 @@ Random-action soak runs and random UI clicking found no crashes.
 Open balance questions for the owner, measured but deliberately unchanged:
 - Since Build 88 a repaired car's price follows it. Mechanics now pay at Crossroads (+$21k over 96 days with
   recommended repairs) and about break even at Route 9. Fixing every car is no better than none at Route 9.
-- Selling at auction nets what a dealer offers today (100–101%, 24 seeds), a week later. With the default
-  minimum about half the cars come back with a $50 no-sale fee, so a dealer sale is always the better choice.
 - The guide values a factory-new car a few percent above its MSRP, so "price at guide" marks new cars up past
   sticker. Factory ordering itself is profitable and sells quickly at MSRP.
 - `EstimateReconRoi` charges the $40 cleaning but ignores the condition it adds, so its repaired-car profit

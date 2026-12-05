@@ -114,6 +114,25 @@ public sealed partial class Simulation
         }
     }
 
+    /// <summary>What the room would pay for <paramref name="car"/> if the store sent it in, and who'd take it.</summary>
+    internal (long Hammer, string Buyer) DrawConsignmentSale(Car car, Core.SimRandom rng)
+    {
+        long announced = Guide.AuctionWholesale(car);
+        double demand = 1 + Content.Balance.Auction.ConsignmentPremium;
+        var ordered = AuctionSystem.MakeRivals(this, car, announced, rng)
+            .Select(rival => rival with { MaxBid = MarketGuide.RoundTo((long)(rival.MaxBid * demand), 25) })
+            .OrderByDescending(r => r.MaxBid)
+            .ToList();
+        long opening = MarketGuide.RoundTo(announced * Content.Balance.Auction.OpeningShare, 25);
+        long hammer = ordered.Count switch
+        {
+            0 => 0,
+            1 => Math.Min(ordered[0].MaxBid, opening),
+            _ => Math.Min(ordered[0].MaxBid, Math.Max(opening, ordered[1].MaxBid + AuctionHouse.Step(ordered[1].MaxBid))),
+        };
+        return (MarketGuide.RoundTo(hammer, 25), ordered.Count == 0 ? string.Empty : ordered[0].Name);
+    }
+
     /// <summary>
     /// Runs the store's consigned cars through today's sale. The same kind of rival dealers bid on them as on the
     /// auction's own lots, each half-seeing the hidden problems, so the hammer is what the market really pays.
@@ -124,17 +143,7 @@ public sealed partial class Simulation
         var rng = State.Random;
         foreach (var car in State.Cars.Values.Where(c => c.Status == CarStatus.Consigned).OrderBy(c => c.Id).ToList())
         {
-            long announced = Guide.AuctionWholesale(car);
-            var rivals = AuctionSystem.MakeRivals(this, car, announced, rng);
-            var ordered = rivals.OrderByDescending(r => r.MaxBid).ToList();
-            long opening = MarketGuide.RoundTo(announced * Content.Balance.Auction.OpeningShare, 25);
-            long hammer = ordered.Count switch
-            {
-                0 => 0,
-                1 => Math.Min(ordered[0].MaxBid, opening),
-                _ => Math.Min(ordered[0].MaxBid, Math.Max(opening, ordered[1].MaxBid + AuctionHouse.Step(ordered[1].MaxBid))),
-            };
-            hammer = MarketGuide.RoundTo(hammer, 25);
+            var (hammer, buyer) = DrawConsignmentSale(car, rng);
             string description = Describe(car);
 
             if (hammer <= 0 || hammer < car.AuctionReserve)
@@ -150,7 +159,6 @@ public sealed partial class Simulation
             long sellerFee = SellerFeeFor(hammer);
             long net = hammer - sellerFee;
             long profit = net - car.TotalInvested;
-            string buyer = ordered[0].Name;
             RecordRivalBuy(buyer, car, hammer, fromPlayer: true);
             car.AuctionReserve = 0;
 

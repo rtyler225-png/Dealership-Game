@@ -291,6 +291,42 @@ public class BalanceReport
     /// A sensible new player from the starter lot: adds six stalls and a break room, hires a salesperson on day one,
     /// buys live at the auction up to book value + 5% each Monday to fill empty stalls, prices at the default markup.
     /// </summary>
+    /// <summary>
+    /// Selling at auction has to earn something over a dealer's offer today (it takes days and may not sell), and
+    /// buying lots just to send them back must still lose money.
+    /// </summary>
+    [Fact]
+    public void Auction_selling_beats_a_dealer_but_flipping_lots_does_not_pay()
+    {
+        double ratio = 0, flip = 0;
+        int cars = 0, flips = 0;
+        for (ulong seed = 1; seed <= 60; seed++)
+        {
+            var sim = TestContent.NewGame(seed);
+            foreach (var lot in sim.State.Auction.Lots)
+            {
+                var car = sim.FindAnyCar(lot.CarId)!;
+                var (hammer, _) = sim.DrawConsignmentSale(car, sim.State.Random);
+                long net = hammer - sim.SellerFeeFor(hammer);
+                ratio += (double)net / sim.Guide.Wholesale(car);
+                cars++;
+
+                // Bought with the starting bid and sent straight back.
+                long max = Commands.PlaceBidsCommand.MaxBidFor(sim.Guide.AuctionWholesale(car), Commands.PlaceBidsCommand.DefaultPctOfDealerPrice);
+                if (max > lot.RivalTopBid)
+                {
+                    long price = Math.Max(lot.OpeningBid, Math.Min(max, lot.RivalTopBid + Inventory.AuctionHouse.Step(lot.RivalTopBid)));
+                    flip += net - price - sim.BuyerFeeFor(price);
+                    flips++;
+                }
+            }
+        }
+
+        _output.WriteLine($"consigned: {ratio / cars:0.00}x a dealer's offer; bought and sent back: {flip / flips:N0} a car over {flips}");
+        Assert.InRange(ratio / cars, 1.04, 1.15);
+        Assert.True(flip / flips < 0, "Flipping auction lots pays.");
+    }
+
     [Fact]
     public void New_career_first_three_weeks()
     {

@@ -56,6 +56,9 @@
     "buyerFee": 100,
     // Each rival dealer's limit is their own estimate of wholesale value times a random factor in 1 +- this.
     "rivalBidSpread": 0.12,
+    // On a car you send to sell, the room bids this much more, so auction selling beats a dealer's offer on average.
+    // Above about 0.12, buying lots just to send them back would start to pay.
+    "consignmentPremium": 0.08,
     "minRivals": 2,
     "maxRivals": 4,
     // The auctioneer opens at this share of book wholesale.

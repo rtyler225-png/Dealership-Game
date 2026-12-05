@@ -309,6 +309,12 @@ public sealed record AuctionBalanceDef
     /// <summary>Seller's fee by hammer price when the store sells a car at auction.</summary>
     public IReadOnlyList<FeeBandDef> SellerFeeBands { get; init; } = [];
 
+    /// <summary>
+    /// How much more the room bids on a car the store sends in than dealers' usual limits: what selling at auction
+    /// earns over a dealer's offer today, for the wait and the risk it doesn't sell.
+    /// </summary>
+    public double ConsignmentPremium { get; init; }
+
     /// <summary>Charged to the seller when bidding doesn't reach the reserve.</summary>
     public int NoSaleFee { get; init; } = 50;
 

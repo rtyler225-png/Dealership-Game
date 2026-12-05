@@ -1591,3 +1591,11 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - With more auction cars picked than you can park, the panel starts with the room you have and totals only that
   many.
 - Sending several cars to repairs now says they're off sale until the work is done.
+
+## Build 103: Selling at auction pays more than a dealer's offer
+
+- Auction selling averaged exactly what a dealer would pay that day, after days of waiting and the chance of no
+  sale, so a dealer sale was always the better choice.
+- On a car the store sends in, the room now bids 8% above its usual limits (`consignmentPremium` in
+  `balance.json`). Measured over 1,440 cars it nets about 1.1x the dealer's offer. Buying lots and sending them
+  straight back still loses money ($138 a car at the starting bid), and a seeded test holds both.
