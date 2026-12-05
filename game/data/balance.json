@@ -55,7 +55,7 @@
     "maxLotsPerWeek": 500,
     "buyerFee": 100,
     // Each rival dealer's limit is their own estimate of wholesale value times a random factor in 1 +- this.
-    "rivalBidSpread": 0.08,
+    "rivalBidSpread": 0.12,
     "minRivals": 2,
     "maxRivals": 4,
     // The auctioneer opens at this share of book wholesale.

@@ -1577,3 +1577,11 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
   car's lot and the game crashed when that sale ended. In the game this took starting a live sale from Build mode
   and then leaving Build mode, which restarted the clock.
 - The clock now stays paused for as long as a car is on the block, and a new list settles any car still up first.
+
+## Build 101: The other dealers sometimes outbid you
+
+- A rival's limit varied 8% either side of their estimate, so the auction's 110% starting bid won every lot (600
+  lots checked). It now varies 12%: 110% wins about four in five, 115% still wins everything, and 100% about three
+  in ten. You still pay only one step over the next-best dealer.
+- Over 24 new careers of three weeks, bidding at 110%, results were no worse (mean equity gain $6,004 against
+  $5,878 before; one store ended slightly down). One number in `balance.json` (`rivalBidSpread`) reverses it.
