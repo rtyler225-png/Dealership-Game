@@ -37,7 +37,7 @@ internal sealed class LotPlan(TileRect lot)
         _structure.Add(new BuildRoomCommand(0, Area(x, y, width, height), floor, door));
 
     /// <summary>One more door in a wall that's already up.</summary>
-    private void Door(int x, int y, Direction side) =>
+    public void Door(int x, int y, Direction side) =>
         _structure.Add(new BuildEdgesCommand(0, [EdgeCoord.Of(At(x, y), side)], EdgeKind.Door));
 
     private void Stall(int x, int y, GridRotation rotation, StallRole role = StallRole.Display)
@@ -46,10 +46,22 @@ internal sealed class LotPlan(TileRect lot)
         if (role != StallRole.Display) _marked.Add((At(x, y), role));
     }
 
-    /// <summary>Spaces side by side, west to east.</summary>
-    public void Row(int x, int y, int step, int count, GridRotation rotation, StallRole role = StallRole.Display)
+    /// <summary>
+    /// Spaces shoulder to shoulder, west to east. The only gaps are for light poles: one in the middle of every six
+    /// spaces, which is as far as it reaches. A short last group has it in its middle, or just past its end when
+    /// three spaces or fewer are left.
+    /// </summary>
+    public void Row(int x, int y, int count, GridRotation rotation, StallRole role = StallRole.Display)
     {
-        for (int i = 0; i < count; i++) Stall(x + step * i, y, rotation, role);
+        for (int i = 0; i < count; i++)
+        {
+            int group = Math.Min(6, count - i / 6 * 6);
+            if (group > 3 && i % 6 == (group + 1) / 2) Object("light_pole", x++, y + BuildRules.StallLength / 2);
+            Stall(x, y, rotation, role);
+            x += BuildRules.StallWidth;
+        }
+
+        if (count % 6 is 1 or 2 or 3) Object("light_pole", x, y + BuildRules.StallLength / 2);
     }
 
     /// <summary>Spaces lying east to west, stacked north to south, open to the west.</summary>

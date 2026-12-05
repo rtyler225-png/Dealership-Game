@@ -33,7 +33,7 @@ public static class StarterLot
             new PlaceObjectCommand(0, "filing_cabinet", new TileCoord(t.Right - 1, t.Y), GridRotation.R0),
 
             // A washroom on the trailer's end, so the first hire doesn't quit over it.
-            new BuildRoomCommand(0, Washroom, "linoleum", Direction.South),
+            new BuildRoomCommand(0, Washroom, "linoleum", Direction.West), // the door is inside, off the office
             new PlaceObjectCommand(0, "toilet", new TileCoord(Washroom.X, Washroom.Y), GridRotation.R0),
             new PlaceObjectCommand(0, "sink", new TileCoord(Washroom.X + 1, Washroom.Y), GridRotation.R0),
             new PlaceStallCommand(0, new TileCoord(20, 28), GridRotation.R180),

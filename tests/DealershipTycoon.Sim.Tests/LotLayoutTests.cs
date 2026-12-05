@@ -55,6 +55,50 @@ public class LotLayoutTests
             < stalls.Where(s => s.Role == StallRole.Display).Min(s => s.Rect.Y));
     }
 
+    [Theory]
+    [MemberData(nameof(Scenarios))]
+    public void Break_rooms_and_restrooms_open_only_into_the_building(string scenario)
+    {
+        var sim = PlayableScenarios.Create(TestContent.Database, scenario, 3);
+        var rooms = sim.RoomsOn(0);
+        var staffRooms = rooms.Rooms.Where(r => r.TypeId is "break_room" or "restroom").ToList();
+        Assert.NotEmpty(staffRooms);
+
+        foreach (var room in staffRooms)
+        {
+            var doors = room.Tiles.SelectMany(tile => new[] { Direction.North, Direction.South, Direction.East, Direction.West }
+                    .Where(side => sim.World.Ground.GetEdge(EdgeCoord.Of(tile, side)) == EdgeKind.Door)
+                    .Select(side => tile.Neighbor(side)))
+                .ToList();
+            Assert.NotEmpty(doors);
+            Assert.All(doors, beyond => Assert.True(rooms.IsIndoor(beyond), $"{scenario}: the {room.TypeId} at {room.Bounds} opens straight outside"));
+        }
+    }
+
+    [Theory]
+    [InlineData("route9_early")]
+    [InlineData("crossroads_mid")]
+    [InlineData("regional_late")]
+    public void Outdoor_spaces_in_a_row_touch_unless_a_light_pole_stands_between(string scenario)
+    {
+        var sim = PlayableScenarios.Create(TestContent.Database, scenario, 3);
+        var grid = sim.World.Ground;
+        var rows = grid.Stalls
+            .Where(s => !sim.RoomsOn(0).IsIndoor(new TileCoord(s.Rect.X, s.Rect.Y)) && s.Rect.Width == BuildRules.StallWidth)
+            .GroupBy(s => s.Rect.Y);
+
+        foreach (var row in rows)
+        {
+            var spaces = row.OrderBy(s => s.Rect.X).ToList();
+            foreach (var (left, right) in spaces.Zip(spaces.Skip(1)))
+            {
+                int gap = right.Rect.X - left.Rect.Right;
+                bool lamp = gap == 1 && grid.ObjectAt(new TileCoord(left.Rect.Right, left.Rect.Y + BuildRules.StallLength / 2))?.DefId == "light_pole";
+                Assert.True(gap == 0 || lamp, $"{scenario}: a bare {gap} m gap after the space at {left.Rect}");
+            }
+        }
+    }
+
     [Fact]
     public void A_new_career_starts_with_a_lit_off_sale_space()
     {

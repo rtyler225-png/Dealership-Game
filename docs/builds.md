@@ -1664,3 +1664,11 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - Visibility is now measured against the depth the store started with, so land bought at the back doesn't make
   every car easier to see.
 - Balance check (seed 3, Crossroads): a space on bought land, paved, costs about $737; a sale there earned $1,049.
+
+## Build 111: Spaces side by side, and staff rooms with indoor doors
+
+- Premade rows left a gap between every space. Spaces now touch; the only gaps are where a row's light pole stands.
+  The number of spaces is unchanged, so the rows are shorter and sit centred in front of the building. Cars on the
+  showroom floor stay spread out.
+- Break rooms and restrooms opened straight outdoors in places. Every one now opens off the showroom, a hall or the
+  shop, and the parts room has a door through to the break room. The new career's washroom opens off the office.

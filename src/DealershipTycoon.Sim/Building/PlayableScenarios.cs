@@ -84,16 +84,17 @@ public static class PlayableScenarios
     {
         p.Paint(0, 0, p.Width, p.Height, "asphalt");
         p.Showroom(4, 12, 18, 14, [6, 14], [18]);
-        p.Office(22, 12, 12, 8, Direction.West);
-        p.Restroom(22, 20, 4, 6, Direction.West);
-        p.Break(26, 20, 8, 6, Direction.South);
+        p.Office(22, 12, 12, 5, Direction.West);
+        p.Break(22, 17, 12, 5, Direction.West);
+        p.Restroom(22, 22, 12, 4, Direction.West);
         p.Parts(34, 12, 6, 14, Direction.East, 3);
+        p.Door(34, 19, Direction.West); // parts room to break room
         p.Bay(40, 12, 10, 14, Direction.South, equipped: false, specialty: 0);
         p.Paint(4, 26, 46, 2, "concrete");
 
-        p.Row(6, 32, 4, 12, GridRotation.R180);
+        p.Row(8, 32, 12, GridRotation.R180);
         p.Column(54, 12, 3, StallRole.ServiceQueue);
-        p.Row(34, 0, 4, 5, GridRotation.R0, StallRole.OffSale);
+        p.Row(34, 0, 5, GridRotation.R0, StallRole.OffSale);
         p.Object("lot_sign", 1, p.Height - 2);
     }
 
@@ -107,14 +108,15 @@ public static class PlayableScenarios
         p.Office(37, 21, 13, 5, Direction.West);
         p.Break(37, 26, 13, 4, Direction.West);
         p.Parts(50, 12, 8, 18, Direction.East, 6);
+        p.Door(50, 27, Direction.West); // parts room to break room
         p.Bay(58, 12, 10, 18, Direction.South, equipped: true, specialty: 1);
         p.Bay(68, 12, 10, 18, Direction.South, equipped: true, specialty: 2);
         p.Paint(2, 30, 76, 2, "concrete");
 
-        p.Row(4, 36, 5, 16, GridRotation.R180);
-        p.Row(4, 48, 5, 16, GridRotation.R180);
+        p.Row(14, 36, 16, GridRotation.R180);
+        p.Row(14, 48, 16, GridRotation.R180);
         p.Column(82, 12, 6, StallRole.ServiceQueue);
-        p.Row(52, 0, 4, 8, GridRotation.R0, StallRole.OffSale);
+        p.Row(52, 0, 8, GridRotation.R0, StallRole.OffSale);
         p.Object("lot_sign", 1, p.Height - 2);
     }
 
@@ -129,9 +131,10 @@ public static class PlayableScenarios
         p.Office(53, 28, 13, 6, Direction.West);
         p.Break(53, 34, 13, 6, Direction.West);
         // A second break room and restroom beside the shop, so mechanics aren't crossing the building for lunch.
-        p.Break(66, 12, 8, 8, Direction.North);
+        p.Break(66, 12, 8, 8, Direction.East);
         p.Restroom(66, 20, 8, 6, Direction.East);
         p.Parts(66, 26, 8, 14, Direction.East, 9);
+        p.Door(66, 37, Direction.West); // parts room to the other break room
         for (int bay = 0; bay < 3; bay++)
         {
             p.Bay(74 + 10 * bay, 12, 10, 14, Direction.North, equipped: true, specialty: bay);
@@ -141,23 +144,26 @@ public static class PlayableScenarios
         p.Paint(2, 40, 102, 2, "concrete");
 
         // Two double rows, nose to nose, each with its own aisle.
-        p.Row(2, 46, 4, 29, GridRotation.R180);
-        p.Row(2, 52, 4, 29, GridRotation.R0);
-        p.Row(2, 64, 4, 29, GridRotation.R180);
-        p.Row(2, 70, 4, 29, GridRotation.R0);
+        p.Row(12, 46, 29, GridRotation.R180);
+        p.Row(12, 52, 29, GridRotation.R0);
+        p.Row(12, 64, 29, GridRotation.R180);
+        p.Row(12, 70, 29, GridRotation.R0);
         p.Column(110, 12, 9, StallRole.ServiceQueue);
-        p.Row(46, 0, 4, 18, GridRotation.R0, StallRole.OffSale);
+        p.Row(57, 0, 18, GridRotation.R0, StallRole.OffSale);
         p.Object("lot_sign", 0, p.Height - 2);
     }
 
     /// <summary>
-    /// Lights every outdoor parking space: for each one still dark, a pole goes in the first legal gap beside its row,
+    /// Lights every outdoor parking space the plan left dark: for each, a pole goes in the first legal gap beside its row,
     /// as far along as it can stand and still reach it, so one pole covers as many spaces as possible.
     /// </summary>
     private static void LightParking(Simulation sim)
     {
+        var poles = sim.World.Floors[0].Objects.Where(o => o.DefId == "light_pole")
+            .Select(o => new WorldPos(o.Footprint.X + 0.5, o.Footprint.Y + 0.5)).ToList();
         var dark = sim.World.Floors[0].Stalls
             .Where(s => !sim.RoomsOn(0).IsIndoor(new(s.Rect.X, s.Rect.Y)))
+            .Where(s => !poles.Any(pole => pole.DistanceTo(s.Center) <= Simulation.LightPoleRadius))
             .OrderBy(s => s.Rect.Y).ThenBy(s => s.Rect.X).ToList();
         int reach = (int)Simulation.LightPoleRadius;
         while (dark.Count > 0)
