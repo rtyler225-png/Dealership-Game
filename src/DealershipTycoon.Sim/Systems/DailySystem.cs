@@ -345,7 +345,7 @@ internal sealed class DailySystem : ISimSystem
     }
 }
 
-/// <summary>Posts the weekly auction list.</summary>
+/// <summary>Posts the auction list, on the 1st and mid-month.</summary>
 internal static class AuctionSystem
 {
     public static void PostList(Simulation sim)

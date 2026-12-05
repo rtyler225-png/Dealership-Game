@@ -731,9 +731,10 @@ public partial class Hud : Control, ISessionView
 
         if (done.Skipped.Count > 0)
         {
-            text += $" Skipped {done.Skipped.Count}: " + string.Join(" ", done.Skipped
-                .GroupBy(s => s.Reason)
-                .Select(g => g.Count() == 1 ? g.Key : $"{g.Key.TrimEnd('.')} ({g.Count()} cars)."));
+            // "Skipped 11" already counts them, so a reason only carries its own count when there are several.
+            var reasons = done.Skipped.GroupBy(s => s.Reason).ToList();
+            text += $" Skipped {done.Skipped.Count}: " + string.Join(" ", reasons
+                .Select(g => reasons.Count == 1 || g.Count() == 1 ? g.Key : $"{g.Key.TrimEnd('.')} ({g.Count()} cars)."));
         }
 
         return text;

@@ -36,6 +36,16 @@ public sealed class MultiPick
         Changed?.Invoke();
     }
 
+    /// <summary>
+    /// <paramref name="items"/> in the order the list shows them now, so a bulk action that can run out partway
+    /// (room, money) works down the list as the player sorted it.
+    /// </summary>
+    public List<T> InListOrder<T>(IEnumerable<T> items, Func<T, int> id)
+    {
+        var rows = RowIds();
+        return items.OrderBy(item => rows.IndexOf(id(item)) is var at && at < 0 ? int.MaxValue : at).ToList();
+    }
+
     /// <summary>Handles one left click on a row, given the modifier keys held. Public so the dev self-test can drive it.</summary>
     public void Click(int id, bool shift, bool ctrl)
     {

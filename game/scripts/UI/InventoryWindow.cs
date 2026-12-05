@@ -230,7 +230,8 @@ public partial class InventoryWindow : HudWindow
     /// <summary>Picks the matching cars in the current results.</summary>
     private void PickWhere(Func<Car, bool> match) => _pick.Set(_session.Sim.Cars.Values.Where(c => _visibleIds.Contains(c.Id) && match(c)).Select(c => c.Id));
 
-    private List<int> PickedIds() => _pick.Picked.Where(id => _visibleIds.Contains(id) && _session.Sim.FindCar(id) is not null).Order().ToList();
+    private List<int> PickedIds() => _pick.InListOrder(
+        _pick.Picked.Where(id => _visibleIds.Contains(id) && _session.Sim.FindCar(id) is not null).Order(), id => id);
 
     private void BeginParkingMove()
     {

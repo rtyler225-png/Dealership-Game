@@ -235,8 +235,8 @@ public partial class AuctionWindow : HudWindow
         : sim.ParkingRoom == 0 ? DealershipTycoon.Sim.Simulation.NoParkingRoom
         : null;
 
-    private List<AuctionLot> PickedOpen() => _session.Sim.State.Auction.Lots
-        .Where(l => l.Status == LotStatus.Open && _pick.Picked.Contains(l.Id)).ToList();
+    private List<AuctionLot> PickedOpen() => _pick.InListOrder(_session.Sim.State.Auction.Lots
+        .Where(l => l.Status == LotStatus.Open && _pick.Picked.Contains(l.Id)), l => l.Id);
 
     private void RefreshBulk(DealershipTycoon.Sim.Simulation sim, bool liveRunning)
     {
@@ -267,7 +267,7 @@ public partial class AuctionWindow : HudWindow
         Ui.Allow(_bulkBid,
             liveRunning ? "Finish the car on the block first." : CantBid(sim),
             "The auctioneer bids for you on each car, up to your max. You find out right away which ones you won. "
-            + "Cars are skipped once your car loan or your parking space runs out.");
+            + "Bids go down the list in the order shown, until your car loan or your parking space runs out.");
     }
 
     private void BuildDetails()
@@ -556,7 +556,7 @@ public partial class AuctionWindow : HudWindow
         var balance = _session.Content.Balance.Auction;
         int daysToAuction = sim.DaysUntilNextAuction();
         int open = house.Lots.Count(l => l.Status == LotStatus.Open);
-        _info.Text = $"{open} car{(open == 1 ? string.Empty : "s")} for sale this week. "
+        _info.Text = $"{open} car{(open == 1 ? string.Empty : "s")} for sale. "
                      + (sim.ParkingRoom == 0 ? "No parking space left, so you can't bid. "
                          : $"Room to park {sim.ParkingRoom} more. ")
                      + $"You can spend {Ui.Money(sim.Ledger.FloorplanAvailable)} with your car loan. "
@@ -567,7 +567,7 @@ public partial class AuctionWindow : HudWindow
                       + $"An inspection costs {Ui.Money(balance.InspectionCost)}. The other dealers don't see your report.\n"
                       + $"Bought a car with a serious problem the auction didn't mention? You can return it within {balance.ArbitrationDays} days "
                       + "from its details in the Cars window.\n"
-                      + $"A new list comes every week: {sim.AuctionLotsPerWeek} cars for a store your size, a quarter more than you have parking spaces.\n"
+                      + $"A new list comes twice a month: {sim.AuctionLotsPerWeek} cars for a store your size, a quarter more than you have parking spaces.\n"
                       + "To sell your own car here, right-click it in Cars and choose the auction action.";
 
         var mine = sim.Cars.Values.Where(c => c.Status == CarStatus.Consigned).OrderBy(c => c.Id).ToList();
@@ -621,7 +621,7 @@ public partial class AuctionWindow : HudWindow
         if (lot is null || car is null)
         {
             _empty.Text = sim.State.Auction.Lots.Count == 0
-                ? "No cars for sale right now. A new list comes every week."
+                ? "No cars for sale right now. A new list comes twice a month."
                 : "Pick a car from the list.";
             return;
         }

@@ -1562,3 +1562,11 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
   room for, and stops once the spaces are filled.
 - Trade-ins and factory orders are not limited. They, and an unsold car coming back from auction, can still leave
   a car waiting off site.
+
+## Build 99: Bulk actions work down the list as you sorted it
+
+- A bulk bid, repair order or other bulk action from the Auction or Cars list now goes in the order the list shows.
+  With room for two cars, "select all" and bid buys the top two of your sort, not the first two the game happened
+  to hold.
+- A bulk summary with a single skip reason no longer counts the skipped cars twice.
+- The auction window said a new list comes every week; it comes twice a month.
