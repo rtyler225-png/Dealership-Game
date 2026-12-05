@@ -39,7 +39,8 @@ A checklist on the left walks you through the first sale.
    room (floor, walls, door), then furnish it; rooms are named by what's in them:
    reception desk = showroom, desk + 2 chairs = sales office, table + coffee machine = break room,
    toilet + sink = restroom, lift + toolbox = recon bay.
-2. **Buy (U).** A new list of 12 cars every Monday. Pick one and **bid live**: the price climbs, two to four rival
+2. **Buy (U).** A new list comes out every four days, a quarter more cars than your parking spaces (12 at least).
+   You need a free space to bid. Pick one and **bid live**: the price climbs, two to four rival
    dealers bid against you, and each shows how close they are to their limit (eager, thinking, hesitating, out).
    Space or Enter bids, J jumps three steps at once (nervous dealers may fold), X drops out. Hesitant dealers can miss
    the hammer. **Inspect** first ($60) to find problems nobody announced: the other dealers don't know them, so you

@@ -10,7 +10,8 @@ Space pause from a window's text boxes. Build 93 grows the auction list, applica
 sends shoppers to a salesperson. Build 94 takes cars waiting on a repair off sale (the owner's call, reversing
 Build 85) and holds new arrivals below a standard the owner sets. Build 95 adds drag-a-box selection of spaces and
 cars with a right-click menu. Build 97 sizes the auction list at 125% of the lot's parking spaces (owner's rule).
-Nothing stops a bid when there is no space for the car; whether to add that is with the owner.
+Build 98 refuses auction bids once there's no parking space left for the car (owner's call);
+trade-ins and factory orders are not limited.
 
 Waiting for the owner: approval of [the living-industry design](docs/living-industry-design.md) (rivals and
 manufacturers with real books, charts, car history and VINs; nothing built), and a design for clearer staff stats

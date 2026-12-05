@@ -36,6 +36,7 @@ public class WorldWikiTests
     public void Live_and_consignment_purchases_update_the_actual_winner_once()
     {
         var sim = TestContent.NewGame(55);
+        InventoryTests.AddStalls(sim, 2);
         var lot = sim.State.Auction.Lots[0];
         Assert.True(new StartAuctionCommand(lot.Id).Execute(sim).Succeeded);
         new AuctionPassCommand().Execute(sim);
@@ -143,6 +144,7 @@ public class WorldWikiTests
     {
         var sim = TestContent.NewGame(2);
         sim.State.Rules.Sandbox = true;
+        InventoryTests.AddStalls(sim, 2);
         var lot = sim.State.Auction.Lots.First();
         var top = lot.Rivals.MaxBy(r => r.MaxBid)!;
         Assert.True(new PlaceBidCommand(lot.Id, 100).Execute(sim).Succeeded);

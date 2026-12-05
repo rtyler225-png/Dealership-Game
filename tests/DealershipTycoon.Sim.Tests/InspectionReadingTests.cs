@@ -70,6 +70,7 @@ public class InspectionReadingTests
     public void Readings_survive_a_save()
     {
         var (sim, _) = UsedCar();
+        InventoryTests.AddStalls(sim, 1);
         var stocked = sim.Cars.Values.FirstOrDefault() ?? InventoryTests.BuyCar(sim);
         stocked.Part(PartId.Battery).Knowledge = PartKnowledge.Checked;
         stocked.Part(PartId.Battery).CheckedHealth = 70;

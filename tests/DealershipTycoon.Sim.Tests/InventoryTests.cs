@@ -26,7 +26,8 @@ public class InventoryTests
     {
         for (int i = 0; i < count; i++)
         {
-            Run(sim, new PlaceStallCommand(0, new TileCoord(10 + i * 3, 29), GridRotation.R180));
+            var events = Run(sim, new PlaceStallCommand(0, new TileCoord(10 + i * 3, 29), GridRotation.R180));
+            Assert.Empty(events.OfType<CommandRejected>());
         }
     }
 
@@ -95,6 +96,7 @@ public class InventoryTests
     public void Losing_a_bid_closes_the_lot()
     {
         var sim = TestContent.NewGame();
+        AddStalls(sim, 1);
         var lot = sim.State.Auction.Lots[0];
 
         var events = Run(sim, new PlaceBidCommand(lot.Id, lot.RivalTopBid));
@@ -106,19 +108,76 @@ public class InventoryTests
     }
 
     [Fact]
+    public void You_cant_bid_without_a_parking_space_for_the_car()
+    {
+        var sim = TestContent.NewGame();
+        var lot = sim.State.Auction.Lots[0];
+
+        foreach (ISimCommand bid in new ISimCommand[] { new PlaceBidCommand(lot.Id, 20_000), new StartAuctionCommand(lot.Id) })
+        {
+            var rejected = Assert.IsType<CommandRejected>(Assert.Single(Run(sim, bid)));
+            Assert.Equal(Simulation.NoParkingRoom, rejected.Reason);
+        }
+
+        Assert.Equal(LotStatus.Open, lot.Status);
+        Assert.Empty(sim.Cars);
+        Assert.Null(sim.LiveAuction);
+    }
+
+    [Fact]
+    public void Bulk_bidding_stops_when_the_spaces_are_full_and_a_car_sent_to_auction_frees_one()
+    {
+        var sim = TestContent.NewGame();
+        sim.State.Rules.Sandbox = true;
+        AddStalls(sim, 2);
+
+        var events = sim.State.Auction.Lots.Take(4).ToList()
+            .SelectMany(l => Run(sim, new PlaceBidCommand(l.Id, l.RivalTopBid + 500)))
+            .ToList();
+
+        Assert.Equal(2, events.OfType<AuctionWon>().Count());
+        Assert.Equal(2, events.OfType<CommandRejected>().Count(r => r.Reason == Simulation.NoParkingRoom));
+        Assert.Equal(0, sim.ParkingRoom);
+        Assert.Equal(2, sim.State.Auction.Lots.Take(4).Count(l => l.Status == LotStatus.Open));
+
+        Assert.Empty(Run(sim, new ConsignCarCommand(sim.Cars.Values.First().Id, 0)).OfType<CommandRejected>());
+
+        Assert.Equal(1, sim.ParkingRoom);
+    }
+
+    [Fact]
+    public void A_car_that_takes_the_last_space_during_a_live_sale_stops_your_bidding()
+    {
+        var sim = TestContent.NewGame();
+        AddStalls(sim, 1);
+        Run(sim, new StartAuctionCommand(sim.State.Auction.Lots[0].Id));
+        sim.AcquireCar(new Car(sim.State.NewId(), "kaito_matsu", 1980, 60_000, 60, "white", []), 500, "trade-in");
+
+        var events = Run(sim, new AuctionBidCommand());
+
+        Assert.Contains(events.OfType<CommandRejected>(), r => r.Reason == Simulation.NoParkingRoom);
+        Assert.False(sim.LiveAuction!.PlayerLeads);
+    }
+
+    [Fact]
     public void Car_without_a_free_stall_waits_off_site()
     {
         var sim = TestContent.NewGame();
-        var events = Run(sim, new PlaceBidCommand(sim.State.Auction.Lots[0].Id, 20_000));
+        var car = new Car(sim.State.NewId(), "kaito_matsu", 1980, 60_000, 60, "white", []);
+
+        sim.AcquireCar(car, 500, "trade-in");
+        var events = new List<SimEvent>();
+        sim.DrainEvents(events);
 
         Assert.Contains(events, e => e is CarNeedsStall);
-        Assert.Equal(CarStatus.AwaitingStall, sim.Cars.Values.Single().Status);
+        Assert.Equal(CarStatus.AwaitingStall, car.Status);
     }
 
     [Fact]
     public void Floorplan_limit_stops_bids()
     {
         var sim = TestContent.NewGame();
+        AddStalls(sim, 1);
         sim.Ledger.FloorplanLimit = 500;
         var lot = sim.State.Auction.Lots.First(l => l.RivalTopBid > 600);
 
@@ -227,6 +286,7 @@ public class InventoryTests
     public void Pricing_tools_set_stickers()
     {
         var sim = TestContent.NewGame();
+        AddStalls(sim, 1);
         var car = BuyCar(sim);
 
         Run(sim, new SetStickerPriceCommand(car.Id, 4995));
@@ -297,7 +357,7 @@ public class InventoryTests
         var sim = TestContent.NewGame();
         AddStalls(sim, 1);
         var car = BuyCar(sim);
-        BuyCar(sim); // no stall left: waits off-site
+        sim.AcquireCar(new Car(sim.State.NewId(), "kaito_matsu", 1980, 60_000, 60, "white", []), 500, "trade-in"); // no stall left: waits off-site
 
         var loaded = Simulation.FromSave(TestContent.Database, SaveSerializer.Deserialize(SaveSerializer.Serialize(sim.CreateSave())));
 

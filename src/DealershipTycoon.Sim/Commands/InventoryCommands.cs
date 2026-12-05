@@ -35,6 +35,11 @@ public sealed record PlaceBidCommand(int LotId, long MaxBid) : ISimCommand
             return CommandResult.Fail("The bank has stopped lending you money for cars.");
         }
 
+        if (sim.ParkingRoom == 0)
+        {
+            return CommandResult.Fail(Simulation.NoParkingRoom);
+        }
+
         // Ties go to the rival, who bid first.
         var top = lot.Rivals.MaxBy(r => r.MaxBid);
         bool wins = MaxBid > lot.RivalTopBid;

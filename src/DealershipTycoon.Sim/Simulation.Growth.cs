@@ -38,6 +38,14 @@ public sealed partial class Simulation
     /// <summary>Parking spaces of every kind: the most cars the store can hold.</summary>
     public int ParkingSpaces => World.Floors.Sum(f => f.Stalls.Count);
 
+    public const string NoParkingRoom = "You have no parking space left for another car. Build more spaces or sell one first.";
+
+    /// <summary>
+    /// Spaces no car of the store's has a claim on, so how many more it may bid for. Cars in the shop or at a
+    /// specialist are coming back and still count; cars sent to the auction don't.
+    /// </summary>
+    public int ParkingRoom => Math.Max(0, ParkingSpaces - Cars.Values.Count(c => c.Status != Inventory.CarStatus.Consigned));
+
     /// <summary>
     /// Cars on the weekly auction list: more than the store can park, so it has to choose. A small store still gets
     /// the shortest list.

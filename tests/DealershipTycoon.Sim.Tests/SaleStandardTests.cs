@@ -24,7 +24,6 @@ public class SaleStandardTests
     private static Simulation LotWithStandard(int minimum)
     {
         var sim = CustomerTests.StockedLot(cars: 0);
-        InventoryTests.AddStalls(sim, 4);
         InventoryTests.Run(sim, new SetArrivalStandardCommand(minimum, false));
         return sim;
     }

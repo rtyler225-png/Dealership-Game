@@ -55,6 +55,7 @@ public class AuctionTests
     public void Sitting_on_your_hands_lets_a_rival_buy_it_at_or_below_the_top_limit()
     {
         var sim = TestContent.NewGame();
+        InventoryTests.AddStalls(sim, 1);
         var lot = sim.State.Auction.Lots[0];
 
         var (events, _) = RunLive(sim, lot, _ => 0);
@@ -98,6 +99,8 @@ public class AuctionTests
         {
             var sim = TestContent.NewGame(seed);
             sim.State.Rules.Sandbox = true;
+            InventoryTests.Run(sim, new Commands.PaintFloorCommand(0, new Grid.TileRect(8, 20, 40, 15), "asphalt"));
+            InventoryTests.AddStalls(sim, sim.State.Auction.Lots.Count);
             foreach (var lot in sim.State.Auction.Lots)
             {
                 long stop = (long)(lot.RivalTopBid * 0.97);
@@ -120,6 +123,7 @@ public class AuctionTests
     public void You_cant_bid_past_your_floorplan_line_or_against_yourself()
     {
         var sim = TestContent.NewGame();
+        InventoryTests.AddStalls(sim, 1);
         var lot = sim.State.Auction.Lots[0];
         sim.Ledger.FloorplanBalance = sim.Ledger.FloorplanLimit - (lot.OpeningBid - 100);
         InventoryTests.Run(sim, new StartAuctionCommand(lot.Id));
@@ -138,6 +142,7 @@ public class AuctionTests
     public void Dropping_out_settles_the_lot_at_once_and_frees_the_block()
     {
         var sim = TestContent.NewGame();
+        InventoryTests.AddStalls(sim, 1);
         var first = sim.State.Auction.Lots[0];
         InventoryTests.Run(sim, new StartAuctionCommand(first.Id));
         var blocked = InventoryTests.Run(sim, new StartAuctionCommand(sim.State.Auction.Lots[1].Id)).OfType<CommandRejected>();
@@ -176,6 +181,7 @@ public class AuctionTests
         {
             var sim = TestContent.NewGame(seed);
             sim.State.Rules.Sandbox = true;
+            InventoryTests.AddStalls(sim, 1);
             var lot = sim.State.Auction.Lots[2];
             RunLive(sim, lot, run => run.NextBid < lot.RivalTopBid * 0.95 ? 1 : 0);
             return lot.SoldFor * 10 + (int)lot.Status;

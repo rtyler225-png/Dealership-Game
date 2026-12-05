@@ -254,6 +254,8 @@ public class BalanceReport
             {
                 var sim = TestContent.NewGame(seed);
                 sim.State.Rules.Sandbox = true;
+                InventoryTests.Run(sim, new Commands.PaintFloorCommand(0, new Grid.TileRect(8, 20, 40, 15), "asphalt"));
+                InventoryTests.AddStalls(sim, sim.State.Auction.Lots.Count);
                 foreach (var lot in sim.State.Auction.Lots.ToList())
                 {
                     lots++;

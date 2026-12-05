@@ -1552,3 +1552,13 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - Measured, not changed: nothing stops a bid when there is no space. Bidding on every car at the 110% starting bid
   won all of them in 8 of 9 seeded starts (the ninth ran out of loan for one), and no car was outbid.
 
+## Build 98: No bidding without a parking space
+
+- Owner's call: the auction refuses a bid once every parking space is spoken for. This covers a max bid, a bulk bid
+  and bidding live, including when a trade-in takes the last space while a car is on the block.
+- Every car you own takes a space, wherever it is (parked, in a bay, at a specialist or waiting off site). A car
+  sent to auction to be sold does not.
+- The auction window says how many more cars you can park. A bulk bid says when more cars are picked than there is
+  room for, and stops once the spaces are filled.
+- Trade-ins and factory orders are not limited. They, and an unsold car coming back from auction, can still leave
+  a car waiting off site.

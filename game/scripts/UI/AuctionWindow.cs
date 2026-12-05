@@ -229,6 +229,12 @@ public partial class AuctionWindow : HudWindow
             .Select(l => l.Id));
     }
 
+    /// <summary>Why the store can't bid on anything right now, or null.</summary>
+    private static string? CantBid(DealershipTycoon.Sim.Simulation sim) =>
+        sim.State.Rules.Bankrupt ? "The bank has stopped lending you money for cars."
+        : sim.ParkingRoom == 0 ? DealershipTycoon.Sim.Simulation.NoParkingRoom
+        : null;
+
     private List<AuctionLot> PickedOpen() => _session.Sim.State.Auction.Lots
         .Where(l => l.Status == LotStatus.Open && _pick.Picked.Contains(l.Id)).ToList();
 
@@ -248,7 +254,8 @@ public partial class AuctionWindow : HudWindow
         string count = $"{lots.Count} car{(lots.Count == 1 ? string.Empty : "s")}";
         _bulkTitle.Text = $"{count} picked";
         _bulkTotal.Text = $"If you win every one at your max: {Ui.Money(total)} on the car loan plus about {Ui.Money(fees)} in auction fees. "
-                          + $"You can spend {Ui.Money(sim.Ledger.FloorplanAvailable)} on the car loan. You usually pay less: one step over the next-best dealer.";
+                          + $"You can spend {Ui.Money(sim.Ledger.FloorplanAvailable)} on the car loan. You usually pay less: one step over the next-best dealer."
+                          + (lots.Count > sim.ParkingRoom ? $" You have room for {sim.ParkingRoom}: bidding stops once they're filled." : string.Empty);
         var uninspected = lots.Count(l => !l.Inspected);
         long inspectCost = _session.Content.Balance.Auction.InspectionCost;
         _bulkInspect.Visible = uninspected > 0;
@@ -258,9 +265,9 @@ public partial class AuctionWindow : HudWindow
             + "The other dealers don't see your reports.");
         _bulkBid.Text = $"Leave max bids on {count}";
         Ui.Allow(_bulkBid,
-            liveRunning ? "Finish the car on the block first." : sim.State.Rules.Bankrupt ? "The bank has stopped lending you money for cars." : null,
+            liveRunning ? "Finish the car on the block first." : CantBid(sim),
             "The auctioneer bids for you on each car, up to your max. You find out right away which ones you won. "
-            + "Cars after the car loan runs out are skipped.");
+            + "Cars are skipped once your car loan or your parking space runs out.");
     }
 
     private void BuildDetails()
@@ -382,7 +389,7 @@ public partial class AuctionWindow : HudWindow
             {
                 SelectLot(id);
                 StartLive();
-            }, sim.State.Rules.Bankrupt ? "The bank has stopped lending you money for cars." : null));
+            }, CantBid(sim)));
         }
 
         _session.ShowContextMenu(position, options);
@@ -550,9 +557,12 @@ public partial class AuctionWindow : HudWindow
         int daysToAuction = sim.DaysUntilNextAuction();
         int open = house.Lots.Count(l => l.Status == LotStatus.Open);
         _info.Text = $"{open} car{(open == 1 ? string.Empty : "s")} for sale this week. "
+                     + (sim.ParkingRoom == 0 ? "No parking space left, so you can't bid. "
+                         : $"Room to park {sim.ParkingRoom} more. ")
                      + $"You can spend {Ui.Money(sim.Ledger.FloorplanAvailable)} with your car loan. "
                      + $"New cars in {daysToAuction} day{(daysToAuction == 1 ? string.Empty : "s")}.";
-        _rules.Text = $"You pay an auction fee on every car you win: {Ui.Money(sim.BuyerFeeFor(500))} on a cheap car, "
+        _rules.Text = "You can only bid while you have a parking space for the car.\n"
+                      + $"You pay an auction fee on every car you win: {Ui.Money(sim.BuyerFeeFor(500))} on a cheap car, "
                       + $"up to {Ui.Money(sim.BuyerFeeFor(50_000))} on an expensive one.\n"
                       + $"An inspection costs {Ui.Money(balance.InspectionCost)}. The other dealers don't see your report.\n"
                       + $"Bought a car with a serious problem the auction didn't mention? You can return it within {balance.ArbitrationDays} days "
@@ -662,7 +672,7 @@ public partial class AuctionWindow : HudWindow
         _inspectButton.Text = $"Inspect: {Ui.Money(inspectCost)}";
         _inspectButton.TooltipText = "A mechanic looks it over before the sale and finds most problems the auction didn't announce. "
                                      + "The other dealers don't get the report.";
-        string? cantBid = sim.State.Rules.Bankrupt ? "The bank has stopped lending you money for cars." : null;
+        string? cantBid = CantBid(sim);
         Ui.Allow(_liveButton, cantBid, "Put the car on the block and bid against the other dealers. Shortcut: Enter");
         Ui.Allow(_absenteeButton, cantBid, "Skip the sale: the auctioneer bids for you up to this amount");
     }
@@ -741,7 +751,7 @@ public partial class AuctionWindow : HudWindow
         string? whyNot = run.Finished ? "The sale is over."
             : run.PlayerOut ? "You dropped out of this one."
             : run.PlayerLeads ? "You already have the high bid. Wait for someone to outbid you."
-            : null;
+            : CantBid(sim);
         Ui.Allow(_bidButton, whyNot, "Raise the bid one step. Shortcut: Space");
         Ui.Allow(_jumpButton, whyNot, "Raise three steps at once: nervous dealers may fold. Shortcut: J");
         _bidButton.Visible = _jumpButton.Visible = !run.Finished;

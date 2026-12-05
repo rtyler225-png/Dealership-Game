@@ -36,6 +36,11 @@ public sealed partial class Simulation
             return CommandResult.Fail("The bank has stopped lending you money for cars.");
         }
 
+        if (ParkingRoom == 0)
+        {
+            return CommandResult.Fail(NoParkingRoom);
+        }
+
         var car = State.AuctionCars[lot.CarId];
         var run = new AuctionRun
         {
@@ -129,6 +134,12 @@ public sealed partial class Simulation
         if (run.PlayerLeads)
         {
             return CommandResult.Fail("You already have the high bid.");
+        }
+
+        // A trade-in can take the last space while a car is on the block.
+        if (ParkingRoom == 0)
+        {
+            return CommandResult.Fail(NoParkingRoom);
         }
 
         long price = run.NextBid;
