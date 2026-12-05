@@ -1,3 +1,4 @@
+using DealershipTycoon.Sim.Market;
 using System.Text.RegularExpressions;
 using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.State;
@@ -386,6 +387,8 @@ internal sealed partial class ContentValidator
         CheckRange(file, "market", "orphanMaxDiscount", _balance.Market.OrphanMaxDiscount, _balance.Market.OrphanBaseDiscount, 0.8);
         CheckRange(file, "market", "collectorMinAgeYears", _balance.Market.CollectorMinAgeYears, 5, 60);
         CheckRange(file, "market", "collectorMinCondition", _balance.Market.CollectorMinCondition, 30, 99);
+        CheckRange(file, "market", "collectorMinMsrp", _balance.Market.CollectorMinMsrp, 0, 100_000);
+        CheckRange(file, "market", "importTariffPriceWeight", _balance.Market.ImportTariffPriceWeight, 0, 1);
         CheckRange(file, "market", "collectorAnnualAppreciation", _balance.Market.CollectorAnnualAppreciation, 0, 0.2);
         CheckRange(file, "market", "collectorMaxMultiplier", _balance.Market.CollectorMaxMultiplier, 1, 5);
         CheckRange(file, "auction", "lotsPerWeek", _balance.Auction.LotsPerWeek, 1, 100);
@@ -886,18 +889,30 @@ internal sealed partial class ContentValidator
             Error(file, "At least one market segment is needed.");
         }
 
-        var bodyTypes = _bodyArchetypes.BodyArchetypes.Select(b => b.Id).ToHashSet(StringComparer.Ordinal);
+        // The sim sorts cars into these six by name, so each one has to be there and nothing else can be.
+        var ids = _segments.Segments.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (string id in Demographics.All.Where(id => !ids.Contains(id)))
+        {
+            Error(file, $"The '{id}' demographic is missing.");
+        }
+
         foreach (var seg in _segments.Segments)
         {
             CheckName(file, seg.Id, seg.Name);
-            if (!bodyTypes.Contains(seg.BodyType))
+            if (!Demographics.All.Contains(seg.Id))
             {
-                Error(file, $"Segment '{seg.Id}' references unknown bodyType '{seg.BodyType}'.");
+                Error(file, $"Unknown demographic '{seg.Id}'.");
             }
 
+            if (string.IsNullOrWhiteSpace(seg.Wants) || string.IsNullOrWhiteSpace(seg.Car))
+            {
+                Error(file, $"Demographic '{seg.Id}' needs 'wants' and 'car' text.");
+            }
+
+            CheckRange(file, seg.Id, "buyerShare", seg.BuyerShare, 0.01, 1.0);
+            CheckRange(file, seg.Id, "supplyWeight", seg.SupplyWeight, 0.1, 10.0);
             CheckRange(file, seg.Id, "gasSensitivity", seg.GasSensitivity, -2.0, 2.0);
             CheckRange(file, seg.Id, "rateSensitivity", seg.RateSensitivity, -2.0, 2.0);
-            CheckRange(file, seg.Id, "tariffSensitivity", seg.TariffSensitivity, -2.0, 2.0);
             if (seg.SeasonalWeights.Count != 12)
             {
                 Error(file, $"Segment '{seg.Id}' must have exactly 12 seasonalWeights (Jan-Dec).");

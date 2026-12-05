@@ -81,8 +81,9 @@ public sealed class MarketGuide
 
     private MarketBalanceDef Balance => _content.Balance.Market;
 
+    /// <summary>The buyer demographic the car suits (an id from segments.json).</summary>
     public string SegmentIdFor(Car car) =>
-        MarketState.ClassifySegmentId(_content, _catalog, car.ModelId, car.Year, car.ModelYearSpecId);
+        Demographics.Of(_content, _catalog, car.ModelId, car.Year, car.ModelYearSpecId);
 
     public double OrphanDiscountFor(Manufacturer? maker)
     {
@@ -417,8 +418,7 @@ public sealed class MarketGuide
         double collectorFactor = 1.0;
         if (age >= Balance.CollectorMinAgeYears
             && shape >= Balance.CollectorMinCondition
-            && _content.Segments.TryGet(segmentId, out var segDef)
-            && segDef.PriceTier != MarketPriceTier.Economy)
+            && msrp >= Balance.CollectorMinMsrp)
         {
             double excessYears = age - Balance.CollectorMinAgeYears;
             collectorFactor = Math.Clamp(1.0 + excessYears * Balance.CollectorAnnualAppreciation, 1.0, Balance.CollectorMaxMultiplier);
@@ -435,7 +435,12 @@ public sealed class MarketGuide
             };
         }
 
-        double demandFactor = (0.9 + 0.2 * popularity) * (1.0 - orphanDiscount) * collectorFactor * segmentIndex;
+        // Import taxes move imports' prices whoever buys them.
+        double importFactor = maker is not null && !string.Equals(maker.NationId, "usa", StringComparison.OrdinalIgnoreCase) && _market is not null
+            ? 1.0 + (_market.ImportTariffIndex - 1.0) * Balance.ImportTariffPriceWeight
+            : 1.0;
+
+        double demandFactor = (0.9 + 0.2 * popularity) * (1.0 - orphanDiscount) * collectorFactor * segmentIndex * importFactor;
 
         return Math.Max(SalvageFloor, value * mileageFactor * conditionFactor * componentFactor * bulletproofFactor * demandFactor);
     }

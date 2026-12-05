@@ -32,8 +32,8 @@ public static class Glossary
         ["Condition"] = "Cosmetic condition, 0 to 100. Raised by detailing and body work.",
         ["Mileage"] = "Odometer reading. Suspiciously low miles on an old car can mean a rollback.",
         ["Days on lot"] = "Each day adds floorplan interest, and aged stock loses appeal.",
-        ["Car type"] = "Cars are grouped into types (economy sedans, pickups, sports cars...). Demand for each type "
-                       + "rises and falls: see the Market.",
+        ["Suits"] = "The kind of buyer this car is made for: commuter, family, premium, sport, utility or off-road. "
+            + "Demand for each moves with gas prices, loan rates and the season, and the Market screen shows it.",
         ["Fix it up"] = "Recon: inspection, repairs under your shop policy, and a detail. The car is off sale "
                       + "until the work is done.",
         ["Buyers Guide"] = "The sticker on a used car's window (FTC Used Car Rule, 1985): sold As Is, or with your store's "

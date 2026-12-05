@@ -45,6 +45,14 @@ internal static class MarketSystem
         }
     }
 
+    /// <summary>A demographic with no history yet: demand at normal.</summary>
+    public static SegmentMarketState Neutral(string segmentId)
+    {
+        var segment = new SegmentMarketState(segmentId);
+        segment.MutableMonthlyBookHistory.Add(1.0);
+        return segment;
+    }
+
     public static void TickDaily(Simulation sim)
     {
         if (sim.State.Rules.FreezeMarket)
@@ -62,9 +70,7 @@ internal static class MarketSystem
         {
             if (!market.MutableSegments.ContainsKey(segDef.Id))
             {
-                var created = new SegmentMarketState(segDef.Id);
-                created.MutableMonthlyBookHistory.Add(1.0);
-                market.MutableSegments.Add(segDef.Id, created);
+                market.MutableSegments.Add(segDef.Id, Neutral(segDef.Id));
             }
         }
 
@@ -87,13 +93,12 @@ internal static class MarketSystem
 
             double gasPush = segDef.GasSensitivity * (gas - 1.0) * 0.28;
             double ratePush = segDef.RateSensitivity * rateDelta * 0.25;
-            double tariffPush = segDef.TariffSensitivity * (tariff - 1.0) * 0.30;
             double confidencePush = (confidence - 1.0) * 0.35;
 
-            double macroTarget = 1.0 + gasPush + ratePush + tariffPush + confidencePush;
+            double macroTarget = 1.0 + gasPush + ratePush + confidencePush;
             seg.NoiseState = Math.Clamp(seg.NoiseState * 0.88 + (rng.NextDouble() * 2.0 - 1.0) * 0.016, -0.07, 0.07);
             seg.WholesaleIndex = Math.Clamp(Math.Round(macroTarget * seasonal * (1.0 + seg.NoiseState), 4), 0.68, 1.38);
-            seg.DriverSummary = DescribeDriver(segDef, gasPush, ratePush, tariffPush, seasonal, seg.WholesaleIndex);
+            seg.DriverSummary = DescribeDriver(gasPush, ratePush, seasonal, seg.WholesaleIndex);
 
             if (isMonthStart)
             {
@@ -164,18 +169,15 @@ internal static class MarketSystem
     private static double Lerp(double a, double b, double t) => a + (b - a) * t;
 
     private static string DescribeDriver(
-        MarketSegmentDef def,
         double gasPush,
         double ratePush,
-        double tariffPush,
         double seasonal,
         double index)
     {
         double seasonPush = seasonal - 1.0;
         var pushes = new (double Abs, double Val, string Pos, string Neg)[]
         {
-            (Math.Abs(gasPush), gasPush, "Pump relief lifting demand", "High gas cooling buyers"),
-            (Math.Abs(tariffPush), tariffPush, "Tight import supply lifting prices", "Eased import competition"),
+            (Math.Abs(gasPush), gasPush, "Gas prices helping demand", "Gas prices cooling demand"),
             (Math.Abs(ratePush), ratePush, "Lower rates helping payments", "High prime pinching payments"),
             (Math.Abs(seasonPush), seasonPush, "Seasonal uptick", "Off-season softness"),
         };

@@ -470,7 +470,7 @@ public static class WorldCatalogGenerator
                 arch, maker, engine, trans, chassis, year, sizeFrac);
 
             int volume = (int)Math.Round(12_000 * (0.35 + model.Popularity) * (maker.IsOrphan ? 0.55 : 1.0));
-            string segmentId = Market.MarketState.ClassifySegmentId(content, model.BodyType, msrp, maker.NationId);
+            string segmentId = Market.Demographics.Classify(model.BodyType, chassis.Drivetrain, msrp, engine.Horsepower, curbWeight, mpg);
             string specId = $"{model.Id}_{year}_base";
             if (catalog.FindSpec(specId) is not null)
             {
@@ -505,7 +505,10 @@ public static class WorldCatalogGenerator
                 catalog.AddSpec(new ModelYearSpec(
                     $"{model.Id}_{year}_t{level}", model.Id, maker.Id, trimEngine.Id, trimTrans.Id, chassis.Id, badge, year,
                     trimWeight + equipment.Count * 6, trimEngine.Horsepower, trimEngine.PeakTorqueLbFt, trimZeroToSixty, trimMpg,
-                    trimMsrp, Math.Max(1, Share(def)), segmentId, level, sport, equipment));
+                    trimMsrp, Math.Max(1, Share(def)),
+                    Market.Demographics.Classify(model.BodyType, chassis.Drivetrain, trimMsrp, trimEngine.Horsepower,
+                        trimWeight + equipment.Count * 6, trimMpg),
+                    level, sport, equipment));
             }
         }
     }

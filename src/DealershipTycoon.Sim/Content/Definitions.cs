@@ -280,6 +280,12 @@ public sealed record MarketBalanceDef
     public int CollectorMinCondition { get; init; } = 72;
     public double CollectorAnnualAppreciation { get; init; } = 0.035;
     public double CollectorMaxMultiplier { get; init; } = 1.65;
+
+    /// <summary>Cars this expensive new can become collectors' cars; cheaper ones just wear out.</summary>
+    public int CollectorMinMsrp { get; init; } = 6_500;
+
+    /// <summary>How far an import's price moves with import taxes: 0.1 means a 10% tax rise lifts it 1%.</summary>
+    public double ImportTariffPriceWeight { get; init; } = 0.08;
 }
 
 public sealed record AuctionBalanceDef
@@ -776,12 +782,20 @@ public sealed record MarketSegmentDef : IContentDef
 {
     public required string Id { get; init; }
     public required string Name { get; init; }
-    public required string BodyType { get; init; }
-    public required MarketPriceTier PriceTier { get; init; }
-    public required MarketOriginGroup OriginGroup { get; init; }
+    /// <summary>What this buyer is after, in plain words.</summary>
+    public required string Wants { get; init; }
+
+    /// <summary>How a car that suits them is named in a sentence ("family car", "work truck").</summary>
+    public required string Car { get; init; }
+
+    /// <summary>Share of the shoppers who want something in particular, before today's demand.</summary>
+    public required double BuyerShare { get; init; }
+
+    /// <summary>How much more (or less) often these cars turn up used than their factory sales alone would give.</summary>
+    public required double SupplyWeight { get; init; }
+
     public required double GasSensitivity { get; init; }
     public required double RateSensitivity { get; init; }
-    public required double TariffSensitivity { get; init; }
     public required IReadOnlyList<double> SeasonalWeights { get; init; }
 }
 

@@ -13,7 +13,6 @@ public partial class MarketWindow : HudWindow
     private Tree _list = null!;
     private Label _summary = null!, _title = null!, _advice = null!, _description = null!, _macro = null!;
     private Button _carsTab = null!, _partsTab = null!, _rowActions = null!;
-    private OptionButton _filter = null!;
     private SpinBox _orderUnits = null!;
     private Control _orderQuantity = null!, _orderPanel = null!;
     private Label _orderStatus = null!;
@@ -22,7 +21,6 @@ public partial class MarketWindow : HudWindow
     private Dictionary<string, Label> _facts = null!;
     private readonly Dictionary<string, TreeItem> _items = [];
     private readonly Dictionary<string, int> _order = [];
-    private readonly string[] _filters = ["all", "sedan", "pickup", "hatchback", "domestic", "import"];
     private bool _parts, _orderPending;
     private long _displayedOrderCost;
     private string _selected = "", _key = "", _newsKey = "";
@@ -38,10 +36,7 @@ public partial class MarketWindow : HudWindow
         _carsTab = Ui.Button("Car prices", () => Switch(false));
         _partsTab = Ui.Button("Parts and stock", () => Switch(true));
         Body.AddChild(Ui.Row(8, _carsTab, _partsTab));
-        _filter = new OptionButton { FocusMode = FocusModeEnum.None };
-        foreach (string name in new[] { "All car types", "Sedans", "Pickups", "Hatchbacks", "Domestic cars", "Imported cars" }) _filter.AddItem(name);
-        _filter.ItemSelected += _ => { _key = ""; Refresh(); };
-        _list = Ui.List(["Car type", "Guide change", "Dealers pay"], [285, 122, 112], new Vector2(535, 430));
+        _list = Ui.List(["Buyers", "Guide change", "Dealers pay"], [285, 122, 112], new Vector2(535, 430));
         ListSorter.SortByValue(_list, 1);
         Ui.OnTextRowContextClick(_list, OpenRowMenu);
         _list.ItemSelected += () =>
@@ -68,7 +63,7 @@ public partial class MarketWindow : HudWindow
         details.AddChild(Ui.Section("Economy and price guide", false, out var economy));
         _macro = Ui.Text("", 480, UiTheme.Muted, 13); economy.AddChild(_macro);
         details.AddChild(Ui.Section("News", false, out _news));
-        Body.AddChild(Ui.ListAndDetails(Ui.Column(8, _filter, _list, _orderPanel), details, 520, 470));
+        Body.AddChild(Ui.ListAndDetails(Ui.Column(8, _list, _orderPanel), details, 520, 470));
     }
 
     private void OpenRowMenu(string id, Vector2 position)
@@ -124,21 +119,15 @@ public partial class MarketWindow : HudWindow
             _order.Clear();
             _orderPending = false;
         }
-        _filter.Visible = !_parts;
         _orderPanel.Visible = _parts;
         _carsTab.Modulate = !_parts ? UiTheme.Accent : Colors.White;
         _partsTab.Modulate = _parts ? UiTheme.Accent : Colors.White;
         int cap = PartsMarketState.PartsCapacity(sim);
         _summary.Text = _parts ? $"{sim.PartsMarket.TotalStockUnits} of {cap} stock spaces used. Parts kept here avoid repair-order waits."
-            : $"New price guide in {sim.Calendar.DaysUntilNextBook(sim.Today)} days. Pick a car type to see what is moving its prices.";
-        string filter = _filters[_filter.Selected];
+            : $"New price guide in {sim.Calendar.DaysUntilNextBook(sim.Today)} days. Pick a kind of buyer to see what is moving the prices of their cars.";
         var ids = _parts ? _session.Content.PartCategories.OrderBy(c => c.Name).Select(c => c.Id).ToList()
-            : _session.Content.Segments.Where(s => filter switch
-                { "sedan" or "pickup" or "hatchback" => s.BodyType == filter,
-                  "domestic" => s.OriginGroup == DealershipTycoon.Sim.Market.MarketOriginGroup.Domestic,
-                  "import" => s.OriginGroup == DealershipTycoon.Sim.Market.MarketOriginGroup.Import, _ => true })
-                .OrderBy(s => s.BodyType).ThenBy(s => s.PriceTier).ThenBy(s => s.OriginGroup).Select(s => s.Id).ToList();
-        string key = $"{_parts}|{filter}|" + string.Join(',', ids);
+            : _session.Content.Segments.Select(segment => segment.Id).ToList();
+        string key = $"{_parts}|" + string.Join(',', ids);
         if (key != _key)
         {
             _key = key; _list.Clear(); _items.Clear();
@@ -155,7 +144,7 @@ public partial class MarketWindow : HudWindow
                 _list.SetColumnTitleAlignment(3, HorizontalAlignment.Left);
             }
             var root = _list.CreateItem();
-            _list.SetColumnTitle(0, _parts ? "Part type" : "Car type");
+            _list.SetColumnTitle(0, _parts ? "Part type" : "Buyers");
             _list.SetColumnTitle(1, _parts ? "Order wait" : "Guide change");
             _list.SetColumnTitle(2, _parts ? "In stock" : "Dealers pay");
             if (!ids.Contains(_selected)) _selected = ids.FirstOrDefault() ?? "";
@@ -309,9 +298,9 @@ public partial class MarketWindow : HudWindow
         else
         {
             var def = _session.Content.Segments.Get(_selected); var state = sim.Market.FindSegment(_selected);
-            _title.Text = def.Name;
+            _title.Text = $"{def.Name} buyers";
             _advice.Text = state?.DriverSummary ?? "Balanced demand";
-            _description.Text = "Multipliers against this type's long-run average. Each car's age, condition and faults still set its own price.";
+            _description.Text = $"{def.Wants} Prices are multipliers against the long-run average; each car's age, condition and faults still set its own price.";
             _facts["Current price"].Text = $"Dealers pay {state?.WholesaleIndex ?? 1:0.00}x normal";
             _facts["Price guide"].Text = $"{state?.PublishedBookIndex ?? 1:0.00}x normal";
             _facts["Wait for an order"].Text = "Not applicable to cars";

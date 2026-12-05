@@ -61,7 +61,9 @@ public static class CarFactory
         var spec = PickWeighted(rng, specs, s =>
         {
             int ageDiff = Math.Abs(s.Year - targetYear);
-            return Math.Max(100, s.AnnualSalesVolume) * Math.Exp(-0.35 * ageDiff * ageDiff);
+            // Some kinds of car change hands more than their factory sales suggest, so every demographic can be stocked.
+            double supply = content.Segments.TryGet(s.MarketSegmentId, out var demographic) ? demographic.SupplyWeight : 1.0;
+            return Math.Max(100, s.AnnualSalesVolume) * supply * Math.Exp(-0.35 * ageDiff * ageDiff);
         });
 
         var model = catalog.FindModel(spec.ModelId)!;

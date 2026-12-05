@@ -47,7 +47,10 @@
     "collectorMinAgeYears": 20,
     "collectorMinCondition": 72,
     "collectorAnnualAppreciation": 0.035,
-    "collectorMaxMultiplier": 1.65
+    "collectorMaxMultiplier": 1.65,
+    "collectorMinMsrp": 6500,
+    // How far an import's price moves with import taxes.
+    "importTariffPriceWeight": 0.08
   },
   "auction": {
     // The weekly list is lotsPerSpace cars for every parking space (owner: 25% more cars than spaces), never

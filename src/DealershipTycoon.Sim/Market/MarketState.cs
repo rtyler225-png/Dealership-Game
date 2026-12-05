@@ -1,23 +1,8 @@
-using DealershipTycoon.Sim.Catalog;
-using DealershipTycoon.Sim.Content;
 using DealershipTycoon.Sim.Core;
 
 namespace DealershipTycoon.Sim.Market;
 
-public enum MarketPriceTier
-{
-    Economy,
-    Mainstream,
-    Upscale,
-}
-
-public enum MarketOriginGroup
-{
-    Domestic,
-    Import,
-}
-
-/// <summary>Monthly and live demand indexes for one body/price/origin market segment.</summary>
+/// <summary>Monthly and live demand indexes for one buyer demographic.</summary>
 public sealed class SegmentMarketState
 {
     private readonly List<double> _monthlyBookHistory = [];
@@ -53,7 +38,7 @@ public sealed class SegmentMarketState
 public sealed record MarketNewsItem(int DayIndex, int Year, int Month, string Headline, string Summary, string Category);
 
 /// <summary>
-/// Macro-economic conditions, 18 segment demand indexes, monthly printed book snapshots, and historical news ticker.
+/// Macro-economic conditions, a demand index for each buyer demographic, monthly printed book snapshots, and historical news ticker.
 /// </summary>
 public sealed class MarketState
 {
@@ -94,55 +79,4 @@ public sealed class MarketState
 
     public SegmentMarketState? FindSegment(string segmentId) =>
         string.IsNullOrEmpty(segmentId) ? null : _segments.GetValueOrDefault(segmentId);
-
-    /// <summary>Maps original model spec attributes to a fixed market segment ID (never changes as a car depreciates).</summary>
-    public static string ClassifySegmentId(ContentDatabase content, string bodyType, int msrp, string nationId)
-    {
-        string origin = string.Equals(nationId, "usa", StringComparison.OrdinalIgnoreCase) || string.Equals(nationId, "domestic", StringComparison.OrdinalIgnoreCase)
-            ? "domestic"
-            : "import";
-        string tier = msrp switch
-        {
-            < 6500 => "economy",
-            <= 11_500 => "mainstream",
-            _ => "upscale",
-        };
-        string normalizedBody = bodyType switch
-        {
-            "pickup" => "pickup",
-            "hatchback" => "hatchback",
-            _ => "sedan",
-        };
-
-        string candidate = $"{normalizedBody}_{tier}_{origin}";
-        return content.Segments.Contains(candidate) ? candidate : content.Segments[0].Id;
-    }
-
-    public static string ClassifySegmentId(ContentDatabase content, WorldCatalog? catalog, string modelId, int year, string modelYearSpecId)
-    {
-        if (catalog is not null)
-        {
-            var spec = !string.IsNullOrEmpty(modelYearSpecId)
-                ? catalog.FindSpec(modelYearSpecId)
-                : catalog.FindSpec(modelId, year);
-            if (spec is not null
-                && catalog.FindModel(spec.ModelId) is { } model
-                && catalog.FindManufacturer(spec.ManufacturerId) is { } maker)
-            {
-                return !string.IsNullOrEmpty(spec.MarketSegmentId)
-                    ? spec.MarketSegmentId
-                    : ClassifySegmentId(content, model.BodyType, spec.Msrp, maker.NationId);
-            }
-        }
-
-        if (content.CarModels.TryGet(modelId, out var legacyModel))
-        {
-            string nation = content.Brands.TryGet(legacyModel.BrandId, out var b)
-                ? b.Origin.Equals("domestic", StringComparison.OrdinalIgnoreCase) ? "usa" : "import"
-                : "usa";
-            return ClassifySegmentId(content, legacyModel.BodyType, legacyModel.Msrp, nation);
-        }
-
-        return content.Segments[0].Id;
-    }
 }

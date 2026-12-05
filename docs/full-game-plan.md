@@ -247,11 +247,12 @@ four trims per model (base / mid / top, e.g. "L", "GL", "GT") plus factory optio
 
 ## 5. The market: values that move
 
-### 5.1 Segments
+### 5.1 Demographics
 
-Demand and prices are tracked per **segment**: body type (sedan, hatchback, pickup now; later wagon, van,
-minivan, SUV, coupe, convertible, luxury, sports) × price band (budget, mid, premium) × origin (domestic, import).
-About 20-40 segments; small enough to explain, big enough to move independently.
+Demand and prices are tracked per **buyer demographic** (since Build 124): Commuter, Family, Premium, Sport, Utility
+and Off-road. A car suits exactly one, decided from how it left the factory (body, drive wheels, power for its weight,
+price when new, economy). Muscle, GT, Convertible, Family Utility and Delivery arrive with their body styles. See
+[the demographics design](market-segments-design.md). "Segment" below and in code means one of these.
 
 ### 5.2 The market index
 

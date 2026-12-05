@@ -42,7 +42,7 @@ public sealed partial class WikiPages
         b.AppendLine(Link("engine:" + s.EngineId, Catalog.FindEngine(s.EngineId)?.Name ?? s.EngineId));
         b.AppendLine(Link("trans:" + s.TransmissionId, Catalog.FindTransmission(s.TransmissionId)?.Name ?? s.TransmissionId));
         b.AppendLine(Link("chassis:" + s.ChassisId, Catalog.FindChassis(s.ChassisId)?.Name ?? s.ChassisId));
-        if (s.MarketSegmentId.Length > 0 && sim.Content.Segments.TryGet(s.MarketSegmentId, out var segment)) b.AppendLine(Link("market:" + segment.Id, segment.Name));
+        if (s.MarketSegmentId.Length > 0 && sim.Content.Segments.TryGet(s.MarketSegmentId, out var segment)) b.AppendLine("Bought by: " + Link("market:" + segment.Id, segment.Name + " buyers"));
         b.Append(Heading("Known recurring problems for this year"));
         b.Append(Problems(Catalog.QuirksForSpec(s)));
         b.Append(RelatedHistory(modelId: m.Id));
@@ -118,7 +118,7 @@ public sealed partial class WikiPages
     {
         if (!sim.Content.Segments.TryGet(id, out var def)) return Missing();
         var s = sim.Market.FindSegment(id);
-        return Title(def.Name) + $"Body: {Escape(def.BodyType)}. Origin: {def.OriginGroup}.\nDealers pay {(s?.WholesaleIndex ?? 1):0.00} times normal. Price guide {(s?.PublishedBookIndex ?? 1):0.00} times normal.\n"
+        return Title(def.Name + " buyers") + $"{Escape(def.Wants)}\nDealers pay{(s?.WholesaleIndex ?? 1):0.00} times normal. Price guide {(s?.PublishedBookIndex ?? 1):0.00} times normal.\n"
             + $"{Escape(s?.DriverSummary ?? "Balanced demand")}\n"
             + Heading("Published guide history") + "Oldest to newest: " + string.Join(" -> ", s?.MonthlyBookHistory.Select(v => v.ToString("0.00")) ?? [])
             + "\n1.00 is normal; 1.10 means 10% higher. Individual car age and known condition still affect actual prices.\n"

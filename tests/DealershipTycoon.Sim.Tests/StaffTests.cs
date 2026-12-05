@@ -171,7 +171,7 @@ public class StaffTests
     [Fact]
     public void Recon_finds_and_fixes_problems_and_raises_condition()
     {
-        var sim = CustomerTests.StockedLot(cars: 6);
+        var sim = CustomerTests.StockedLot(cars: 12); // enough that one of them has something wrong
         sim.State.Rules.Sandbox = false;
         BuildStore(sim);
         Hire(sim, "recon_tech");

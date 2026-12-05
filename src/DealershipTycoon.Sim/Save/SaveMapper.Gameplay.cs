@@ -375,7 +375,8 @@ internal static partial class SaveMapper
             state.Market.ConsumerConfidence = mSave.ConsumerConfidence;
             state.Market.ImportTariffIndex = mSave.ImportTariffIndex;
             state.Market.MutableSegments.Clear();
-            foreach (var segSave in mSave.Segments)
+            // Saves from before v24 hold the old body-and-price segments; their histories mean nothing now.
+            foreach (var segSave in mSave.Segments.Where(s => content.Segments.Contains(s.SegmentId)))
             {
                 var seg = new SegmentMarketState(segSave.SegmentId)
                 {
@@ -388,6 +389,11 @@ internal static partial class SaveMapper
                 };
                 seg.MutableMonthlyBookHistory.AddRange(segSave.MonthlyBookHistory);
                 state.Market.MutableSegments[segSave.SegmentId] = seg;
+            }
+
+            foreach (var segDef in content.Segments.Where(s => !state.Market.MutableSegments.ContainsKey(s.Id)))
+            {
+                state.Market.MutableSegments[segDef.Id] = MarketSystem.Neutral(segDef.Id);
             }
 
             state.Market.MutableNews.Clear();

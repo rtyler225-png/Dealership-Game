@@ -8,13 +8,14 @@ namespace DealershipTycoon.Sim.Tests;
 public class GenerationLabelTests
 {
     [Theory]
-    [InlineData(4242UL, 1985, "961C4AA1F0B940736AE66DFC256CD5144FC435AF524708B213DF9D289CB497E8")]
-    [InlineData(31415UL, 1986, "1B55D18A50D18A20BB4BD1F25EC5D5DB80AF82B018C491699F56A081D69D91AD")]
-    [InlineData(12UL, 2005, "FF056408A37E09143E311DAE65B545C4F2F3D680D165B6D10777004358462B06")]
+    [InlineData(4242UL, 1985, "F4F98234F465F2B0FDD75204BFB77F718707111AC7AA92622117ECED5D642C4C")]
+    [InlineData(31415UL, 1986, "EFEE545BE27D921E0E8C60E06C15028D32F5B418A345B37639405713FCDB2BBC")]
+    [InlineData(12UL, 2005, "AD54C99E33921E95B4D83508FD2F8BA78CCA494619FDA402EBFB39FD6551635D")]
     public void Catalog_ids_and_specs_match_build_60(ulong seed, int year, string expected)
     {
         var c = WorldCatalogGenerator.Generate(TestContent.Database, seed, year, CareerNaming.Legacy);
         // Include generated specs to catch a shifted RNG stream, not just renamed IDs.
+        // The values moved once at Build 124, when each spec's market segment became its buyer demographic.
         string snapshot = string.Join("\n", c.Models.Select(m => m.Id)) + "\n" +
             string.Join("\n", c.ModelYearSpecs.Select(s => System.Text.Json.JsonSerializer.Serialize(s)));
         string actual = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(snapshot)));

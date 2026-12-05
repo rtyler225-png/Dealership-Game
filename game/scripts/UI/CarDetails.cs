@@ -214,7 +214,7 @@ public partial class CarDetails : VBoxContainer
         _orphanBadge = Ui.Explain(Ui.Label("Maker went out of business: parts are scarce", UiTheme.Accent, 13),
             "Cars from defunct makers are worth less, and parts take longer to find.");
         details.AddChild(_orphanBadge);
-        details.AddChild(Ui.Facts(out _facts, "Car type", "Mileage", "Condition", "Days on lot", "Where"));
+        details.AddChild(Ui.Facts(out _facts, "Suits", "Mileage", "Condition", "Days on lot", "Where"));
     }
 
     private void BuildHealth(VBoxContainer health)
@@ -582,7 +582,7 @@ public partial class CarDetails : VBoxContainer
         }
 
         string segId = sim.Guide.SegmentIdFor(car);
-        _facts["Car type"].Text = content.Segments.TryGet(segId, out var segDef) ? segDef.Name : segId;
+        _facts["Suits"].Text = content.Segments.TryGet(segId, out var segDef) ? $"{segDef.Name} buyers" : segId;
         _facts["Mileage"].Text = milesText;
         _facts["Condition"].Text = $"{car.Condition}/100  ({ConditionWord(car.Condition)})";
         _facts["Days on lot"].Text = days == 1 ? "1 day" : $"{days} days";

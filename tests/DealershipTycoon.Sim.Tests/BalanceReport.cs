@@ -562,7 +562,7 @@ public class BalanceReport
         var events = new List<SimEvent>();
 
         var sedanSpec = sim.State.Catalog.ModelYearSpecs
-            .First(s => s.Year == 1983 && s.MarketSegmentId.Contains("mainstream", StringComparison.Ordinal));
+            .First(s => s.Year == 1983 && s.MarketSegmentId == "family");
         var sampleSedan = new Inventory.Car(99001, sedanSpec.ModelId, sedanSpec.Year, 35_000, 80, "blue", [])
         {
             ModelYearSpecId = sedanSpec.Id,

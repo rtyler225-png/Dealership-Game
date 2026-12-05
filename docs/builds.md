@@ -1761,3 +1761,16 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
   The new career gets three, on car loans like the premade lots' stock, and its first-week list starts at selling one.
 - Waiting alone in 12 test careers, the first sale came within a day in 5 and within five days in 11.
 - The starter economy test now expects three purchases instead of four, since three replaces the whole opening stock.
+
+## Build 124: Six kinds of buyer
+
+- The 18 body-by-price-by-origin market segments are gone; six of them never contained a car. Cars and demand are now
+  sorted into six buyer demographics: Commuter, Family, Premium, Sport, Utility and Off-road.
+- A car's demographic comes from how it left the factory. The car card says which buyers it suits, and the Market
+  screen lists the six with their price movement.
+- Imports still move with import taxes, as a small factor of their own.
+- Family sedans were only about 6% of the cars the game generated, so used-car supply is now weighted: more family and
+  premium sedans turn up, and fewer commuter hatchbacks. Factory catalogs are unchanged.
+- Save version 24. Older saves keep their cars; the market history restarts at normal.
+- Shoppers still ask for a body style until Build 125. The starter economy test is marginal on one seed (2 bought,
+  2 sold) until shoppers and starting stock are tuned.

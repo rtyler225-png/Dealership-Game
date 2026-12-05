@@ -40,7 +40,7 @@ public sealed class WikiDatabase(Simulation sim)
         WikiCategory.Vehicles => ["Car", "Year", "Miles", "Where", "Guide", "Problems"],
         WikiCategory.Staff => ["Person", "Job", "Skill / 5", "Daily pay", "Specialty", "Status"],
         WikiCategory.Parts => ["Part type", "Unit price", "Stock", "Order days", "Supply", "Price x"],
-        WikiCategory.Markets => ["Car type", "Body", "Dealers", "Guide", "Change", "Yours"],
+        WikiCategory.Markets => ["Buyers", "Looking for", "Dealers", "Guide", "Change", "Yours"],
         WikiCategory.Notices => ["Notice", "Maker", "Year", "Mo.", "Type", "Models"],
         WikiCategory.Findings => ["Problem", "Maker", "First seen", "Cases", "Severity", "Area"],
         _ => ["Date", "Event", "Category", "Model", "Maker", "Dealer"],
@@ -168,8 +168,8 @@ public sealed class WikiDatabase(Simulation sim)
                 {
                     var s = sim.Market.FindSegment(d.Id); double price = s?.WholesaleIndex ?? 1, guide = s?.PublishedBookIndex ?? 1;
                     double change = 100 * (guide / Math.Max(.01, s?.PreviousBookIndex ?? 1) - 1); int cars = sim.Cars.Values.Count(c => sim.Guide.SegmentIdFor(c) == d.Id);
-                    yield return Row("market:" + d.Id, [d.Name, d.BodyType, "×" + N(price), "×" + N(guide), N(change) + "%", cars.ToString()],
-                        [null, null, price, guide, change, cars], body: d.BodyType, terms: s?.DriverSummary ?? "");
+                    yield return Row("market:" + d.Id, [d.Name, d.Car, "×" + N(price), "×" + N(guide), N(change) + "%", cars.ToString()],
+                        [null, null, price, guide, change, cars], terms: $"{d.Wants} {s?.DriverSummary}");
                 }
                 break;
             case WikiCategory.Notices:

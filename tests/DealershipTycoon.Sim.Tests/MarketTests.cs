@@ -38,8 +38,8 @@ public class MarketTests
     {
         var sim = TestContent.NewGame(seed: 17);
         var spec = sim.State.Catalog.ModelYearSpecs.First(s => !string.IsNullOrEmpty(s.MarketSegmentId));
-        Assert.Equal(18, sim.Content.Segments.Count);
-        Assert.Equal(18, sim.Market.Segments.Count);
+        Assert.Equal(6, sim.Content.Segments.Count);
+        Assert.Equal(6, sim.Market.Segments.Count);
 
         var freshCar = new Car(1, spec.ModelId, spec.Year, 12_000, 88, "red", []) { ModelYearSpecId = spec.Id };
         var beatCar = new Car(2, spec.ModelId, spec.Year, 165_000, 32, "red", []) { ModelYearSpecId = spec.Id };
