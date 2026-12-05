@@ -39,6 +39,12 @@ still spread out (offered, unanswered). On 2026-12-05, polishing while the owner
 friction in those play logs: a one-row drag can widen a room (112), the pricing buttons say what they did (113),
 dragging the parking tool lays a row (114), and screens say "parking space" throughout (115). None seen on screen yet.
 
+The owner played again on 2026-12-05 and reported two things: restrooms far too big, and Land strips missing after
+reopening Build. Build 116 makes every premade restroom 3×3 in a corner of an L-shaped break room, and 117 re-arms
+the Land tool on reopening. The same day, while the owner was out, 118 keeps room names inside odd-shaped rooms, 119
+asks before a demolish drag removes more than twenty things, and 120 adds a search box to the auction list. The
+owner wants men's and women's restrooms (stalls and urinals) later; one unisex restroom is right for testing.
+
 Waiting for the owner: approval of [the living-industry design](docs/living-industry-design.md) (rivals and
 manufacturers with real books, charts, car history and VINs; nothing built), and a design for clearer staff stats
 and interviews that reveal what is hidden until you do one.
