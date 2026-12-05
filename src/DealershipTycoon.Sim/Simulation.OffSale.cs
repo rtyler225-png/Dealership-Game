@@ -87,7 +87,8 @@ public sealed partial class Simulation
         }
     }
 
-    internal bool IsBeingBought(int carId) =>
+    /// <summary>A shopper is dealing on it, signing for it or test driving it.</summary>
+    public bool IsBeingBought(int carId) =>
         _deals.Values.Any(d => d.Status == DealStatus.Open && d.CarId == carId)
         || _people.Values.Any(p => p.Customer is { State: CustomerState.Signing } customer && customer.TargetCarId == carId)
         || _people.Values.Any(p => p.Staff is { Task: StaffTask.TestDrive or StaffTask.Negotiating or StaffTask.GoingToOffice

@@ -72,6 +72,10 @@ public static class CarActions
                 else SendForRepairs(session, clickedId, full: true, source);
             }, noShop));
         }
+        if (!group && sim.CanPlanRepairs(clicked))
+        {
+            options.Add(new("Choose parts to replace…", () => ChooseParts(session, clickedId, source)));
+        }
         int[] inLine = cars.Where(sim.CanPullFromRepairLine).Select(c => c.Id).ToArray();
         if (inLine.Length > 0)
         {
@@ -166,6 +170,14 @@ public static class CarActions
     public static bool CanQueueRepairs(Simulation sim, Car car, bool full = false) => CanPark(car)
         && sim.ShopCouldHelp(car, full) && !sim.State.ReconQueue.Contains(car.Id)
         && car.ActiveReconPlan is not { AwaitingApproval: true } && car.WaitingForPartsUntilDay <= sim.Today;
+
+    /// <summary>Lists what the shop already found on a car and opens Repairs so the owner can pick.</summary>
+    public static void ChooseParts(GameSession session, int carId, string source)
+    {
+        session.Issue(new PlanRepairsCommand(carId));
+        session.Sim.ProcessCommands();
+        if (session.Sim.FindCar(carId) is { ActiveReconPlan: not null }) OpenRepairs(session, carId, source);
+    }
 
     public static void SendForRepairs(GameSession session, int carId, bool full, string source)
     {

@@ -8,6 +8,15 @@ public sealed record SendToReconCommand(int CarId, bool DeepTeardown = false) : 
     public CommandResult Execute(Simulation sim) => sim.QueueRecon(CarId, DeepTeardown);
 }
 
+/// <summary>
+/// Puts together a repair plan from what the shop already found on this car, without inspecting it again. It waits
+/// for the owner's OK like a big estimate does.
+/// </summary>
+public sealed record PlanRepairsCommand(int CarId) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim) => sim.PlanRepairs(CarId);
+}
+
 /// <summary>Configures default repair tiers and auto-wholesale cutoff for a price band.</summary>
 public sealed record SetReconPolicyCommand(
     ReconPolicyBand Band,

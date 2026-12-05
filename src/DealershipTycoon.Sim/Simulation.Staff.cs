@@ -241,6 +241,42 @@ public sealed partial class Simulation
         return CommandResult.Ok;
     }
 
+    /// <summary>
+    /// True when the shop has looked at this parked car and noted parts that could be replaced, so the owner can
+    /// pick from them. Covers worn parts, which an ordinary fix-up leaves alone.
+    /// </summary>
+    public bool CanPlanRepairs(Car car) => CanRecon && car.Status is CarStatus.OnStall or CarStatus.AwaitingStall
+        && (car.ReconInspected || car.ShopChecked != ShopCheck.None) && car.ActiveReconPlan is null
+        && car.WaitingForPartsUntilDay <= Today && !State.ReconQueue.Contains(car.Id) && !IsBeingBought(car.Id)
+        && DiagnosticEngine.ShopFindings(car).Any();
+
+    internal CommandResult PlanRepairs(int carId)
+    {
+        if (FindCar(carId) is not { } car)
+        {
+            return CommandResult.Fail("That car isn't in stock.");
+        }
+
+        if (IsBeingBought(car.Id))
+        {
+            return CommandResult.Fail("A shopper is in the middle of buying it.");
+        }
+
+        if (!CanPlanRepairs(car))
+        {
+            return CommandResult.Fail("There's nothing your shop can list for this car right now.");
+        }
+
+        DiagnosticEngine.BuildPlanFromFindings(this, car);
+        car.ReconInspected = true; // the mechanic works from these findings instead of starting over
+        car.ReconStep = null;
+        car.ReconTicksLeft = 0;
+        car.WaitingForPartsUntilDay = 0;
+        car.DeepTeardownRequested = false;
+        MoveToFittingSpace(car);
+        return CommandResult.Ok;
+    }
+
     internal CommandResult SetReconPolicy(ReconPolicyBand band, ReconPreset preset, bool enableAutoCutoff, double autoCutoffMaxPctOfRetail)
     {
         if (autoCutoffMaxPctOfRetail is < 0.05 or > 1.0)

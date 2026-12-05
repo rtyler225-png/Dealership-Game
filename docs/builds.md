@@ -1740,3 +1740,15 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - The Desk's Sales floor tab counted shoppers who left for want of a body style but offered nothing to do about it.
 - Under that count there is now a button for each missing style, such as "Find a sedan at auction". It opens the
   auction searched for it, with "Back to Desk" to return.
+
+## Build 122: Go back to a looked-at car, and type its price
+
+- Once the shop had looked at a car, its card could still show worn parts with no button to act on them, and the
+  full inspection was only in the car's menu. The card now has **Full inspection** after an ordinary fix-up, and
+  **Choose parts to replace**, which lists what the shop noted, with prices, without inspecting again. Bad parts
+  start picked; worn ones start on Skip, because in a five-seed check replacing them cost about $900 a car and added
+  about $170 to the guide price.
+- The value estimate in Repairs no longer counts a part that still works as if it had been broken.
+- A full inspection now settles parts that an earlier look only suspected or estimated.
+- The asking price on a car's card is a box you can type in. The step buttons stay.
+- Fix it up says why it's unavailable while a shopper is buying the car.

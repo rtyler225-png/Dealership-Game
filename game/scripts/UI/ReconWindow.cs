@@ -224,7 +224,7 @@ public partial class ReconWindow : HudWindow
         string sig = string.Join(';', planCars.Select(c =>
         {
             var p = c.ActiveReconPlan!;
-            return $"{c.Id}:{sim.CanSkipRepairs(c)}:{p.AwaitingApproval}:{p.EstimatedTotalCost}:"
+            return $"{c.Id}:{sim.CanSkipRepairs(c)}:{p.AwaitingApproval}:{p.EstimatedTotalCost}:{sim.Guide.ProjectedGain(c, p)}:"
                    + string.Join(',', p.Items.Select(i => $"{(int)i.PartId}:{(int)i.Tier}:{i.Completed}"));
         }));
         if (sig == _plansSignature)
@@ -246,16 +246,31 @@ public partial class ReconWindow : HudWindow
             var plan = car.ActiveReconPlan!;
             var header = Ui.Column(6,
                 Ui.Text(sim.Describe(car), 470, UiTheme.Accent, 18),
-                Ui.Text($"Estimated repairs: {Ui.Money(plan.EstimatedTotalCost)}. Estimated increase in guide price: {Ui.Money(plan.ProjectedRetailGain)}.", 470, null, 14));
+                Ui.Text($"Estimated repairs: {Ui.Money(plan.EstimatedTotalCost)}. Estimated increase in guide price: {Ui.Money(sim.Guide.ProjectedGain(car, plan))}.", 470, null, 14));
+            var worn = plan.Items.Where(i => !i.Completed && !DiagnosticEngine.IsKnownBad(car.Part(i.PartId))).ToList();
             if (plan.AwaitingApproval)
             {
-                header.AddChild(Ui.Text("Repairs are paused because the bill exceeds your spending limit. Review the parts below, then approve to continue.", 470, UiTheme.Accent, 14));
+                header.AddChild(Ui.Text("Nothing starts until you approve. Check the parts below; Skip leaves a part as it is.", 470, UiTheme.Accent, 14));
+                if (worn.Count > 0)
+                {
+                    header.AddChild(Ui.Text("Worn parts still work. Replacing them usually costs more than it adds to the price; it mostly helps a car you sell with a warranty.", 470, UiTheme.Muted, 13));
+                }
                 int id = car.Id;
                 header.AddChild(UiTheme.Primary(Ui.Button("Approve repairs", () => _session.Issue(new ApproveReconPlanCommand(id)))));
             }
             else if (plan.DeepTeardown)
             {
                 header.AddChild(Ui.Label("Full inspection", UiTheme.Positive, 13));
+            }
+
+            var skipped = plan.Items.Where(i => !i.Completed && i.Tier == RepairTier.Skip).Select(i => i.PartId).ToArray();
+            if (plan.AwaitingApproval && skipped.Length > 1)
+            {
+                int allId = car.Id;
+                header.AddChild(Ui.Button($"Replace all {skipped.Length} skipped parts", () =>
+                {
+                    foreach (var part in skipped) _session.Issue(new SetReconPartTierCommand(allId, part, DiagnosticEngine.DefaultReplacement(part)));
+                }));
             }
 
             if (sim.CanSkipRepairs(car))
@@ -275,6 +290,11 @@ public partial class ReconWindow : HudWindow
             foreach (var item in plan.Items)
             {
                 string partName = sim.Content.VehicleParts[(int)item.PartId].Name;
+                if (!item.Completed)
+                {
+                    partName += DiagnosticEngine.IsKnownBad(car.Part(item.PartId)) ? " (bad)" : " (worn)";
+                }
+
                 var partLabel = Ui.Text(partName, 175, null, 13);
                 partLabel.CustomMinimumSize = new Vector2(175, 0);
 

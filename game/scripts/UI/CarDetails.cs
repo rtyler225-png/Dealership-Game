@@ -56,9 +56,12 @@ public partial class CarDetails : VBoxContainer
     private Button _recon = null!;
     private Button _jumpStart = null!;
     private Button _sale = null!;
+    private Button _inspect = null!, _parts = null!;
+    /// <summary>The car the price box is showing, so a typed price never lands on another one.</summary>
+    private int _priceCar;
 
     // Price.
-    private Label _sticker = null!;
+    private SpinBox _sticker = null!;
     private HBoxContainer _nudges = null!;
     private HBoxContainer _guideRow = null!;
     private Button _asIs = null!, _warranty = null!;
@@ -137,10 +140,29 @@ public partial class CarDetails : VBoxContainer
         AddChild(Ui.Row(6, _recon, _jumpStart, _sale, actions));
         _shopNote = Ui.Text(string.Empty, Width, UiTheme.Muted, 13);
         AddChild(_shopNote);
+        _inspect = Ui.Button("Full inspection", () => SendForRepairs(true),
+            "The mechanic takes the car apart and measures every part exactly. Finds what an ordinary look misses.");
+        _parts = Ui.Button("Choose parts to replace", () =>
+        {
+            CarActions.ChooseParts(_session, CarId, _source);
+            Refresh();
+        }, "Lists what your shop noted, with prices. The car is off sale until you approve or skip the list.");
+        AddChild(Ui.Row(6, _inspect, _parts));
         AddChild(new HSeparator());
 
         // ---- Price and profit. ----
-        _sticker = Ui.Label(string.Empty, Colors.White, 22);
+        _sticker = Ui.MoneyBox(100, 1_000_000, 100, 100);
+        _sticker.CustomMinimumSize = new Vector2(150, 0);
+        _sticker.GetLineEdit().AddThemeFontSizeOverride("font_size", 20);
+        _sticker.GetLineEdit().TooltipText = "Type a price and press Enter";
+        _sticker.ValueChanged += value =>
+        {
+            if (_session.Sim.FindCar(_priceCar) is { } car && car.StickerPrice != (long)value)
+            {
+                _session.Issue(new SetStickerPriceCommand(car.Id, (long)value));
+                _session.Sim.ProcessCommands();
+            }
+        };
         AddChild(Ui.Row(10, Ui.Term("Asking price"), _sticker));
         _nudges = Ui.Row(4,
             Ui.Button("-500", () => Nudge(-500), "Lower the asking price by $500"),
@@ -358,7 +380,7 @@ public partial class CarDetails : VBoxContainer
 
     private void RefreshPrice(Car car, long guide)
     {
-        _sticker.Text = Ui.Money(car.StickerPrice);
+        ShowPrice(car);
         _asIs.Visible = _warranty.Visible = !car.IsFactoryNew;
         _asIs.Modulate = car.BuyersGuide == BuyersGuide.AsIs ? UiTheme.Accent : Colors.White;
         _warranty.Modulate = car.BuyersGuide == BuyersGuide.Warranty30 ? UiTheme.Accent : Colors.White;
@@ -371,6 +393,20 @@ public partial class CarDetails : VBoxContainer
         _summary["Guide price"].Modulate = vsGuide > 12 ? UiTheme.Accent : Colors.White;
         _summary["Profit at asking"].Text = Ui.SignedMoney(margin);
         _summary["Profit at asking"].Modulate = margin >= 0 ? UiTheme.Positive : UiTheme.Negative;
+    }
+
+    private void ShowPrice(Car car)
+    {
+        var typing = _sticker.GetLineEdit();
+        if (car.Id != _priceCar)
+        {
+            // Letting go first sends anything half-typed to the car it was typed for.
+            if (typing.HasFocus()) typing.ReleaseFocus();
+            _priceCar = car.Id;
+        }
+
+        _sticker.Editable = car.Status != CarStatus.Consigned;
+        if (!typing.HasFocus()) _sticker.SetValueNoSignal(car.StickerPrice);
     }
 
     private void RefreshProblems(Car car, ContentDatabase content)
@@ -435,11 +471,20 @@ public partial class CarDetails : VBoxContainer
         bool consigned = car.Status == CarStatus.Consigned;
         bool parked = car.Status is CarStatus.OnStall or CarStatus.AwaitingStall;
         _recon.Visible = parked && !awaitingApproval && !queued && sim.ShopCouldHelp(car);
+        bool canPick = sim.CanPlanRepairs(car);
+        _parts.Visible = canPick;
+        _inspect.Visible = parked && !awaitingApproval && !queued && !_recon.Visible && sim.CanRecon
+            && car.ShopChecked == ShopCheck.Standard && sim.ShopCouldHelp(car, fullInspection: true);
         _shopNote.Visible = !queued && car.Status != CarStatus.InRecon && car.ShopChecked != ShopCheck.None;
         _shopNote.Text = (car.ShopChecked == ShopCheck.Full ? "Your shop gave it a full inspection." : "Your shop has been over it.")
-            + (sim.ShopCouldHelp(car) ? " There's still something it could look at." : " Nothing known is left to fix.");
-        Ui.Allow(_recon, sim.CanRecon ? null : "You need a repair shop first: build a room with a lift and a toolbox, and hire a mechanic.",
+            + (sim.ShopCouldHelp(car) ? " There's still something it could look at."
+                : canPick ? " Nothing it knows of is broken, but some parts are worn."
+                : " Nothing known is left to fix.")
+            + (_inspect.Visible ? " A full inspection can find what a first look missed." : string.Empty);
+        string? busy = sim.IsBeingBought(car.Id) ? "A shopper is in the middle of buying it." : null;
+        Ui.Allow(_recon, sim.CanRecon ? busy : "You need a repair shop first: build a room with a lift and a toolbox, and hire a mechanic.",
             Glossary.Explain("Fix it up")!);
+        Ui.Allow(_inspect, busy, "The mechanic takes the car apart and measures every part exactly. Finds what an ordinary look misses.");
         _jumpStart.Visible = car.BatteryFlat && parked;
         bool putBack = sim.CanPutOnSale(car);
         _sale.Visible = putBack || sim.CanTakeOffSale(car);

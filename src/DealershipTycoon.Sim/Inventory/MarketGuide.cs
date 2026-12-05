@@ -257,6 +257,49 @@ public sealed class MarketGuide
     }
 
     /// <summary>Compares two retail sale estimates at guide with the immediate dealer offer.</summary>
+    /// <summary>
+    /// What a plan's remaining work should add to the guide price. Putting right a bad part removes the guide's
+    /// deduction for it; replacing a part that still works only lifts the car's condition, which is worth far less.
+    /// </summary>
+    public long ProjectedGain(Car car, ReconPlan plan)
+    {
+        long gain = 0;
+        double lift = 0;
+        foreach (var item in plan.Items.Where(i => !i.Completed && i.Tier != RepairTier.Skip))
+        {
+            var part = car.Part(item.PartId);
+            if (DiagnosticEngine.IsKnownBad(part))
+            {
+                gain += item.ProjectedRetailGain;
+                continue;
+            }
+
+            var system = VehicleComponentCatalog.SystemOf(item.PartId);
+            double systemParts = Enumerable.Range(0, VehicleComponentCatalog.PartCount)
+                .Where(i => VehicleComponentCatalog.SystemOf((PartId)i) == system)
+                .Sum(i => _content.VehicleParts[i].ValueWeight);
+            int believed = part.Knowledge switch
+            {
+                PartKnowledge.Verified => part.Health,
+                PartKnowledge.Checked => part.CheckedHealth,
+                _ => 75,
+            };
+            lift += _content.VehicleSystems[(int)system].Weight
+                * _content.VehicleParts[(int)item.PartId].ValueWeight / Math.Max(0.001, systemParts)
+                * Math.Max(0, 96 - believed);
+        }
+
+        if (lift > 0)
+        {
+            int better = Math.Min(99, car.Condition + (int)Math.Round(lift));
+            gain += (long)Math.Round(
+                RetailBeforeDefects(car, useActualMileage: false, includeHiddenState: false, ValuationBasis.PrintedBook, better)
+                - RetailBeforeDefects(car, useActualMileage: false, includeHiddenState: false, ValuationBasis.PrintedBook));
+        }
+
+        return gain;
+    }
+
     public ReconRoiEstimate EstimateReconRoi(Simulation sim, Car car)
     {
         long immediateWholesale = Wholesale(car);
@@ -271,7 +314,7 @@ public sealed class MarketGuide
             // Only work still to do: finished items are already in TotalInvested (and in the car's value).
             var remaining = plan.Items.Where(i => !i.Completed && i.Tier != RepairTier.Skip).ToList();
             estReconCost = remaining.Sum(i => i.EstimatedCost);
-            projectedGain = remaining.Sum(i => i.ProjectedRetailGain);
+            projectedGain = ProjectedGain(car, plan);
             repairs = remaining.Count > 0;
             foreach (var item in remaining)
             {

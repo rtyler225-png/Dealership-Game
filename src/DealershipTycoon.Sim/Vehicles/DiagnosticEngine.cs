@@ -227,6 +227,59 @@ public static class DiagnosticEngine
     }
 
     /// <summary>
+    /// The parts the shop has noted as worn or bad, going only by what the store knows: a diagnosis, an exact
+    /// measurement, or a mechanic's reading below "looks OK".
+    /// </summary>
+    public static IEnumerable<PartId> ShopFindings(Car car) => car.Parts.Where(part => part.Knowledge switch
+    {
+        PartKnowledge.Diagnosed => true,
+        PartKnowledge.Verified => part.FaultState != PartFaultState.Healthy,
+        PartKnowledge.Checked => part.CheckedHealth < LooksOkReading,
+        _ => false,
+    }).Select(part => part.PartId);
+
+    /// <summary>A mechanic's reading at or above this "looks OK".</summary>
+    public const int LooksOkReading = 65;
+
+    /// <summary>The shop knows this part is bad (as far as it knows), rather than merely worn.</summary>
+    public static bool IsKnownBad(PartState part) => part.Knowledge == PartKnowledge.Diagnosed
+        || part.Knowledge == PartKnowledge.Verified && part.FaultState is PartFaultState.Failing or PartFaultState.Failed;
+
+    /// <summary>The ordinary way to replace a part when the owner picks it.</summary>
+    public static RepairTier DefaultReplacement(PartId partId) => VehicleComponentCatalog.SystemOf(partId)
+        is VehicleSystem.EngineCore or VehicleSystem.Cooling or VehicleSystem.TransmissionDrivetrain
+        ? RepairTier.Oem : RepairTier.BudgetAftermarket;
+
+    /// <summary>
+    /// A plan from what the shop already found. Bad parts start picked; parts that only look worn start on Skip,
+    /// because replacing them usually costs more than it adds.
+    /// </summary>
+    internal static ReconPlan BuildPlanFromFindings(Simulation sim, Car car)
+    {
+        var tools = CollectBayToolTags(sim);
+        var catalog = sim.State.Catalog;
+        long retail = sim.Guide.Retail(car);
+        var preset = sim.State.ReconPolicies.ForRetail(retail).Preset;
+        var plan = new ReconPlan();
+        foreach (var partId in ShopFindings(car))
+        {
+            var tier = RepairTier.Skip;
+            if (IsKnownBad(car.Part(partId)))
+            {
+                tier = ChooseTierForPolicy(sim.Content, catalog, car, partId, preset, isKnownIssue: false);
+                if (tier == RepairTier.Skip) tier = DefaultReplacement(partId);
+            }
+
+            plan.MutableItems.Add(BuildItem(sim.Content, catalog, car, partId, tier, isMisdiagnosis: false, actualRoot: null, sim.State.PartsMarket, tools));
+        }
+
+        plan.RecalculateTotals(sim.Content, catalog, car, sim.State.PartsMarket, tools);
+        plan.AwaitingApproval = true;
+        car.ActiveReconPlan = plan;
+        return plan;
+    }
+
+    /// <summary>
     /// Every part the inspection didn't flag still gets looked at. A full inspection (teardown) measures each one
     /// exactly. A regular inspection gives the mechanic's reading: close on a sound part (closer for a skilled
     /// mechanic), but a fault they missed reads as fine. Parts already suspected stay suspected.
@@ -234,7 +287,9 @@ public static class DiagnosticEngine
     internal static void RecordReadings(Car car, StaffMember tech, bool deepTeardown, SimRandom rng)
     {
         double spread = 4 + 10 * (1 - Math.Clamp(tech.Skill, 0, 1));
-        foreach (var part in car.Parts.Where(p => p.Knowledge == PartKnowledge.Unknown))
+        // A teardown also settles what an earlier look only suspected or estimated.
+        foreach (var part in car.Parts.Where(p => p.Knowledge == PartKnowledge.Unknown
+                     || deepTeardown && p.Knowledge is PartKnowledge.Suspected or PartKnowledge.Checked))
         {
             bool missedFault = part.FaultState is PartFaultState.Failing or PartFaultState.Failed or PartFaultState.Patched;
             if (deepTeardown && !missedFault)
