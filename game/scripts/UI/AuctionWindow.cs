@@ -249,13 +249,18 @@ public partial class AuctionWindow : HudWindow
         }
 
         double pct = _bulkPct.Value / 100.0;
-        long total = lots.Sum(l => sim.FindAnyCar(l.CarId) is { } car ? PlaceBidsCommand.MaxBidFor(sim.Guide.AuctionWholesale(car), pct) : 0);
-        long fees = lots.Sum(l => sim.FindAnyCar(l.CarId) is { } car ? sim.BuyerFeeFor(PlaceBidsCommand.MaxBidFor(sim.Guide.AuctionWholesale(car), pct)) : 0);
+        // With less room than cars picked, only that many can be won, working down the list.
+        int room = sim.ParkingRoom;
+        var winnable = lots.Take(room > 0 ? room : lots.Count).ToList();
+        long total = winnable.Sum(l => sim.FindAnyCar(l.CarId) is { } car ? PlaceBidsCommand.MaxBidFor(sim.Guide.AuctionWholesale(car), pct) : 0);
+        long fees = winnable.Sum(l => sim.FindAnyCar(l.CarId) is { } car ? sim.BuyerFeeFor(PlaceBidsCommand.MaxBidFor(sim.Guide.AuctionWholesale(car), pct)) : 0);
         string count = $"{lots.Count} car{(lots.Count == 1 ? string.Empty : "s")}";
         _bulkTitle.Text = $"{count} picked";
-        _bulkTotal.Text = $"If you win every one at your max: {Ui.Money(total)} on the car loan plus about {Ui.Money(fees)} in auction fees. "
-                          + $"You can spend {Ui.Money(sim.Ledger.FloorplanAvailable)} on the car loan. You usually pay less: one step over the next-best dealer."
-                          + (lots.Count > sim.ParkingRoom ? $" You have room for {sim.ParkingRoom}: bidding stops once they're filled." : string.Empty);
+        string which = room == 0 ? "You have no parking space left for any of them. "
+            : room < lots.Count ? $"You have room for {room} of these: bids go down the list until those spaces are filled. Winning the first {room} at your max"
+            : "If you win every one at your max";
+        _bulkTotal.Text = (room == 0 ? which : $"{which}{(room < lots.Count ? " would put " : ": ")}{Ui.Money(total)} on the car loan plus about {Ui.Money(fees)} in auction fees. ")
+                          + $"You can spend {Ui.Money(sim.Ledger.FloorplanAvailable)} on the car loan. You usually pay less: one step over the next-best dealer.";
         var uninspected = lots.Count(l => !l.Inspected);
         long inspectCost = _session.Content.Balance.Auction.InspectionCost;
         _bulkInspect.Visible = uninspected > 0;

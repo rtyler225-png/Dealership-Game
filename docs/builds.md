@@ -1585,3 +1585,9 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
   in ten. You still pay only one step over the next-best dealer.
 - Over 24 new careers of three weeks, bidding at 110%, results were no worse (mean equity gain $6,004 against
   $5,878 before; one store ended slightly down). One number in `balance.json` (`rivalBidSpread`) reverses it.
+
+## Build 102: Say what a bulk action will cost you
+
+- With more auction cars picked than you can park, the panel starts with the room you have and totals only that
+  many.
+- Sending several cars to repairs now says they're off sale until the work is done.

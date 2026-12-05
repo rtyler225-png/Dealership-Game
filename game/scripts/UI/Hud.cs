@@ -692,8 +692,8 @@ public partial class Hud : Control, ISessionView
         string cars = $"{done.Done} car{(done.Done == 1 ? string.Empty : "s")}";
         string text = done.Done == 0 ? "Nothing changed." : done.Action switch
         {
-            DealershipTycoon.Sim.Commands.BulkAction.Recon => $"Queued {cars} for inspection and repairs.",
-            DealershipTycoon.Sim.Commands.BulkAction.FullInspection => $"Queued {cars} for a full inspection.",
+            DealershipTycoon.Sim.Commands.BulkAction.Recon => $"Queued {cars} for inspection and repairs. Off sale until done.",
+            DealershipTycoon.Sim.Commands.BulkAction.FullInspection => $"Queued {cars} for a full inspection. Off sale until done.",
             DealershipTycoon.Sim.Commands.BulkAction.ApproveRepairs => $"Approved repairs on {cars}.",
             DealershipTycoon.Sim.Commands.BulkAction.PriceAtGuide => $"Repriced {cars}.",
             DealershipTycoon.Sim.Commands.BulkAction.Wholesale => $"Sold {cars} to dealers for {Ui.Money(_bulkPrice)} ({Ui.SignedMoney(_bulkProfit)}).",
