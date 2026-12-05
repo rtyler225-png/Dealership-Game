@@ -51,6 +51,9 @@ public static class BuildRules
     public const int StallWidth = 3;
     public const int StallLength = 6;
 
+    /// <summary>The most spaces one drag lays out.</summary>
+    public const int MaxStallRow = 40;
+
     public static TileRect ObjectFootprint(ObjectDef def, TileCoord origin, GridRotation rotation)
     {
         var (w, h) = rotation.RotateSize(def.Width, def.Height);
@@ -453,6 +456,22 @@ public static class BuildRules
         }
 
         return free ? new BuildCheck(true, 0, null, 1) : Affordable(sim, new BuildCheck(true, sim.Content.Balance.Building.StallCost, null, 1));
+    }
+
+    /// <summary>
+    /// Where the spaces of a row go: side by side from the first one toward <paramref name="end"/>, along the short
+    /// side of a space so they touch like parked cars.
+    /// </summary>
+    public static IReadOnlyList<TileCoord> StallRow(TileCoord first, TileCoord end, GridRotation rotation)
+    {
+        var (width, depth) = rotation.RotateSize(StallWidth, StallLength);
+        bool across = width < depth;
+        int delta = across ? end.X - first.X : end.Y - first.Y;
+        int count = Math.Min(MaxStallRow, 1 + (int)Math.Round(Math.Abs(delta) / (double)StallWidth, MidpointRounding.AwayFromZero));
+        int step = Math.Sign(delta) * StallWidth;
+        return Enumerable.Range(0, count)
+            .Select(i => across ? new TileCoord(first.X + i * step, first.Y) : new TileCoord(first.X, first.Y + i * step))
+            .ToArray();
     }
 
     private static string? CheckFootprint(Simulation sim, FloorGrid grid, TileRect footprint, bool needsPavement, int ignoreObjectId = 0, int ignoreStallId = 0)

@@ -1687,3 +1687,10 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - "Apply to every car" now says how many cars it repriced, or that they were all priced that way already. "Price at
   guide" on one car says the new price, or that it already matched, and adds that the car isn't on sale yet when it
   isn't.
+
+## Build 114: Drag a row of parking spaces
+
+- Your starter game's log showed parking spaces laid one click at a time, up to eight in a row.
+- Drag with the Parking Stall tool to lay a row of touching spaces toward the cursor; a click still places one.
+- While dragging, spaces that will be built are shown with the count and total cost, and anything in the way gets a
+  red outline. Spaces that don't fit, or that cash no longer covers, are left out.

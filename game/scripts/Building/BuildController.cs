@@ -244,7 +244,8 @@ public partial class BuildController : Node2D, ISessionView
     }
 
     private static bool IsDragTool(BuildToolKind kind) =>
-        kind is BuildToolKind.Floor or BuildToolKind.Walls or BuildToolKind.Room or BuildToolKind.Demolish or BuildToolKind.SpaceUse;
+        kind is BuildToolKind.Floor or BuildToolKind.Walls or BuildToolKind.Room or BuildToolKind.Demolish or BuildToolKind.SpaceUse
+            or BuildToolKind.Stall;
 
     /// <summary>The parking spaces a box from one corner to the other touches.</summary>
     private List<ParkingStall> StallsIn(WorldPos a, WorldPos b)
@@ -292,7 +293,10 @@ public partial class BuildController : Node2D, ISessionView
                 session.Issue(new PlaceObjectCommand(level, tool.Id!, ObjectOrigin(tool.Id!, to), session.BuildRotation));
                 break;
             case BuildToolKind.Stall:
-                session.Issue(new PlaceStallCommand(level, StallOrigin(to), session.BuildRotation));
+                var row = BuildRules.StallRow(StallOrigin(from), StallOrigin(to), session.BuildRotation);
+                session.Issue(row.Count == 1
+                    ? new PlaceStallCommand(level, row[0], session.BuildRotation)
+                    : new PlaceStallsCommand(level, row, session.BuildRotation));
                 break;
             case BuildToolKind.SpaceUse:
                 session.Issue(new SetStallRoleCommand(StallsIn(from, to).Select(s => s.Id).ToList(), Enum.Parse<StallRole>(tool.Id!)));
@@ -509,11 +513,40 @@ public partial class BuildController : Node2D, ISessionView
 
             case BuildToolKind.Stall:
             {
-                var origin = StallOrigin(_mouse);
-                check = BuildRules.PlaceStall(sim, level, origin, session.BuildRotation);
-                var footprint = BuildRules.StallFootprint(origin, session.BuildRotation);
-                _previewRects.Add(projection.RectToCanvas(footprint));
-                AddFacingLine(footprint, session.BuildRotation);
+                var row = BuildRules.StallRow(StallOrigin(from), StallOrigin(_mouse), session.BuildRotation);
+                var checks = row.Select(origin => (Footprint: BuildRules.StallFootprint(origin, session.BuildRotation),
+                    Check: BuildRules.PlaceStall(sim, level, origin, session.BuildRotation))).ToList();
+                var fits = checks.Where(c => c.Check.Ok).ToList();
+                if (row.Count == 1 || fits.Count == 0)
+                {
+                    check = checks[0].Check;
+                    foreach (var space in checks)
+                    {
+                        _previewRects.Add(projection.RectToCanvas(space.Footprint));
+                        AddFacingLine(space.Footprint, session.BuildRotation);
+                    }
+
+                    if (check.Ok && _dragStart is null) hint = $"${check.Cost:N0}  ·  drag for a row  ·  R rotates";
+                    break;
+                }
+
+                // Green for what will be built, red outlines for what is in the way.
+                foreach (var space in fits)
+                {
+                    _previewRects.Add(projection.RectToCanvas(space.Footprint));
+                    AddFacingLine(space.Footprint, session.BuildRotation);
+                }
+
+                foreach (var space in checks.Where(c => !c.Check.Ok)) AddOutline(space.Footprint);
+
+                // The same cash has to cover all of them, so count only what it reaches.
+                long each = fits[0].Check.Cost;
+                int paid = fits.Count;
+                while (paid > 1 && !sim.CanAfford(paid * each)) paid--;
+                check = new BuildCheck(true, paid * each, null);
+                int left = row.Count - paid;
+                hint = $"{paid} space{(paid == 1 ? string.Empty : "s")}  ·  ${paid * each:N0}"
+                    + (left == 0 ? string.Empty : paid < fits.Count ? $"  ·  cash covers only {paid}" : $"  ·  {left} won't fit");
                 break;
             }
 
@@ -622,6 +655,14 @@ public partial class BuildController : Node2D, ISessionView
             $"Buy {depth} m more land to the {side.ToString().ToLowerInvariant()} for ${check.Cost:N0}?\n"
             + "It comes as grass: pave it before you park on it. Land can't be sold back.",
             () => session.Issue(new BuyLandCommand(side)));
+    }
+
+    private void AddOutline(TileRect rect)
+    {
+        var box = _session!.Projection.RectToCanvas(rect);
+        var topRight = new Vector2(box.End.X, box.Position.Y);
+        var bottomLeft = new Vector2(box.Position.X, box.End.Y);
+        _removedLines.AddRange([(box.Position, topRight), (topRight, box.End), (box.End, bottomLeft), (bottomLeft, box.Position)]);
     }
 
     private (Vector2 A, Vector2 B) EdgeLine(EdgeCoord edge)

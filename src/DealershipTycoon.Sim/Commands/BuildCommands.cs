@@ -114,6 +114,27 @@ public sealed record PlaceStallCommand(int Level, TileCoord Origin, GridRotation
 }
 
 /// <summary>
+/// A row of parking spaces laid out in one drag. Each is bought on its own: those that can't go where they are, or
+/// that the cash no longer covers, are left out.
+/// </summary>
+public sealed record PlaceStallsCommand(int Level, IReadOnlyList<TileCoord> Origins, GridRotation Rotation) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        string? why = null;
+        int placed = 0;
+        foreach (var origin in Origins)
+        {
+            var result = new PlaceStallCommand(Level, origin, Rotation).Execute(sim);
+            if (result.Succeeded) placed++;
+            else why ??= result.Error;
+        }
+
+        return placed > 0 ? CommandResult.Ok : CommandResult.Fail(why ?? "Drag to lay out a row of spaces.");
+    }
+}
+
+/// <summary>
 /// Picks up an object and puts it down somewhere else, possibly turned. Free; the same placement rules as buying it
 /// (indoors or outdoors, nothing in the way). If it can't go there, it stays where it was.
 /// </summary>

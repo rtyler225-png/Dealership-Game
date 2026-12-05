@@ -31,7 +31,7 @@ public partial class ControlsWindow : HudWindow
         ]),
         ("Build (the game pauses)", [
             ("Tab  (or B)", "Build mode on / off"),
-            ("Left click / drag", "Place, paint, draw walls, drag a room"),
+            ("Left click / drag", "Place, paint, draw walls, drag a room or a row of parking spaces"),
             ("Click a stall or object", "Pick it up to move it (free)"),
             ("Hold Ctrl", "Demolish (click, or drag a box)"),
             ("R", "Rotate (for rooms: which side the door is on)"),
