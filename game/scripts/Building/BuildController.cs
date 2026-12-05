@@ -319,7 +319,7 @@ public partial class BuildController : Node2D, ISessionView
             }
 
             case BuildToolKind.Demolish when IsAreaDrag(from, to):
-                session.Issue(new DemolishAreaCommand(level, TileSpan(from, to)));
+                DemolishAreaAsking(session, level, TileSpan(from, to));
                 break;
             case BuildToolKind.Demolish:
                 if (DemolishEdgeTarget(to) is { } edge)
@@ -333,6 +333,32 @@ public partial class BuildController : Node2D, ISessionView
 
                 break;
         }
+    }
+
+    /// <summary>The most things one drag takes down without asking first.</summary>
+    private const int DemolishWithoutAsking = 20;
+
+    /// <summary>There's no undo, so a drag that would take down a lot asks first.</summary>
+    private static void DemolishAreaAsking(GameSession session, int level, TileRect rect)
+    {
+        var command = new DemolishAreaCommand(level, rect);
+        var (check, plan) = BuildRules.DemolishArea(session.Sim, level, rect);
+        if (!check.Ok || plan is null || plan.Edges.Count + plan.ObjectIds.Count + plan.StallIds.Count <= DemolishWithoutAsking)
+        {
+            session.Issue(command);
+            return;
+        }
+
+        var parts = new[]
+        {
+            plan.Edges.Count > 0 ? $"{plan.Edges.Count} m of walls, doors and windows" : null,
+            plan.ObjectIds.Count > 0 ? $"{plan.ObjectIds.Count} item{(plan.ObjectIds.Count == 1 ? string.Empty : "s")}" : null,
+            plan.StallIds.Count > 0 ? $"{plan.StallIds.Count} parking space{(plan.StallIds.Count == 1 ? string.Empty : "s")}" : null,
+        }.OfType<string>().ToList();
+        string list = parts.Count == 1 ? parts[0] : $"{string.Join(", ", parts.Take(parts.Count - 1))} and {parts[^1]}";
+        session.RequestConfirm(
+            $"Remove {list}?\nYou get ${-check.Cost:N0} back, half of what it cost. There's no undo.",
+            () => session.Issue(command));
     }
 
     private static TileRect TileSpan(WorldPos a, WorldPos b)

@@ -1721,3 +1721,9 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - A room's name was placed at its average position along the top of its bounding box. In a room that isn't a
   rectangle that spot can be outside it, for example inside a restroom cut out of a top corner.
 - The name now drops to the first row that is part of the room there.
+
+## Build 119: A big demolish drag asks first
+
+- One drag could take down a whole building, with half the cost back and no way to undo it.
+- A box that would remove more than twenty things (wall pieces, items, parking spaces) now says what will go and
+  what you get back, and waits for OK. Smaller drags and single clicks work as before.
