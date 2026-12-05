@@ -142,6 +142,16 @@ public partial class BuildCatalog : PanelContainer
             : null);
     }
 
+    /// <summary>
+    /// Build mode comes back on the tab it was left on, but leaving it emptied your hands. Land gets its tool back, so
+    /// the strips are on the map again. Demolish doesn't: reopening shouldn't leave you holding a wrecking tool.
+    /// </summary>
+    private void Reopen()
+    {
+        if (_categories[_category].Items is [{ Tool.Kind: BuildToolKind.Demolish }]) ShowCategory(0);
+        else if (_categories[_category].Items is [{ Tool.Kind: BuildToolKind.Land }, ..]) OpenCategory(_category);
+    }
+
     private void ShowCategory(int index)
     {
         _category = index;
@@ -245,7 +255,9 @@ public partial class BuildCatalog : PanelContainer
             return;
         }
 
+        bool opening = !Visible && _session.Mode == InteractionMode.Build;
         Visible = _session.Mode == InteractionMode.Build;
+        if (opening) Reopen();
         foreach (var (item, card, _) in _cards)
         {
             card.SetPressedNoSignal(item.Tool == _session.Tool);
@@ -341,8 +353,8 @@ public partial class BuildCatalog : PanelContainer
         return strip is { } land ? $"{Ui.Money(check.Cost)}  ·  {land.Width} × {land.Height} m" : check.Reason!;
     }
 
-    /// <summary>Opens a category tab by its position (used by the <c>--build=N</c> developer flag).</summary>
-    public void ShowCategoryAt(int index) => ShowCategory(Math.Clamp(index, 0, _categories.Count - 1));
+    /// <summary>Opens a category tab by its position, as if it had been clicked.</summary>
+    public void ShowCategoryAt(int index) => OpenCategory(Math.Clamp(index, 0, _categories.Count - 1));
 
     private static string CostText(Item item) => item.CostLabel ?? (item.Cost > 0 ? Ui.Money(item.Cost) + item.CostSuffix : "Free");
 

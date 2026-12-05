@@ -1707,3 +1707,11 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - Rooms can already be any shape in your own builds: a room box dragged wholly inside a room makes a room of its own
   in that corner, and a box that overlaps a room and reaches outside makes it bigger.
 - Premade saves keep their old layout; start a new game to see it.
+
+## Build 117: Land strips come back when Build is reopened
+
+- Closing Build mode on the Land tab and opening it again showed the tab but no strips on the map: leaving Build
+  empties your hands, and only a tab click picked the Land tool up again.
+- Reopening on Land picks it up. Reopening on Demolish goes to the Lot tab instead, so the tab never shows a
+  wrecking tool you aren't holding, and you're never handed one unasked.
+- The "build rooms" goal opens the Rooms tab the same way a click would.
