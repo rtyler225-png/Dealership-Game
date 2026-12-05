@@ -20,6 +20,9 @@ Builds 99–104 came from a polish and balance pass the owner asked for. Bulk ac
 counts once, where repeat visits used to stack condition (104, save v22). Builds 101 and 103 change the economy and
 the owner has not played them yet.
 
+Build 105 answers "nothing sells": shoppers look a shown car over before deciding, and the Desk's Sales floor tab
+says why shoppers left today. Selling worked; the departures were instant and silent.
+
 Waiting for the owner: approval of [the living-industry design](docs/living-industry-design.md) (rivals and
 manufacturers with real books, charts, car history and VINs; nothing built), and a design for clearer staff stats
 and interviews that reveal what is hidden until you do one.

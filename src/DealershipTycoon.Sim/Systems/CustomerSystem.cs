@@ -17,6 +17,9 @@ internal sealed class CustomerSystem : ISimSystem
 {
     private const int ThoughtTicks = SimTime.TicksPerMinute * 20;
 
+    /// <summary>How long someone giving up stands there before walking off, so they can be seen to go.</summary>
+    private const int LeavePauseTicks = SimTime.TicksPerMinute * 3;
+
     public void Tick(Simulation sim)
     {
         TrySpawn(sim);
@@ -238,10 +241,17 @@ internal sealed class CustomerSystem : ISimSystem
                 break;
 
             case CustomerState.Leaving:
+                if (mind.StateUntil > 0)
+                {
+                    if (now < mind.StateUntil) break;
+                    mind.StateUntil = 0;
+                    if (!sim.WalkTo(person, mind.Entrance)) person.StopMoving();
+                }
+
                 if (person.Advance(walk))
                 {
                     sim.RemovePerson(person);
-                    sim.Publish(new CustomerLeft(now, person.Id, mind.Bought, mind.Unhappy ? "Unhappy" : "Done browsing"));
+                    sim.Publish(new CustomerLeft(now, person.Id, mind.Bought, mind.LeaveReason ?? "Done browsing", mind.Unhappy));
                 }
 
                 break;
@@ -386,12 +396,14 @@ internal sealed class CustomerSystem : ISimSystem
 
         if (car.StickerPrice > mind.Budget * 1.1)
         {
+            mind.Rejection = "Over their budget";
             person.Think("Too pricey for me", now + ThoughtTicks, false);
             return;
         }
 
         if (car.Condition < 30 && rng.Chance(0.6))
         {
+            mind.Rejection = "Cars looked too beat up";
             person.Think("Too beat up", now + ThoughtTicks, false);
             return;
         }
@@ -399,6 +411,7 @@ internal sealed class CustomerSystem : ISimSystem
         // A little over what they think it's worth is fine (there's haggling); much more and they move on.
         if (car.StickerPrice > maxPay * 1.06)
         {
+            mind.Rejection = "Asking price too high";
             person.Think($"Not worth {FormatMoney(car.StickerPrice)}", now + ThoughtTicks, false);
             return;
         }
@@ -423,7 +436,7 @@ internal sealed class CustomerSystem : ISimSystem
                 person.Think("Nothing for me here", now + ThoughtTicks, false);
             }
 
-            Leave(sim, person, mind, "Nothing for me");
+            Leave(sim, person, mind, WhyNothing(sim, mind));
             return;
         }
 
@@ -464,7 +477,7 @@ internal sealed class CustomerSystem : ISimSystem
         if (car.StickerPrice > choice.MaxPay)
         {
             person.Think("Wish they'd come down a bit", now + ThoughtTicks, false);
-            Leave(sim, person, mind, "Price too high");
+            Leave(sim, person, mind, "Asking price too high");
             return;
         }
 
@@ -472,6 +485,22 @@ internal sealed class CustomerSystem : ISimSystem
         mind.StateUntil = now + SimTime.TicksPerMinute * 15;
         person.StopMoving();
         person.Think("Where do I sign?", now + ThoughtTicks, true);
+    }
+
+    /// <summary>What stopped them, starting with what the lot didn't have at all.</summary>
+    private static string WhyNothing(Simulation sim, CustomerMind mind)
+    {
+        var onSale = sim.Cars.Values.Where(sim.IsForSale).ToList();
+        if (onSale.Count == 0) return "No cars for sale";
+        if (mind.WantedBody is { } wanted)
+        {
+            onSale = onSale.Where(c => sim.GetModelInfo(c.ModelId).BodyType == wanted).ToList();
+            string body = sim.Content.BodyTypes.TryGet(wanted, out var style) ? style.Name.ToLowerInvariant() : wanted;
+            if (onSale.Count == 0) return $"No {body} for sale";
+        }
+
+        if (onSale.All(c => c.StickerPrice > mind.Budget * 1.1)) return "Over their budget";
+        return mind.Rejection ?? "Nothing took their fancy";
     }
 
     /// <summary>
@@ -536,13 +565,12 @@ internal sealed class CustomerSystem : ISimSystem
 
         mind.State = CustomerState.Leaving;
         mind.Unhappy |= unhappy;
-        if (!sim.WalkTo(person, mind.Entrance))
-        {
-            person.StopMoving();
-        }
+        mind.LeaveReason = reason;
+        mind.StateUntil = sim.Clock.Tick + LeavePauseTicks;
+        person.StopMoving();
     }
 
-    private static void FaceTowards(Person person, WorldPos target)
+    internal static void FaceTowards(Person person, WorldPos target)
     {
         var delta = target - person.Position;
         person.Heading = Math.Atan2(delta.X, -delta.Y);

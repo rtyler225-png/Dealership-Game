@@ -98,4 +98,10 @@ public sealed class CustomerMind
 
     /// <summary>Set once they leave unhappy: they won't be counted twice.</summary>
     public bool Unhappy { get; internal set; }
+
+    /// <summary>Why the last car they turned down didn't suit them.</summary>
+    internal string? Rejection { get; set; }
+
+    /// <summary>Why they're going home without a car, in the words the owner sees.</summary>
+    public string? LeaveReason { get; internal set; }
 }

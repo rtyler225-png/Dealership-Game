@@ -256,6 +256,15 @@ internal static class SalesWork
             }
             if (!person.Advance(walk) || customer.IsMoving) return;
 
+            // They look the car over before saying what they think.
+            if (mind.TaskUntil == 0)
+            {
+                mind.TaskUntil = now + (long)(sim.Content.Balance.Customers.LookMinutes * SimTime.TicksPerMinute / speed);
+                CustomerSystem.FaceTowards(customer, car.Position);
+                CustomerSystem.FaceTowards(person, car.Position);
+            }
+            if (now < mind.TaskUntil) return;
+
             var choice = cm.Shortlist.FirstOrDefault(item => item.CarId == car.Id);
             if (choice is null)
             {
@@ -264,12 +273,16 @@ internal static class SalesWork
             }
             if (choice is null)
             {
-                if (!TryShowCar(sim, person, mind, customer, cm)) FinishGreeting(sim, person, mind, customer, cm);
+                if (!TryShowCar(sim, person, mind, customer, cm))
+                {
+                    person.Think("Not the one for them", now + ThoughtTicks, false);
+                    FinishGreeting(sim, person, mind, customer, cm);
+                }
                 return;
             }
             if (!CustomerSystem.WantsToBuy(sim, cm))
             {
-                Abort(sim, person, mind, customer, cm, "Thanks, I'm just looking today");
+                Abort(sim, person, mind, customer, cm, "Thanks, I'm just looking today", "Just looking");
                 return;
             }
             cm.TargetMaxPay = choice.MaxPay;
@@ -303,6 +316,7 @@ internal static class SalesWork
             cm.TargetMaxPay = 0;
             mind.TargetStallId = car.StallId;
             mind.Task = StaffTask.ShowingCar;
+            mind.TaskUntil = 0;
             person.Think($"Let me show you the {sim.GetModelInfo(car.ModelId).Name}", sim.Clock.Tick + ThoughtTicks, true);
             customer.Think("I'll take a look", sim.Clock.Tick + ThoughtTicks, true);
             return true;
@@ -455,7 +469,7 @@ internal static class SalesWork
         }
     }
 
-    private static void Abort(Simulation sim, Person person, StaffMind mind, Person customer, CustomerMind cm, string reason)
+    private static void Abort(Simulation sim, Person person, StaffMind mind, Person customer, CustomerMind cm, string reason, string? why = null)
     {
         if (sim.FindDeal(mind.DealId) is { } deal)
         {
@@ -465,7 +479,7 @@ internal static class SalesWork
         EndTestDrive(sim, mind, person, customer);
         customer.Think(reason, sim.Clock.Tick + ThoughtTicks, false);
         cm.SalespersonId = 0;
-        CustomerSystem.Leave(sim, customer, cm, reason);
+        CustomerSystem.Leave(sim, customer, cm, why ?? reason);
         StaffSystem.BackToPost(sim, person, mind);
     }
 

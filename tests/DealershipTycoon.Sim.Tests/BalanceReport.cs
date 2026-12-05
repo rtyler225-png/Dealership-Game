@@ -422,7 +422,7 @@ public class BalanceReport
                 }
 
                 sales += events.OfType<CarSold>().Count();
-                unhappy += events.OfType<CustomerLeft>().Count(e => e.Reason == "Unhappy");
+                unhappy += events.OfType<CustomerLeft>().Count(e => e.Unhappy);
                 profit += events.OfType<CarSold>().Sum(e => e.Profit);
                 rep += sim.State.Reputation;
                 var retail = sim.Ledger.Disposals.Where(d => d.Kind == Economy.DisposalKind.Retail).ToList();
@@ -459,7 +459,7 @@ public class BalanceReport
 
                 arrivals += events.OfType<CustomerArrived>().Count();
                 sales += events.OfType<CarSold>().Count();
-                walkouts += events.OfType<CustomerLeft>().Count(e => e.Reason == "Unhappy");
+                walkouts += events.OfType<CustomerLeft>().Count(e => e.Unhappy);
                 profit += events.OfType<CarSold>().Sum(e => e.Profit);
             }
 

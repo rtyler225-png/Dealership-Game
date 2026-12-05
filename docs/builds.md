@@ -1607,3 +1607,11 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - A cleaned car now remembers it (save v22). Another cleaning adds nothing and costs nothing until repairs have the
   car's condition reassessed.
 - The repair estimate on a car now counts what the cleaning adds to its price, as well as what it costs.
+
+## Build 105: Shoppers can be seen deciding, and say why they leave
+
+- A shopper shown a car they didn't want decided in the same instant and walked off. With spaces next to the
+  sidewalk they disappeared right after "Let me show you the...".
+- They now look the car over before answering, and anyone leaving stands a moment first.
+- The Desk's Sales floor tab counts why shoppers went home today (no car of the kind they wanted, over their
+  budget, asking price too high, just looking, and so on). The count is for the day and isn't saved.
