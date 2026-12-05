@@ -181,14 +181,13 @@ public partial class WorldView : Node2D, ISessionView
                 continue;
             }
 
-            double sx = 0, sy = 0;
-            foreach (var tile in room.Tiles)
-            {
-                sx += tile.X + 0.5;
-                sy += tile.Y + 0.5;
-            }
+            double sx = 0;
+            foreach (var tile in room.Tiles) sx += tile.X + 0.5;
 
-            var center = projection.ToCanvas(new WorldPos(sx / room.Tiles.Count, room.Bounds.Y + 0.75));
+            // Near the top, centred. A room that isn't a rectangle may not reach there, so take the first row that does.
+            double middle = sx / room.Tiles.Count;
+            var inside = room.Tiles.Where(t => t.X == (int)middle).Select(t => t.Y).DefaultIfEmpty(room.Bounds.Y);
+            var center = projection.ToCanvas(new WorldPos(middle, inside.Min() + 0.75));
             DrawPill(font, center, def.Name, 12, PillColor, Colors.White);
         }
     }

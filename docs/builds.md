@@ -1715,3 +1715,9 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - Reopening on Land picks it up. Reopening on Demolish goes to the Lot tab instead, so the tab never shows a
   wrecking tool you aren't holding, and you're never handed one unasked.
 - The "build rooms" goal opens the Rooms tab the same way a click would.
+
+## Build 118: Room names stay inside odd-shaped rooms
+
+- A room's name was placed at its average position along the top of its bounding box. In a room that isn't a
+  rectangle that spot can be outside it, for example inside a restroom cut out of a top corner.
+- The name now drops to the first row that is part of the room there.
