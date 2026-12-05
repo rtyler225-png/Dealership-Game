@@ -352,6 +352,9 @@ internal static class AuctionSystem
     {
         var house = sim.State.Auction;
 
+        // A car still on the block is settled before the list it belongs to goes away.
+        sim.AuctionPass();
+
         // The store's own consigned cars run first, in the sale that's starting today.
         sim.RunConsignmentSales();
 

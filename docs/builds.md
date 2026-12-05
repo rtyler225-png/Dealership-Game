@@ -1570,3 +1570,10 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
   to hold.
 - A bulk summary with a single skip reason no longer counts the skipped cars twice.
 - The auction window said a new list comes every week; it comes twice a month.
+
+## Build 100: Time can't run out from under a live sale
+
+- Found by a random-action soak run: if days passed while a car was on the block, the new auction list replaced the
+  car's lot and the game crashed when that sale ended. In the game this took starting a live sale from Build mode
+  and then leaving Build mode, which restarted the clock.
+- The clock now stays paused for as long as a car is on the block, and a new list settles any car still up first.

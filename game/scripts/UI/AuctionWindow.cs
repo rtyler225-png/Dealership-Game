@@ -453,6 +453,7 @@ public partial class AuctionWindow : HudWindow
         if (_session.Sim.LiveAuction is { Finished: false })
         {
             _session.Issue(new AuctionPassCommand());
+            _session.Sim.ProcessCommands(); // settled now, so the clock can run again
         }
 
         if (_session.Sim.LiveAuction is { } last)

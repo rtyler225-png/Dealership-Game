@@ -120,6 +120,26 @@ public class AuctionTests
     }
 
     [Fact]
+    public void A_new_list_settles_the_car_still_on_the_block()
+    {
+        var sim = TestContent.NewGame();
+        InventoryTests.AddStalls(sim, 1);
+        var lot = sim.State.Auction.Lots[0];
+        InventoryTests.Run(sim, new StartAuctionCommand(lot.Id), new AuctionBidCommand());
+
+        // Nothing beats the auctioneer's clock here, so days pass with the car still up.
+        var firstList = sim.State.Auction.ListDay;
+        while (sim.State.Auction.ListDay == firstList)
+        {
+            sim.Tick();
+        }
+
+        Assert.True(sim.LiveAuction!.Finished);
+        Assert.NotEqual(LotStatus.Open, lot.Status);
+        InventoryTests.Run(sim, new AuctionBeatCommand(), new AuctionPassCommand());
+    }
+
+    [Fact]
     public void You_cant_bid_past_your_floorplan_line_or_against_yourself()
     {
         var sim = TestContent.NewGame();

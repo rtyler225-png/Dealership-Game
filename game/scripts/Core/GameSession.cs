@@ -342,7 +342,8 @@ public sealed partial class GameSession
 
     public void SetSpeed(GameSpeed speed)
     {
-        if (speed == Runner.Speed)
+        // A car on the block holds the clock, whatever asks it to run (leaving Build mode, for one).
+        if (speed == Runner.Speed || speed != GameSpeed.Paused && Sim.LiveAuction is { Finished: false })
         {
             return;
         }
