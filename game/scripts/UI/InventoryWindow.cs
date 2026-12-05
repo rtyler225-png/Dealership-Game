@@ -356,11 +356,7 @@ public partial class InventoryWindow : HudWindow
             StockFilter.Aging => car.DaysInStock(sim.Today) >= _session.Content.Balance.Inventory.AgedCarDays,
             _ => true,
         };
-        if (!inFilter || terms.Length == 0) return inFilter;
-        string body = sim.GetModelInfo(car.ModelId).BodyType;
-        string bodyName = _session.Content.BodyTypes.TryGet(body, out var type) ? type.Name : body;
-        string name = $"{sim.Describe(car)} {bodyName}";
-        return terms.All(term => name.Contains(term, StringComparison.OrdinalIgnoreCase));
+        return inFilter && CarActions.Matches(_session, car, terms);
     }
 
     /// <summary>The car on the right: the one selected on the lot or in the list, else the top of the list.</summary>

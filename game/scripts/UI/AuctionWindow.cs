@@ -72,6 +72,8 @@ public partial class AuctionWindow : HudWindow
 
     private int _selectedLotId;
     private string _signature = string.Empty;
+    private LineEdit _search = null!;
+    private readonly HashSet<int> _shown = [];
     private int? _shownWeek;
     private bool _suppressSelect;
     private double _beatClock;
@@ -128,11 +130,24 @@ public partial class AuctionWindow : HudWindow
         rulesBody.AddChild(_rules);
         var picks = Ui.Row(6,
             Ui.Label("Shift- or Ctrl-click to bid on several. Pick:", UiTheme.Muted, 13),
-            SmallGhost("All", () => PickWhere(_ => true), "Pick every car still for sale"),
+            SmallGhost("All", () => PickWhere(_ => true), "Pick every car shown that is still for sale"),
             SmallGhost("No known problems", () => PickWhere(c => !c.KnownDefects.Any() && c.ObservedSymptoms.Count == 0),
                 "Pick the cars with no announced or noticed problems"),
             SmallGhost("None", () => PickWhere(_ => false), "Clear the picked cars"));
-        var left = Ui.Column(6, picks, _tree, BuildBulk(), rules);
+        _search = new LineEdit
+        {
+            PlaceholderText = "Find a car",
+            ClearButtonEnabled = true,
+            TooltipText = "Search by year, maker, model, trim or body style (Ctrl+F).",
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        _search.TextChanged += _ =>
+        {
+            _signature = string.Empty;
+            Refresh();
+        };
+        _search.TextSubmitted += _ => _search.ReleaseFocus();
+        var left = Ui.Column(6, _search, picks, _tree, BuildBulk(), rules);
 
         BuildDetails();
         BuildBlock();
@@ -145,6 +160,7 @@ public partial class AuctionWindow : HudWindow
         {
             _signature = string.Empty;
             _shownWeek = null;
+            _search.Text = string.Empty;
             _selectedLotId = _shownResultFor = 0;
             _speedBeforeAuction = null;
             _pick.Set([]);
@@ -164,6 +180,7 @@ public partial class AuctionWindow : HudWindow
         double bulkPct = _bulkPct.Value;
         double? bid = lotId == _selectedLotId ? _absentee.Value : null;
         float listScroll = _tree.GetScroll().Y;
+        string search = _search.Text;
         int detailScroll = _detailScroll.ScrollVertical;
         return () =>
         {
@@ -174,6 +191,8 @@ public partial class AuctionWindow : HudWindow
             if (bid is { } amount) _absentee.SetValueNoSignal(amount);
             else if (FindLot(lotId) is { } lot && sim.FindAnyCar(lot.CarId) is { } car)
                 _absentee.SetValueNoSignal(SuggestedMaxBid(sim, car));
+            _search.Text = search;
+            _signature = string.Empty;
             _pick.Set(picked);
             Refresh();
             Ui.RestoreListScroll(_tree, listScroll);
@@ -225,7 +244,7 @@ public partial class AuctionWindow : HudWindow
     {
         var sim = _session.Sim;
         _pick.Set(sim.State.Auction.Lots
-            .Where(l => l.Status == LotStatus.Open && sim.FindAnyCar(l.CarId) is { } car && match(car))
+            .Where(l => l.Status == LotStatus.Open && _shown.Contains(l.Id) && sim.FindAnyCar(l.CarId) is { } car && match(car))
             .Select(l => l.Id));
     }
 
@@ -496,6 +515,14 @@ public partial class AuctionWindow : HudWindow
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (Visible && !Minimized && IsFrontmost() && @event is InputEventKey { Pressed: true, Echo: false, CtrlPressed: true, PhysicalKeycode: Key.F })
+        {
+            _search.GrabFocus();
+            _search.SelectAll();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
         if (Visible && !Minimized && IsFrontmost() && @event is InputEventKey { Pressed: true, Echo: false, CtrlPressed: true, PhysicalKeycode: Key.A })
         {
             PickWhere(_ => true);
@@ -597,6 +624,12 @@ public partial class AuctionWindow : HudWindow
             _signature = signature;
             RebuildList(sim, house);
             Ui.RestoreListPosition(_tree, position);
+
+            // A search that hides the car on the right moves on to the first one it shows.
+            if (_search.Text.Length > 0 && !_shown.Contains(_selectedLotId) && _tree.GetRoot()?.GetFirstChild() is { } top)
+            {
+                SelectLot((int)top.GetMetadata(0).AsInt64());
+            }
         }
         SelectListRow();
 
@@ -775,13 +808,17 @@ public partial class AuctionWindow : HudWindow
         _suppressSelect = true;
         _tree.Clear();
         var root = _tree.CreateItem();
+        string[] terms = _search.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        _shown.Clear();
         foreach (var lot in house.Lots)
         {
             var car = sim.FindAnyCar(lot.CarId);
-            if (car is null)
+            if (car is null || !CarActions.Matches(_session, car, terms))
             {
                 continue;
             }
+
+            _shown.Add(lot.Id);
 
             var item = _tree.CreateItem(root);
             item.SetText(0, Ui.ShortCarName(sim.Describe(car), car.Year));
@@ -812,6 +849,7 @@ public partial class AuctionWindow : HudWindow
         }
 
         _suppressSelect = false;
+        _pick.Picked.IntersectWith(_shown); // a bulk bid never reaches a car the search has hidden
         _pick.Paint();
     }
 

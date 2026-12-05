@@ -1727,3 +1727,10 @@ Owner wanted vehicle generations separated like Wikipedia, without Roman numeral
 - One drag could take down a whole building, with half the cost back and no way to undo it.
 - A box that would remove more than twenty things (wall pieces, items, parking spaces) now says what will go and
   what you get back, and waits for OK. Smaller drags and single clicks work as before.
+
+## Build 120: Search the auction list
+
+- Your Route 9 log had 24 shoppers leave for want of a sedan or a pickup, and the auction list (up to 160 cars) had
+  no way to find them.
+- The Auction window has the same search box as Cars: year, maker, model, trim or body style, Ctrl+F. "All",
+  Ctrl+A and bulk bids act only on the cars shown.

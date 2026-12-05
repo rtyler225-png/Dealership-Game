@@ -178,6 +178,16 @@ public static class CarActions
             session.Notify("Repair queued. Time is paused: press Play for the mechanic to work.");
     }
 
+    /// <summary>Whether a car's year, maker, model, trim or body style has every search word.</summary>
+    public static bool Matches(GameSession session, Car car, string[] terms)
+    {
+        if (terms.Length == 0) return true;
+        string body = session.Sim.GetModelInfo(car.ModelId).BodyType;
+        string bodyName = session.Content.BodyTypes.TryGet(body, out var type) ? type.Name : body;
+        string name = $"{session.Sim.Describe(car)} {bodyName}";
+        return terms.All(term => name.Contains(term, StringComparison.OrdinalIgnoreCase));
+    }
+
     public static void PriceAtGuide(GameSession session, int carId)
     {
         var sim = session.Sim;
