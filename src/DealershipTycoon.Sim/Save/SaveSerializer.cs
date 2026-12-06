@@ -53,6 +53,7 @@ public static class SaveSerializer
                         $"The save is from an older prototype build (save format {version}) and can't be loaded by this one.");
                 }
 
+                // v25 -> v26: no saved manufacturer agreement means the store starts independent.
                 // v24 -> v25: Buy Here Pay Here arrived: lending is off and there are no loans.
                 // v23 -> v24: market segments became six buyer demographics; SaveMapper drops the old histories and
                 // starts the new ones at normal.

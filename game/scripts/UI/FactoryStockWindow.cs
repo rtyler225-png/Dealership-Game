@@ -1,29 +1,59 @@
 using DealershipTycoon.Game.Core;
+using DealershipTycoon.Sim;
 using DealershipTycoon.Sim.Commands;
+using DealershipTycoon.Sim.Events;
 using Godot;
 
 namespace DealershipTycoon.Game.UI;
 
-/// <summary>This year's factory lineup: pick one model, see what it costs you and what it stickers for, then order.</summary>
+/// <summary>Current factory lineup, wholesale order and manufacturer agreement.</summary>
 public partial class FactoryStockWindow : HudWindow
 {
     private GameSession _session = null!;
     private Tree _list = null!;
-    private Label _summary = null!, _title = null!, _advice = null!, _reason = null!;
+    private Label _summary = null!, _title = null!, _advice = null!, _orderStatus = null!;
     private Dictionary<string, Label> _facts = null!;
-    private Button _order = null!;
+    private Button _order = null!, _clear = null!, _sign = null!;
     private SpinBox _count = null!;
+    private OptionButton _makers = null!;
+    private Control _franchiseRow = null!, _orderControls = null!;
     private readonly Dictionary<string, TreeItem> _items = [];
+    private readonly Dictionary<string, int> _units = [];
     private string _selected = "", _key = "";
-    private DealershipTycoon.Sim.Simulation? _lastSim;
+    private Simulation? _lastSim;
+    private int _offersYear;
+    private long _displayedInvoice;
+    private bool _pending;
 
     public void Bind(GameSession session)
     {
         _session = session;
-        BuildFrame("Order factory-new cars", new Vector2(1040, 0));
+        BuildFrame("Factory orders and franchises", new Vector2(1100, 0));
         _summary = Ui.Text("", 920, UiTheme.Muted, 14); Body.AddChild(_summary);
-        _list = Ui.List(["Model", "Suits", "Sticker price", "You pay"], [270, 100, 122, 100], new Vector2(605, 430));
-        _list.ItemSelected += () => { if (_list.GetSelected() is { } item) { _selected = item.GetMetadata(0).AsString(); RefreshDetails(); } };
+        _makers = new OptionButton();
+        _makers.ItemSelected += _ => Refresh();
+        _sign = Ui.Button("Review franchise terms", ReviewFranchise);
+        _franchiseRow = Ui.Row(8, Ui.Label("Manufacturer"), _makers, _sign);
+        Body.AddChild(_franchiseRow);
+
+        _count = new SpinBox
+        {
+            MinValue = 0, MaxValue = OrderNewCarsCommand.MaxCount, Step = 1, SelectAllOnFocus = true,
+            UpdateOnTextChanged = true,
+            CustomMinimumSize = new Vector2(90, 0),
+        };
+        _count.ValueChanged += SetQuantity;
+        _order = UiTheme.Primary(Ui.Button("Place factory order", SubmitOrder));
+        _clear = Ui.Button("Clear order", ClearOrder);
+        _orderStatus = Ui.Text("", 600, UiTheme.Muted, 14);
+        _orderControls = Ui.Column(6, Ui.Row(8, Ui.Label("Quantity for selected trim"), _count, _order, _clear), _orderStatus);
+        Body.AddChild(_orderControls);
+
+        _list = Ui.List(["Model", "Suits", "Sticker", "Unit cost", "Qty"], [222, 115, 80, 92, 42], new Vector2(620, 350));
+        _list.ItemSelected += () =>
+        {
+            if (_list.GetSelected() is { } item) SelectTrim(item.GetMetadata(0).AsString());
+        };
         Ui.OnTextRowContextClick(_list, (id, position) =>
         {
             if (!_items.ContainsKey(id)) return;
@@ -33,50 +63,42 @@ public partial class FactoryStockWindow : HudWindow
                 {
                     if (!_items.TryGetValue(id, out var current)) return;
                     current.Select(0);
-                    _selected = id;
-                    RefreshDetails();
+                    SelectTrim(id);
                 }),
                 new("Open specs in Wiki", () => session.ShowWikiPage("spec:" + id)),
             ]);
         });
         _title = Ui.Text("", 380, UiTheme.Accent, 20);
         _advice = Ui.Text("", 360, null, 14);
-        _order = UiTheme.Primary(Ui.Button("Order", () =>
-        {
-            if (_selected.Length == 0) return;
-            int count = (int)_count.Value;
-            _session.Issue(count == 1 ? new OrderNewCarCommand(_selected) : new OrderNewCarsCommand(_selected, count));
-            _session.Sim.ProcessCommands();
-            _count.Value = 1;
-            RefreshDetails();
-        }));
-        _count = new SpinBox { MinValue = 1, MaxValue = OrderNewCarsCommand.MaxCount, Step = 1, Value = 1, CustomMinimumSize = new Vector2(80, 0) };
-        _count.ValueChanged += _ => RefreshDetails();
-        _reason = Ui.Text("", 380, UiTheme.Negative, 13);
         var details = Ui.Column(8, _title, Ui.Callout(_advice, UiTheme.Accent),
-            Ui.Facts(out _facts, "Suits", "Body", "Engine", "Power", "Fuel economy", "Sticker price", "Factory invoice", "Delivery", "Profit at sticker", "On your lot now"),
-            Ui.Row(8, Ui.Label("How many"), _count, _order), _reason,
-            Ui.Text("New cars come straight from the factory: no previous owners, no wear and nothing to inspect. They can still have a fault the maker hasn't found yet.", 380, UiTheme.Muted, 13));
-        Body.AddChild(Ui.ListAndDetails(_list, details, 400, 470));
+            Ui.Facts(out _facts, "Suits", "Body", "Engine", "Power", "Fuel economy", "Sticker price", "Factory invoice", "Delivery", "Profit at sticker", "On your lot now"));
+        Body.AddChild(Ui.ListAndDetails(_list, details, 400, 390));
+        session.SimEventRaised += OnSimEvent;
     }
 
     protected override void Refresh()
     {
         var sim = _session.Sim;
-        if (!ReferenceEquals(sim, _lastSim)) { _lastSim = sim; _key = ""; _selected = ""; }
-        if (!sim.CanOrderNewCars)
+        if (!ReferenceEquals(sim, _lastSim))
         {
-            _summary.Text = "This dealership only sells used cars. Factory-new stock comes with the mixed and large dealership scenarios.";
-            _list.Clear(); _items.Clear(); _key = ""; _selected = ""; RefreshDetails(); return;
+            _lastSim = sim; _key = ""; _selected = ""; _offersYear = 0;
+            _pending = false; _units.Clear(); _list.Clear(); _items.Clear();
         }
+        RefreshFranchise(sim);
+        bool canOrder = sim.CanOrderNewCars;
+        _orderControls.Visible = canOrder;
         var lineup = sim.CurrentFactoryLineup();
-        int newOnLot = sim.Cars.Values.Count(c => c.IsFactoryNew);
-        _summary.Text = $"{sim.Clock.CurrentDate.Year} lineup: {lineup.Count} models. Cars are paid for with your car loan ({Ui.Money(sim.Ledger.FloorplanAvailable)} available); "
-            + $"delivery is {Ui.Money(OrderNewCarCommand.DeliveryFee)} cash. You have {newOnLot} new car{(newOnLot == 1 ? "" : "s")} on the lot.";
-        string key = string.Join(',', lineup.Select(s => s.Id));
+        if (!canOrder)
+        {
+            string? previewMaker = _makers.Selected >= 0 ? _makers.GetSelectedMetadata().AsString() : null;
+            lineup = lineup.Where(spec => spec.ManufacturerId == previewMaker).ToList();
+        }
+        string key = $"{canOrder}|{sim.FranchiseMaker?.Id}|" + string.Join(',', lineup.Select(s => s.Id));
         if (key != _key)
         {
             _key = key; _list.Clear(); _items.Clear(); var root = _list.CreateItem();
+            var available = lineup.Select(spec => spec.Id).ToHashSet(StringComparer.Ordinal);
+            foreach (string id in _units.Keys.Where(id => !available.Contains(id)).ToArray()) _units.Remove(id);
             if (!lineup.Any(s => s.Id == _selected)) _selected = lineup.FirstOrDefault()?.Id ?? "";
             foreach (var spec in lineup)
             {
@@ -87,11 +109,136 @@ public partial class FactoryStockWindow : HudWindow
                 item.SetText(0, name); item.SetTooltipText(0, name);
                 item.SetText(1, BuyerName(spec.MarketSegmentId));
                 item.SetText(2, Ui.Money(spec.Msrp));
-                item.SetText(3, Ui.Money(OrderNewCarCommand.Invoice(spec) + OrderNewCarCommand.DeliveryFee));
+                long invoice = canOrder ? OrderNewCarCommand.InvoiceFor(sim, spec) : OrderNewCarCommand.FranchiseInvoice(spec);
+                item.SetText(3, Ui.Money(invoice + OrderNewCarCommand.DeliveryFee));
                 if (spec.Id == _selected) item.Select(0);
             }
+            SyncCount();
         }
         RefreshDetails();
+        if (canOrder) RefreshOrder();
+    }
+
+    private void RefreshFranchise(Simulation sim)
+    {
+        var agreement = sim.FranchiseMaker;
+        _franchiseRow.Visible = agreement is null;
+        if (agreement is not null)
+        {
+            var ends = sim.Calendar.DateOf(sim.State.Rules.FranchiseEndsDay).FormatCompact(sim.Calendar.DaysPerMonth);
+            _summary.Text = $"{agreement.Name} franchise · Ends {ends} · {Simulation.FranchiseDiscountPercent}% off your factory invoice";
+            return;
+        }
+
+        _summary.Text = sim.CanOrderNewCars
+            ? $"{sim.Clock.CurrentDate.Year} factory lineup · Independent dealer"
+            : "Independent used-car dealer · Preview a manufacturer's lineup and franchise prices before signing.";
+        if (_offersYear != sim.Clock.CurrentDate.Year)
+        {
+            _offersYear = sim.Clock.CurrentDate.Year;
+            _makers.Clear();
+            foreach (var maker in sim.FranchiseOffers())
+            {
+                _makers.AddItem(maker.Name);
+                _makers.SetItemMetadata(_makers.ItemCount - 1, maker.Id);
+            }
+        }
+        Ui.Allow(_sign, _makers.Selected < 0 ? "No manufacturers are offering a franchise."
+            : sim.FranchiseSigningBlock(_makers.GetSelectedMetadata().AsString()), "Review the agreement before signing.");
+    }
+
+    private void ReviewFranchise()
+    {
+        var sim = _session.Sim;
+        if (_makers.Selected < 0) return;
+        string makerId = _makers.GetSelectedMetadata().AsString();
+        if (sim.FranchiseSigningBlock(makerId) is not null) return;
+        string maker = _makers.GetItemText(_makers.Selected);
+        _session.RequestConfirm(
+            $"Sign with {maker} for {Simulation.FranchiseYears} in-game years?\n\n"
+            + $"You'll get {Simulation.FranchiseDiscountPercent}% off the factory invoice and can place new-car orders only with {maker} until the agreement ends. "
+            + "Used-car purchases and existing stock remain available. At expiry you can sign again or go independent.",
+            () =>
+            {
+                if (!ReferenceEquals(sim, _session.Sim)) return;
+                _session.Issue(new SignFranchiseCommand(makerId));
+            });
+    }
+
+    private void SelectTrim(string id)
+    {
+        if (_selected == id) return;
+        _selected = id;
+        SyncCount();
+        RefreshDetails();
+    }
+
+    private void SyncCount() => _count.SetValueNoSignal(_units.GetValueOrDefault(_selected));
+
+    private void SetQuantity(double value)
+    {
+        if (_pending || _selected.Length == 0) return;
+        int qty = (int)value;
+        if (qty == 0) _units.Remove(_selected);
+        else _units[_selected] = qty;
+        RefreshOrder();
+    }
+
+    private void ClearOrder()
+    {
+        _units.Clear();
+        SyncCount();
+        RefreshOrder();
+    }
+
+    private void RefreshOrder()
+    {
+        var sim = _session.Sim;
+        var quote = PlaceFactoryOrderCommand.Quote(sim, _units);
+        _displayedInvoice = quote.Invoice;
+        foreach (var (id, item) in _items)
+            item.SetText(4, _units.TryGetValue(id, out int quantity) ? quantity.ToString() : "");
+
+        _order.Text = quote.Cars == 0 ? "Place factory order" : $"Order {quote.Cars} car{(quote.Cars == 1 ? "" : "s")}";
+        _orderStatus.Text = _pending ? "Placing order…"
+            : quote.Cars == 0 ? quote.BlockedReason ?? "" :
+                $"{Ui.Money(quote.Invoice)} on the car loan · {Ui.Money(quote.Delivery)} cash for delivery · {sim.FreeFactorySpaces} free spaces"
+                + (quote.BlockedReason is { } blocked ? $"\n{blocked}" : "");
+        Ui.Allow(_order, _pending ? "Order in progress." : quote.BlockedReason, "Buy every car in this order for immediate delivery.");
+        _count.Editable = !_pending && _selected.Length > 0;
+        _clear.Disabled = _pending || _units.Count == 0;
+    }
+
+    private void SubmitOrder()
+    {
+        if (_pending) return;
+        long displayed = _displayedInvoice;
+        _count.Apply();
+        var quote = PlaceFactoryOrderCommand.Quote(_session.Sim, _units);
+        if (quote.BlockedReason is not null || quote.Invoice > displayed)
+        {
+            RefreshOrder();
+            return;
+        }
+        _pending = true;
+        _session.Issue(new PlaceFactoryOrderCommand(new Dictionary<string, int>(_units), displayed));
+        RefreshOrder();
+    }
+
+    private void OnSimEvent(SimEvent simEvent)
+    {
+        if (!_pending) return;
+        if (simEvent is BulkActionFinished { Action: BulkAction.FactoryOrder })
+        {
+            _pending = false;
+            ClearOrder();
+            RefreshDetails();
+        }
+        else if (simEvent is CommandRejected { Command: nameof(PlaceFactoryOrderCommand) })
+        {
+            _pending = false;
+            RefreshOrder();
+        }
     }
 
     private string BuyerName(string demographic) =>
@@ -103,20 +250,23 @@ public partial class FactoryStockWindow : HudWindow
     {
         var sim = _session.Sim;
         var spec = _selected.Length > 0 ? sim.State.Catalog.FindSpec(_selected) : null;
-        _order.Visible = _reason.Visible = _count.Visible = spec is not null;
         if (spec is null)
         {
-            _title.Text = "Nothing to order"; _advice.Text = sim.CanOrderNewCars ? "No makers are building cars this year." : "Factory-new cars are not part of this dealership.";
+            _title.Text = "No factory stock available";
+            _advice.Text = sim.CanOrderNewCars ? "There are no models available to this dealership this year." : "Choose a manufacturer above to review a franchise agreement.";
             foreach (var label in _facts.Values) label.Text = "-";
             return;
         }
         var model = sim.State.Catalog.FindModel(spec.ModelId);
         var engine = sim.State.Catalog.FindEngine(spec.EngineId);
         string maker = sim.State.Catalog.FindManufacturer(spec.ManufacturerId)?.Name ?? spec.ManufacturerId;
-        long invoice = OrderNewCarCommand.Invoice(spec), total = invoice + OrderNewCarCommand.DeliveryFee;
+        bool canOrder = sim.CanOrderNewCars;
+        long invoice = canOrder ? OrderNewCarCommand.InvoiceFor(sim, spec) : OrderNewCarCommand.FranchiseInvoice(spec);
+        long total = invoice + OrderNewCarCommand.DeliveryFee;
         int onLot = sim.Cars.Values.Count(c => c.IsFactoryNew && c.ModelYearSpecId == spec.Id);
         _title.Text = $"{spec.Year} {maker} {model?.Name ?? spec.ModelId} {spec.TrimName}".Trim();
-        _advice.Text = $"Costs you {Ui.Money(total)}. Sold at the full sticker price, it makes about {Ui.Money(spec.Msrp - total)} before interest and commission. "
+        _advice.Text = $"{(canOrder ? "Costs you" : "With a franchise")} {Ui.Money(total)}. "
+            + $"Sold at the full sticker price, it makes about {Ui.Money(spec.Msrp - total)} before interest and commission. "
             + "Customers will haggle, so expect a bit less.";
         _facts["Suits"].Text = $"{BuyerName(spec.MarketSegmentId)} buyers";
         _facts["Body"].Text = BodyName(model?.BodyType ?? "");
@@ -128,21 +278,5 @@ public partial class FactoryStockWindow : HudWindow
         _facts["Delivery"].Text = $"{Ui.Money(OrderNewCarCommand.DeliveryFee)} cash";
         _facts["Profit at sticker"].Text = Ui.Money(spec.Msrp - total);
         _facts["On your lot now"].Text = onLot == 0 ? "None" : $"{onLot} new";
-        string? why = sim.State.Rules.Bankrupt ? "The bank has stopped lending for cars."
-            : !sim.State.Rules.Sandbox && invoice > sim.Ledger.FloorplanAvailable ? $"Your car loan only has {Ui.Money(sim.Ledger.FloorplanAvailable)} left. Sell some cars first."
-            : !sim.CanAfford(OrderNewCarCommand.DeliveryFee) ? $"You need {Ui.Money(OrderNewCarCommand.DeliveryFee)} cash for delivery."
-            : sim.BestFreeStall() is null ? "No free parking space. Build more spaces or sell a car first."
-            : null;
-        int count = (int)_count.Value;
-        int freeSpaces = sim.World.Floors.SelectMany(f => f.Stalls).Count(s => s.IsFree);
-        _order.Text = count == 1 ? $"Order one for {Ui.Money(total)}" : $"Order {count} for {Ui.Money(total * count)}";
-        Ui.Allow(_order, why, count == 1
-            ? "The car arrives on your lot right away, priced at its sticker."
-            : "They arrive on your lot right away, priced at the sticker. If the car loan, cash or parking runs out partway, you get as many as fit.");
-        int byLoan = sim.State.Rules.Sandbox ? count : (int)Math.Min(count, sim.Ledger.FloorplanAvailable / Math.Max(1, invoice));
-        int fits = Math.Min(byLoan, freeSpaces);
-        _reason.Text = why ?? (fits >= count ? ""
-            : freeSpaces < byLoan ? $"You'd get {fits}: only {freeSpaces} free parking space{(freeSpaces == 1 ? "" : "s")}."
-            : $"You'd get {fits}: the car loan covers {byLoan}.");
     }
 }

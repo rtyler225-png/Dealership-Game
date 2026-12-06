@@ -541,6 +541,10 @@ used-lot setup: customers pay cash or bring their own bank loan. BHPH makes the 
 
 ## 11. Manufacturers and franchises
 
+Build 141 implements the single-store buying agreement. The player can sign one maker for two in-game years and
+receive a 4% reduction on standard factory invoice in exchange for buying new factory stock exclusively from that
+maker. The terms are game tuning. The sections below describe the wider franchise model for later phases.
+
 ### 11.1 How it works in real life (the parts the game uses)
 
 A franchised dealer signs a **dealer agreement** with a manufacturer: the right to sell its new cars in an area,

@@ -66,7 +66,8 @@ internal static partial class SaveMapper
                 state.Rules.MinSaleCondition, state.Rules.HoldKnownProblems,
                 state.Rules.LendingEnabled, state.Rules.WeakestCredit.ToString(), state.Rules.MinDownPercent, state.Rules.OwnsTowTruck,
                 state.Rules.DefaultTradeInPlan.ToString(), state.Rules.TradeInOfferPercent, state.Rules.TradeInMinCondition,
-                state.Rules.TradeInMaxMiles, state.Rules.RefuseUpsideDownTradeIns),
+                state.Rules.TradeInMaxMiles, state.Rules.RefuseUpsideDownTradeIns,
+                state.Rules.FranchiseMakerId, state.Rules.FranchiseEndsDay),
             NextId = state.NextId,
             Extra = SaveExtra(state, content),
         };
@@ -153,6 +154,8 @@ internal static partial class SaveMapper
                 NextId = save.NextId,
             };
             state.Rules.Sandbox = save.Rules.Sandbox;
+            state.Rules.FranchiseMakerId = save.Rules.FranchiseMakerId;
+            state.Rules.FranchiseEndsDay = save.Rules.FranchiseEndsDay;
             state.Rules.Bankrupt = save.Rules.Bankrupt;
             state.Rules.EverSandbox = save.Rules.EverSandbox;
             state.Rules.AcceptTradeIns = save.Rules.AcceptTradeIns;

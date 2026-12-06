@@ -1958,3 +1958,16 @@ From a check of Build 129 while the owner was away.
   and recent events use linked article tables.
 - Individual cars show the same top-down artwork and paint as on the lot. Model and trim articles show the model
   in a neutral color. Employee and customer portraits are a future feature.
+
+## Build 141 — Factory orders and manufacturer franchises
+
+- Open **Factory & franchises** from Cars. Set a quantity for each trim to combine up to 20 cars in one order.
+  The order shows the invoice financed on the car loan, the cash delivery charge, and available parking.
+  The full order must fit before any cars are delivered.
+- Preview a maker's models and franchise prices from a used-car lot before signing. Sign one manufacturer for
+  two in-game years to unlock direct factory orders. While signed,
+  factory orders are exclusive to that maker and receive 4% off the standard invoice, rounded to the nearest $25.
+  Used-car purchases and existing stock remain available. At expiry, choose another maker, renew, or go independent.
+  The agreement ends early if the maker closes.
+  Mixed and flagship scenarios can still buy factory stock as independent dealers.
+- Save format 26 stores the maker and agreement expiry. Older saves load as independent dealers.

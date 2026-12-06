@@ -88,6 +88,11 @@ keeps its filters and selection. Articles use linked tables for comparable data,
 `CarArt` renderer. Individual cars show their paint, while model and trim articles use a neutral color. The owner
 wants Airport CEO-style employee and customer profile portraits in a future iteration. This build changes UI only.
 
+Build 141 adds a mixed-trim factory order (up to 20 cars, with an all-or-nothing cash, credit, and parking check)
+and one optional two-year manufacturer agreement. The franchise enables factory purchases in used-lot scenarios,
+restricts direct factory orders to the signed brand, and gives 4% off the usual invoice before rounding.
+Open Factory & franchises from Cars. Save format 26 records the maker and end day.
+
 Waiting for the owner: approval of [the living-industry design](docs/living-industry-design.md) (rivals and
 manufacturers with real books, charts, car history and VINs; nothing built), and a design for clearer staff stats
 and interviews that reveal what is hidden until you do one.

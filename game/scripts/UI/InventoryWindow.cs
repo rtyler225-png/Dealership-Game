@@ -38,7 +38,6 @@ public partial class InventoryWindow : HudWindow
     private OptionButton _filter = null!;
     private ScrollContainer _detailScroll = null!;
     private Label _summary = null!;
-    private Button _factory = null!;
     private Control _fleetPricing = null!;
     private CarDetails _details = null!;
     private Label _empty = null!;
@@ -66,8 +65,8 @@ public partial class InventoryWindow : HudWindow
         BuildFrame("Your cars", new Vector2(1010, 0));
 
         _summary = Ui.Label(string.Empty, UiTheme.Muted);
-        _factory = Ui.Button("Order factory-new cars", () => _session.ShowWindow("factory"));
-        Body.AddChild(Ui.Row(12, _summary, _factory));
+        var factory = Ui.Button("Factory & franchises", () => _session.ShowWindow("factory"));
+        Body.AddChild(Ui.Row(12, _summary, factory));
 
         _search = new LineEdit
         {
@@ -356,7 +355,6 @@ public partial class InventoryWindow : HudWindow
     {
         var sim = _session.Sim;
         RefreshArrivals(sim);
-        _factory.Visible = sim.CanOrderNewCars;
         var content = _session.Content;
         var stock = sim.Cars.Values
             .Select(c => (Car: c, Advice: CarDetails.Advise(sim, content, c)))

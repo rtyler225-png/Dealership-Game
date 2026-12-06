@@ -65,6 +65,9 @@ public sealed class GameRules
     /// <summary>The store owns a tow truck: repossessions are cheap and happen the same day.</summary>
     public bool OwnsTowTruck { get; internal set; }
 
+    public string? FranchiseMakerId { get; internal set; }
+    public int FranchiseEndsDay { get; internal set; }
+
     /// <summary>When true, macro and segment indexes remain frozen at 1.00 (for controlled baseline tests).</summary>
     public bool FreezeMarket { get; internal set; }
 }
