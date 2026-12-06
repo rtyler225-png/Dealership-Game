@@ -1854,3 +1854,10 @@ From a check of Build 129 while the owner was away.
 
 - The Store loans page says how many loan shoppers can meet the terms you've set, so a strict setting shows its price.
 - The smallest down payment now stops at 40%. No loan shopper ever has more, so 41% to 50% turned everyone away.
+
+## Build 132: Buttons on bad news
+
+- Notices about a problem now take you to it. A car that has sat too long, a failed auction sale, a problem found on a
+  test drive, a car held off sale on arrival and a car with no space to move to have an **Open car** button.
+- Negative cash and bankruptcy have an **Open Money** button.
+- Not seen on screen: built while the owner was playing something else.

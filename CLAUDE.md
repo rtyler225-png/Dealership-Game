@@ -60,7 +60,8 @@ price and finance charge, and sells more only if the owner also buys more. Next 
 loans, then selling loans, then Route 9 as a lending lot. Check it with
 `--scenario=route9_early --window=finances "--money-page=Store loans" --preview=loans`. Build 130 fixed what a later check found,
 including repossessed cars showing new damage as already known. Build 131 shows who can meet the loan
-terms and caps the down payment at 40%.
+terms and caps the down payment at 40%. Build 132 puts Open car and Open Money
+buttons on bad-news notices.
 
 Waiting for the owner: approval of [the living-industry design](docs/living-industry-design.md) (rivals and
 manufacturers with real books, charts, car history and VINs; nothing built), and a design for clearer staff stats

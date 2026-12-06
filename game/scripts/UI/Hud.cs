@@ -701,11 +701,19 @@ public partial class Hud : Control, ISessionView
             if (_session!.Sim.FindCar(approval.CarId)?.ActiveReconPlan is { AwaitingApproval: true }) _session.ShowRepairs(approval.CarId);
             else _session.Notify("Those repairs no longer need approval.");
         }),
-        CarNeedsStall waiting => ("Open car", () => CarActions.OpenInCars(_session!, waiting.CarId)),
-        CarRepossessed repo => ("Open car", () => CarActions.OpenInCars(_session!, repo.CarId)),
+        CarNeedsStall waiting => OpenCar(waiting.CarId),
+        CarRepossessed repo => OpenCar(repo.CarId),
+        CarAged aged => OpenCar(aged.CarId),
+        ArrivalHeldOffSale held => OpenCar(held.CarId),
+        NoSpaceToMoveTo stuck => OpenCar(stuck.CarId),
+        CarNoSaleAtAuction noSale => OpenCar(noSale.CarId),
+        DefectFoundOnTestDrive defect => OpenCar(defect.CarId),
+        CashNegative or WentBankrupt => ("Open Money", () => _session!.ShowWindow("finances")),
         LoanPaymentMissed or LoanCarLost => ("Open loans", () => { _session!.ShowWindow("finances"); _finances.ShowLoans(); }),
         _ => null,
     };
+
+    private (string Label, Action Run) OpenCar(int carId) => ("Open car", () => CarActions.OpenInCars(_session!, carId));
 
     /// <summary>One line for a bulk action: what happened, then the cars it skipped grouped by reason.</summary>
     private string BulkSummary(BulkActionFinished done)
