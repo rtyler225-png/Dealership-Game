@@ -13,7 +13,22 @@ namespace DealershipTycoon.Game.UI;
 /// </summary>
 public partial class InventoryWindow : HudWindow
 {
-    private static readonly string[] Columns = ["Car", "Asking", "Profit", "Next step"];
+    /// <summary>Every column the list can show. Right-click a title to choose; Shift-click titles to sort by several.</summary>
+    private static readonly ColumnChooser.Def[] Columns =
+    [
+        new("Car", 200),
+        new("Asking", 76, Tip: "The price on the windshield."),
+        new("Profit", 76, Tip: "Asking price minus everything you have put into the car."),
+        new("Condition", 84, Tip: "Overall shape, 0 to 100. Hidden problems are not counted until found."),
+        new("Next step", 130, ByValue: true, Tip: "What the car needs from you next. Sorted most urgent first."),
+        new("Miles", 76, false, "Miles on the odometer.", true),
+        new("Days", 56, false, "Days on the lot.", true),
+        new("Cost", 76, false, "Everything you have put into the car: purchase, repairs and interest."),
+        new("Worth", 76, false, "What the price guide says it is worth on a lot today."),
+        new("Buyers", 90, false, "The kind of shopper it suits."),
+        new("Body", 90, false, "Body style."),
+    ];
+
     private static readonly string[] Filters = ["All stock", "Needs attention", "On sale", "In the shop", "Waiting for parking", "Away from the lot", "Long time in stock", "Off sale"];
     private enum StockFilter { All, Attention, Display, Shop, Parking, Away, Aging, OffSale }
 
@@ -29,8 +44,7 @@ public partial class InventoryWindow : HudWindow
     private Label _empty = null!;
     private SpinBox _markup = null!;
     private Label _arrivalsNote = null!;
-    private int _sortColumn = 3;
-    private bool _sortDescending;
+    private ColumnChooser _columns = null!;
     private bool _suppressSelect;
     private string _signature = string.Empty;
     private HashSet<int> _visibleIds = [];
@@ -69,8 +83,8 @@ public partial class InventoryWindow : HudWindow
         _filter.Select((int)StockFilter.All);
         _filter.ItemSelected += _ => ApplyFilters();
 
-        _tree = Ui.List(Columns, [262, 76, 76, 140], new Vector2(590, 300), sortable: false);
-        _tree.ColumnTitleClicked += (column, _) => SortBy((int)column);
+        _tree = Ui.List(["Car"], [200], new Vector2(590, 300));
+        _columns = ColumnChooser.Attach(_tree, "cars", Columns, () => { _signature = string.Empty; Refresh(); });
         _tree.ItemSelected += OnItemSelected;
         _pick = new MultiPick(_tree, id => _session.Sim.FindCar(id) is not null);
         Ui.OnRowContextClick(_tree, (id, position) =>
@@ -125,8 +139,7 @@ public partial class InventoryWindow : HudWindow
     public override Action CaptureReturn(int? sourceRow)
     {
         int carId = sourceRow ?? ShownCarId;
-        int sort = _sortColumn;
-        bool descending = _sortDescending;
+        var sort = ListSorter.Capture(_tree);
         string search = _search.Text;
         int filter = _filter.Selected;
         int[] picked = PickedIds().ToArray();
@@ -134,8 +147,7 @@ public partial class InventoryWindow : HudWindow
         int detailScroll = _detailScroll.ScrollVertical;
         return () =>
         {
-            _sortColumn = sort;
-            _sortDescending = descending;
+            ListSorter.Restore(_tree, sort);
             _search.Text = search;
             _filter.Select(filter);
             _suppressSelect = true;
@@ -268,14 +280,6 @@ public partial class InventoryWindow : HudWindow
             + "Cars are off sale while they wait and go back on sale when the work is done.");
     }
 
-    private void SortBy(int column)
-    {
-        _sortDescending = column == _sortColumn ? !_sortDescending : column is 1 or 2;
-        _sortColumn = column;
-        _signature = string.Empty;
-        Refresh();
-    }
-
     private void OnItemSelected()
     {
         if (!_suppressSelect && _tree.GetSelected() is { } item)
@@ -374,7 +378,7 @@ public partial class InventoryWindow : HudWindow
         // Rebuilding the list resets its scroll position, so only do it when something shown has changed.
         // The shown car is selected in place (not by rebuilding), so clicking a car low in the list keeps the scroll.
         string signature = string.Join(';', cars.Select(c => $"{c.Car.Id},{c.Car.StickerPrice},{c.Car.TotalInvested},{c.Advice.Tag}"))
-            + $"|{_sortColumn}{_sortDescending}";
+            + $"|{_columns.Signature}";
         if (signature != _signature)
         {
             var position = _signature.Length > 0 ? Ui.CaptureListPosition(_tree) : default;
@@ -402,19 +406,8 @@ public partial class InventoryWindow : HudWindow
     private void RebuildList(List<(Car Car, (string Tag, string Text, Color Color) Advice)> cars)
     {
         var sim = _session.Sim;
-        IEnumerable<(Car Car, (string Tag, string Text, Color Color) Advice)> sorted = _sortColumn switch
-        {
-            0 => cars.OrderBy(c => sim.Describe(c.Car)),
-            1 => cars.OrderBy(c => c.Car.StickerPrice),
-            2 => cars.OrderBy(c => c.Car.StickerPrice - c.Car.TotalInvested),
-            _ => cars.OrderBy(c => Urgency(c.Advice.Color)).ThenByDescending(c => c.Car.DaysInStock(sim.Today)),
-        };
-        if (_sortDescending)
-        {
-            sorted = sorted.Reverse();
-        }
-
-        var list = sorted.ToList();
+        // The list's own order: most urgent first. The column titles re-sort it on top of this.
+        var list = cars.OrderBy(c => Urgency(c.Advice.Color)).ThenByDescending(c => c.Car.DaysInStock(sim.Today)).ToList();
         if (_fallbackId == 0 && list.Count > 0)
         {
             _fallbackId = list[0].Car.Id;
@@ -428,15 +421,20 @@ public partial class InventoryWindow : HudWindow
         {
             var item = _tree.CreateItem(root);
             long margin = car.StickerPrice - car.TotalInvested;
+            int days = car.DaysInStock(sim.Today);
             item.SetText(0, Ui.ShortCarName(sim.Describe(car), car.Year, car.IsFactoryNew));
             item.SetTooltipText(0, sim.Describe(car));
             item.SetMetadata(0, car.Id);
-            item.SetText(1, Ui.Money(car.StickerPrice));
-            item.SetText(2, Ui.SignedMoney(margin));
-            item.SetCustomColor(2, margin >= 0 ? UiTheme.Positive : UiTheme.Negative);
-            item.SetText(3, advice.Tag);
-            item.SetCustomColor(3, advice.Color);
-            item.SetTooltipText(3, advice.Text);
+            _columns.Set(item, "Asking", Ui.Money(car.StickerPrice));
+            _columns.Set(item, "Profit", Ui.SignedMoney(margin), margin >= 0 ? UiTheme.Positive : UiTheme.Negative);
+            _columns.Set(item, "Condition", car.Condition.ToString(), UiTheme.Rate(car.Condition / 100.0), $"{car.Condition}/100 ({CarDetails.ConditionWord(car.Condition)})");
+            _columns.Set(item, "Next step", advice.Tag, advice.Color, advice.Text, Urgency(advice.Color) * 100_000 - days);
+            _columns.Set(item, "Miles", car.DisplayedMileage.ToString("N0", Ui.Culture), null, null, car.DisplayedMileage);
+            _columns.Set(item, "Days", days.ToString(), days >= _session.Content.Balance.Inventory.AgedCarDays ? UiTheme.Negative : null, null, days);
+            _columns.Set(item, "Cost", Ui.Money(car.TotalInvested));
+            _columns.Set(item, "Worth", Ui.Money(sim.Guide.Retail(car)));
+            _columns.Set(item, "Buyers", _session.Content.Segments.TryGet(sim.Guide.SegmentIdFor(car), out var segment) ? segment.Name : "-");
+            _columns.Set(item, "Body", _session.Content.BodyTypes.TryGet(sim.GetModelInfo(car.ModelId).BodyType, out var body) ? body.Name : "-");
             if (car.Id == shownId)
             {
                 item.Select(0);
@@ -444,9 +442,6 @@ public partial class InventoryWindow : HudWindow
         }
 
         _suppressSelect = false;
-        // Column 3's own order is most urgent first, which is how the list opens.
-        for (int i = 0; i < Columns.Length; i++)
-            _tree.SetColumnTitle(i, Columns[i] + (i == _sortColumn && (i != 3 || _sortDescending) ? _sortDescending ? " ▼" : " ▲" : ""));
         _pick.Paint();
     }
 

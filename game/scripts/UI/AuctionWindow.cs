@@ -20,7 +20,18 @@ public partial class AuctionWindow : HudWindow
 {
     private const double BeatSeconds = 0.25;
     private const float Width = 380;
-    private static readonly string[] Columns = ["Car", "Problems", "Dealers pay", "Status"];
+    private static readonly ColumnChooser.Def[] Columns =
+    [
+        new("Car", 200),
+        new("Problems", 80, Tip: "Problems you already know about."),
+        new("Dealers pay", 100, Tip: "About what a dealer pays for it, so a guide to what bidding is worth."),
+        new("Status", 100),
+        new("Miles", 76, false, "Miles on the odometer.", true),
+        new("Year", 50, false, "Model year.", true),
+        new("Buyers", 90, false, "The kind of shopper it suits."),
+        new("Body", 90, false, "Body style."),
+    ];
+    private ColumnChooser _columns = null!;
 
     // Bulk bidding: the picked lots (Shift/Ctrl-click) and the panel that leaves a max bid on each.
     private MultiPick _pick = null!;
@@ -100,7 +111,8 @@ public partial class AuctionWindow : HudWindow
         _consigned.MouseFilter = MouseFilterEnum.Pass;
         Body.AddChild(_consigned);
 
-        _tree = Ui.List(Columns, [270, 96, 112, 108], new Vector2(600, 300));
+        _tree = Ui.List(["Car"], [200], new Vector2(600, 300));
+        _columns = ColumnChooser.Attach(_tree, "auction", Columns, () => { _signature = string.Empty; Refresh(); });
         _pick = new MultiPick(_tree, id => FindLot(id) is { Status: LotStatus.Open });
         Ui.OnRowContextClick(_tree, OpenLotMenu);
         _pick.Changed += () => RefreshBulk(_session.Sim, _session.Sim.LiveAuction is { Finished: false });
@@ -621,7 +633,7 @@ public partial class AuctionWindow : HudWindow
             return;
         }
 
-        string signature = $"{house.ListDay}|" + string.Join(';', house.Lots.Select(l => $"{l.Id}{l.Status}{l.Inspected}"));
+        string signature = $"{house.ListDay}|{_columns.Signature}|" + string.Join(';', house.Lots.Select(l => $"{l.Id}{l.Status}{l.Inspected}"));
         if (signature != _signature)
         {
             var position = _shownWeek == house.ListDay ? Ui.CaptureListPosition(_tree) : default;
@@ -832,9 +844,12 @@ public partial class AuctionWindow : HudWindow
             item.SetTooltipText(0, sim.Describe(car));
             item.SetMetadata(0, lot.Id);
             int known = car.KnownDefects.Count() + car.ObservedSymptoms.Count;
-            item.SetText(1, known == 0 ? "-" : $"{known} known");
-            item.SetCustomColor(1, known == 0 ? UiTheme.Muted : UiTheme.Accent);
-            item.SetText(2, Ui.Money(sim.Guide.AuctionWholesale(car)));
+            _columns.Set(item, "Problems", known == 0 ? "-" : $"{known} known", known == 0 ? UiTheme.Muted : UiTheme.Accent);
+            _columns.Set(item, "Dealers pay", Ui.Money(sim.Guide.AuctionWholesale(car)));
+            _columns.Set(item, "Miles", car.DisplayedMileage.ToString("N0", Ui.Culture), null, null, car.DisplayedMileage);
+            _columns.Set(item, "Year", car.Year.ToString(), null, null, car.Year);
+            _columns.Set(item, "Buyers", _session.Content.Segments.TryGet(sim.Guide.SegmentIdFor(car), out var segment) ? segment.Name : "-");
+            _columns.Set(item, "Body", _session.Content.BodyTypes.TryGet(sim.GetModelInfo(car.ModelId).BodyType, out var body) ? body.Name : "-");
             (string status, Color color) = lot.Status switch
             {
                 LotStatus.Won => ($"Won {Ui.Money(lot.SoldFor)}", UiTheme.Positive),
@@ -842,8 +857,7 @@ public partial class AuctionWindow : HudWindow
                 _ when lot.Inspected => ("Inspected", UiTheme.TextPrimary),
                 _ => ("For sale", UiTheme.TextPrimary),
             };
-            item.SetText(3, status);
-            item.SetCustomColor(3, color);
+            _columns.Set(item, "Status", status, color);
             if (lot.Status != LotStatus.Open)
             {
                 item.SetCustomColor(0, UiTheme.Muted);

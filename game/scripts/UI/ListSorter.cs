@@ -5,21 +5,25 @@ namespace DealershipTycoon.Game.UI;
 
 /// <summary>
 /// Click a column title to sort a list by it, again to reverse it, a third time to go back to the list's own order.
-/// Windows rebuild and update their rows as they like; this puts them back in the chosen order each frame.
+/// Hold Shift and click more titles to sort by several columns at once: the first one you click comes first, and a
+/// tie in it is broken by the next ("Condition", then "Asking"). The titles carry a small number saying which comes
+/// first. Windows rebuild and update their rows as they like; this puts them back in the chosen order each frame.
 /// </summary>
 public partial class ListSorter : Node
 {
     private const string Up = " ▲", Down = " ▼";
 
     private static readonly Regex Number = new(@"^[+-]?\d+(\.\d+)?\s*(%|x)?$", RegexOptions.Compiled);
+    private static readonly Regex Marker = new(@"( ▲| ▼)\d?$", RegexOptions.Compiled);
 
     /// <summary>Each row's place in the list's own order.</summary>
     private readonly Dictionary<ulong, int> _own = [];
 
+    private readonly List<SortKey> _keys = [];
     private Tree _tree = null!;
-    private int _column = -1;
-    private bool _descending;
-    private string _title = string.Empty;
+
+    /// <summary>One column in the sort, by its title so it survives columns being shown or hidden.</summary>
+    public sealed record SortKey(string Title, bool Descending);
 
     public static void Attach(Tree tree)
     {
@@ -27,6 +31,19 @@ public partial class ListSorter : Node
         tree.ColumnTitleClicked += sorter.Click;
         tree.AddChild(sorter, false, InternalMode.Back);
     }
+
+    /// <summary>The sort a list is in now, so a window can put it back after a trip to another screen.</summary>
+    public static IReadOnlyList<SortKey> Capture(Tree tree) => For(tree)?._keys.ToList() ?? [];
+
+    public static void Restore(Tree tree, IEnumerable<SortKey> keys)
+    {
+        if (For(tree) is not { } sorter) return;
+        sorter._keys.Clear();
+        sorter._keys.AddRange(keys);
+        sorter.Apply();
+    }
+
+    private static ListSorter? For(Tree tree) => tree.GetChildren(true).OfType<ListSorter>().FirstOrDefault();
 
     /// <summary>
     /// For a column whose text doesn't sort the way it reads (dates, "Same day"): sort it by the number each row
@@ -36,7 +53,7 @@ public partial class ListSorter : Node
 
     public override void _Process(double delta)
     {
-        if (_column >= 0 && _tree.IsVisibleInTree())
+        if (_keys.Count > 0 && _tree.IsVisibleInTree())
         {
             Apply();
         }
@@ -44,36 +61,37 @@ public partial class ListSorter : Node
 
     private void Click(long column, long button)
     {
-        if (button != (long)MouseButton.Left)
+        if (button != (long)MouseButton.Left || column < 0 || column >= _tree.Columns)
         {
             return;
         }
 
         // Note the list's own order before the first sort moves anything.
         Remember();
-        if (column != _column)
+        string title = Plain((int)column);
+        int at = _keys.FindIndex(k => k.Title == title);
+        if (Input.IsKeyPressed(Godot.Key.Shift))
         {
-            _column = (int)column;
-            _descending = false;
-            _title = Plain((int)column);
+            // Add this column to the sort; clicking one already in it reverses it, and then takes it out.
+            if (at < 0) _keys.Add(new SortKey(title, false));
+            else if (!_keys[at].Descending) _keys[at] = _keys[at] with { Descending = true };
+            else _keys.RemoveAt(at);
         }
-        else if (!_descending)
+        else if (_keys.Count == 1 && at == 0)
         {
-            _descending = true;
+            if (!_keys[0].Descending) _keys[0] = _keys[0] with { Descending = true };
+            else _keys.Clear();
         }
         else
         {
-            _column = -1;
+            _keys.Clear();
+            _keys.Add(new SortKey(title, false));
         }
 
         Apply();
     }
 
-    private string Plain(int column)
-    {
-        string title = _tree.GetColumnTitle(column);
-        return title.EndsWith(Up, StringComparison.Ordinal) || title.EndsWith(Down, StringComparison.Ordinal) ? title[..^Up.Length] : title;
-    }
+    private string Plain(int column) => Marker.Replace(_tree.GetColumnTitle(column), string.Empty);
 
     private void Remember()
     {
@@ -97,15 +115,16 @@ public partial class ListSorter : Node
 
     private void Apply()
     {
-        // A window that gave the column a new meaning starts unsorted again.
-        if (_column >= _tree.Columns || _column >= 0 && Plain(_column) != _title)
-        {
-            _column = -1;
-        }
+        // The columns in the sort, in the order they were picked. One a window has renamed or hidden drops out.
+        var titles = Enumerable.Range(0, _tree.Columns).ToDictionary(Plain);
+        _keys.RemoveAll(k => !titles.ContainsKey(k.Title));
+        var columns = _keys.Select(k => (Column: titles[k.Title], k.Descending)).ToList();
 
         for (int i = 0; i < _tree.Columns; i++)
         {
-            string title = Plain(i) + (i != _column ? string.Empty : _descending ? Down : Up);
+            int rank = columns.FindIndex(c => c.Column == i);
+            string mark = rank < 0 ? string.Empty : (columns[rank].Descending ? Down : Up) + (columns.Count > 1 ? (rank + 1).ToString() : string.Empty);
+            string title = Plain(i) + mark;
             if (_tree.GetColumnTitle(i) != title)
             {
                 _tree.SetColumnTitle(i, title);
@@ -120,7 +139,7 @@ public partial class ListSorter : Node
         Remember();
         var rows = root.GetChildren().ToList();
         var sorted = rows.ToList();
-        sorted.Sort(Compare);
+        sorted.Sort((a, b) => Compare(a, b, columns));
         if (rows.Select(r => r.GetInstanceId()).SequenceEqual(sorted.Select(r => r.GetInstanceId())))
         {
             return;
@@ -137,40 +156,39 @@ public partial class ListSorter : Node
         }
     }
 
-    private int Compare(TreeItem a, TreeItem b)
+    private int Compare(TreeItem a, TreeItem b, List<(int Column, bool Descending)> columns)
     {
-        int result = 0;
-        if (_column >= 0)
+        foreach (var (column, descending) in columns)
         {
-            var (kindA, valueA, textA) = Key(a);
-            var (kindB, valueB, textB) = Key(b);
+            var (kindA, valueA, textA) = Key(a, column);
+            var (kindB, valueB, textB) = Key(b, column);
             // Empty cells stay at the bottom either way up.
             if ((kindA == 2) != (kindB == 2))
             {
                 return kindA == 2 ? 1 : -1;
             }
 
-            result = kindA != kindB ? kindA.CompareTo(kindB)
+            int result = kindA != kindB ? kindA.CompareTo(kindB)
                 : kindA == 0 ? valueA.CompareTo(valueB)
                 : Natural(textA, textB);
-            if (_descending)
+            if (result != 0)
             {
-                result = -result;
+                return descending ? -result : result;
             }
         }
 
-        return result != 0 ? result : _own[a.GetInstanceId()].CompareTo(_own[b.GetInstanceId()]);
+        return _own[a.GetInstanceId()].CompareTo(_own[b.GetInstanceId()]);
     }
 
     /// <summary>Kind 0 is a number, 1 is words, 2 is empty.</summary>
-    private (int Kind, double Value, string Text) Key(TreeItem row)
+    private (int Kind, double Value, string Text) Key(TreeItem row, int column)
     {
-        if (_tree.HasMeta($"sort_value_{_column}") && row.GetMetadata(_column) is var data && data.VariantType is Variant.Type.Int or Variant.Type.Float)
+        if (_tree.HasMeta($"sort_value_{column}") && row.GetMetadata(column) is var data && data.VariantType is Variant.Type.Int or Variant.Type.Float)
         {
             return (0, data.AsDouble(), string.Empty);
         }
 
-        string text = row.GetText(_column).Replace("$", string.Empty).Replace(",", string.Empty).Trim();
+        string text = row.GetText(column).Replace("$", string.Empty).Replace(",", string.Empty).Trim();
         if (text is "" or "-" or "—")
         {
             return (2, 0, string.Empty);

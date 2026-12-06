@@ -1932,3 +1932,19 @@ From a check of Build 129 while the owner was away.
 - The Desk's tab strip now uses the dock's look (it was Godot's stock one).
 - Saves: five optional fields in the rules record (no save version change). Six tests.
 - Not seen on screen.
+
+## Build 139: Spreadsheet lists
+
+- **Shift-click column titles to sort by several columns at once.** The first title you click comes first, a tie in
+  it is broken by the next ("Condition", then "Asking"). Each title shows an arrow and a small number for its place.
+  Clicking a title that is already in the sort reverses it, and a third click takes it out. A plain click still sorts
+  by that column alone. This works in every list that can be sorted.
+- **Right-click a column title to show or hide columns.** The menu stays open so several can be changed in one go, and
+  has "Back to the usual columns". The choice is remembered between sessions (`user://columns.cfg`).
+- **Cars** gains Condition (shown by default, coloured), Miles, Days, Cost, Worth, Buyers and Body. **Auction** gains
+  Miles, Year, Buyers and Body; there is no Condition there because the game does not tell you a lot's condition.
+  Miles and Days sort as numbers; Next step sorts most urgent first.
+- The Cars list's own sorting was replaced by the shared one. Changes you may notice: the first click on any column
+  now sorts it ascending (Asking and Profit used to start with the biggest), and a list with more than four columns
+  scrolls sideways when it does not fit.
+- Not seen on screen, and the sort was only checked by reading the code and headless runs of both windows.

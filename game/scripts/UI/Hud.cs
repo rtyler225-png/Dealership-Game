@@ -354,6 +354,7 @@ public partial class Hud : Control, ISessionView
         session.LoanShowRequested += id => { session.ShowWindow("finances"); finances.ShowLoans(id); };
         yield return ("finances", finances);
 
+        ColumnChooser.OpenMenu = session.ShowContextMenu;
         var policies = new PoliciesWindow();
         policies.Bind(session, () => finances.ShowLoans());
         yield return ("policies", policies);
