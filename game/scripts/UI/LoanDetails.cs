@@ -39,6 +39,7 @@ internal static class LoanDetails
         LoanStatus.PaidOff => "Paid off",
         LoanStatus.Repossessed => "Repossessed",
         LoanStatus.Lost => "Car not found",
+        LoanStatus.Towing => "Being towed",
         _ => loan.PaymentsMissed > 0 ? $"Missed {loan.PaymentsMissed}" : "Paying",
     };
 
@@ -71,6 +72,12 @@ internal static class LoanDetails
                     lines.Add($"Miss {StoreLoans.MissesBeforeRepossession} payments and the car is repossessed.");
                 }
 
+                break;
+            case LoanStatus.Towing:
+                int arrives = loan.PickupDay - sim.Today;
+                lines.Add($"Still owed: {Ui.Money(loan.Owed)}");
+                lines.Add($"Repossession ordered after {loan.PaymentsMissed} missed payments. The tow company reaches the car "
+                    + (arrives <= 0 ? "today." : $"in {arrives} day{(arrives == 1 ? "" : "s")}."));
                 break;
             case LoanStatus.PaidOff:
                 lines.Add($"Paid in full. The store took in {Ui.Money(loan.DownPayment + loan.Collected)} and the car cost {Ui.Money(loan.Invested)}.");

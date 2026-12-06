@@ -56,7 +56,7 @@ public sealed record SoldCarSave(int CarId, string Description, int SoldDay, lon
 
 public sealed record LoanSave(int Id, string BuyerName, int CarId, string CarDescription, string Credit, int SoldDay,
     long DownPayment, long Financed, int PaymentsDue, long Invested, int PaymentsMade, int PaymentsMissed, bool Stopped,
-    int NextDueDay, long Collected, string Status);
+    int NextDueDay, long Collected, string Status, int PickupDay = 0);
 
 public sealed record PartCategorySave(string CategoryId, double PriceIndex, int LeadDays, double NoiseState, string? ActiveShockHeadline, int ShockEndsDay);
 
@@ -232,7 +232,7 @@ internal static partial class SaveMapper
             c.Problems.Select(p => new HiddenProblemSave(p.Name, p.RepairCost, p.Chance, p.WarrantyOnly, p.Concealed)).ToList())).ToList(),
         Loans = state.Loans.Select(l => new LoanSave(l.Id, l.BuyerName, l.CarId, l.CarDescription, l.Credit.ToString(), l.SoldDay,
             l.DownPayment, l.Financed, l.PaymentsDue, l.Invested, l.PaymentsMade, l.PaymentsMissed, l.Stopped,
-            l.NextDueDay, l.Collected, l.Status.ToString())).ToList(),
+            l.NextDueDay, l.Collected, l.Status.ToString(), l.PickupDay)).ToList(),
         LoanCars = state.LoanCars.Values.OrderBy(c => c.Id).Select(SaveCar).ToList(),
         Complaints = state.Complaints.ToList(),
         LicenceSuspendedUntilDay = state.LicenceSuspendedUntilDay,
@@ -332,6 +332,7 @@ internal static partial class SaveMapper
             NextDueDay = l.NextDueDay,
             Collected = l.Collected,
             Status = Enum.TryParse<LoanStatus>(l.Status, out var loanStatus) ? loanStatus : LoanStatus.Open,
+            PickupDay = l.PickupDay,
         }));
         foreach (var carSave in save.LoanCars)
         {

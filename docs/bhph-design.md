@@ -63,7 +63,7 @@ All of these numbers are starting guesses to be tuned.
 3. **Sell loans for cash:** a finance company buys the loans you select for less than they are still owed.
 4. **Route 9 Motors** starts as a Buy Here Pay Here lot.
 
-## Proposal, not built: watching loans and towing (asked for 2026-12-06)
+## Built in Build 136: watching loans and towing (asked for 2026-12-06, approved the same day)
 
 The owner asked for a way to check cars that are being watched for a slip, and for repossession to need a tow truck
 of your own or a towing company, with a chance the car comes back worse than ordinary wear. Today a repossession is
@@ -89,8 +89,13 @@ instant and costs a flat $200, and a car taken back gets ordinary wear.
   credit at 0% down loses more than it does today, Fair credit still beats a cash sale, and the truck pays for itself
   within a few game years at the loan volumes the report measures.
 
-Questions for the owner: is a delay of 2 days right for outsourced towing, should the truck be a purchase (one-off) or
-a vehicle that also needs a porter assigned, and is a one-in-four chance of heavy damage for Bad credit about right?
+As built: the truck is a one-off purchase with no porter assigned (the owner didn't pick, and the fee stands in for
+the porter's time); the 2-day delay and the damage chances are as proposed. Heavy damage fails one major part (engine,
+transmission, frame or axle), wears five body and running parts and may strip the tires and battery. The shop has to
+find it by inspection. Measured: ordinary wear already costs about 35 condition points, so the extra damage moves the
+average by only about 2.5 points between Fair and Bad credit; the real cost shows up in repair bills, which the
+balance report does not count. A truck pays for itself after about 12 repossessions; with it, Bad credit at 10% down
+loses about $66 a loan instead of $267.
 
 ## Left out of section 10.1 on purpose
 

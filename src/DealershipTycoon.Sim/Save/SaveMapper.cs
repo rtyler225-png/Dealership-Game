@@ -64,7 +64,7 @@ internal static partial class SaveMapper
             Rules = new RulesSave(state.Rules.Sandbox, state.Rules.Bankrupt, state.Rules.EverSandbox, state.Rules.AcceptTradeIns, state.Rules.FreezeMarket,
                 state.Rules.DefaultBuyersGuide.ToString(), state.Rules.AsIsGoodwillLimit,
                 state.Rules.MinSaleCondition, state.Rules.HoldKnownProblems,
-                state.Rules.LendingEnabled, state.Rules.WeakestCredit.ToString(), state.Rules.MinDownPercent),
+                state.Rules.LendingEnabled, state.Rules.WeakestCredit.ToString(), state.Rules.MinDownPercent, state.Rules.OwnsTowTruck),
             NextId = state.NextId,
             Extra = SaveExtra(state, content),
         };
@@ -162,6 +162,7 @@ internal static partial class SaveMapper
             state.Rules.LendingEnabled = save.Rules.LendingEnabled;
             state.Rules.WeakestCredit = Enum.TryParse<CreditGrade>(save.Rules.WeakestCredit, out var weakest) ? weakest : CreditGrade.Fair;
             state.Rules.MinDownPercent = Math.Clamp(save.Rules.MinDownPercent, Systems.StoreLoans.MinDownPercent, Systems.StoreLoans.MaxDownPercent);
+            state.Rules.OwnsTowTruck = save.Rules.OwnsTowTruck;
             LoadExtra(state, content, save.Extra);
             return state;
         }

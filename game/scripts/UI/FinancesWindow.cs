@@ -31,9 +31,11 @@ public partial class FinancesWindow : HudWindow
     private Label _terms = null!;
     private Label _noLoans = null!;
     private Label _loanDetail = null!;
+    private Label _towLine = null!;
+    private OptionButton _loanFilter = null!;
     private int _selectedLoan;
     private Tree _loans = null!;
-    private (int Count, int Day, long Owed, int Missed)? _shownLoans;
+    private (int Count, int Day, long Owed, int Missed, int Filter)? _shownLoans;
     private Action _showLoanPage = () => { };
     private DealershipTycoon.Sim.Simulation? _lastSim;
 
@@ -77,11 +79,16 @@ public partial class FinancesWindow : HudWindow
         };
         _loanDetail = Ui.Text("Pick a loan to see its details.", 640, null, 14);
         _noLoans = Ui.Text("No store loans yet.", 650, UiTheme.Muted, 13);
+        _towLine = Ui.Text("", 650, UiTheme.Muted, 13);
+        _loanFilter = new OptionButton { FocusMode = FocusModeEnum.None };
+        foreach (string choice in LoanFilters) _loanFilter.AddItem(choice);
+        _loanFilter.ItemSelected += _ => { _shownLoans = null; RefreshLoans(_session.Sim); };
         Page("Store loans", Ui.Label("Store loans", UiTheme.Accent, 20),
             Ui.Text("Sell to buyers the banks turn down and collect the money yourself (Buy Here Pay Here). While you offer loans, extra shoppers come who need one.", 650, null, 14),
             Ui.Row(8, _terms, Ui.Button("Change terms", () => _session.ShowWindow("policies"), "Open Store policies: who you lend to and how much down")),
             _whoQualifies,
-            new HSeparator(), _loanSummary, _noLoans, _loans, Ui.Callout(_loanDetail, UiTheme.Accent));
+            _towLine,
+            new HSeparator(), _loanSummary, Ui.Row(8, Ui.Label("Show:"), _loanFilter), _noLoans, _loans, Ui.Callout(_loanDetail, UiTheme.Accent));
         Page("Store policies", Ui.Label("Store policies", UiTheme.Accent, 20),
             Ui.Text("Trade-ins, the Buyers Guide, store loan terms, new arrivals and default repairs now have their own window.", 650, null, 14),
             Ui.Button("Open Store policies", () => _session.ShowWindow("policies"), "Rules for the whole store (P)"));
@@ -125,6 +132,11 @@ public partial class FinancesWindow : HudWindow
         Ui.RevealListRow(_loans, id);
     }
 
+    private static readonly string[] LoanFilters = ["All loans", "Watching: behind or being towed", "Still paying", "Finished"];
+
+    private static bool Watching(StoreLoan loan) =>
+        loan.Status == LoanStatus.Towing || loan.Status == LoanStatus.Open && loan.PaymentsMissed > 0;
+
     private void ShowLoanDetail(DealershipTycoon.Sim.Simulation sim) =>
         _loanDetail.Text = sim.Loans.FirstOrDefault(l => l.Id == _selectedLoan) is { } loan
             ? LoanDetails.Describe(sim, loan) : "Pick a loan to see its details.";
@@ -137,13 +149,18 @@ public partial class FinancesWindow : HudWindow
             : "You are not offering store loans.";
         _whoQualifies.Text = rules.LendingEnabled ? PoliciesWindow.WhoQualifies(StoreLoans.ShareWhoQualify(rules.WeakestCredit, rules.MinDownPercent)) : "Turn them on in Store policies.";
 
+        _towLine.Text = rules.OwnsTowTruck
+            ? $"Repossessions: your own tow truck gets the car back the same day for about {Ui.Money(StoreLoans.OwnTruckFee)}."
+            : $"Repossessions: a tow company charges {Ui.Money(StoreLoans.RepossessionFee)} and brings the car back {StoreLoans.HiredTowDays} days later. "
+                + $"A tow truck of your own costs {Ui.Money(StoreLoans.TowTruckPrice)} (buy it in Store policies).";
+
         var all = sim.Loans;
-        var key = (all.Count, sim.Today, all.Sum(l => l.Owed), all.Sum(l => l.Status == LoanStatus.Open ? l.PaymentsMissed : 0));
+        var key = (all.Count, sim.Today, all.Sum(l => l.Owed), all.Sum(l => (l.Status == LoanStatus.Open ? l.PaymentsMissed : 0) + (int)l.Status * 100), _loanFilter.Selected);
         if (ReferenceEquals(sim, _lastSim) && _shownLoans == key) return;
         _shownLoans = key;
 
-        var open = all.Where(l => l.Status == LoanStatus.Open).ToList();
-        int behind = open.Count(l => l.PaymentsMissed > 0);
+        var open = all.Where(l => l.Status is LoanStatus.Open or LoanStatus.Towing).ToList();
+        int behind = open.Count(Watching);
         long lost = sim.Ledger.Disposals.Where(d => d.Kind == DisposalKind.WriteOff).Sum(d => d.Invested - d.Price);
         _loanSummary.Text = $"{open.Count} open loan{(open.Count == 1 ? "" : "s")}, {Ui.Money(open.Sum(l => l.Owed))} still owed to you"
             + (behind > 0 ? $", {behind} behind" : "") + ".\n"
@@ -154,12 +171,21 @@ public partial class FinancesWindow : HudWindow
         _loans.Clear();
         var root = _loans.CreateItem();
         // Open loans first, the late ones at the top, then finished ones, newest first.
-        foreach (var loan in all.OrderBy(l => l.Status != LoanStatus.Open).ThenByDescending(l => l.PaymentsMissed).ThenByDescending(l => l.Id))
+        var shown = all.Where(l => _loanFilter.Selected switch
+        {
+            1 => Watching(l),
+            2 => l.Status == LoanStatus.Open,
+            3 => l.Status is LoanStatus.PaidOff or LoanStatus.Repossessed or LoanStatus.Lost,
+            _ => true,
+        });
+        foreach (var loan in shown.OrderBy(l => l.Status is LoanStatus.Open or LoanStatus.Towing ? 0 : 1).ThenByDescending(l => l.Status == LoanStatus.Towing)
+                     .ThenByDescending(l => l.PaymentsMissed).ThenByDescending(l => l.Id))
         {
             var item = _loans.CreateItem(root);
             item.SetMetadata(0, loan.Id);
             if (loan.Id == _selectedLoan) item.Select(0);
             bool isOpen = loan.Status == LoanStatus.Open;
+            bool towing = loan.Status == LoanStatus.Towing;
             item.SetText(0, loan.BuyerName);
             item.SetText(1, Ui.ShortCarName(loan.CarDescription));
             item.SetTooltipText(1, loan.CarDescription);
@@ -175,15 +201,17 @@ public partial class FinancesWindow : HudWindow
                 LoanStatus.PaidOff => "Paid off",
                 LoanStatus.Repossessed => "Repossessed",
                 LoanStatus.Lost => "Car not found",
+                LoanStatus.Towing => "Being towed",
                 _ => loan.PaymentsMissed > 0 ? $"Missed {loan.PaymentsMissed}" : "Paying",
             });
-            if (isOpen && loan.PaymentsMissed > 0) item.SetCustomColor(6, UiTheme.Negative);
+            if (towing || isOpen && loan.PaymentsMissed > 0) item.SetCustomColor(6, UiTheme.Negative);
             else if (!isOpen) for (int column = 0; column < _loans.Columns; column++) item.SetCustomColor(column, UiTheme.Muted);
         }
 
         ShowLoanDetail(sim);
         _loans.Visible = all.Count > 0;
         _noLoans.Visible = all.Count == 0;
+        _loanFilter.Visible = all.Count > 0;
         Ui.RestoreListPosition(_loans, anchor);
     }
 

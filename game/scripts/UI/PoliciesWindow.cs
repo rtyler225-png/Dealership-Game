@@ -33,6 +33,8 @@ public partial class PoliciesWindow : HudWindow
     private SpinBox _minDown = null!;
     private Label _whoQualifies = null!;
     private Label _loanTerms = null!;
+    private Label _towText = null!;
+    private Button _buyTruck = null!;
     private OptionButton _standard = null!;
     private OptionButton _problems = null!;
     private VBoxContainer _repairsBox = null!;
@@ -84,6 +86,15 @@ public partial class PoliciesWindow : HudWindow
         loansBody.AddChild(Ui.Row(8, Ui.Label("Smallest down payment:"), _minDown));
         loansBody.AddChild(_whoQualifies);
         loansBody.AddChild(_loanTerms);
+        _towText = Ui.Text("", 600, null, 14);
+        _buyTruck = UiTheme.Primary(Ui.Button($"Buy a tow truck ({Ui.Money(StoreLoans.TowTruckPrice)})", () => _session.Issue(new BuyTowTruckCommand()),
+            "A one-off purchase. Repossessions then cost little and happen the same day"));
+        loansBody.AddChild(new HSeparator());
+        loansBody.AddChild(Ui.Label("Repossessions", UiTheme.Accent, 16));
+        loansBody.AddChild(_towText);
+        loansBody.AddChild(_buyTruck);
+        loansBody.AddChild(Ui.Text("A car taken back is worn, and now and then it comes back wrecked or stripped: about 1 in 12 from Fair credit, "
+            + "1 in 7 from Shaky and 1 in 4 from Bad. Inspect it in the shop to find out what is wrong.", 600, UiTheme.Muted, 13));
         loansBody.AddChild(Ui.Button("Open Money, Store loans", () => { _session.ShowWindow("finances"); openLoans(); },
             "See every loan, who is paying and who is behind"));
         Body.AddChild(loans);
@@ -143,6 +154,12 @@ public partial class PoliciesWindow : HudWindow
 
         _whoQualifies.Text = WhoQualifies(StoreLoans.ShareWhoQualify(rules.WeakestCredit, rules.MinDownPercent));
         _loanTerms.Text = LoanTermsText();
+        _towText.Text = rules.OwnsTowTruck
+            ? $"You own a tow truck. A repossession costs about {Ui.Money(StoreLoans.OwnTruckFee)} in fuel and the car is back the same day."
+            : $"A tow company charges {Ui.Money(StoreLoans.RepossessionFee)} for each repossession and brings the car back {StoreLoans.HiredTowDays} days later. "
+                + $"Your own truck would cost {Ui.Money(StoreLoans.TowTruckPrice)}, once, and pay for itself after about {Math.Ceiling(StoreLoans.TowTruckPrice / (double)(StoreLoans.RepossessionFee - StoreLoans.OwnTruckFee)):0} repossessions.";
+        _buyTruck.Visible = !rules.OwnsTowTruck;
+        _buyTruck.Disabled = sim.Ledger.Cash < StoreLoans.TowTruckPrice && !rules.Sandbox;
         int shown = Array.FindLastIndex(Standards, s => s.Min <= rules.MinSaleCondition);
         if (!_standard.GetPopup().Visible) _standard.Select(Math.Max(0, shown));
         if (!_problems.GetPopup().Visible) _problems.Select(rules.HoldKnownProblems ? 1 : 0);
@@ -154,7 +171,7 @@ public partial class PoliciesWindow : HudWindow
         $"The price is your asking price plus {StoreLoans.PriceMarkup:P0}, plus {StoreLoans.FinanceCharge:P0} on the money borrowed, "
         + $"in {StoreLoans.Payments} payments {StoreLoans.DaysBetweenPayments} days apart. The bank is paid for the car the day it leaves. "
         + "Weaker credit stops paying more often; more money down keeps people paying. With nothing down the buyer has nothing to lose by walking away. "
-        + $"Miss {StoreLoans.MissesBeforeRepossession} payments and the car is repossessed for {Ui.Money(StoreLoans.RepossessionFee)}, if it can be found.";
+        + $"Miss {StoreLoans.MissesBeforeRepossession} payments and the car is repossessed, if it can be found: a tow company charges {Ui.Money(StoreLoans.RepossessionFee)}, your own truck about {Ui.Money(StoreLoans.OwnTruckFee)}.";
 
     internal static string WhoQualifies(double share) => share switch
     {

@@ -20,6 +20,9 @@ public enum LoanStatus
 
     /// <summary>Gave up on it: the car couldn't be found.</summary>
     Lost,
+
+    /// <summary>The store has sent for the car; the tow company brings it back on <see cref="StoreLoan.PickupDay"/>.</summary>
+    Towing,
 }
 
 /// <summary>
@@ -64,7 +67,10 @@ public sealed class StoreLoan
 
     public LoanStatus Status { get; internal set; } = LoanStatus.Open;
 
-    public long Owed => Status == LoanStatus.Open ? Financed - Collected : 0;
+    /// <summary>The day a tow company reaches the car, while <see cref="Status"/> is Towing.</summary>
+    public int PickupDay { get; internal set; }
+
+    public long Owed => Status is LoanStatus.Open or LoanStatus.Towing ? Financed - Collected : 0;
 
     /// <summary>The next payment: an even share, with the odd dollars on the last one.</summary>
     public long NextPayment => PaymentsMade >= PaymentsDue - 1 ? Financed - Collected : Financed / PaymentsDue;

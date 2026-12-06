@@ -69,6 +69,19 @@ public sealed record SetDisclosureCommand(int CarId, bool Disclose) : ISimComman
     }
 }
 
+/// <summary>Buys the store's own tow truck, once.</summary>
+public sealed record BuyTowTruckCommand : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        if (sim.State.Rules.OwnsTowTruck) return CommandResult.Fail("You already own a tow truck.");
+        if (!sim.CanAfford(StoreLoans.TowTruckPrice)) return CommandResult.Fail($"A tow truck costs ${StoreLoans.TowTruckPrice:N0}.");
+        sim.Pay(LedgerCategory.Construction, StoreLoans.TowTruckPrice, "Tow truck");
+        sim.State.Rules.OwnsTowTruck = true;
+        return CommandResult.Ok;
+    }
+}
+
 /// <summary>Store loan policy: whether to lend, the weakest credit to take and the smallest down payment.</summary>
 public sealed record SetLendingPolicyCommand(bool Enabled, CreditGrade WeakestCredit, int MinDownPercent) : ISimCommand
 {

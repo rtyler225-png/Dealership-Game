@@ -1892,4 +1892,17 @@ From a check of Build 129 while the owner was away.
   loan) and `--window=desk --select-transaction` (opens the history tab with a row picked).
 - Not seen on screen.
 
-Proposed and not built: watching loans, towing and extra damage on repossession, in [the BHPH plan](bhph-design.md).
+## Build 136: Tow trucks and rough handling
+
+- A repossession now costs a tow company's $300 (it was $200) and the car reaches the lot 2 days later. The loan
+  shows **Being towed** until then, and a notice says a tow company is on its way.
+- **Buy a tow truck** in Policies, Store loans: $3,000 once. Repossessions then cost about $50 and the car is back
+  the same day. It pays for itself after about 12 repossessions.
+- A car taken back may come back wrecked or stripped, well beyond ordinary wear: about 1 in 12 from Fair credit
+  buyers, 1 in 7 from Shaky, 1 in 4 from Bad. One major part (engine, transmission, frame or axle) can be gone, and
+  the tires and battery may be sold. Nothing says so until the shop looks the car over.
+- Money's Store loans page has a **Show** filter, including *Watching: behind or being towed*, and says what a
+  repossession costs.
+- Saves: `OwnsTowTruck` and a loan's `PickupDay` are optional fields, so no save version change.
+- Measured, over 1,500 loans per grade: Bad credit at 10% down earns about -$260 a loan with a hired tow and -$66
+  with your own truck; 0% down Bad credit about -$800. Fair credit still beats a cash sale at every down payment.

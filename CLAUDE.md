@@ -65,8 +65,11 @@ buttons on bad-news notices.
 
 Builds 133–135 answer the owner's second playtest (2026-12-06): 0% down is allowed, every store-wide rule lives in a
 new Policies window (P), and the Desk's trading history and Money's Store loans page show details for the selected
-row, with the loan behind a sale or payment (`CarDisposal.LoanId`). Not seen on screen. Waiting for the owner: the
-tow truck / outsourced towing / extra repossession damage proposal in [the BHPH plan](docs/bhph-design.md).
+row, with the loan behind a sale or payment (`CarDisposal.LoanId`). Not seen on screen.
+
+Build 136 (the owner approved it on 2026-12-06): repossessions take a tow company's $300 and 2 days, or a one-off $3,000
+tow truck makes them $50 and same-day; cars can come back wrecked (`StoreLoans.RoughHandling`); the Store loans page can
+filter to loans being watched. Not seen on screen.
 
 Waiting for the owner: approval of [the living-industry design](docs/living-industry-design.md) (rivals and
 manufacturers with real books, charts, car history and VINs; nothing built), and a design for clearer staff stats

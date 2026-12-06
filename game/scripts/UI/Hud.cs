@@ -627,6 +627,7 @@ public partial class Hud : Control, ISessionView
             CarSold sold => ($"Sold {sold.Description} for {Ui.Money(sold.Price)} ({Ui.SignedMoney(sold.Profit)})", true),
             LoanPaymentMissed missed => ($"{missed.BuyerName} missed a payment on the {missed.Description}", false),
             LoanPaidOff paid => ($"{paid.BuyerName} paid off the {paid.Description}", true),
+            CarTowDispatched tow => ($"Sent a tow company for the {tow.Description} from {tow.BuyerName} ({Ui.Money(tow.Fee)}). It arrives in {DealershipTycoon.Sim.Systems.StoreLoans.HiredTowDays} days if it can be found", null),
             CarRepossessed repo => ($"Repossessed the {repo.Description} from {repo.BuyerName}. It's back in stock and needs the shop", null),
             LoanCarLost gone => ($"{gone.BuyerName} and the {gone.Description} can't be found. You wrote off {Ui.Money(gone.Unpaid)}", false),
             CarStolen stolen => ($"Stolen overnight: {stolen.Description}. You lost {Ui.Money(stolen.Invested)} plus the deductible. Light poles help.", false),
@@ -715,7 +716,7 @@ public partial class Hud : Control, ISessionView
         CarNoSaleAtAuction noSale => OpenCar(noSale.CarId),
         DefectFoundOnTestDrive defect => OpenCar(defect.CarId),
         CashNegative or WentBankrupt => ("Open Money", () => _session!.ShowWindow("finances")),
-        LoanPaymentMissed or LoanCarLost => ("Open loans", () => { _session!.ShowWindow("finances"); _finances.ShowLoans(); }),
+        LoanPaymentMissed or LoanCarLost or CarTowDispatched => ("Open loans", () => { _session!.ShowWindow("finances"); _finances.ShowLoans(); }),
         _ => null,
     };
 

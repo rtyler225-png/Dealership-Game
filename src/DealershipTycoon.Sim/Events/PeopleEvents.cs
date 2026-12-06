@@ -15,6 +15,9 @@ public sealed record LoanPaymentMissed(long Tick, int LoanId, string BuyerName, 
 
 public sealed record LoanPaidOff(long Tick, int LoanId, string BuyerName, string Description) : SimEvent(Tick);
 
+/// <summary>A tow company has been sent for a car; it reaches the lot on <paramref name="ArrivesDay"/>.</summary>
+public sealed record CarTowDispatched(long Tick, int LoanId, string BuyerName, string Description, int ArrivesDay, long Fee) : SimEvent(Tick);
+
 public sealed record CarRepossessed(long Tick, int LoanId, int CarId, string BuyerName, string Description) : SimEvent(Tick);
 
 /// <summary>A repossession came up empty: <paramref name="Unpaid"/> is written off.</summary>

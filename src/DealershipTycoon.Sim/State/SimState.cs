@@ -47,6 +47,9 @@ public sealed class GameRules
     /// <summary>The smallest down payment the store takes, as a percentage of the price.</summary>
     public int MinDownPercent { get; internal set; } = Systems.StoreLoans.DefaultDownPercent;
 
+    /// <summary>The store owns a tow truck: repossessions are cheap and happen the same day.</summary>
+    public bool OwnsTowTruck { get; internal set; }
+
     /// <summary>When true, macro and segment indexes remain frozen at 1.00 (for controlled baseline tests).</summary>
     public bool FreezeMarket { get; internal set; }
 }

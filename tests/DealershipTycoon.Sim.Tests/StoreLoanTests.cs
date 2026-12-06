@@ -125,6 +125,7 @@ public class StoreLoanTests
             var car = AddUsedCar(sim);
             car.IsFactoryNew = true;
             car.ArbitrationUntilDay = sim.Today + 30;
+            sim.State.Rules.OwnsTowTruck = true;
             var loan = sim.CompleteLoanSale(Borrower(sim, CreditGrade.Bad), car, 0);
             loan.Stopped = true;
             Days(sim, 8);
@@ -154,6 +155,7 @@ public class StoreLoanTests
             }
 
             car.Part(PartId.Battery).ReplaceWith(PartQualityTier.Oem, 20, car.ActualMileage, curesQuirk: false);
+            sim.State.Rules.OwnsTowTruck = true;
             var loan = sim.CompleteLoanSale(Borrower(sim, CreditGrade.Bad), car, 0);
             loan.Stopped = true;
             Days(sim, 8);
@@ -207,6 +209,12 @@ public class StoreLoanTests
             Assert.Equal(LoanStatus.Open, loan.Status);
 
             events = Days(sim, 4);
+            // A tow company has been sent, and takes a couple of days.
+            Assert.Equal(LoanStatus.Towing, loan.Status);
+            Assert.Contains(events, e => e is CarTowDispatched);
+            Assert.True(sim.State.LoanCars.ContainsKey(car.Id));
+            Assert.InRange(loan.PickupDay - sim.Today, 1, StoreLoans.HiredTowDays);
+            events.AddRange(Days(sim, StoreLoans.HiredTowDays + 1));
             Assert.False(sim.State.LoanCars.ContainsKey(car.Id));
             Assert.Contains(sim.Ledger.Entries, e => e.Category == LedgerCategory.Repossession && e.Amount == -StoreLoans.RepossessionFee);
             var writeOff = sim.Ledger.Disposals[^1];
@@ -391,6 +399,71 @@ public class StoreLoanTests
         Assert.Equal(sim.Ledger.Disposals.Select(d => d.LoanId), loaded.Ledger.Disposals.Select(d => d.LoanId));
     }
 
+    [Fact]
+    public void A_tow_truck_is_bought_once_and_repossessions_are_cheap_and_immediate()
+    {
+        var sim = Lender(CreditGrade.Bad, 10);
+        long cash = sim.Ledger.Cash;
+        Assert.True(new BuyTowTruckCommand().Execute(sim).Succeeded);
+        Assert.Equal(cash - StoreLoans.TowTruckPrice, sim.Ledger.Cash);
+        Assert.True(sim.State.Rules.OwnsTowTruck);
+        Assert.False(new BuyTowTruckCommand().Execute(sim).Succeeded);
+        Assert.Equal(cash - StoreLoans.TowTruckPrice, sim.Ledger.Cash);
+
+        var loan = SellOne(sim, out _, CreditGrade.Bad);
+        loan.Stopped = true;
+        Days(sim, 8);
+
+        Assert.NotEqual(LoanStatus.Towing, loan.Status);
+        Assert.NotEqual(LoanStatus.Open, loan.Status);
+        Assert.Contains(sim.Ledger.Entries, e => e.Category == LedgerCategory.Repossession && e.Amount == -StoreLoans.OwnTruckFee);
+    }
+
+    [Fact]
+    public void A_truck_costs_more_than_the_store_can_always_afford()
+    {
+        var sim = TestContent.NewGame(5);
+        sim.Ledger.Post(sim.Clock.Tick, sim.Clock.DayIndex, LedgerCategory.Other, -(sim.Ledger.Cash - 100), "spent");
+
+        Assert.False(new BuyTowTruckCommand().Execute(sim).Succeeded);
+        Assert.False(sim.State.Rules.OwnsTowTruck);
+    }
+
+    [Fact]
+    public void A_truck_pays_for_itself_within_a_dozen_or_so_repossessions()
+    {
+        Assert.InRange(StoreLoans.TowTruckPrice / (double)(StoreLoans.RepossessionFee - StoreLoans.OwnTruckFee), 5, 15);
+    }
+
+    [Fact]
+    public void Rougher_borrowers_wreck_more_cars_and_a_tow_in_progress_survives_a_save()
+    {
+        Assert.True(StoreLoans.RoughHandlingChance(CreditGrade.Fair) < StoreLoans.RoughHandlingChance(CreditGrade.Shaky));
+        Assert.True(StoreLoans.RoughHandlingChance(CreditGrade.Shaky) < StoreLoans.RoughHandlingChance(CreditGrade.Bad));
+
+        for (ulong seed = 1; seed <= 30; seed++)
+        {
+            var sim = TestContent.NewGame(seed);
+            sim.State.Rules.MinSaleCondition = 0;
+            InventoryTests.Run(sim, new SetLendingPolicyCommand(true, CreditGrade.Bad, 10));
+            var loan = SellOne(sim, out var car, CreditGrade.Bad);
+            loan.Stopped = true;
+            Days(sim, 8);
+            if (loan.Status != LoanStatus.Towing) continue;
+
+            string json = SaveSerializer.Serialize(sim.CreateSave() with { SavedAtUtc = DateTime.UnixEpoch });
+            var loaded = Simulation.FromSave(TestContent.Database, SaveSerializer.Deserialize(json));
+            Assert.Equal(json, SaveSerializer.Serialize(loaded.CreateSave() with { SavedAtUtc = DateTime.UnixEpoch }));
+            var towing = Assert.Single(loaded.Loans);
+            Assert.Equal((LoanStatus.Towing, loan.PickupDay, loan.Owed), (towing.Status, towing.PickupDay, towing.Owed));
+            Days(loaded, 4);
+            Assert.NotEqual(LoanStatus.Towing, towing.Status);
+            return;
+        }
+
+        Assert.Fail("No loan was being towed in thirty careers.");
+    }
+
     /// <summary>A used car a typical shopper could be looking at, bought at auction price on the car loan.</summary>
     internal static Car AddUsedCar(Simulation sim)
     {
@@ -426,9 +499,10 @@ public class StoreLoanTests
     /// <summary>Runs one loan to its end, a due date at a time, and returns the value of any car that came back.</summary>
     internal static long RunOut(Simulation sim, StoreLoan loan)
     {
-        while (loan.Status == LoanStatus.Open)
+        while (loan.Status is LoanStatus.Open or LoanStatus.Towing)
         {
             loan.NextDueDay = sim.Today;
+            loan.PickupDay = Math.Min(loan.PickupDay, sim.Today);
             StoreLoans.CollectDaily(sim);
         }
 

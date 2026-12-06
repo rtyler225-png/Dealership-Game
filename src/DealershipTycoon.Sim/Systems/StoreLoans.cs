@@ -27,7 +27,21 @@ public static class StoreLoans
     public const int MissesBeforeRepossession = 2;
     public const double PriceMarkup = 0.10;
     public const double FinanceCharge = 0.08;
-    public const long RepossessionFee = 200;
+    /// <summary>What a tow company charges to fetch a car. It reaches the lot <see cref="HiredTowDays"/> days later.</summary>
+    public const long RepossessionFee = 300;
+
+    public const int HiredTowDays = 2;
+
+    /// <summary>The store's own truck, bought once: fuel and a porter's afternoon per repossession, done the same day.</summary>
+    public const long TowTruckPrice = 3_000;
+
+    public const long OwnTruckFee = 50;
+
+    /// <summary>The chance a car comes back with real damage on top of the usual wear, by the buyer's credit.</summary>
+    public static double RoughHandlingChance(CreditGrade credit) => credit switch { CreditGrade.Fair => 0.08, CreditGrade.Shaky => 0.15, _ => 0.25 };
+
+    /// <summary>What a repossession costs the store right now.</summary>
+    public static long TowFee(bool ownsTruck) => ownsTruck ? OwnTruckFee : RepossessionFee;
     public const double RecoveryChance = 0.6;
 
     /// <summary>Nothing down is allowed: the buyer drives off for free and the store carries the whole price.</summary>
@@ -110,6 +124,11 @@ public static class StoreLoans
     internal static void CollectDaily(Simulation sim)
     {
         var rng = sim.State.Random;
+        foreach (var towed in sim.State.Loans.Where(l => l.Status == LoanStatus.Towing && l.PickupDay <= sim.Today).OrderBy(l => l.Id).ToList())
+        {
+            CompleteRepossession(sim, towed);
+        }
+
         foreach (var loan in sim.State.Loans.Where(l => l.Status == LoanStatus.Open && l.NextDueDay <= sim.Today)
                      .OrderBy(l => l.Id).ToList())
         {
@@ -153,12 +172,28 @@ public static class StoreLoans
     /// <summary>The price the loan was written at: the down payment plus what was borrowed before the charge.</summary>
     private static long PriceOf(StoreLoan loan) => loan.DownPayment + (long)Math.Round(loan.Financed / (1 + FinanceCharge));
 
+    /// <summary>Sends for the car. With the store's own truck it's back today; a tow company takes a couple of days.</summary>
     private static void Repossess(Simulation sim, StoreLoan loan)
     {
-        var rng = sim.State.Random;
-        sim.Pay(LedgerCategory.Repossession, RepossessionFee, $"Repossession: {loan.CarDescription}");
-        long unpaid = loan.Owed;
+        long fee = TowFee(sim.State.Rules.OwnsTowTruck);
+        sim.Pay(LedgerCategory.Repossession, fee, $"Repossession: {loan.CarDescription}");
         sim.State.MutableSoldCars.RemoveAll(s => s.CarId == loan.CarId); // they no longer have it to bring back
+        if (sim.State.Rules.OwnsTowTruck)
+        {
+            CompleteRepossession(sim, loan);
+            return;
+        }
+
+        loan.Status = LoanStatus.Towing;
+        loan.PickupDay = sim.Today + HiredTowDays;
+        sim.Publish(new CarTowDispatched(sim.Clock.Tick, loan.Id, loan.BuyerName, loan.CarDescription, loan.PickupDay, fee));
+    }
+
+    /// <summary>The tow reaches the car, or doesn't: it comes back to the lot, or it can't be found.</summary>
+    private static void CompleteRepossession(Simulation sim, StoreLoan loan)
+    {
+        var rng = sim.State.Random;
+        long unpaid = loan.Owed;
         sim.State.MutableLoanCars.Remove(loan.CarId, out var car);
         if (car is null || !rng.Chance(RecoveryChance))
         {
@@ -170,8 +205,38 @@ public static class StoreLoans
 
         loan.Status = LoanStatus.Repossessed;
         Wear(sim, car);
+        RoughHandling(sim, car, loan.Credit);
         sim.TakeBack(car, loan, unpaid);
         sim.Publish(new CarRepossessed(sim.Clock.Tick, loan.Id, car.Id, loan.BuyerName, loan.CarDescription));
+    }
+
+    /// <summary>Now and then a car comes back wrecked or stripped, well past ordinary wear. The shop has to find out what.</summary>
+    private static void RoughHandling(Simulation sim, Car car, CreditGrade credit)
+    {
+        var rng = sim.State.Random;
+        if (!rng.Chance(RoughHandlingChance(credit)))
+        {
+            return;
+        }
+
+        PartId[] bodyAndRunning =
+        [
+            PartId.BodyPanelsPaint, PartId.FrameSubframe, PartId.GlassWindshield, PartId.InteriorTrim, PartId.ShocksBushings,
+            PartId.SteeringAlignment, PartId.AxleDiffCv, PartId.TransmissionCore, PartId.BlockPistonsRings, PartId.Radiator,
+        ];
+        for (int i = 0; i < 5; i++)
+        {
+            car.Part(bodyAndRunning[rng.Range(0, bodyAndRunning.Length)]).ApplyWear(rng.Range(40, 81));
+        }
+
+        // Something big is gone: a seized engine, a gutted transmission, a bent frame.
+        PartId[] major = [PartId.BlockPistonsRings, PartId.TransmissionCore, PartId.FrameSubframe, PartId.AxleDiffCv];
+        car.Part(major[rng.Range(0, major.Length)]).ApplyWear(100);
+
+        // Someone sold the tires and the battery.
+        if (rng.Chance(0.5)) car.Part(PartId.Tires).ApplyWear(100);
+        if (rng.Chance(0.5)) car.Part(PartId.Battery).ApplyWear(100);
+        car.RecalculateCondition(sim.Content);
     }
 
     /// <summary>What a car goes through with someone who has stopped paying for it.</summary>
