@@ -1971,3 +1971,11 @@ From a check of Build 129 while the owner was away.
   The agreement ends early if the maker closes.
   Mixed and flagship scenarios can still buy factory stock as independent dealers.
 - Save format 26 stores the maker and agreement expiry. Older saves load as independent dealers.
+
+## Build 142 — Recover an empty sales floor from the Desk
+
+- When shoppers have no cars to browse, **Desk → Needs attention** shows the next stock decision. Set up
+  For Sale parking if there is none. Review a car already in stock before buying more. When the lot is out of
+  stock, open the auction from the Desk and see how many lots are left and how much credit is available.
+- The existing single-lot balance checks passed. Eleven of twelve default lots gained equity over 24 game days,
+  and all three Crossroads runs gained equity over the first short month.

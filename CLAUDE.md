@@ -93,6 +93,12 @@ and one optional two-year manufacturer agreement. The franchise enables factory 
 restricts direct factory orders to the signed brand, and gives 4% off the usual invoice before rounding.
 Open Factory & franchises from Cars. Save format 26 records the maker and end day.
 
+Build 142 follows the owner's reaffirmed single-lot release target. The Desk offers a recovery action when there
+are no cars for shoppers: set up For Sale parking, review stock already owned, or open the auction with its
+current availability and the remaining car loan shown. The default-lot baseline finished ahead in 11 of 12 seeds
+over 24 days, and all three Crossroads seeds gained equity over their first short month. The release gate is
+still the end-to-end single-store career in the full game plan.
+
 Waiting for the owner: approval of [the living-industry design](docs/living-industry-design.md) (rivals and
 manufacturers with real books, charts, car history and VINs; nothing built), and a design for clearer staff stats
 and interviews that reveal what is hidden until you do one.

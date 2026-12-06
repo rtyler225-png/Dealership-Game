@@ -1,4 +1,5 @@
 using DealershipTycoon.Sim.Grid;
+using DealershipTycoon.Game.Building;
 using DealershipTycoon.Game.Core;
 using DealershipTycoon.Sim;
 using DealershipTycoon.Sim.Commands;
@@ -13,7 +14,7 @@ namespace DealershipTycoon.Game.UI;
 /// <summary>Live work that needs the owner and a short trading history drawn from the saved ledger.</summary>
 public sealed partial class DeskWindow : HudWindow
 {
-    private enum WorkKind { Money, Deal, Repair, Parking, Battery, Pricing, Staff, Hiring, Aging }
+    private enum WorkKind { Money, Deal, DisplayParking, ReviewStock, Restock, Repair, Parking, Battery, Pricing, Staff, Hiring, Aging }
     private readonly record struct WorkKey(WorkKind Kind, int Id);
     private sealed record Work(WorkKey Key, string Issue, string Subject, string Detail);
 
@@ -36,7 +37,8 @@ public sealed partial class DeskWindow : HudWindow
     [
         ("All work", []),
         ("Deals", [WorkKind.Deal]),
-        ("Inventory", [WorkKind.Parking, WorkKind.Battery, WorkKind.Pricing, WorkKind.Aging]),
+        ("Inventory", [WorkKind.DisplayParking, WorkKind.ReviewStock, WorkKind.Restock,
+            WorkKind.Parking, WorkKind.Battery, WorkKind.Pricing, WorkKind.Aging]),
         ("Repairs", [WorkKind.Repair]),
         ("Staff", [WorkKind.Staff, WorkKind.Hiring]),
         ("Money", [WorkKind.Money]),
@@ -263,6 +265,7 @@ public sealed partial class DeskWindow : HudWindow
                 $"The buyer is offering {Ui.Money(deal.CustomerOffer)}. Open the deal to respond.");
         }
 
+        if (ReadStockWork(sim) is { } stockWork) yield return stockWork;
         int aged = sim.Content.Balance.Inventory.AgedCarDays;
         foreach (var car in sim.Cars.Values)
         {
@@ -292,6 +295,37 @@ public sealed partial class DeskWindow : HudWindow
             yield return new(new(WorkKind.Staff, staff.Id), "Needs support", staff.Name, $"Recent difficult workdays: {staff.BadDays}. Check the employee's needs in Staff.");
         if (sim.IsStoreOpen && !sim.Staff.Any(s => s.Role == "salesperson") && sim.CustomersOnLot > 0)
             yield return new(new(WorkKind.Hiring, 0), "No salesperson", "Sales floor", "Customers are on the lot with no salesperson on staff. Open Staff to review candidates.");
+    }
+
+    private static Work? ReadStockWork(Simulation sim)
+    {
+        if (sim.State.Rules.Bankrupt || sim.State.LicenceSuspendedUntilDay > sim.Today) return null;
+        if (sim.Cars.Values.Any(car => sim.IsForSale(car) || car.Status == CarStatus.OnTestDrive
+            || (car.Status == CarStatus.Moving && !car.HeldOffSale && !sim.IsAwaitingRepair(car)))) return null;
+
+        const string floor = "Sales floor";
+        if (sim.SaleSpaces == 0)
+            return new(new(WorkKind.DisplayParking, 0), "No For Sale spaces", floor,
+                sim.ParkingSpaces == 0 ? "Customers shop in For Sale spaces. Build one on paving."
+                    : "Customers shop in For Sale spaces. Mark an existing parking space For Sale to start displaying cars.");
+
+        var stock = sim.Cars.Values.Where(car => car.Status != CarStatus.Consigned).ToArray();
+        if (stock.Length > 0)
+        {
+            var ready = stock.Where(sim.CanPutOnSale).OrderByDescending(sim.MeetsSaleStandard).FirstOrDefault();
+            if (ready is not null)
+                return new(new(WorkKind.ReviewStock, ready.Id), "No cars for sale", sim.Describe(ready),
+                    "You already own this car. Review its condition and parking before putting it back on sale.");
+            return new(new(WorkKind.ReviewStock, 0), "No cars for sale", floor,
+                $"You have {stock.Length} car{(stock.Length == 1 ? "" : "s")} in stock. Check which can be parked or finished in the shop before buying more.");
+        }
+
+        int open = sim.State.Auction.Lots.Count(lot => lot.Status == LotStatus.Open);
+        int days = sim.DaysUntilNextAuction();
+        string availability = open == 0 ? $"The next auction list arrives in {days} day{(days == 1 ? "" : "s")}."
+            : $"The current auction list has {open} car{(open == 1 ? "" : "s")} left.";
+        return new(new(WorkKind.Restock, 0), "Restock the lot", floor,
+            $"You have no cars on sale. {availability} Your car loan has {Ui.Money(sim.Ledger.FloorplanAvailable)} available.");
     }
 
     private void RefreshWorkDetail()
@@ -333,6 +367,8 @@ public sealed partial class DeskWindow : HudWindow
     {
         WorkKind.Money => "Open Money",
         WorkKind.Deal => "Open deal",
+        WorkKind.DisplayParking => "Set up For Sale parking",
+        WorkKind.Restock => "Open Auction",
         WorkKind.Repair => "Review repairs",
         WorkKind.Staff or WorkKind.Hiring => "Open Staff",
         _ => "Open in Cars",
@@ -349,6 +385,13 @@ public sealed partial class DeskWindow : HudWindow
                 else _session.Notify("That deal has finished.");
                 break;
             case WorkKind.Money: Follow("finances", () => _session.ShowWindow("finances")); break;
+            case WorkKind.DisplayParking:
+                Close();
+                _session.SetTool(_session.Sim.ParkingSpaces == 0 ? new BuildTool(BuildToolKind.Stall)
+                    : new BuildTool(BuildToolKind.SpaceUse, StallRole.Display.ToString()));
+                break;
+            case WorkKind.ReviewStock when id == 0: Follow("inventory", () => _session.ShowWindow("inventory")); break;
+            case WorkKind.Restock: Follow("auction", () => _session.ShowWindow("auction")); break;
             case WorkKind.Repair: CarActions.OpenRepairs(_session, id, "desk"); break;
             case WorkKind.Staff: Follow("staff", () => _session.ShowStaff(id)); break;
             case WorkKind.Hiring: Follow("staff", () => _session.ShowWindow("staff")); break;
@@ -363,6 +406,7 @@ public sealed partial class DeskWindow : HudWindow
         {
             WorkKind.Deal when _session.Sim.FindDeal(id) is { Status: DealStatus.Open } deal => () => _session.LocateCar(deal.CarId),
             WorkKind.Staff => () => _session.LocateStaff(id),
+            WorkKind.ReviewStock when id != 0 => () => _session.LocateCar(id),
             WorkKind.Repair or WorkKind.Parking or WorkKind.Battery or WorkKind.Pricing or WorkKind.Aging => () => _session.LocateCar(id),
             _ => null,
         };
