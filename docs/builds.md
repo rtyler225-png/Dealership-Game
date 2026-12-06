@@ -1837,3 +1837,15 @@ The store can now lend buyers the money ([plan](bhph-design.md), approved by the
   not help (their wages ate the profit). With them and four more cars of stock, lending sold 42.2 cars against 39.7 and
   earned $12.2k against $7.3k. Over the first 24 days lending is behind, because the money is still out.
 - Not built yet: choosing what to do about a late loan, selling loans for cash, and Route 9 starting as a lending lot.
+
+## Build 130: Store loan fixes
+
+From a check of Build 129 while the owner was away.
+
+- A repossessed car no longer shows its new damage as known. The shop keeps what it already knew was bad, and the rest
+  has to be inspected again.
+- A lost car says it couldn't be found, where the books said a car taken back was worth $0.
+- A repossession reads as one in the car's history, with what it is worth, where it said what you "paid" for it.
+- The Desk calls a car you got back a repossession, and Money counts "store loans that went bad", where a good
+  repossession read as a write-off that made money.
+- A written-off loan no longer counts as another car toward the "buy three cars" goal.

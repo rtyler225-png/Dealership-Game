@@ -6,6 +6,7 @@ using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.People;
 using DealershipTycoon.Sim.Save;
 using DealershipTycoon.Sim.Systems;
+using DealershipTycoon.Sim.Vehicles;
 
 namespace DealershipTycoon.Sim.Tests;
 
@@ -117,6 +118,56 @@ public class StoreLoanTests
         }
 
         Assert.Fail("No car came back in twenty careers.");
+    }
+
+    [Fact]
+    public void A_repossessed_car_does_not_show_new_damage_until_someone_looks()
+    {
+        for (ulong seed = 1; seed <= 20; seed++)
+        {
+            var sim = TestContent.NewGame(seed);
+            sim.State.Rules.MinSaleCondition = 0;
+            InventoryTests.Run(sim, new SetLendingPolicyCommand(true, CreditGrade.Bad, 10));
+            var car = AddUsedCar(sim);
+            // Looked over before the sale: most parts fine, one already known to be bad.
+            foreach (var part in car.Parts)
+            {
+                part.ReplaceWith(PartQualityTier.Oem, 70, car.ActualMileage, curesQuirk: false);
+            }
+
+            car.Part(PartId.Battery).ReplaceWith(PartQualityTier.Oem, 20, car.ActualMileage, curesQuirk: false);
+            var loan = sim.CompleteLoanSale(Borrower(sim, CreditGrade.Bad), car, 0);
+            loan.Stopped = true;
+            Days(sim, 8);
+            if (loan.Status != LoanStatus.Repossessed) continue;
+
+            Assert.Contains(car.Parts, p => p.FaultState is PartFaultState.Failing or PartFaultState.Failed
+                && p != car.Part(PartId.Battery));
+            Assert.Equal(PartId.Battery, Assert.Single(Enumerable.Range(0, VehicleComponentCatalog.PartCount)
+                .Select(i => (PartId)i), id => DiagnosticEngine.IsKnownBad(car.Part(id))));
+            Assert.DoesNotContain(car.Parts, p => p != car.Part(PartId.Battery) && p.Knowledge != PartKnowledge.Unknown);
+            return;
+        }
+
+        Assert.Fail("No car came back in twenty careers.");
+    }
+
+    [Fact]
+    public void A_loan_that_goes_bad_does_not_count_as_another_car()
+    {
+        var sim = Lender();
+        foreach (var other in sim.Cars.Values.ToList())
+        {
+            sim.State.MutableCars.Remove(other.Id);
+        }
+
+        var loan = SellOne(sim, out _);
+        SellOne(sim, out _);
+        sim.WriteOff(loan, loan.Owed, string.Empty);
+        Goals.Check(sim);
+
+        // Two cars have been through the store, whatever happened to the money.
+        Assert.DoesNotContain(Goals.BuyThree, sim.State.CompletedGoals);
     }
 
     [Fact]

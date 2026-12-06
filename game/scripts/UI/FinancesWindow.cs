@@ -317,7 +317,7 @@ public partial class FinancesWindow : HudWindow
             + $"Sold at auction: {auctioned.Count}{(auctioned.Count > 0 ? $" ({Ui.SignedMoney(auctioned.Sum(d => d.Profit))})" : string.Empty)}\n"
             + $"Returned to the auction: {returned.Count}{(returned.Count > 0 ? $" ({Ui.SignedMoney(returned.Sum(d => d.Profit))})" : string.Empty)}\n"
             + $"Stolen: {stolen.Count}{(stolen.Count > 0 ? $" ({Ui.Money(-stolen.Sum(d => d.Invested))})" : string.Empty)}\n"
-            + (written.Count > 0 ? $"Store loans written off: {written.Count} ({Ui.SignedMoney(written.Sum(d => d.Profit))})\n" : "")
+            + (written.Count > 0 ? $"Store loans that went bad: {written.Count} ({Ui.SignedMoney(written.Sum(d => d.Profit))})\n" : "")
             + $"In stock now: {sim.Cars.Count}";
 
         _recent.Text = string.Join("\n", ledger.Entries.TakeLast(9).Reverse()

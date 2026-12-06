@@ -58,7 +58,8 @@ under Money, extra loan shoppers, six payments, automatic repossession (save v25
 Not yet played by the owner. Measured: sales are limited by cars in stock, so lending earns more mainly through
 price and finance charge, and sells more only if the owner also buys more. Next in the plan: choices for late
 loans, then selling loans, then Route 9 as a lending lot. Check it with
-`--scenario=route9_early --window=finances "--money-page=Store loans" --preview=loans`.
+`--scenario=route9_early --window=finances "--money-page=Store loans" --preview=loans`. Build 130 fixed what a later check found,
+including repossessed cars showing new damage as already known.
 
 Waiting for the owner: approval of [the living-industry design](docs/living-industry-design.md) (rivals and
 manufacturers with real books, charts, car history and VINs; nothing built), and a design for clearer staff stats

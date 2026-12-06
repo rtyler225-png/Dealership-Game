@@ -28,6 +28,7 @@ internal static class WorldHistory
         string name = car is null ? "Car" : sim.Describe(car);
         (string Category, string Headline, string Detail)? text = e switch
         {
+            CarAcquired { How: "repossession" } => ("Your dealership", $"Repossessed {name}", $"Back in stock, worth {Money(car?.PurchaseCost ?? 0)}."),
             CarAcquired x => ("Your dealership", $"Acquired {name}", $"Acquired through {x.How}. Paid {Money(car?.PurchaseCost ?? 0)}."),
             ReconFinished x => ("Repairs", $"Finished repairs on {name}", $"Found {x.DefectsFound} problems and fixed {x.DefectsFixed}. Total spent on repairs: {Money(x.Spent)}."),
             CarSubletStarted x => ("Repairs", $"Sent {name} to a specialist", $"{Shop(x.ShopType)}. Paid {Money(x.Cost)}. Due back {sim.Calendar.DateOf(x.ReturnDay).FormatMonthYear()}, day {sim.Calendar.DateOf(x.ReturnDay).DayOfMonth}."),

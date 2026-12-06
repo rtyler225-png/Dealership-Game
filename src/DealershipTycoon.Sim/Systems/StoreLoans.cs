@@ -162,6 +162,8 @@ public static class StoreLoans
     private static void Wear(Simulation sim, Car car)
     {
         var rng = sim.State.Random;
+        // What the shop knew was bad still is. Everything else it knew is out of date: new damage has to be found.
+        var knownBad = car.Parts.Where(DiagnosticEngine.IsKnownBad).ToHashSet();
         car.ActualMileage += rng.Range(500, 3_000);
         PartId[] neglected = [PartId.BodyPanelsPaint, PartId.Tires, PartId.Brakes, PartId.Battery];
         foreach (var part in neglected)
@@ -172,6 +174,11 @@ public static class StoreLoans
         for (int i = 0; i < VehicleComponentCatalog.PartCount; i++)
         {
             car.Part((PartId)i).ApplyWear(rng.Range(8, 19));
+        }
+
+        foreach (var part in car.Parts.Where(p => !knownBad.Contains(p) && p.FaultState != PartFaultState.Patched))
+        {
+            part.Knowledge = PartKnowledge.Unknown;
         }
 
         car.RecalculateCondition(sim.Content);

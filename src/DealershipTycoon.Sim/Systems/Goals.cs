@@ -31,7 +31,8 @@ public static class Goals
     /// <summary>Reads state only; no randomness.</summary>
     internal static void Check(Simulation sim)
     {
-        if (sim.Cars.Count + sim.Ledger.Disposals.Count >= 3) sim.CompleteGoal(BuyThree);
+        // A written-off loan is a second record of a car already counted.
+        if (sim.Cars.Count + sim.Ledger.Disposals.Count(d => d.Kind != DisposalKind.WriteOff) >= 3) sim.CompleteGoal(BuyThree);
         if (sim.Staff.Any(s => s.Role == "salesperson")) sim.CompleteGoal(HireSalesperson);
         if (sim.RoomsOn(0).Rooms.Any(r => r.TypeId == "break_room")) sim.CompleteGoal(BreakRoom);
         if (sim.Ledger.Disposals.Any(d => d.Kind == DisposalKind.Retail && d.Profit > 0)) sim.CompleteGoal(SellForProfit);
