@@ -33,7 +33,8 @@ public partial class Hud : Control, ISessionView
         ("auction", "Auction", "U", "Buy cars from the auction"),
         ("staff", "Staff", "H", "Hire and manage staff"),
         ("recon", "Repairs", "K", "Inspections, repairs and detailing"),
-        ("finances", "Money", "F", "Are you making money? Profit, costs and store rules"),
+        ("finances", "Money", "F", "Are you making money? Profit, costs and loans"),
+        ("policies", "Policies", "P", "Rules for the whole store: trade-ins, loans, new arrivals and default repairs"),
         ("catalog", "Wiki", "C", "Explore makers, models, rival dealers and known problems"),
         ("market", "Market", "M", "Which kinds of cars are in demand, parts prices and the news"),
     ];
@@ -350,7 +351,12 @@ public partial class Hud : Control, ISessionView
         var finances = new FinancesWindow();
         _finances = finances;
         finances.Bind(session);
+        session.LoanShowRequested += id => { session.ShowWindow("finances"); finances.ShowLoans(id); };
         yield return ("finances", finances);
+
+        var policies = new PoliciesWindow();
+        policies.Bind(session, () => finances.ShowLoans());
+        yield return ("policies", policies);
 
         var factory = new FactoryStockWindow(); factory.Bind(session); yield return ("factory", factory);
         var settings = new SettingsWindow(); settings.Bind(GetTree().Root); yield return ("settings", settings);

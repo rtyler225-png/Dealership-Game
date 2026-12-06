@@ -161,6 +161,9 @@ public partial class GameRoot : Node
             _session.RequestWindow(arg["--window=".Length..]);
         }
 
+        // With --preview=loans, show the first loan's details in Money.
+        if (preview == "loans" && sim.Loans.Count > 0) { _session.ShowLoan(sim.Loans[0].Id); GD.Print("Preview loan:\n" + UI.LoanDetails.Describe(sim, sim.Loans[0])); }
+
         if (args.Contains("--build"))
         {
             _session.SetMode(InteractionMode.Build);

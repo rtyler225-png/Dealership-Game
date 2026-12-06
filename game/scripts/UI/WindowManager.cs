@@ -412,6 +412,7 @@ public partial class WindowManager : Control
         (InputActions.OpenRecon, "recon"),
         (InputActions.OpenStaff, "staff"),
         (InputActions.OpenFinances, "finances"),
+        (InputActions.OpenPolicies, "policies"),
         (InputActions.OpenCatalog, "catalog"),
         (InputActions.OpenMarket, "market"),
         (InputActions.OpenControls, "controls"),

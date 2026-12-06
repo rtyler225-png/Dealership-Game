@@ -87,8 +87,8 @@ public partial class IntroCards : PanelContainer
                 "A buyer came back with a problem nobody knew about at the sale. Cars sold with your 30-day warranty get "
                 + "fixed at your cost. As Is buyers get help up to your goodwill limit; above it you refuse, and word gets "
                 + "around. Fixing cars up before you sell finds most problems first. Set each car's Buyers Guide in Cars, "
-                + "and the defaults under Money, Store policies.",
-                "finances", "Open Money"),
+                + "and the defaults under Policies.",
+                "policies", "Open Policies"),
             _ => ("", "", "", ""),
         };
         if (title.Length == 0)

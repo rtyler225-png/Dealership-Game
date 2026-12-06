@@ -253,8 +253,8 @@ public class StoreLoanTests
     }
 
     [Theory]
-    [InlineData(4)]
-    [InlineData(51)]
+    [InlineData(-1)]
+    [InlineData(41)]
     public void The_down_payment_has_limits(int percent)
     {
         var sim = Lender();
@@ -355,6 +355,40 @@ public class StoreLoanTests
         Assert.Equal((loan.BuyerName, loan.Owed, loan.PaymentsMade, loan.PaymentsMissed, loan.NextDueDay),
             (restored.BuyerName, restored.Owed, restored.PaymentsMade, restored.PaymentsMissed, restored.NextDueDay));
         Assert.Equal(car.Condition, loaded.State.LoanCars[car.Id].Condition);
+    }
+
+    [Fact]
+    public void Nothing_down_is_a_loan_the_whole_price_is_borrowed()
+    {
+        var sim = Lender(CreditGrade.Bad, 20);
+        Assert.Equal(0, StoreLoans.MinDownPercent);
+        InventoryTests.Run(sim, new SetLendingPolicyCommand(true, CreditGrade.Bad, 0));
+        Assert.Equal(0, sim.State.Rules.MinDownPercent);
+        var car = AddUsedCar(sim);
+        long cash = sim.Ledger.Cash, owed = car.FloorplanOwed;
+
+        var loan = sim.CompleteLoanSale(Borrower(sim, CreditGrade.Bad, 10), car, 0);
+
+        Assert.Equal(0, loan.DownPayment);
+        Assert.Equal(cash - owed, sim.Ledger.Cash);
+        Assert.Equal(1.0, StoreLoans.ShareWhoQualify(CreditGrade.Bad, 0), 3);
+        InventoryTests.Run(sim, new SetLendingPolicyCommand(true, CreditGrade.Bad, -1));
+        Assert.Equal(0, sim.State.Rules.MinDownPercent);
+    }
+
+    [Fact]
+    public void A_loan_sale_and_a_repossession_say_which_loan_they_were_and_it_survives_a_save()
+    {
+        var sim = Lender(CreditGrade.Bad, 20);
+        var loan = SellOne(sim, out _, CreditGrade.Bad);
+        Assert.Equal(loan.Id, sim.Ledger.Disposals[^1].LoanId);
+        StoreLoanTests.RunOut(sim, loan);
+        var ending = sim.Ledger.Disposals.Where(d => d.Kind == DisposalKind.WriteOff).ToList();
+        if (loan.Status != LoanStatus.PaidOff) Assert.All(ending, d => Assert.Equal(loan.Id, d.LoanId));
+
+        string json = SaveSerializer.Serialize(sim.CreateSave() with { SavedAtUtc = DateTime.UnixEpoch });
+        var loaded = Simulation.FromSave(TestContent.Database, SaveSerializer.Deserialize(json));
+        Assert.Equal(sim.Ledger.Disposals.Select(d => d.LoanId), loaded.Ledger.Disposals.Select(d => d.LoanId));
     }
 
     /// <summary>A used car a typical shopper could be looking at, bought at auction price on the car loan.</summary>

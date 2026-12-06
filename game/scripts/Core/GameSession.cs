@@ -298,6 +298,10 @@ public sealed partial class GameSession
     public event Action<string>? WindowShowRequested;
     public void ShowWindow(string name) => WindowShowRequested?.Invoke(name);
 
+    /// <summary>Opens Money on the Store loans page with this loan selected.</summary>
+    public event Action<int>? LoanShowRequested;
+    public void ShowLoan(int loanId) => LoanShowRequested?.Invoke(loanId);
+
     /// <summary>Asks the auction window to show only cars matching these words.</summary>
     public event Action<string>? AuctionSearchRequested;
     public void SearchAuction(string words) => AuctionSearchRequested?.Invoke(words);

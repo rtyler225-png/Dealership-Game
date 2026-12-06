@@ -23,19 +23,15 @@ public partial class FinancesWindow : HudWindow
     private Label _stock = null!;
     private Label _cars = null!;
     private Label _recent = null!;
-    private CheckBox _tradeIns = null!;
-    private CheckBox _sandbox = null!;
-    private OptionButton _defaultGuide = null!;
-    private SpinBox _goodwill = null!;
     private int _shownEntries = -1;
 
     private int _shownMonth = -1, _shownDisposals = -1, _shownCars = -1;
-    private CheckBox _lending = null!;
-    private OptionButton _weakest = null!;
-    private SpinBox _minDown = null!;
     private Label _loanSummary = null!;
     private Label _whoQualifies = null!;
+    private Label _terms = null!;
     private Label _noLoans = null!;
+    private Label _loanDetail = null!;
+    private int _selectedLoan;
     private Tree _loans = null!;
     private (int Count, int Day, long Owed, int Missed)? _shownLoans;
     private Action _showLoanPage = () => { };
@@ -70,50 +66,25 @@ public partial class FinancesWindow : HudWindow
         Page("Cars sold", Ui.Label("Cars this month", UiTheme.Accent, 20), _cars);
         _recent = Ui.Text("", 650, null, 14);
         Page("Recent payments", Ui.Label("Recent payments", UiTheme.Accent, 20), _recent);
-        _lending = new CheckBox { Text = "Offer store loans", FocusMode = FocusModeEnum.None };
-        _lending.Toggled += _ => IssueLendingPolicy();
-        _weakest = new OptionButton { FocusMode = FocusModeEnum.None };
-        foreach (var grade in Enum.GetValues<CreditGrade>()) _weakest.AddItem(grade.ToString(), (int)grade);
-        _weakest.ItemSelected += _ => IssueLendingPolicy();
-        _minDown = new SpinBox
-        {
-            MinValue = StoreLoans.MinDownPercent, MaxValue = StoreLoans.MaxDownPercent, Step = 1, CustomArrowStep = 5,
-            Value = StoreLoans.DefaultDownPercent, Suffix = "%", CustomMinimumSize = new Vector2(100, 0), SelectAllOnFocus = true,
-        };
-        _minDown.ValueChanged += _ => IssueLendingPolicy();
         _loanSummary = Ui.Text("", 650, null, 14);
         _whoQualifies = Ui.Text("", 650, null, 14);
-        _loans = Ui.List(["Buyer", "Car", "Credit", "Paid", "Owed", "Next", "Status"], [118, 150, 58, 48, 70, 70, 120], new Vector2(650, 190));
+        _terms = Ui.Text("", 480, null, 14);
+        _loans = Ui.List(["Buyer", "Car", "Credit", "Paid", "Owed", "Next", "Status"], [118, 150, 58, 48, 70, 70, 120], new Vector2(650, 150));
         ListSorter.SortByValue(_loans, 5);
+        _loans.ItemSelected += () =>
+        {
+            if (_loans.GetSelected() is { } picked) { _selectedLoan = picked.GetMetadata(0).AsInt32(); ShowLoanDetail(_session.Sim); }
+        };
+        _loanDetail = Ui.Text("Pick a loan to see its details.", 640, null, 14);
         _noLoans = Ui.Text("No store loans yet.", 650, UiTheme.Muted, 13);
         Page("Store loans", Ui.Label("Store loans", UiTheme.Accent, 20),
             Ui.Text("Sell to buyers the banks turn down and collect the money yourself (Buy Here Pay Here). While you offer loans, extra shoppers come who need one.", 650, null, 14),
-            _lending,
-            Ui.Row(8, Ui.Label("Weakest credit you'll lend to:"), _weakest, Ui.Label("Smallest down payment:"), _minDown),
+            Ui.Row(8, _terms, Ui.Button("Change terms", () => _session.ShowWindow("policies"), "Open Store policies: who you lend to and how much down")),
             _whoQualifies,
-            Ui.Text($"The price is your asking price plus {StoreLoans.PriceMarkup:P0}, plus {StoreLoans.FinanceCharge:P0} on the money borrowed, "
-                + $"in {StoreLoans.Payments} payments {StoreLoans.DaysBetweenPayments} days apart. The bank is paid for the car the day it leaves. "
-                + $"Weaker credit stops paying more often; more money down keeps people paying. Miss {StoreLoans.MissesBeforeRepossession} payments "
-                + $"and the car is repossessed for {Ui.Money(StoreLoans.RepossessionFee)}, if it can be found.", 650, UiTheme.Muted, 13),
-            new HSeparator(), _loanSummary, _noLoans, _loans);
-        _tradeIns = new CheckBox { Text = "Salespeople take trade-ins", FocusMode = FocusModeEnum.None };
-        _tradeIns.Toggled += on => _session.Issue(new SetTradeInPolicyCommand(on));
-        _sandbox = new CheckBox { Text = "Sandbox: unlimited cash, no bankruptcy", FocusMode = FocusModeEnum.None };
-        _sandbox.Toggled += on => _session.Issue(new SetSandboxCommand(on));
-        _defaultGuide = new OptionButton { FocusMode = FocusModeEnum.None };
-        _defaultGuide.AddItem("As Is", (int)BuyersGuide.AsIs);
-        _defaultGuide.AddItem("30-day warranty", (int)BuyersGuide.Warranty30);
-        _defaultGuide.ItemSelected += _ => IssueSalesPolicy();
-        _goodwill = Ui.MoneyBox(0, 5_000, 50, DealershipTycoon.Sim.Systems.Comebacks.DefaultGoodwillLimit);
-        _goodwill.ValueChanged += _ => IssueSalesPolicy();
-        Page("Store policies", Ui.Label("Store policies", UiTheme.Accent, 20), _tradeIns,
-            Ui.Text("Salespeople keep accepted trade-ins for resale. The deal window shows how keeping the car or selling it to a dealer affects cash today.", 650, UiTheme.Muted, 13),
-            Ui.Row(8, Ui.Term("Buyers Guide"), Ui.Label("for cars you buy from now on:"), _defaultGuide),
-            Ui.Text("Change single cars in Cars. A warranty sells for a bit more; you pay for what breaks in the first month.", 650, UiTheme.Muted, 13),
-            Ui.Row(8, Ui.Label("Help As Is buyers who come back with repairs up to"), _goodwill),
-            Ui.Text("Above this you refuse and your reputation suffers. Problems you knew about never come back: buyers saw them and paid less.", 650, UiTheme.Muted, 13),
-            _sandbox,
-            Ui.Text("Using sandbox marks this career as a sandbox game, even if you switch it off later.", 650, UiTheme.Muted, 13));
+            new HSeparator(), _loanSummary, _noLoans, _loans, Ui.Callout(_loanDetail, UiTheme.Accent));
+        Page("Store policies", Ui.Label("Store policies", UiTheme.Accent, 20),
+            Ui.Text("Trade-ins, the Buyers Guide, store loan terms, new arrivals and default repairs now have their own window.", 650, null, 14),
+            Ui.Button("Open Store policies", () => _session.ShowWindow("policies"), "Rules for the whole store (P)"));
         void ShowPage(string title) { foreach (var page in pages) page.Value.Visible = page.Key == title; }
         topics.ItemSelected += () => { if (topics.GetSelected() is { } item) ShowPage(item.GetMetadata(0).AsString()); };
         _showLoanPage = () =>
@@ -144,22 +115,27 @@ public partial class FinancesWindow : HudWindow
     }
 
     /// <summary>Opens the Store loans page, for a message about a loan.</summary>
-    public void ShowLoans() => _showLoanPage();
+    public void ShowLoans(int? loanId = null)
+    {
+        _showLoanPage();
+        if (loanId is not { } id) return;
+        _shownLoans = null;
+        _selectedLoan = id;
+        RefreshLoans(_session.Sim);
+        Ui.RevealListRow(_loans, id);
+    }
 
-    private void IssueLendingPolicy() =>
-        _session.Issue(new SetLendingPolicyCommand(_lending.ButtonPressed, (CreditGrade)_weakest.GetSelectedId(), (int)_minDown.Value));
+    private void ShowLoanDetail(DealershipTycoon.Sim.Simulation sim) =>
+        _loanDetail.Text = sim.Loans.FirstOrDefault(l => l.Id == _selectedLoan) is { } loan
+            ? LoanDetails.Describe(sim, loan) : "Pick a loan to see its details.";
 
     private void RefreshLoans(DealershipTycoon.Sim.Simulation sim)
     {
         var rules = sim.State.Rules;
-        _lending.SetPressedNoSignal(rules.LendingEnabled);
-        if (!_minDown.GetLineEdit().HasFocus())
-        {
-            _weakest.Select(_weakest.GetItemIndex((int)rules.WeakestCredit));
-            _minDown.SetValueNoSignal(rules.MinDownPercent);
-        }
-
-        _whoQualifies.Text = WhoQualifies(StoreLoans.ShareWhoQualify(rules.WeakestCredit, rules.MinDownPercent));
+        _terms.Text = rules.LendingEnabled
+            ? $"Offering loans to {rules.WeakestCredit} credit or better, from {rules.MinDownPercent}% down."
+            : "You are not offering store loans.";
+        _whoQualifies.Text = rules.LendingEnabled ? PoliciesWindow.WhoQualifies(StoreLoans.ShareWhoQualify(rules.WeakestCredit, rules.MinDownPercent)) : "Turn them on in Store policies.";
 
         var all = sim.Loans;
         var key = (all.Count, sim.Today, all.Sum(l => l.Owed), all.Sum(l => l.Status == LoanStatus.Open ? l.PaymentsMissed : 0));
@@ -181,6 +157,8 @@ public partial class FinancesWindow : HudWindow
         foreach (var loan in all.OrderBy(l => l.Status != LoanStatus.Open).ThenByDescending(l => l.PaymentsMissed).ThenByDescending(l => l.Id))
         {
             var item = _loans.CreateItem(root);
+            item.SetMetadata(0, loan.Id);
+            if (loan.Id == _selectedLoan) item.Select(0);
             bool isOpen = loan.Status == LoanStatus.Open;
             item.SetText(0, loan.BuyerName);
             item.SetText(1, Ui.ShortCarName(loan.CarDescription));
@@ -203,35 +181,17 @@ public partial class FinancesWindow : HudWindow
             else if (!isOpen) for (int column = 0; column < _loans.Columns; column++) item.SetCustomColor(column, UiTheme.Muted);
         }
 
+        ShowLoanDetail(sim);
         _loans.Visible = all.Count > 0;
         _noLoans.Visible = all.Count == 0;
         Ui.RestoreListPosition(_loans, anchor);
     }
-
-    private static string WhoQualifies(double share) => share switch
-    {
-        >= 0.995 => "Every loan shopper can meet these terms.",
-        >= 0.95 => "Nearly every loan shopper can meet these terms. The rest are turned away at the door.",
-        >= 0.05 => $"About {Math.Round(share * 10, MidpointRounding.AwayFromZero)} in 10 loan shoppers can meet these terms. The rest are turned away at the door.",
-        _ => "Hardly any loan shopper can meet these terms.",
-    };
-
-    private void IssueSalesPolicy() =>
-        _session.Issue(new SetSalesPolicyCommand((BuyersGuide)_defaultGuide.GetSelectedId(), (long)_goodwill.Value));
 
     protected override void Refresh()
     {
         var sim = _session.Sim;
         var ledger = sim.Ledger;
         var rules = sim.State.Rules;
-        _tradeIns.SetPressedNoSignal(rules.AcceptTradeIns);
-        _sandbox.SetPressedNoSignal(rules.Sandbox);
-        if (!_goodwill.GetLineEdit().HasFocus())
-        {
-            _defaultGuide.Select(_defaultGuide.GetItemIndex((int)rules.DefaultBuyersGuide));
-            _goodwill.SetValueNoSignal(rules.AsIsGoodwillLimit);
-        }
-
         RefreshLoans(sim);
 
         string health = rules.Bankrupt

@@ -69,6 +69,7 @@ public sealed partial class DeskWindow : HudWindow
             _pages.CurrentTab = 0;
             ResetSalesPage();
         };
+        if (OS.GetCmdlineUserArgs().Contains("--select-transaction")) _pages.CurrentTab = 1;
     }
 
     private static Control Metric(string title, out Label value)
@@ -157,9 +158,9 @@ public sealed partial class DeskWindow : HudWindow
             RefreshDay(day);
         };
         _selectedDay = Ui.Text(string.Empty, 335, UiTheme.Muted, 14);
-        _transactions = Ui.List(["Car or payment", "Type", "Amount"], [190, 96, 82], new Vector2(462, 242));
+        _transactions = Ui.List(["Car or payment", "Type", "Amount"], [190, 96, 82], new Vector2(462, 150));
         var money = Ui.Button("Open Money", () => Follow("finances", () => _session.ShowWindow("finances")));
-        var historyDetail = Ui.Column(6, _selectedDay, _transactions);
+        var historyDetail = Ui.Column(6, _selectedDay, _transactions, BuildTransactionCard());
         historyDetail.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         var historyRow = Ui.Row(12, _days, new VSeparator(), historyDetail);
         historyRow.SizeFlagsVertical = SizeFlags.ExpandFill;
@@ -254,7 +255,7 @@ public sealed partial class DeskWindow : HudWindow
             yield return new(new(WorkKind.Money, 1), "Bills ahead", "Store cash",
                 $"The next seven days of bills cost about {Ui.Money(outlook.Bills)}. Open Money to see what's due. Review slow stock and compare the cash a dealer sale would free up.");
         if (sim.State.LicenceSuspendedUntilDay > sim.Today)
-            yield return new(new(WorkKind.Money, 2), "Licence suspended", "Dealer licence", "Customer visits are suspended. Open Money and check Store policies for the suspension and complaints.");
+            yield return new(new(WorkKind.Money, 2), "Licence suspended", "Dealer licence", "Customer visits are suspended. Open Money to check the suspension and complaints.");
         foreach (var deal in sim.OpenDeals.Where(deal => deal.PlayerControlled))
         {
             if (sim.FindCar(deal.CarId) is not { } car) continue;
@@ -431,6 +432,8 @@ public sealed partial class DeskWindow : HudWindow
         _selectedDay.Text = disposals.Length == 0 && payments.Length == 0 ? $"{date}\nNo trading or payments recorded." : date;
         var anchor = _displayedDay == day ? Ui.CaptureListPosition(_transactions) : default;
         _displayedDay = day;
+        _dayDisposals = disposals; _dayPayments = payments;
+        _rebuildingTransactions = true;
         _transactions.Clear();
         var root = _transactions.CreateItem();
         for (int i = disposals.Length - 1; i >= 0; i--)
@@ -448,6 +451,7 @@ public sealed partial class DeskWindow : HudWindow
             var row = AddRow(_transactions, root, Ui.ShortCarName(car.Description), type, car.Kind == DisposalKind.Stolen ? "—"
                 : car.Kind == DisposalKind.WriteOff ? Ui.SignedMoney(car.Profit) : Ui.Money(car.Price));
             row.SetMetadata(0, $"car:{i}");
+            row.SetMetadata(1, $"car|{car.Description}|{car.Kind}|{car.Price}");
             row.SetTooltipText(0, car.Description);
             row.SetTooltipText(2, car.Kind == DisposalKind.WriteOff
                     ? $"Still owed {Ui.Money(car.Invested)} · "
@@ -465,8 +469,11 @@ public sealed partial class DeskWindow : HudWindow
             var row = AddRow(_transactions, root, subject, kind, Ui.SignedMoney(entry.Amount));
             row.SetTooltipText(0, entry.Memo);
             row.SetMetadata(0, $"payment:{i}");
+            row.SetMetadata(1, $"payment|{entry.Memo}|{entry.Amount}");
         }
+        _rebuildingTransactions = false;
         Ui.RestoreListPosition(_transactions, anchor);
+        RestoreTransactionSelection();
     }
 
     /// <summary>

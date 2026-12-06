@@ -1861,3 +1861,35 @@ From a check of Build 129 while the owner was away.
   test drive, a car held off sale on arrival and a car with no space to move to have an **Open car** button.
 - Negative cash and bankruptcy have an **Open Money** button.
 - Not seen on screen: built while the owner was playing something else.
+
+## Build 133: Nothing down
+
+- The smallest down payment can now be 0%. The buyer pays nothing at the door and you carry the whole price. Measured
+  over 1,500 loans per credit grade: Fair buyers at 0% down still earn about $990 a loan (a cash sale clears about
+  $720); Shaky earn about $280, less than a cash sale; Bad lose about $640. More money down always did better.
+- A test caught that "0%" still took $5, because prices round up to the nearest $5; it is now truly nothing.
+
+## Build 134: Store policies in one window
+
+- A new **Policies** window (dock tab, **P**) holds every rule for the whole store: trade-ins, the default Buyers Guide
+  and goodwill limit, store loan terms, the standard for new arrivals, the default repairs and spending limits, and
+  the sandbox switch. Money, Cars and Repairs no longer carry their own copies; each points to Policies.
+- The trade-in switch was already in Money, Store policies; it is now in Policies, Selling, with a line saying what
+  it does when off (nobody can trade a car in).
+- Money's Store loans page now shows the terms in a line with a **Change terms** button.
+- Not seen on screen.
+
+## Build 135: Details for what you select
+
+- **Desk, Trading history:** picking a car sale or payment shows a card under the list: the car, what kind of sale,
+  receipt, what the car cost, profit and days on the lot. A loan sale, a loan payment, a repossession fee or a
+  write-off also shows the loan: buyer, credit, down payment, payments made and missed, what is owed, what happens
+  next, and an **Open loan** button.
+- **Money, Store loans:** picking a loan shows the same card. The card never says whether a buyer has quit for good.
+- Sales and write-offs now record which loan they belong to (`CarDisposal.LoanId`; older saves match by car and day).
+  No save version change.
+- Check it with `--scenario=route9_early --window=finances "--money-page=Store loans" --preview=loans` (opens the first
+  loan) and `--window=desk --select-transaction` (opens the history tab with a row picked).
+- Not seen on screen.
+
+Proposed and not built: watching loans, towing and extra damage on repossession, in [the BHPH plan](bhph-design.md).

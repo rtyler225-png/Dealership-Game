@@ -52,7 +52,7 @@ public class StoreLoanBalanceReport(ITestOutputHelper output)
         var results = new Dictionary<(CreditGrade, int), Outcome>();
         foreach (var credit in Enum.GetValues<CreditGrade>())
         {
-            foreach (int down in new[] { 10, 20, 30 })
+            foreach (int down in new[] { 0, 10, 20, 30 })
             {
                 var r = results[(credit, down)] = Measure(credit, down);
                 output.WriteLine($"{credit} {down}% down: {r.Profit:N0} a loan (cash sale {r.CashSale:N0}), "
@@ -67,6 +67,12 @@ public class StoreLoanBalanceReport(ITestOutputHelper output)
             Assert.True(fair.Profit > fair.CashSale * 1.25, $"Fair at {down}% earns {fair.Profit:N0}, cash {fair.CashSale:N0}.");
             Assert.True(results[(CreditGrade.Shaky, down)].Profit < fair.Profit);
             Assert.True(results[(CreditGrade.Bad, down)].Profit < results[(CreditGrade.Shaky, down)].Profit);
+        }
+
+        // Nothing down is the riskiest terms there are: it's the "predatory" end of the dial.
+        foreach (var credit in Enum.GetValues<CreditGrade>())
+        {
+            Assert.True(results[(credit, 0)].Profit < results[(credit, 10)].Profit, $"{credit}: nothing down earns no less than 10% down.");
         }
 
         var worst = results[(CreditGrade.Bad, 10)];

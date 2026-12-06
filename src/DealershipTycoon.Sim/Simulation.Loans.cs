@@ -72,7 +72,7 @@ public sealed partial class Simulation
         Comebacks.RecordSale(this, car, description, terms.Price);
         // The books count the whole contract as the sale; money that never arrives is written off later.
         RemoveCar(car, terms.DownPayment, LedgerCategory.CarSales, $"Down payment: {description}", disposalPrice: terms.Total);
-        Ledger.MutableDisposals[^1] = Ledger.MutableDisposals[^1] with { OnStoreLoan = true };
+        Ledger.MutableDisposals[^1] = Ledger.MutableDisposals[^1] with { OnStoreLoan = true, LoanId = loan.Id };
         car.StallId = 0;
         car.Status = CarStatus.AwaitingStall;
         State.MutableLoanCars.Add(car.Id, car);
@@ -90,7 +90,7 @@ public sealed partial class Simulation
     /// <summary>The car is gone: everything still owed on it comes off the books.</summary>
     internal void WriteOff(StoreLoan loan, long unpaid, string modelId) =>
         Ledger.MutableDisposals.Add(new CarDisposal(Today, DisposalKind.WriteOff, loan.CarDescription, 0, unpaid,
-            Today - loan.SoldDay, modelId));
+            Today - loan.SoldDay, modelId, LoanId: loan.Id));
 
     /// <summary>A repossessed car goes back into stock at what it's worth now.</summary>
     internal void TakeBack(Car car, StoreLoan loan, long unpaid)
@@ -128,7 +128,7 @@ public sealed partial class Simulation
         car.Status = CarStatus.AwaitingStall;
         State.MutableCars.Add(car.Id, car);
         Ledger.MutableDisposals.Add(new CarDisposal(Today, DisposalKind.WriteOff, loan.CarDescription, value, unpaid,
-            Today - loan.SoldDay, car.ModelId));
+            Today - loan.SoldDay, car.ModelId, LoanId: loan.Id));
         Publish(new CarAcquired(Clock.Tick, car.Id, "repossession"));
         HoldIfBelowStandard(car);
         if (FreeStallFor(car) is { } stall)

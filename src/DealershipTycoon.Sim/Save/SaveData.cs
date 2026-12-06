@@ -54,7 +54,7 @@ public sealed record LedgerSave
     public IReadOnlyList<DisposalSave> Disposals { get; init; } = [];
 }
 
-public sealed record DisposalSave(int Day, string Kind, string Description, long Price, long Invested, int DaysInStock, string ModelId = "", bool OnStoreLoan = false);
+public sealed record DisposalSave(int Day, string Kind, string Description, long Price, long Invested, int DaysInStock, string ModelId = "", bool OnStoreLoan = false, int LoanId = 0);
 
 public sealed record LedgerEntrySave(long Tick, int Day, string Category, long Amount, string Memo);
 

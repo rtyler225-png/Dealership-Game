@@ -63,6 +63,35 @@ All of these numbers are starting guesses to be tuned.
 3. **Sell loans for cash:** a finance company buys the loans you select for less than they are still owed.
 4. **Route 9 Motors** starts as a Buy Here Pay Here lot.
 
+## Proposal, not built: watching loans and towing (asked for 2026-12-06)
+
+The owner asked for a way to check cars that are being watched for a slip, and for repossession to need a tow truck
+of your own or a towing company, with a chance the car comes back worse than ordinary wear. Today a repossession is
+instant and costs a flat $200, and a car taken back gets ordinary wear.
+
+**The decision:** buy a tow truck and a driver's time up front, or pay a towing company for every repossession.
+
+- **Watching.** The Store loans page gets a *Watching* list: every loan that has missed a payment, with the car's
+  description and how long since the last payment. The list shows what the owner can see (missed payments), never
+  whether the buyer has quit for good.
+- **Outsourced towing.** Each repossession costs about $300 (it replaces the $200 fee) and the car reaches the lot
+  2 days later. Nothing to buy.
+- **Your own truck.** About $3,000 once, kept in the shop equipment list. A porter fetches the car in a few game
+  hours, so the cost is the porter's time and fuel (about $50). It pays for itself after roughly a dozen repossessions.
+  Not measured yet: loan sales are limited by cars in stock, so a small lender may see only a few repossessions a
+  season, and the truck would take a long time to repay itself unless the owner lends to weak credit at low down
+  payments. The balance check below decides the price.
+- **Damage.** A repossessed car has a chance of coming back with more than wear: a dented body, a stripped battery or
+  tires, a wrecked engine. Proposed chance: 8% for Fair credit buyers, 15% Shaky, 25% Bad, and worse the longer the
+  buyer drove it without paying. Damage that is found on a shop inspection costs money to fix, and it lowers what the
+  recovered car is worth.
+- **Balance check to write first:** extend `StoreLoanBalanceReport` with towing cost and damage, and assert that Bad
+  credit at 0% down loses more than it does today, Fair credit still beats a cash sale, and the truck pays for itself
+  within a few game years at the loan volumes the report measures.
+
+Questions for the owner: is a delay of 2 days right for outsourced towing, should the truck be a purchase (one-off) or
+a vehicle that also needs a porter assigned, and is a one-in-four chance of heavy damage for Bad credit about right?
+
 ## Left out of section 10.1 on purpose
 
 - **A collections clerk and "how hard to push".** Giving more time or repossessing already is that choice.

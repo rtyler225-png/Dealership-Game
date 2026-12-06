@@ -25,25 +25,13 @@ public partial class ReconWindow : HudWindow
         RepairTier.Skip,
     ];
 
-    private static readonly ReconPreset[] PresetCycleOrder =
-    [
-        ReconPreset.StandardRetail,
-        ReconPreset.QualityBulletproof,
-        ReconPreset.QuickFlip,
-        ReconPreset.ShadyBandAid,
-    ];
-
-    private static readonly double[] CutoffCycleOrder = [0.25, 0.35, 0.50, 0.70];
-
     private GameSession _session = null!;
     private Label _summary = null!;
     private Button _approveAll = null!;
     private Button _pullAll = null!;
     private Label _toolsSummary = null!;
     private VBoxContainer _plansBox = null!;
-    private VBoxContainer _policiesBox = null!;
     private string _plansSignature = "__init__";
-    private string _policiesSignature = "__init__";
 
     private Label _progressSummary = null!;
     private Tree _queue = null!;
@@ -96,7 +84,8 @@ public partial class ReconWindow : HudWindow
         details.AddChild(Ui.Section("Shop tools and parts stock", settings, out var equipment));
         _toolsSummary = Ui.Text("", 470, UiTheme.Muted, 13);
         equipment.AddChild(_toolsSummary);
-        details.AddChild(Ui.Section("Default repairs and spending limits", settings, out _policiesBox));
+        details.AddChild(Ui.Row(8, Ui.Text("Default repairs and spending limits are in Store policies.", 330, UiTheme.Muted, 13),
+            Ui.Button("Open Policies", () => session.ShowWindow("policies"), "Rules for the whole store (P)")));
     }
 
     public override Action CaptureReturn(int? sourceRow)
@@ -146,7 +135,7 @@ public partial class ReconWindow : HudWindow
         var sim = _session.Sim;
         if (!ReferenceEquals(sim, _lastSim))
         {
-            _lastSim = sim; _queueKey = "__init__"; _plansSignature = "__init__"; _policiesSignature = "__init__";
+            _lastSim = sim; _queueKey = "__init__"; _plansSignature = "__init__";
             _selectedCar = _session.SelectedCarId;
         }
         var statuses = sim.ReconStatuses();
@@ -209,7 +198,6 @@ public partial class ReconWindow : HudWindow
         if (_session.Runner.Speed == DealershipTycoon.Sim.Core.GameSpeed.Paused)
             _progressSummary.Text += " Time is paused: press Play to advance work.";
         RefreshPlans();
-        RefreshPolicies();
     }
 
     private void RefreshPlans()
@@ -328,40 +316,6 @@ public partial class ReconWindow : HudWindow
         }
     }
 
-    private void RefreshPolicies()
-    {
-        var policies = _session.Sim.State.ReconPolicies;
-        string sig = string.Join(';', policies.Rules.Select(r => $"{r.Band}:{r.Preset}:{r.EnableAutoCutoff}:{r.AutoCutoffMaxPctOfRetail:0.00}"));
-        if (sig == _policiesSignature)
-        {
-            return;
-        }
-
-        _policiesSignature = sig;
-        ClearChildren(_policiesBox);
-
-        _policiesBox.AddChild(Ui.Text("These defaults apply when new repair plans are made. Choose a repair approach and when a mechanic should ask for your approval.", 470, UiTheme.Muted, 13));
-        foreach (var rule in policies.Rules)
-        {
-            var band = rule.Band;
-            var preset = new OptionButton { FocusMode = FocusModeEnum.None };
-            foreach (var value in PresetCycleOrder)
-            {
-                preset.AddItem(FormatPreset(value), (int)value);
-                if (value == rule.Preset) preset.Select(preset.ItemCount - 1);
-            }
-            preset.ItemSelected += index => _session.Issue(new SetReconPolicyCommand(band, (ReconPreset)preset.GetItemId((int)index), rule.EnableAutoCutoff, rule.AutoCutoffMaxPctOfRetail));
-            var ask = new CheckBox { Text = "Ask before big bills", FocusMode = FocusModeEnum.None, ButtonPressed = rule.EnableAutoCutoff };
-            ask.Toggled += enabled => _session.Issue(new SetReconPolicyCommand(band, rule.Preset, enabled, rule.AutoCutoffMaxPctOfRetail));
-            var limit = new OptionButton { FocusMode = FocusModeEnum.None, Disabled = !rule.EnableAutoCutoff };
-            var percentages = CutoffCycleOrder.Append(rule.AutoCutoffMaxPctOfRetail).Distinct().Order().ToArray();
-            foreach (double value in percentages) { limit.AddItem($"Above {value:P0} of car price"); if (value == rule.AutoCutoffMaxPctOfRetail) limit.Select(limit.ItemCount - 1); }
-            limit.ItemSelected += index => _session.Issue(new SetReconPolicyCommand(band, rule.Preset, rule.EnableAutoCutoff, percentages[(int)index]));
-            string name = band switch { ReconPolicyBand.Budget => "Budget cars (under $4,000)", ReconPolicyBand.Retail => "Mid-priced cars ($4,000 to $10,000)", _ => "Premium cars (over $10,000)" };
-            _policiesBox.AddChild(Ui.Column(4, Ui.Label(name, null, 13), preset, ask, limit, new HSeparator()));
-        }
-    }
-
     private static void ClearChildren(Node parent)
     {
         foreach (var child in parent.GetChildren())
@@ -381,15 +335,6 @@ public partial class ReconWindow : HudWindow
         "equip_tires" => "Tire Machine",
         "equip_paint" => "Paint Booth",
         _ => tag,
-    };
-
-    private static string FormatPreset(ReconPreset preset) => preset switch
-    {
-        ReconPreset.QuickFlip => "Quick and cheap",
-        ReconPreset.StandardRetail => "Standard",
-        ReconPreset.QualityBulletproof => "Top quality",
-        ReconPreset.ShadyBandAid => "Cheapest patch-up",
-        _ => preset.ToString(),
     };
 
     private static string FormatTier(RepairTier tier) => tier switch

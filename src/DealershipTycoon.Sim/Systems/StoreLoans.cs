@@ -30,7 +30,8 @@ public static class StoreLoans
     public const long RepossessionFee = 200;
     public const double RecoveryChance = 0.6;
 
-    public const int MinDownPercent = 5;
+    /// <summary>Nothing down is allowed: the buyer drives off for free and the store carries the whole price.</summary>
+    public const int MinDownPercent = 0;
     /// <summary>No loan shopper has more than this, so asking for more would turn everyone away.</summary>
     public const int MaxDownPercent = 40;
     public const int DefaultDownPercent = 20;
@@ -64,7 +65,7 @@ public static class StoreLoans
     public static LoanTerms TermsFor(long askingPrice, int downPercent)
     {
         long price = MarketGuide.RoundTo(askingPrice * (1 + PriceMarkup), 5);
-        long down = MarketGuide.RoundTo(price * (downPercent / 100.0), 5);
+        long down = downPercent <= 0 ? 0 : MarketGuide.RoundTo(price * (downPercent / 100.0), 5);
         long financed = (long)Math.Round((price - down) * (1 + FinanceCharge));
         return new LoanTerms(price, down, financed, Payments);
     }
