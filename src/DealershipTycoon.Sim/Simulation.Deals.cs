@@ -13,6 +13,10 @@ public sealed partial class Simulation
     private readonly Dictionary<int, Deal> _deals = [];
     private readonly Dictionary<int, Car> _tradeInCars = [];
 
+    public const int DefaultTradeInOfferPercent = 95;
+    public const int MinTradeInOfferPercent = 60;
+    public const int MaxTradeInOfferPercent = 110;
+
     public IReadOnlyCollection<Deal> OpenDeals => _deals.Values.Where(d => d.Status == DealStatus.Open).ToList();
 
     public Deal? FindDeal(int id) => _deals.GetValueOrDefault(id);
@@ -48,7 +52,7 @@ public sealed partial class Simulation
             Unlock(Systems.Unlocks.TradeIns);
             tradeInCarId = tradeIn.Id;
             acv = Guide.AuctionWholesale(tradeIn);
-            allowance = Math.Max(MarketGuide.SalvageFloor, MarketGuide.RoundTo(acv * 0.95, 25));
+            allowance = Math.Max(MarketGuide.SalvageFloor, MarketGuide.RoundTo(acv * State.Rules.TradeInOfferPercent / 100.0, 25));
 
             // Customers think their car is worth more than the store does; about one in four still owe on it.
             customerNumber = Math.Max(allowance, MarketGuide.RoundTo(acv * (1.0 + 0.2 * rng.NextDouble()), 25));
@@ -56,6 +60,17 @@ public sealed partial class Simulation
             {
                 payoff = MarketGuide.RoundTo(acv * (0.3 + 0.8 * rng.NextDouble()), 25);
             }
+        }
+
+        var rules = State.Rules;
+        var plan = TradeInPlan.Decline;
+        if (tradeInCarId != 0 && rules.AcceptTradeIns && _tradeInCars.TryGetValue(tradeInCarId, out var offered))
+        {
+            bool refused = offered.Condition < rules.TradeInMinCondition
+                || rules.TradeInMaxMiles > 0 && offered.Mileage > rules.TradeInMaxMiles
+                || rules.RefuseUpsideDownTradeIns && payoff > acv;
+            plan = refused ? TradeInPlan.Decline
+                : rules.DefaultTradeInPlan == TradeInPlan.KeepAndRecon && !CanRecon ? TradeInPlan.Keep : rules.DefaultTradeInPlan;
         }
 
         double opening = mind.Haggle switch
@@ -78,7 +93,7 @@ public sealed partial class Simulation
             TradeInAllowance = allowance,
             CustomerTradeNumber = customerNumber,
             TradeInPayoff = payoff,
-            TradeInPlan = tradeInCarId != 0 && State.Rules.AcceptTradeIns ? TradeInPlan.Keep : TradeInPlan.Decline,
+            TradeInPlan = plan,
         };
         deal.CustomerOffer = Math.Min(car.StickerPrice, MarketGuide.RoundTo(deal.EffectiveWalkaway * opening, 25));
         _deals[deal.Id] = deal;

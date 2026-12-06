@@ -359,7 +359,7 @@ public partial class Hud : Control, ISessionView
         yield return ("policies", policies);
 
         var factory = new FactoryStockWindow(); factory.Bind(session); yield return ("factory", factory);
-        var settings = new SettingsWindow(); settings.Bind(GetTree().Root); yield return ("settings", settings);
+        var settings = new SettingsWindow(); settings.Bind(GetTree().Root, session); yield return ("settings", settings);
         var save = new SaveWindow(); save.Bind(session); yield return ("save", save);
         var controls = new ControlsWindow();
         controls.Bind(session);
@@ -671,7 +671,7 @@ public partial class Hud : Control, ISessionView
             CarWholesaled sold => ($"Sold {sold.Description} to a dealer for {Ui.Money(sold.Price)} ({Ui.SignedMoney(sold.Profit)})", sold.Profit >= 0),
             CarAged aged => ($"{Describe(aged.CarId)} has sat {aged.Days} days: drop the price or sell it to a dealer", false),
             CashNegative negative => ($"Cash is negative! Day {negative.Days} of {negative.DaysAllowed} before the bank pulls the plug", false),
-            WentBankrupt => ("BANKRUPT. Customers have stopped coming and the bank won't lend for cars. Load a save, start over, or turn on Sandbox in Money.", false),
+            WentBankrupt => ("BANKRUPT. Customers have stopped coming and the bank won't lend for cars. Load a save, start over, or turn on Sandbox in Settings.", false),
             MonthStarted month => ($"{new GameDate(month.PreviousYear, month.PreviousMonth, 1).FullMonthName} is over. Money (F) has the results", null),
             IndustryNoticePublished notice => ($"News: {notice.Headline} (C)", null),
             MarketNewsPublished news => ($"News: {news.Headline} (M)", null),

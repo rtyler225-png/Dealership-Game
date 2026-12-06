@@ -71,6 +71,12 @@ Build 136 (the owner approved it on 2026-12-06): repossessions take a tow compan
 tow truck makes them $50 and same-day; cars can come back wrecked (`StoreLoans.RoughHandling`); the Store loans page can
 filter to loans being watched. Not seen on screen.
 
+The owner played 129–136 on 2026-12-06 and sent a long list. Build 137 shows staff skills, traits and specialty in
+green, yellow and red, always visible. Build 138 splits Policies into tabs, adds trade-in terms (offer percentage,
+default handling, cars to turn down) and moves the sandbox switch to Settings; the Desk's tabs now match the dock.
+Not yet built, proposed in [ui-overhaul-design.md](docs/ui-overhaul-design.md): the tow truck as a vehicle you own and
+repair, a redesigned Desk, a redesigned Wiki, and staff experience and separate skills. None seen on screen.
+
 Waiting for the owner: approval of [the living-industry design](docs/living-industry-design.md) (rivals and
 manufacturers with real books, charts, car history and VINs; nothing built), and a design for clearer staff stats
 and interviews that reveal what is hidden until you do one.

@@ -1,4 +1,5 @@
 using DealershipTycoon.Game.Core;
+using DealershipTycoon.Sim.Commands;
 using Godot;
 
 namespace DealershipTycoon.Game.UI;
@@ -53,11 +54,23 @@ public static class SettingsPanel
 
 public partial class SettingsWindow : HudWindow
 {
-    public void Bind(Window window)
+    private GameSession _session = null!;
+    private CheckBox _sandbox = null!;
+
+    public void Bind(Window window, GameSession session)
     {
+        _session = session;
         BuildFrame("Settings", new Vector2(590, 0));
         Body.AddChild(SettingsPanel.Create(window));
+
+        // This career's game mode lives here, with the other settings, rather than among the store's policies.
+        _sandbox = new CheckBox { Text = "Sandbox: unlimited cash, no bankruptcy", FocusMode = Control.FocusModeEnum.None };
+        _sandbox.Toggled += on => _session.Issue(new SetSandboxCommand(on));
+        Body.AddChild(new HSeparator());
+        Body.AddChild(Ui.Label("Game mode", UiTheme.Accent, 18));
+        Body.AddChild(_sandbox);
+        Body.AddChild(Ui.Text("Using sandbox marks this career as a sandbox game, even if you switch it off later.", 540, UiTheme.Muted, 13));
     }
 
-    protected override void Refresh() { }
+    protected override void Refresh() => _sandbox.SetPressedNoSignal(_session.Sim.State.Rules.Sandbox);
 }

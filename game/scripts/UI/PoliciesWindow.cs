@@ -1,5 +1,7 @@
 using DealershipTycoon.Game.Core;
+using DealershipTycoon.Sim;
 using DealershipTycoon.Sim.Commands;
+using DealershipTycoon.Sim.Deals;
 using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.Systems;
@@ -21,11 +23,18 @@ public partial class PoliciesWindow : HudWindow
     private static readonly ReconPreset[] PresetCycleOrder =
         [ReconPreset.StandardRetail, ReconPreset.QualityBulletproof, ReconPreset.QuickFlip, ReconPreset.ShadyBandAid];
 
+    private static readonly int[] MileLimits = [0, 100_000, 150_000, 200_000];
+
     private static readonly double[] CutoffCycleOrder = [0.25, 0.35, 0.50, 0.70];
 
     private GameSession _session = null!;
     private CheckBox _tradeIns = null!;
-    private CheckBox _sandbox = null!;
+    private VBoxContainer _tradeBox = null!;
+    private OptionButton _handling = null!;
+    private SpinBox _offer = null!;
+    private OptionButton _minCondition = null!;
+    private OptionButton _maxMiles = null!;
+    private CheckBox _refuseUpsideDown = null!;
     private OptionButton _defaultGuide = null!;
     private SpinBox _goodwill = null!;
     private CheckBox _lending = null!;
@@ -43,30 +52,83 @@ public partial class PoliciesWindow : HudWindow
     public void Bind(GameSession session, Action openLoans)
     {
         _session = session;
-        BuildFrame("Store policies", new Vector2(640, 0));
-        Body.AddChild(Ui.Text("Rules for the whole store. To change one car, open it in Cars.", 600, UiTheme.Muted, 14));
+        BuildFrame("Store policies", new Vector2(660, 0));
+        Body.AddChild(Ui.Text("Rules for the whole store. To change one car, open it in Cars.", 620, UiTheme.Muted, 14));
 
-        // Selling.
-        var selling = Ui.Section("Selling", true, out var sellingBody);
-        _tradeIns = new CheckBox { Text = "Salespeople take trade-ins", FocusMode = FocusModeEnum.None };
-        _tradeIns.Toggled += on => _session.Issue(new SetTradeInPolicyCommand(on));
+        var group = new ButtonGroup();
+        var tabs = Ui.Row(2);
+        var pages = new List<VBoxContainer>();
+        VBoxContainer Page(string name, string tooltip)
+        {
+            var page = Ui.Column(8);
+            page.Visible = pages.Count == 0;
+            var tab = UiTheme.Tab(new Button { Text = name, TooltipText = tooltip, ButtonGroup = group, ButtonPressed = pages.Count == 0 });
+            int index = pages.Count;
+            tab.Pressed += () => { for (int i = 0; i < pages.Count; i++) pages[i].Visible = i == index; };
+            tabs.AddChild(tab);
+            pages.Add(page);
+            Body.AddChild(page);
+            return page;
+        }
+
+        Body.AddChild(tabs);
+        Body.MoveChild(tabs, 1);
+
+        // Selling: what buyers are promised.
+        var selling = Page("Selling", "The promises you make buyers");
         _defaultGuide = new OptionButton { FocusMode = FocusModeEnum.None };
         _defaultGuide.AddItem("As Is", (int)BuyersGuide.AsIs);
         _defaultGuide.AddItem("30-day warranty", (int)BuyersGuide.Warranty30);
         _defaultGuide.ItemSelected += _ => IssueSalesPolicy();
         _goodwill = Ui.MoneyBox(0, 5_000, 50, Comebacks.DefaultGoodwillLimit);
         _goodwill.ValueChanged += _ => IssueSalesPolicy();
-        sellingBody.AddChild(_tradeIns);
-        sellingBody.AddChild(Ui.Text("Customers who bring a car in to trade get an offer. Salespeople keep accepted trade-ins for resale. "
-            + "The deal window shows how keeping the car or selling it to a dealer affects cash today. With this off, nobody can trade a car in.", 600, UiTheme.Muted, 13));
-        sellingBody.AddChild(Ui.Row(8, Ui.Term("Buyers Guide"), Ui.Label("for cars you buy from now on:"), _defaultGuide));
-        sellingBody.AddChild(Ui.Text("Change single cars in Cars. A warranty sells for a bit more; you pay for what breaks in the first month.", 600, UiTheme.Muted, 13));
-        sellingBody.AddChild(Ui.Row(8, Ui.Label("Help As Is buyers who come back with repairs up to"), _goodwill));
-        sellingBody.AddChild(Ui.Text("Above this you refuse and your reputation suffers. Problems you knew about never come back: buyers saw them and paid less.", 600, UiTheme.Muted, 13));
-        Body.AddChild(selling);
+        selling.AddChild(Ui.Label("Buyers Guide", UiTheme.Accent, 16));
+        selling.AddChild(Ui.Row(8, Ui.Label("Cars you buy from now on are sold:"), _defaultGuide));
+        selling.AddChild(Ui.Text("Change single cars in Cars. A warranty sells for a bit more; you pay for what breaks in the first month.", 620, UiTheme.Muted, 13));
+        selling.AddChild(new HSeparator());
+        selling.AddChild(Ui.Label("Comebacks", UiTheme.Accent, 16));
+        selling.AddChild(Ui.Row(8, Ui.Label("Help As Is buyers who come back with repairs up to"), _goodwill));
+        selling.AddChild(Ui.Text("Above this you refuse and your reputation suffers. Problems you knew about never come back: buyers saw them and paid less.", 620, UiTheme.Muted, 13));
+
+        // Trade-ins.
+        var trades = Page("Trade-ins", "What you offer for a customer's old car, and which cars you refuse");
+        _tradeIns = new CheckBox { Text = "Take trade-ins", FocusMode = FocusModeEnum.None };
+        _tradeIns.Toggled += on => _session.Issue(new SetTradeInPolicyCommand(on));
+        trades.AddChild(_tradeIns);
+        trades.AddChild(Ui.Text("About a third of buyers bring a car to trade. With this off, nobody can trade a car in.", 620, UiTheme.Muted, 13));
+        _tradeBox = Ui.Column(8);
+        trades.AddChild(_tradeBox);
+        _handling = new OptionButton { FocusMode = FocusModeEnum.None };
+        _handling.AddItem("Keep it on the lot", (int)TradeInPlan.Keep);
+        _handling.AddItem("Keep it and have it fixed", (int)TradeInPlan.KeepAndRecon);
+        _handling.AddItem("Sell it to a dealer at once", (int)TradeInPlan.Wholesale);
+        _offer = new SpinBox { MinValue = Simulation.MinTradeInOfferPercent, MaxValue = Simulation.MaxTradeInOfferPercent, Step = 5, Suffix = "%", CustomMinimumSize = new Vector2(100, 0), SelectAllOnFocus = true };
+        _minCondition = new OptionButton { FocusMode = FocusModeEnum.None };
+        foreach (var (min, label) in Standards) _minCondition.AddItem(min == 0 ? "Anything" : $"{label} ({min}+)", min);
+        _maxMiles = new OptionButton { FocusMode = FocusModeEnum.None };
+        foreach (int miles in MileLimits) _maxMiles.AddItem(miles == 0 ? "Any mileage" : $"Up to {Ui.Miles(miles)}", miles);
+        _refuseUpsideDown = new CheckBox { Text = "Turn down cars that still owe more than they are worth", FocusMode = FocusModeEnum.None };
+        _handling.ItemSelected += _ => IssueTradeTerms();
+        _offer.ValueChanged += _ => IssueTradeTerms();
+        _minCondition.ItemSelected += _ => IssueTradeTerms();
+        _maxMiles.ItemSelected += _ => IssueTradeTerms();
+        _refuseUpsideDown.Toggled += _ => IssueTradeTerms();
+        _tradeBox.AddChild(Ui.Label("What you offer", UiTheme.Accent, 16));
+        _tradeBox.AddChild(Ui.Row(8, Ui.Label("Offer"), _offer, Ui.Label("of the car's trade-in guide value")));
+        _tradeBox.AddChild(Ui.Text("Customers think their car is worth about 10% more than the guide. A low offer widens the gap; a deal can still lose a buyer who thinks you're stingy. You can change the offer on any single deal.", 620, UiTheme.Muted, 13));
+        _tradeBox.AddChild(new HSeparator());
+        _tradeBox.AddChild(Ui.Label("What you do with it", UiTheme.Accent, 16));
+        _tradeBox.AddChild(Ui.Row(8, Ui.Label("When you take one in:"), _handling));
+        _tradeBox.AddChild(Ui.Text("This is the starting choice on each deal. The deal window lets you pick differently. Fixing needs a repair shop with a mechanic; without one the car is just kept.", 620, UiTheme.Muted, 13));
+        _tradeBox.AddChild(new HSeparator());
+        _tradeBox.AddChild(Ui.Label("Cars you turn down", UiTheme.Accent, 16));
+        _tradeBox.AddChild(Ui.Row(8, Ui.Label("Take cars in"), _minCondition, Ui.Label("condition or better")));
+        _tradeBox.AddChild(Ui.Row(8, Ui.Label("Mileage:"), _maxMiles));
+        _tradeBox.AddChild(_refuseUpsideDown);
+        _tradeBox.AddChild(Ui.Text("A turned-down trade is declined at the door, and some buyers walk over it.", 620, UiTheme.Muted, 13));
 
         // Store loans.
-        var loans = Ui.Section("Store loans (Buy Here Pay Here)", true, out var loansBody);
+        var loansBody = Page("Store loans", "Buy Here Pay Here: lend to buyers the banks turn down");
         _lending = new CheckBox { Text = "Offer store loans", FocusMode = FocusModeEnum.None };
         _lending.Toggled += _ => IssueLendingPolicy();
         _weakest = new OptionButton { FocusMode = FocusModeEnum.None };
@@ -78,15 +140,15 @@ public partial class PoliciesWindow : HudWindow
             Value = StoreLoans.DefaultDownPercent, Suffix = "%", CustomMinimumSize = new Vector2(100, 0), SelectAllOnFocus = true,
         };
         _minDown.ValueChanged += _ => IssueLendingPolicy();
-        _whoQualifies = Ui.Text("", 600, null, 14);
-        _loanTerms = Ui.Text("", 600, UiTheme.Muted, 13);
-        loansBody.AddChild(Ui.Text("Sell to buyers the banks turn down and collect the money yourself. While you offer loans, extra shoppers come who need one.", 600, null, 14));
+        _whoQualifies = Ui.Text("", 620, null, 14);
+        _loanTerms = Ui.Text("", 620, UiTheme.Muted, 13);
+        loansBody.AddChild(Ui.Text("Sell to buyers the banks turn down and collect the money yourself. While you offer loans, extra shoppers come who need one.", 620, null, 14));
         loansBody.AddChild(_lending);
         loansBody.AddChild(Ui.Row(8, Ui.Label("Weakest credit you'll lend to:"), _weakest));
         loansBody.AddChild(Ui.Row(8, Ui.Label("Smallest down payment:"), _minDown));
         loansBody.AddChild(_whoQualifies);
         loansBody.AddChild(_loanTerms);
-        _towText = Ui.Text("", 600, null, 14);
+        _towText = Ui.Text("", 620, null, 14);
         _buyTruck = UiTheme.Primary(Ui.Button($"Buy a tow truck ({Ui.Money(StoreLoans.TowTruckPrice)})", () => _session.Issue(new BuyTowTruckCommand()),
             "A one-off purchase. Repossessions then cost little and happen the same day"));
         loansBody.AddChild(new HSeparator());
@@ -94,13 +156,12 @@ public partial class PoliciesWindow : HudWindow
         loansBody.AddChild(_towText);
         loansBody.AddChild(_buyTruck);
         loansBody.AddChild(Ui.Text("A car taken back is worn, and now and then it comes back wrecked or stripped: about 1 in 12 from Fair credit, "
-            + "1 in 7 from Shaky and 1 in 4 from Bad. Inspect it in the shop to find out what is wrong.", 600, UiTheme.Muted, 13));
+            + "1 in 7 from Shaky and 1 in 4 from Bad. Inspect it in the shop to find out what is wrong.", 620, UiTheme.Muted, 13));
         loansBody.AddChild(Ui.Button("Open Money, Store loans", () => { _session.ShowWindow("finances"); openLoans(); },
             "See every loan, who is paying and who is behind"));
-        Body.AddChild(loans);
 
         // New arrivals.
-        var arrivals = Ui.Section("New arrivals", true, out var arrivalsBody, "Choose which cars go straight on sale when they arrive");
+        var arrivalsBody = Page("Buying", "Which cars go straight on sale when they arrive");
         _standard = new OptionButton { FocusMode = FocusModeEnum.None };
         foreach (var (min, label) in Standards) _standard.AddItem(min == 0 ? label : $"{label} ({min}+)");
         _standard.ItemSelected += _ => SetStandard();
@@ -108,22 +169,19 @@ public partial class PoliciesWindow : HudWindow
         _problems.AddItem("Sell cars with known problems");
         _problems.AddItem("Hold cars with known problems");
         _problems.ItemSelected += _ => SetStandard();
+        arrivalsBody.AddChild(Ui.Label("New arrivals", UiTheme.Accent, 16));
         arrivalsBody.AddChild(Ui.Row(8, Ui.Label("Put on sale if"), _standard, _problems));
         arrivalsBody.AddChild(Ui.Text("Cars below this are held off sale when they arrive. They go on sale by themselves once repairs "
-            + "bring them up to it, or put them on sale yourself. Factory-new cars always go on sale.", 600, UiTheme.Muted, 13));
-        Body.AddChild(arrivals);
+            + "bring them up to it, or put them on sale yourself. Factory-new cars always go on sale.", 620, UiTheme.Muted, 13));
 
         // Default repairs.
-        Body.AddChild(Ui.Section("Default repairs and spending limits", true, out _repairsBox));
-
-        // Sandbox.
-        var other = Ui.Section("Game mode", false, out var otherBody);
-        _sandbox = new CheckBox { Text = "Sandbox: unlimited cash, no bankruptcy", FocusMode = FocusModeEnum.None };
-        _sandbox.Toggled += on => _session.Issue(new SetSandboxCommand(on));
-        otherBody.AddChild(_sandbox);
-        otherBody.AddChild(Ui.Text("Using sandbox marks this career as a sandbox game, even if you switch it off later.", 600, UiTheme.Muted, 13));
-        Body.AddChild(other);
+        var repairs = Page("Repairs", "The repair approach and spending limits new repair plans start from");
+        _repairsBox = repairs;
     }
+
+    private void IssueTradeTerms() =>
+        _session.Issue(new SetTradeInTermsCommand((TradeInPlan)_handling.GetSelectedId(), (int)_offer.Value,
+            _minCondition.GetSelectedId(), _maxMiles.GetSelectedId(), _refuseUpsideDown.ButtonPressed));
 
     private void IssueSalesPolicy() =>
         _session.Issue(new SetSalesPolicyCommand((BuyersGuide)_defaultGuide.GetSelectedId(), (long)_goodwill.Value));
@@ -138,7 +196,16 @@ public partial class PoliciesWindow : HudWindow
         var sim = _session.Sim;
         var rules = sim.State.Rules;
         _tradeIns.SetPressedNoSignal(rules.AcceptTradeIns);
-        _sandbox.SetPressedNoSignal(rules.Sandbox);
+        _tradeBox.Visible = rules.AcceptTradeIns;
+        if (!_offer.GetLineEdit().HasFocus() && !_handling.GetPopup().Visible && !_minCondition.GetPopup().Visible && !_maxMiles.GetPopup().Visible)
+        {
+            _handling.Select(_handling.GetItemIndex((int)rules.DefaultTradeInPlan));
+            _offer.SetValueNoSignal(rules.TradeInOfferPercent);
+            _minCondition.Select(Math.Max(0, Array.FindLastIndex(Standards, st => st.Min <= rules.TradeInMinCondition)));
+            _maxMiles.Select(Math.Max(0, Array.FindLastIndex(MileLimits, m => rules.TradeInMaxMiles == 0 ? m == 0 : m != 0 && m <= rules.TradeInMaxMiles)));
+            _refuseUpsideDown.SetPressedNoSignal(rules.RefuseUpsideDownTradeIns);
+        }
+
         _lending.SetPressedNoSignal(rules.LendingEnabled);
         if (!_goodwill.GetLineEdit().HasFocus() && !_defaultGuide.GetPopup().Visible)
         {
@@ -189,7 +256,7 @@ public partial class PoliciesWindow : HudWindow
         _repairsSignature = sig;
         foreach (var child in _repairsBox.GetChildren()) { _repairsBox.RemoveChild(child); child.QueueFree(); }
 
-        _repairsBox.AddChild(Ui.Text("These defaults apply when new repair plans are made. Choose a repair approach and when a mechanic should ask for your approval.", 600, UiTheme.Muted, 13));
+        _repairsBox.AddChild(Ui.Text("These defaults apply when new repair plans are made. Choose a repair approach and when a mechanic should ask for your approval.", 620, UiTheme.Muted, 13));
         foreach (var rule in policies.Rules)
         {
             var band = rule.Band;

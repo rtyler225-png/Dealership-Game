@@ -26,6 +26,21 @@ public sealed class GameRules
     /// <summary>Store policy: salespeople take customers' trade-ins on deals.</summary>
     public bool AcceptTradeIns { get; internal set; } = true;
 
+    /// <summary>What happens to an accepted trade-in unless the deal says otherwise: Keep, KeepAndRecon or Wholesale.</summary>
+    public Deals.TradeInPlan DefaultTradeInPlan { get; internal set; } = Deals.TradeInPlan.Keep;
+
+    /// <summary>What the store offers for a trade-in, as a percentage of its trade-in guide value.</summary>
+    public int TradeInOfferPercent { get; internal set; } = Simulation.DefaultTradeInOfferPercent;
+
+    /// <summary>Trade-ins in worse condition than this (0-100) are turned down. 0 takes anything.</summary>
+    public int TradeInMinCondition { get; internal set; }
+
+    /// <summary>Trade-ins with more miles than this are turned down. 0 takes any mileage.</summary>
+    public int TradeInMaxMiles { get; internal set; }
+
+    /// <summary>Turn down trade-ins that still owe more than they are worth.</summary>
+    public bool RefuseUpsideDownTradeIns { get; internal set; }
+
     /// <summary>Store policy: the Buyers Guide new stock gets.</summary>
     public BuyersGuide DefaultBuyersGuide { get; internal set; } = BuyersGuide.AsIs;
 

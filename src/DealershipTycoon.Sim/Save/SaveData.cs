@@ -42,7 +42,9 @@ public sealed record SaveData
 public sealed record RulesSave(bool Sandbox, bool Bankrupt, bool EverSandbox = false, bool AcceptTradeIns = true, bool FreezeMarket = false,
     string DefaultBuyersGuide = "AsIs", long AsIsGoodwillLimit = Systems.Comebacks.DefaultGoodwillLimit,
     int MinSaleCondition = Simulation.DefaultMinSaleCondition, bool HoldKnownProblems = false,
-    bool LendingEnabled = false, string WeakestCredit = "Fair", int MinDownPercent = Systems.StoreLoans.DefaultDownPercent, bool OwnsTowTruck = false);
+    bool LendingEnabled = false, string WeakestCredit = "Fair", int MinDownPercent = Systems.StoreLoans.DefaultDownPercent, bool OwnsTowTruck = false,
+    string DefaultTradeInPlan = "Keep", int TradeInOfferPercent = Simulation.DefaultTradeInOfferPercent, int TradeInMinCondition = 0,
+    int TradeInMaxMiles = 0, bool RefuseUpsideDownTradeIns = false);
 
 public sealed record LedgerSave
 {

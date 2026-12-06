@@ -9,7 +9,7 @@ namespace DealershipTycoon.Game.UI;
 
 /// <summary>
 /// Monthly money: cash in and out by category for this month and last, how the cars sold did, recent
-/// transactions, and store policies (trade-ins, sandbox).
+/// transactions, and the store loans pages.
 /// </summary>
 public partial class FinancesWindow : HudWindow
 {

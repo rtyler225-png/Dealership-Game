@@ -18,7 +18,18 @@ public static class UiTheme
     public static readonly Color Muted = Color.FromHtml("#8D98A6");
     public static readonly Color Positive = Color.FromHtml("#6FCF8E");
     public static readonly Color Negative = Color.FromHtml("#EF7D6E");
+    /// <summary>Yellow: middling or mixed. Together with <see cref="Positive"/> and <see cref="Negative"/> it reads as good, so-so, bad at a glance.</summary>
+    public static readonly Color Mixed = Color.FromHtml("#E5C45A");
     public static readonly Color Accent = Color.FromHtml("#E8A33D");
+
+    /// <summary>Green, yellow or red for a 0 to 1 score (a skill, a need): below a third is bad, above two thirds is good.</summary>
+    public static Color Rate(double score) => score >= 0.62 ? Positive : score >= 0.34 ? Mixed : Negative;
+
+    /// <summary>The skill as shown to the player: 1 to 5.</summary>
+    public static int Stars(double skill) => Math.Clamp((int)Math.Round(skill * 5), 1, 5);
+
+    /// <summary>A five-step bar, like "████░", for a 1 to 5 score.</summary>
+    public static string Bar(int stars) => new string('█', stars) + new string('░', 5 - stars);
     public static readonly Color OnAccent = Color.FromHtml("#1A1F27");
 
     public static Theme Create()
@@ -72,6 +83,23 @@ public static class UiTheme
 
         theme.SetStylebox("separator", "HSeparator", new StyleBoxLine { Color = PanelBorder, Thickness = 1 });
         theme.SetStylebox("separator", "VSeparator", new StyleBoxLine { Color = PanelBorder, Thickness = 1, Vertical = true });
+
+        // Tab strips (the Desk, the Wiki's pages) look like the dock's tabs: plain text, an amber underline on the open one.
+        var tabClear = new StyleBoxFlat { BgColor = Colors.Transparent, ContentMarginLeft = 14, ContentMarginRight = 14, ContentMarginTop = 8, ContentMarginBottom = 8 };
+        var tabActive = Underlined(Hover with { A = 0.35f }, Accent, 14, 8);
+        tabActive.BorderWidthBottom = 3;
+        theme.SetStylebox("tab_unselected", "TabContainer", tabClear);
+        theme.SetStylebox("tab_disabled", "TabContainer", tabClear);
+        theme.SetStylebox("tab_hovered", "TabContainer", Box(Hover with { A = 0.6f }, 14, 8));
+        theme.SetStylebox("tab_selected", "TabContainer", tabActive);
+        theme.SetStylebox("tab_focus", "TabContainer", new StyleBoxEmpty());
+        theme.SetStylebox("panel", "TabContainer", new StyleBoxEmpty());
+        theme.SetStylebox("tabbar_background", "TabContainer", new StyleBoxFlat { BgColor = Colors.Transparent });
+        theme.SetColor("font_unselected_color", "TabContainer", Muted);
+        theme.SetColor("font_hovered_color", "TabContainer", TextPrimary);
+        theme.SetColor("font_selected_color", "TabContainer", Colors.White);
+        theme.SetColor("font_disabled_color", "TabContainer", Muted with { A = 0.5f });
+        theme.SetConstant("side_margin", "TabContainer", 0);
 
         // Lists and tables.
         theme.SetStylebox("panel", "Tree", Box(field, 4, 4));

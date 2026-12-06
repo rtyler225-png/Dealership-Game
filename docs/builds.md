@@ -1906,3 +1906,29 @@ From a check of Build 129 while the owner was away.
 - Saves: `OwnsTowTruck` and a loan's `PickupDay` are optional fields, so no save version change.
 - Measured, over 1,500 loans per grade: Bad credit at 10% down earns about -$260 a loan with a hired tow and -$66
   with your own truck; 0% down Bad credit about -$800. Fair credit still beats a cash sale at every down payment.
+
+## Build 137: Staff at a glance
+
+- Staff, both your employees and the people you can hire, show **skill as a coloured bar and a number** (1 to 5, with
+  a word: poor, weak, average, good, excellent), the specialty, and every personality trait, all on show with
+  nothing folded away. Green is good, yellow is mixed or middling, red is bad: a trait that only helps is green, one
+  that only hurts is red, and one that does both (Honest sells less but earns better reviews) is yellow.
+- The list gains a **Skill** column; for candidates the last column shows their specialty, tinted by their traits.
+  Employees' energy, food and restroom comfort are tinted by how urgent they are.
+- Not shown: **experience**. A candidate has no work history in the game yet, so showing a number would be made up.
+  See [ui-overhaul-design.md](ui-overhaul-design.md) section 4.
+- Not seen on screen (headless runs only).
+
+## Build 138: Policies in tabs, trade-in terms
+
+- **Policies** is now five tabs: Selling, Trade-ins, Store loans, Buying and Repairs. Each tab has a heading per
+  group, in plain words.
+- **Trade-in terms** (Trade-ins tab): what you offer as a percentage of the guide value (60% to 110%, was always
+  95%); what happens to an accepted car by default (keep it, keep it and have it fixed, or sell it to a dealer at
+  once; the deal window can still override); and which cars you turn down: below a condition, above a mileage
+  (100,000, 150,000 or 200,000 miles), or still owing more than they are worth. A turned-down trade is declined as if
+  trade-ins were off, so some buyers walk over it. The defaults behave exactly as before.
+- The **sandbox** switch moved to Settings, under Game mode.
+- The Desk's tab strip now uses the dock's look (it was Godot's stock one).
+- Saves: five optional fields in the rules record (no save version change). Six tests.
+- Not seen on screen.
