@@ -1849,3 +1849,8 @@ From a check of Build 129 while the owner was away.
 - The Desk calls a car you got back a repossession, and Money counts "store loans that went bad", where a good
   repossession read as a write-off that made money.
 - A written-off loan no longer counts as another car toward the "buy three cars" goal.
+
+## Build 131: Say who can meet your loan terms
+
+- The Store loans page says how many loan shoppers can meet the terms you've set, so a strict setting shows its price.
+- The smallest down payment now stops at 40%. No loan shopper ever has more, so 41% to 50% turned everyone away.

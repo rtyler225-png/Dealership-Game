@@ -51,6 +51,24 @@ public class StoreLoanTests
     }
 
     [Fact]
+    public void The_share_of_shoppers_who_qualify_matches_the_shoppers_who_walk_in()
+    {
+        var rng = TestContent.NewGame(seed: 3).State.Random;
+        var shoppers = Enumerable.Range(0, 100_000).Select(_ => StoreLoans.DrawBuyer(rng)).ToList();
+        foreach (var weakest in Enum.GetValues<CreditGrade>())
+        {
+            foreach (int down in new[] { StoreLoans.MinDownPercent, 15, 20, 25, 35, StoreLoans.MaxDownPercent })
+            {
+                double seen = shoppers.Count(s => s.Credit <= weakest && s.CanPutDown >= down) / (double)shoppers.Count;
+                Assert.InRange(StoreLoans.ShareWhoQualify(weakest, down), seen - 0.01, seen + 0.01);
+            }
+        }
+
+        // Every down payment the owner can ask for finds someone.
+        Assert.True(StoreLoans.ShareWhoQualify(CreditGrade.Fair, StoreLoans.MaxDownPercent) > 0);
+    }
+
+    [Fact]
     public void A_loan_sale_takes_the_down_payment_pays_the_bank_and_sends_the_car_away()
     {
         var sim = Lender();
@@ -79,7 +97,7 @@ public class StoreLoanTests
         {
             var sim = TestContent.NewGame(seed);
             sim.State.Rules.MinSaleCondition = 0;
-            InventoryTests.Run(sim, new SetLendingPolicyCommand(true, CreditGrade.Fair, 50));
+            InventoryTests.Run(sim, new SetLendingPolicyCommand(true, CreditGrade.Fair, StoreLoans.MaxDownPercent));
             var loan = SellOne(sim, out var car);
             var events = Days(sim, 24);
             if (loan.Status != LoanStatus.PaidOff) continue;

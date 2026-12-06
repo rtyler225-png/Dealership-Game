@@ -34,6 +34,7 @@ public partial class FinancesWindow : HudWindow
     private OptionButton _weakest = null!;
     private SpinBox _minDown = null!;
     private Label _loanSummary = null!;
+    private Label _whoQualifies = null!;
     private Label _noLoans = null!;
     private Tree _loans = null!;
     private (int Count, int Day, long Owed, int Missed)? _shownLoans;
@@ -81,6 +82,7 @@ public partial class FinancesWindow : HudWindow
         };
         _minDown.ValueChanged += _ => IssueLendingPolicy();
         _loanSummary = Ui.Text("", 650, null, 14);
+        _whoQualifies = Ui.Text("", 650, null, 14);
         _loans = Ui.List(["Buyer", "Car", "Credit", "Paid", "Owed", "Next", "Status"], [118, 150, 58, 48, 70, 70, 120], new Vector2(650, 190));
         ListSorter.SortByValue(_loans, 5);
         _noLoans = Ui.Text("No store loans yet.", 650, UiTheme.Muted, 13);
@@ -88,6 +90,7 @@ public partial class FinancesWindow : HudWindow
             Ui.Text("Sell to buyers the banks turn down and collect the money yourself (Buy Here Pay Here). While you offer loans, extra shoppers come who need one.", 650, null, 14),
             _lending,
             Ui.Row(8, Ui.Label("Weakest credit you'll lend to:"), _weakest, Ui.Label("Smallest down payment:"), _minDown),
+            _whoQualifies,
             Ui.Text($"The price is your asking price plus {StoreLoans.PriceMarkup:P0}, plus {StoreLoans.FinanceCharge:P0} on the money borrowed, "
                 + $"in {StoreLoans.Payments} payments {StoreLoans.DaysBetweenPayments} days apart. The bank is paid for the car the day it leaves. "
                 + $"Weaker credit stops paying more often; more money down keeps people paying. Miss {StoreLoans.MissesBeforeRepossession} payments "
@@ -156,6 +159,8 @@ public partial class FinancesWindow : HudWindow
             _minDown.SetValueNoSignal(rules.MinDownPercent);
         }
 
+        _whoQualifies.Text = WhoQualifies(StoreLoans.ShareWhoQualify(rules.WeakestCredit, rules.MinDownPercent));
+
         var all = sim.Loans;
         var key = (all.Count, sim.Today, all.Sum(l => l.Owed), all.Sum(l => l.Status == LoanStatus.Open ? l.PaymentsMissed : 0));
         if (ReferenceEquals(sim, _lastSim) && _shownLoans == key) return;
@@ -202,6 +207,14 @@ public partial class FinancesWindow : HudWindow
         _noLoans.Visible = all.Count == 0;
         Ui.RestoreListPosition(_loans, anchor);
     }
+
+    private static string WhoQualifies(double share) => share switch
+    {
+        >= 0.995 => "Every loan shopper can meet these terms.",
+        >= 0.95 => "Nearly every loan shopper can meet these terms. The rest are turned away at the door.",
+        >= 0.05 => $"About {Math.Round(share * 10, MidpointRounding.AwayFromZero)} in 10 loan shoppers can meet these terms. The rest are turned away at the door.",
+        _ => "Hardly any loan shopper can meet these terms.",
+    };
 
     private void IssueSalesPolicy() =>
         _session.Issue(new SetSalesPolicyCommand((BuyersGuide)_defaultGuide.GetSelectedId(), (long)_goodwill.Value));

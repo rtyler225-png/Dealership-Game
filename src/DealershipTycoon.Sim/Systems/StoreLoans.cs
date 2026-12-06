@@ -31,7 +31,8 @@ public static class StoreLoans
     public const double RecoveryChance = 0.6;
 
     public const int MinDownPercent = 5;
-    public const int MaxDownPercent = 50;
+    /// <summary>No loan shopper has more than this, so asking for more would turn everyone away.</summary>
+    public const int MaxDownPercent = 40;
     public const int DefaultDownPercent = 20;
 
     /// <summary>Loan buyers walk in on top of everyone else, at this share of the usual rate.</summary>
@@ -42,6 +43,20 @@ public static class StoreLoans
 
     /// <summary>Loan buyers are mostly there to drive something home.</summary>
     public const double JustLookingShare = 0.2;
+
+    /// <summary>How loan shoppers split by credit; the rest are Bad.</summary>
+    private const double FairShare = 0.45, ShakyShare = 0.30;
+
+    /// <summary>How much loan shoppers can put down: a share of them, spread evenly from Low to High percent.</summary>
+    private static readonly (double Share, int Low, int High)[] CanPutDownBands = [(0.40, 30, 40), (0.35, 20, 29), (0.25, 10, 19)];
+
+    /// <summary>The share of loan shoppers, 0 to 1, who meet the store's terms.</summary>
+    public static double ShareWhoQualify(CreditGrade weakest, int minDownPercent)
+    {
+        double credit = weakest switch { CreditGrade.Fair => FairShare, CreditGrade.Shaky => FairShare + ShakyShare, _ => 1 };
+        double money = CanPutDownBands.Sum(b => b.Share * Math.Clamp(b.High - minDownPercent + 1, 0, b.High - b.Low + 1) / (b.High - b.Low + 1));
+        return credit * money;
+    }
 
     /// <summary>How likely a buyer who stops paying does so after 0, 1, 2... payments.</summary>
     private static readonly double[] StopTiming = [0.55, 0.25, 0.10, 0.05, 0.03, 0.02];
@@ -65,10 +80,10 @@ public static class StoreLoans
     internal static (CreditGrade Credit, int CanPutDown) DrawBuyer(Core.SimRandom rng)
     {
         double grade = rng.NextDouble();
-        var credit = grade < 0.45 ? CreditGrade.Fair : grade < 0.75 ? CreditGrade.Shaky : CreditGrade.Bad;
+        var credit = grade < FairShare ? CreditGrade.Fair : grade < FairShare + ShakyShare ? CreditGrade.Shaky : CreditGrade.Bad;
         double money = rng.NextDouble();
-        int down = money < 0.40 ? rng.Range(30, 41) : money < 0.75 ? rng.Range(20, 30) : rng.Range(10, 20);
-        return (credit, down);
+        int band = money < CanPutDownBands[0].Share ? 0 : money < CanPutDownBands[0].Share + CanPutDownBands[1].Share ? 1 : 2;
+        return (credit, rng.Range(CanPutDownBands[band].Low, CanPutDownBands[band].High + 1));
     }
 
     /// <summary>
