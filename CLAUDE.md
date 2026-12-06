@@ -75,13 +75,18 @@ The owner played 129–136 on 2026-12-06 and sent a long list. Build 137 shows s
 green, yellow and red, always visible. Build 138 splits Policies into tabs, adds trade-in terms (offer percentage,
 default handling, cars to turn down) and moves the sandbox switch to Settings; the Desk's tabs now match the dock.
 Not yet built, proposed in [ui-overhaul-design.md](docs/ui-overhaul-design.md): the tow truck as a vehicle you own and
-repair, a redesigned Desk, a redesigned Wiki, and staff experience and separate skills. None seen on screen.
+repair, a redesigned Desk, and staff experience and separate skills. None seen on screen.
 
 Build 139 (committed f8fc292, not pushed; the owner asked for Software-Inc-style spreadsheets): Shift-click column titles to
 sort by several columns, right-click a title to show or hide columns (`ColumnChooser`, saved in user://columns.cfg),
 new `ListSorter` with several keys; the Cars and Auction lists use them (extra columns Condition, Miles, Days, Cost,
 Worth, Buyers, Body). Headless runs of both windows are clean; the multi-sort was not exercised interactively. Possible
 next: the same chooser on Staff, Recon and the loans list.
+
+Build 140 puts articles first in the World Wiki, with global search and a hideable left database. The database
+keeps its filters and selection. Articles use linked tables for comparable data, and vehicle pages use the shared
+`CarArt` renderer. Individual cars show their paint, while model and trim articles use a neutral color. The owner
+wants Airport CEO-style employee and customer profile portraits in a future iteration. This build changes UI only.
 
 Waiting for the owner: approval of [the living-industry design](docs/living-industry-design.md) (rivals and
 manufacturers with real books, charts, car history and VINs; nothing built), and a design for clearer staff stats

@@ -1948,3 +1948,13 @@ From a check of Build 129 while the owner was away.
   now sorts it ascending (Asking and Profit used to start with the biggest), and a list with more than four columns
   scrolls sideways when it does not fit.
 - Not seen on screen, and the sort was only checked by reading the code and headless runs of both windows.
+
+## Build 140 — An article-first World Wiki
+
+- The wiki opens in reading view with global search and Back/Home navigation. **Show database** opens the sortable
+  table and its filters on the left. **Hide database** gives that space back to the article and keeps the database
+  selection and filters. Links to a database category open the sidebar automatically.
+- The home index, maker lineups, model-year comparisons, factory specifications, vehicle details, staff profiles,
+  and recent events use linked article tables.
+- Individual cars show the same top-down artwork and paint as on the lot. Model and trim articles show the model
+  in a neutral color. Employee and customer portraits are a future feature.

@@ -32,7 +32,7 @@ the porter's time, so it tells you whether owning one beats paying per job at th
 
 Open question for you: one truck only, or can you own several (one per porter)? Recommended: one.
 
-## 2. The Dealership Desk (proposed Build 140)
+## 2. The Dealership Desk (proposal)
 
 What I can see from the code, without having seen it on screen:
 
@@ -50,7 +50,13 @@ Proposed:
 - **Today as cards**: one card per thing that needs you, with a coloured left edge (red can't wait, yellow soon,
   green is good news) and one button that opens the right window. No hidden menus.
 
-## 3. The Wiki (proposed Build 141)
+## 3. The Wiki
+
+Build 140 implements the playtest request for an article-first wiki. It has a collapsible left database,
+global search, linked article tables, and top-down previews for individual cars, models, and trims.
+Employee and customer profile portraits are planned for a future iteration.
+
+### Earlier proposal
 
 What I can see from the code: four rows of controls (Back, Home, World log, category, filter, Search all, maker, body,
 production, years, Clear filters, page buttons) sit above the content, and the same row is shown for every category,

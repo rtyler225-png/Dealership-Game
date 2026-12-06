@@ -17,9 +17,47 @@ public sealed partial class WikiPages(Simulation sim)
     private int Year => sim.Clock.CurrentDate.Year;
     private IEnumerable<IndustryNotice> Published => IndustryNotices.Generate(Catalog).Where(n => n.IsPublished(sim.Clock.CurrentDate));
     private static string Escape(string value) => value.Replace("[", "[lb]");
-    private static string Link(string address, string text) => $"[url={address}]{Escape(text)}[/url]";
-    private static string Title(string text) => $"[font_size=23][b]{Escape(text)}[/b][/font_size]\n\n";
-    private static string Heading(string text) => $"\n[b]{Escape(text)}[/b]\n";
+    private static string Link(string address, string text) => $"[url={address}][color=#9BC8F5]{Escape(text)}[/color][/url]";
+    internal const string TitleBreak = "\n\n";
+    private static string Title(string text) => $"[font_size=30][b]{Escape(text)}[/b][/font_size]{TitleBreak}";
+    private static string Heading(string text) => $"\n[font_size=21][b]{Escape(text)}[/b][/font_size]\n";
+
+    // Headers and values accept BBCode so comparisons can link to their source articles.
+    private static string Table(string[] headers, IEnumerable<string[]> rows)
+    {
+        var table = new StringBuilder($"[table={headers.Length}]");
+        foreach (string header in headers)
+            table.Append($"[cell bg=#293544 border=#354354 padding=8,6,8,6][b]{header}[/b][/cell]");
+        foreach (var row in rows)
+            foreach (string cell in row)
+                table.Append($"[cell bg=#1B222B,#202832 border=#354354 padding=8,5,8,5]{cell}[/cell]");
+        return table.AppendLine("[/table]").ToString();
+    }
+
+    private static string Facts(params (string Label, string Value)[] facts) =>
+        Table(["Specification", "Details"], facts.Select(f => new[] { f.Label, f.Value }));
+
+    internal sealed record VehicleIllustration(string ModelId, string? PaintId);
+
+    internal VehicleIllustration? Illustration(string address)
+    {
+        string[] parts = address.Split(':', 2);
+        if (parts.Length < 2) return null;
+        return parts[0] switch
+        {
+            "model" when Catalog.FindModel(parts[1]) is { } model && model.FirstYear <= Year => new(model.Id, null),
+            "spec" when Catalog.FindSpec(parts[1]) is { } spec && spec.Year <= Year => new(spec.ModelId, null),
+            "car" when PublicCar(parts[1]) is { } car => new(car.ModelId, car.PaintId),
+            _ => null,
+        };
+    }
+
+    private Car? PublicCar(string id)
+    {
+        // Pending trade-ins are private offers.
+        if (!int.TryParse(id, out int carId)) return null;
+        return sim.FindCar(carId) ?? sim.State.AuctionCars.GetValueOrDefault(carId);
+    }
     private string MakerLink(string id) => Link("maker:" + id, Catalog.FindManufacturer(id)?.Name ?? id);
     private string ModelName(VehicleModel model) => Catalog.GenerationsOf(model).Count(m => m.FirstYear <= Year) > 1
         ? $"{model.Name} ({GenerationLabels.OrdinalNumber(model.Generation)} gen.)" : model.Name;
@@ -73,23 +111,23 @@ public sealed partial class WikiPages(Simulation sim)
     private string Home()
     {
         var b = new StringBuilder(Title("World Wiki"));
-        b.AppendLine($"Your guide to the car world in {sim.Clock.CurrentDate.FormatMonthYear()}. Follow the underlined links or search for a maker, model, engine or dealer.");
-        b.Append(Heading("The live world database"));
-        b.AppendLine($"{Catalog.Models.Count(m => m.FirstYear <= Year)} models, {Catalog.ModelYearSpecs.Count(s => s.Year <= Year)} model-year specifications, {Catalog.Engines.Values.Count(e => e.FirstYear <= Year)} engines and {Catalog.Transmissions.Values.Count(t => t.FirstYear <= Year)} transmissions.");
-        b.AppendLine("Choose a database above. Type to search, filter by maker, body and years, and click a column heading to sort. Models show their latest available specification; Model years lists each year's version.");
-        b.AppendLine(Link("db:Models", "Browse all vehicle models") + " | " + Link("db:ModelYears", "Compare model years") + " | " + Link("db:WorldLog", "Read the world log"));
-        b.AppendLine("The database refreshes while open. New launches, notices, findings and career events appear as they happen. Future events and undiscovered faults are hidden.");
-        b.AppendLine("Industry history and saved car sales are backfilled. Detailed career events are kept from this update onward; older careers can only show what their saves retained.");
-        b.Append(Heading("Latest world events"));
-        foreach (var e in new WikiDatabase(sim).Timeline().Take(5))
-            b.AppendLine($"{(e.YearOnly ? sim.Calendar.DateOf(e.Day).Year.ToString() : sim.Calendar.DateOf(e.Day).FormatMonthYear())} - {Link("log:" + e.Id, e.Headline)}");
+        b.AppendLine($"The automotive encyclopedia for {sim.Clock.CurrentDate.FormatMonthYear()}. Browse the industry, look up a car, or see what your shop has learned.");
+        b.Append(Heading("Browse the wiki"));
+        b.Append(Table(["Topic", "What you'll find"],
+        [
+            [Link("db:Models", "Vehicle models"), "Model histories, generations and equipment"],
+            [Link("db:ModelYears", "Model years and trims"), "Factory specifications and original prices"],
+            [Link("db:Vehicles", "Individual cars"), "Cars in stock and at auction"],
+            [Link("rivals", "Rival dealers"), "Owners, towns and auction records"],
+            [Link("notices", "Recalls & bulletins"), "Problems made public by the industry"],
+            [Link("findings", "Shop findings"), "Recurring problems your mechanics have seen"],
+        ]));
+        b.Append(RelatedHistory(limit: 5, heading: "Latest world events"));
         b.Append(Heading("Car makers"));
-        foreach (var m in Catalog.Manufacturers.Where(m => m.FoundedYear <= Year).OrderBy(m => m.Name))
-            b.AppendLine($"• {MakerLink(m.Id)} — {Escape(m.Origin)}{(m.DefunctYear <= Year ? "; no longer in business" : "")}");
-        b.Append(Heading("Around your dealership"));
-        b.AppendLine(Link("rivals", "Rival dealers") + " — owners, towns and your auction history.");
-        b.AppendLine(Link("notices", "Recalls & bulletins") + " — problems made public by the industry.");
-        b.AppendLine(Link("findings", "Your shop's findings") + " — recurring problems your mechanics have seen.");
+        b.Append(Table(["Maker", "Region", "Founded", "Status"],
+            Catalog.Manufacturers.Where(m => m.FoundedYear <= Year).OrderBy(m => m.Name)
+                .Select(m => new[] { MakerLink(m.Id), Escape(sim.Content.Nations.Get(m.NationId).Name),
+                    m.FoundedYear.ToString(), m.DefunctYear <= Year ? $"Closed {m.DefunctYear}" : "In business" })));
         return b.ToString();
     }
 
@@ -101,11 +139,9 @@ public sealed partial class WikiPages(Simulation sim)
         var b = new StringBuilder(Title(m.Name));
         b.AppendLine($"{Escape(sim.Content.Nations.Get(m.NationId).Name)} • {Escape(m.Origin)} • Founded {m.FoundedYear}{(m.DefunctYear <= Year ? $" • Closed {m.DefunctYear}" : " • In business")}");
         b.AppendLine($"Standing: {(m.Reputation >= .72 ? "Respected" : m.Reputation >= .5 ? "Established" : "Mixed")}. Engineering: {(m.EngineeringBudget >= .72 ? "Advanced" : m.EngineeringBudget >= .48 ? "Solid" : "Conventional")}. Approach: {(m.CostCuttingBias >= .52 ? "Built to a low price" : m.CostCuttingBias <= .3 ? "Built to last" : "Balanced cost and quality")}.");
-        b.Append(Heading("Lineup now"));
-        foreach (var v in models.Where(v => v.LastYear >= Year && !(m.DefunctYear <= Year))) b.AppendLine($"• {ModelLink(v)} — {Escape(v.BodyType)}, since {v.FirstYear}");
-        if (!models.Any(v => v.LastYear >= Year && !(m.DefunctYear <= Year))) b.AppendLine("No models in production.");
-        b.Append(Heading("Past models"));
-        foreach (var v in models.Where(v => v.LastYear < Year || m.DefunctYear <= Year)) b.AppendLine($"• {ModelLink(v)} — {Years(v.FirstYear, v.LastYear, v.ManufacturerId)}");
+        b.Append(Heading("Model lineup"));
+        b.Append(models.Count == 0 ? "No recorded models.\n" : Table(["Model", "Body style", "Production"],
+            models.Select(v => new[] { ModelLink(v), Escape(v.BodyType), Years(v.FirstYear, v.LastYear, v.ManufacturerId) })));
         b.Append(Heading("Hardware families"));
         foreach (var e in Catalog.Engines.Values.Where(e => e.ManufacturerId == id && e.FirstYear <= Year)) b.AppendLine(Link("engine:" + e.Id, e.Name));
         foreach (var t in Catalog.Transmissions.Values.Where(t => t.ManufacturerId == id && t.FirstYear <= Year)) b.AppendLine(Link("trans:" + t.Id, t.Name));
@@ -136,15 +172,8 @@ public sealed partial class WikiPages(Simulation sim)
         foreach (var generation in Catalog.GenerationsOf(m).Where(g => g.FirstYear <= Year))
             b.AppendLine(Link("model:" + generation.Id, GenerationLabels.Label(generation, Year,
                 Catalog.FindManufacturer(generation.ManufacturerId)?.DefunctYear)));
-        b.Append(Heading("Your history with this model"));
-        var sold = sim.Ledger.Disposals.Where(d => d.ModelId == id && d.Kind is DisposalKind.Retail or DisposalKind.Wholesale or DisposalKind.Auction).ToList();
-        b.AppendLine(sold.Count == 0 ? "You have not recorded any sales of this model." : $"{sold.Count} sold • Average profit {Money((long)sold.Average(d => d.Profit))} • Average days to sell {sold.Average(d => d.DaysInStock):0.0}");
-        b.AppendLine("Includes customer, dealer and auction sales. Older saves may have sales without a model recorded.");
-        b.Append(Heading("Recalls, bulletins and shop findings"));
-        b.Append(Problems(specs.SelectMany(Catalog.QuirksForSpec).DistinctBy(q => q.Id)));
         b.Append(Heading("Platform and size"));
         b.AppendLine(Link("chassis:" + m.ChassisId, Catalog.FindChassis(m.ChassisId)?.Name ?? "Platform") + $". {m.LengthM:0.00} m long, {m.WidthM:0.00} m wide.");
-        b.Append(RelatedHistory(modelId: id));
         if (specs.Count > 0)
         {
             int latest = specs[0].Year;
@@ -153,11 +182,10 @@ public sealed partial class WikiPages(Simulation sim)
             b.AppendLine(current.Count == 1
                 ? "Sold in one trim only."
                 : $"{current.Count} trims, from {Money(current.Min(s => s.Msrp))} to {Money(current.Max(s => s.Msrp))} new. Higher trims carry more equipment and are worth more used.");
-            foreach (var s in current)
+            b.Append(Table(["Trim", "Standard equipment"], current.Select(s => new[]
             {
-                b.AppendLine($"\n[b]{Link("spec:" + s.Id, TrimLabel(s))}[/b] — new price {Money(s.Msrp)} • {s.Horsepower} hp{(s.SportTrim ? " • sporty trim" : "")}");
-                b.AppendLine("Standard: " + EquipmentText(s));
-            }
+                Link("spec:" + s.Id, TrimLabel(s)), Escape(EquipmentText(s)),
+            })));
         }
 
         b.Append(Heading("Specifications by model year"));
@@ -165,14 +193,23 @@ public sealed partial class WikiPages(Simulation sim)
         foreach (var year in specs.GroupBy(s => s.Year))
         {
             b.AppendLine($"\n[b]{year.Key}[/b]");
-            foreach (var s in year.OrderBy(s => s.TrimLevel))
-            {
-                b.AppendLine($"{Link("spec:" + s.Id, TrimLabel(s))} — {Link("engine:" + s.EngineId, Catalog.FindEngine(s.EngineId)?.Name ?? s.EngineId)}, "
-                    + $"{Link("trans:" + s.TransmissionId, Catalog.FindTransmission(s.TransmissionId)?.Name ?? s.TransmissionId)} • {s.Horsepower} hp • "
-                    + $"{s.CombinedMpg:0.0} mpg • 0–60 mph in {s.ZeroToSixtySec:0.0} seconds • New price {Money(s.Msrp)}");
-            }
+            b.Append(Table(["Trim", "Engine / transmission", "HP", "MPG", "0–60 mph", "New price"],
+                year.OrderBy(s => s.TrimLevel).Select(s => new[]
+                {
+                    Link("spec:" + s.Id, TrimLabel(s)),
+                    Link("engine:" + s.EngineId, Catalog.FindEngine(s.EngineId)?.Name ?? s.EngineId) + "\n"
+                        + Link("trans:" + s.TransmissionId, Catalog.FindTransmission(s.TransmissionId)?.Name ?? s.TransmissionId),
+                    s.Horsepower.ToString(), $"{s.CombinedMpg:0.0}", $"{s.ZeroToSixtySec:0.0} s", Money(s.Msrp),
+                })));
         }
 
+        b.Append(Heading("Recalls, bulletins and shop findings"));
+        b.Append(Problems(specs.SelectMany(Catalog.QuirksForSpec).DistinctBy(q => q.Id)));
+        b.Append(Heading("Your history with this model"));
+        var sold = sim.Ledger.Disposals.Where(d => d.ModelId == id && d.Kind is DisposalKind.Retail or DisposalKind.Wholesale or DisposalKind.Auction).ToList();
+        b.AppendLine(sold.Count == 0 ? "You have not recorded any sales of this model." : $"{sold.Count} sold • Average profit {Money((long)sold.Average(d => d.Profit))} • Average days to sell {sold.Average(d => d.DaysInStock):0.0}");
+        b.AppendLine("Includes customer, dealer and auction sales. Older saves may have sales without a model recorded.");
+        b.Append(RelatedHistory(modelId: id));
         return b.ToString();
     }
 
@@ -180,8 +217,15 @@ public sealed partial class WikiPages(Simulation sim)
     {
         var e = Catalog.FindEngine(id);
         if (e is null || e.FirstYear > Year) return Missing();
-        return Title(e.Name) + $"{MakerLink(e.ManufacturerId)} • {Years(e.FirstYear, e.LastYear, e.ManufacturerId)}\n{e.DisplacementL:0.0} litres • {e.Layout} • {e.Horsepower} hp • {e.PeakTorqueLbFt} lb-ft of pulling force\n"
-            + $"Materials: {Material(e.BlockMaterial)} block, {Material(e.HeadMaterial)} head. Valvetrain: {Valvetrain(e.Valvetrain)}. Timing drive: {e.TimingDrive}.\nAspiration: {(e.Aspiration == AspirationKind.Turbo ? "Turbocharged" : "Naturally aspirated")}. Fuel system: {Fuel(e.FuelDelivery)}. Compression ratio: {e.CompressionRatio:0.0}:1. Redline: {e.RedlineRpm:N0} rpm.\n"
+        return Title(e.Name) + $"{MakerLink(e.ManufacturerId)} • {Years(e.FirstYear, e.LastYear, e.ManufacturerId)}\n"
+            + Heading("Engine specifications")
+            + Facts(("Displacement and layout", $"{e.DisplacementL:0.0} litres · {e.Layout}"),
+                ("Output", $"{e.Horsepower} hp · {e.PeakTorqueLbFt} lb-ft"),
+                ("Materials", $"{Material(e.BlockMaterial)} block, {Material(e.HeadMaterial)} head"),
+                ("Valvetrain and timing", $"{Valvetrain(e.Valvetrain)} · {e.TimingDrive}"),
+                ("Aspiration", e.Aspiration == AspirationKind.Turbo ? "Turbocharged" : "Naturally aspirated"),
+                ("Fuel system", Fuel(e.FuelDelivery)), ("Compression ratio", $"{e.CompressionRatio:0.0}:1"),
+                ("Redline", $"{e.RedlineRpm:N0} rpm"))
             + Heading("Models using this engine") + ModelsUsing(s => s.EngineId == id)
             + Heading("Known recurring problems") + Problems(Catalog.Quirks.Where(q => q.TargetFamilyId == id));
     }
@@ -195,13 +239,23 @@ public sealed partial class WikiPages(Simulation sim)
         var t = Catalog.FindTransmission(id);
         if (t is null || t.FirstYear > Year) return Missing();
         string kind = t.Kind == TransmissionKind.Manual ? "Manual" : t.Kind == TransmissionKind.OverdriveAuto ? "Automatic with a cruising gear" : "Automatic";
-        return Title(t.Name) + $"{MakerLink(t.ManufacturerId)} • {Years(t.FirstYear, t.LastYear, t.ManufacturerId)}\n{kind} • {t.Gears} gears • {(t.HasExternalCooler ? "Extra cooling fitted" : "Standard cooling")}\n"
-            + $"Rated torque capacity: {t.TorqueCapacityLbFt:N0} lb-ft.\n"
+        return Title(t.Name) + $"{MakerLink(t.ManufacturerId)} • {Years(t.FirstYear, t.LastYear, t.ManufacturerId)}\n"
+            + Heading("Transmission specifications")
+            + Facts(("Type", kind), ("Gears", t.Gears.ToString()),
+                ("Cooling", t.HasExternalCooler ? "External cooler" : "Standard"),
+                ("Torque capacity", $"{t.TorqueCapacityLbFt:N0} lb-ft"))
             + Heading("Models using this transmission") + ModelsUsing(s => s.TransmissionId == id)
             + Heading("Known recurring problems") + Problems(Catalog.Quirks.Where(q => q.TargetFamilyId == id));
     }
 
-    private string ModelsUsing(Func<ModelYearSpec, bool> predicate) => string.Join("\n", Catalog.ModelYearSpecs.Where(s => s.Year <= Year).Where(predicate).GroupBy(s => s.ModelId).Select(g => $"• {ModelLink(Catalog.FindModel(g.Key)!)} — {g.Min(s => s.Year)}–{g.Max(s => s.Year)}")) + "\n";
+    private string ModelsUsing(Func<ModelYearSpec, bool> predicate)
+    {
+        var models = Catalog.ModelYearSpecs.Where(s => s.Year <= Year).Where(predicate).GroupBy(s => s.ModelId).ToList();
+        return models.Count == 0 ? "No recorded models.\n" : Table(["Model", "Model years"], models.Select(g => new[]
+        {
+            ModelLink(Catalog.FindModel(g.Key)!), $"{g.Min(s => s.Year)}–{g.Max(s => s.Year)}",
+        }));
+    }
 
     private string Notice(IndustryNotice n)
     {
@@ -253,13 +307,18 @@ public sealed partial class WikiPages(Simulation sim)
         var b = new StringBuilder(Title(d.Name));
         b.AppendLine($"Owner: {Escape(d.Owner)} • {Escape(d.Town)} • Founded {d.FoundedYear}\n{Escape(d.Blurb)}");
         b.Append(Heading("Auction track record"));
-        b.AppendLine($"Cars bought: {r.CarsBought} • Spent: {Money(r.TotalSpent)}\nTimes they beat you: {r.TimesBeatYou} • Times you beat them: {r.TimesYouBeatThem}\nCars bought from you: {r.CarsBoughtFromYou}");
+        b.Append(Table(["Record", "Total"],
+        [
+            ["Cars bought", r.CarsBought.ToString()], ["Spent", Money(r.TotalSpent)],
+            ["Times they beat you", r.TimesBeatYou.ToString()], ["Times you beat them", r.TimesYouBeatThem.ToString()],
+            ["Cars bought from you", r.CarsBoughtFromYou.ToString()],
+        ]));
         b.AppendLine("Records begin with this wiki update. Winning a car counts against each dealer in that lot; a rival win counts when you enter or leave a max bid. Unplayed lots count as purchases only.");
         b.Append(RelatedHistory(rivalId: id));
         b.Append(Heading("Recent buys"));
-        if (r.RecentBuys.Count == 0) b.AppendLine("No purchases recorded yet.");
-        foreach (var buy in r.RecentBuys)
-            b.AppendLine($"{sim.Calendar.DateOf(buy.Day).FormatMonthYear()} — {Link("model:" + buy.ModelId, buy.Description)} for {Money(buy.Price)}{(buy.FromPlayer ? " (from your store)" : "")}");
+        b.Append(r.RecentBuys.Count == 0 ? "No purchases recorded yet.\n" : Table(["Date", "Car", "Price"],
+            r.RecentBuys.Select(buy => new[] { sim.Calendar.DateOf(buy.Day).FormatMonthYear(),
+                Link("model:" + buy.ModelId, buy.Description) + (buy.FromPlayer ? " (from your store)" : ""), Money(buy.Price) })));
         return b.ToString();
     }
 

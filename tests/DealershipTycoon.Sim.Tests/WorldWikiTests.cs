@@ -14,6 +14,32 @@ namespace DealershipTycoon.Sim.Tests;
 public class WorldWikiTests
 {
     [Fact]
+    public void Vehicle_articles_link_their_trim_tables_and_show_only_available_vehicle_art()
+    {
+        var sim = TestContent.NewGame(12);
+        var pages = new DealershipTycoon.Game.UI.WikiPages(sim);
+        var catalog = sim.State.Catalog;
+        var spec = catalog.ModelYearSpecs.First();
+        var car = sim.State.AuctionCars.Values.First();
+
+        string modelPage = pages.Build("model:" + spec.ModelId);
+        Assert.Contains("[table=6]", modelPage);
+        Assert.Contains($"[url=spec:{spec.Id}]", modelPage);
+        Assert.Contains("[table=2]", pages.Build("spec:" + spec.Id));
+        Assert.Equal(new(spec.ModelId, null), pages.Illustration("model:" + spec.ModelId));
+        Assert.Equal(new(spec.ModelId, null), pages.Illustration("spec:" + spec.Id));
+        Assert.Equal(new(car.ModelId, car.PaintId), pages.Illustration("car:" + car.Id));
+        Assert.Null(pages.Illustration("car:-1"));
+        Assert.Null(pages.Illustration("home"));
+
+        int nextYear = sim.Clock.CurrentDate.Year + 1;
+        WorldCatalogGenerator.AdvanceModelYear(sim.Content, catalog, nextYear);
+        var future = catalog.ModelYearSpecs.First(s => s.Year == nextYear);
+        Assert.Contains("Page unavailable", pages.Build("spec:" + future.Id));
+        Assert.Null(pages.Illustration("spec:" + future.Id));
+    }
+
+    [Fact]
     public void Every_page_hides_unknown_unpublished_faults_but_shows_shop_discoveries()
     {
         var sim = TestContent.NewGame(8);

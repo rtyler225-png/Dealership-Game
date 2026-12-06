@@ -5,13 +5,15 @@ namespace DealershipTycoon.Game.UI;
 
 public sealed partial class WikiPages
 {
-    private string RelatedHistory(string modelId = "", string makerId = "", string rivalId = "")
+    private string RelatedHistory(string modelId = "", string makerId = "", string rivalId = "",
+        int limit = 10, string heading = "Recent history")
     {
         var events = new WikiDatabase(sim).Timeline().Where(e =>
             (modelId.Length == 0 || e.ModelId == modelId) && (makerId.Length == 0 || e.MakerId == makerId) && (rivalId.Length == 0 || e.RivalId == rivalId)).ToList();
-        var b = new StringBuilder(Heading("Recent history"));
-        foreach (var e in events.Take(10)) b.AppendLine($"{(e.YearOnly ? sim.Calendar.DateOf(e.Day).Year.ToString() : sim.Calendar.DateOf(e.Day).FormatMonthYear())} - {Link("log:" + e.Id, e.Headline)}");
-        if (events.Count == 0) b.AppendLine("No events recorded yet.");
+        var b = new StringBuilder(Heading(heading));
+        b.Append(events.Count == 0 ? "No events recorded yet.\n" : Table(["Date", "Event"], events.Take(limit)
+            .Select(e => new[] { e.YearOnly ? sim.Calendar.DateOf(e.Day).Year.ToString() : sim.Calendar.DateOf(e.Day).FormatMonthYear(),
+                Link("log:" + e.Id, e.Headline) })));
         string query = modelId.Length > 0 ? Catalog.FindModel(modelId)?.Name ?? "" : makerId.Length > 0 ? Catalog.FindManufacturer(makerId)?.Name ?? "" : sim.State.RivalDealers.FirstOrDefault(d => d.Id == rivalId)?.Name ?? "";
         b.AppendLine(Link("db:WorldLog:" + Uri.EscapeDataString(query), "Browse the full world log"));
         return b.ToString();
@@ -29,14 +31,17 @@ public sealed partial class WikiPages
         b.AppendLine(siblings.Count == 1
             ? "The only trim this year."
             : $"Trim {siblings.IndexOf(s) + 1} of {siblings.Count}{(s.SportTrim ? ", the sporty one" : s.TrimLevel == 0 ? ", the base car" : siblings[^1] == s ? ", the top of the range" : "")}.");
-        b.AppendLine("Standard equipment: " + EquipmentText(s));
+        b.AppendLine("Standard equipment: " + Escape(EquipmentText(s)));
         if (siblings.Count > 1)
         {
             b.AppendLine("Other trims this year: " + string.Join(", ", siblings.Where(o => o != s).Select(o => $"{Link("spec:" + o.Id, TrimLabel(o))} ({Money(o.Msrp)})")));
         }
 
         b.Append(Heading("Factory specification"));
-        b.AppendLine($"Body: {Escape(m.BodyType)}. Weight: {s.CurbWeightLbs:N0} lb.\nPower: {s.Horsepower} horsepower. Torque: {s.PeakTorqueLbFt} lb-ft.\n0 to 60 mph: {s.ZeroToSixtySec:0.0} seconds. Fuel economy: {s.CombinedMpg:0.0} mpg.\nOriginal new price: {Money(s.Msrp)}. Factory sales volume: {s.AnnualSalesVolume:N0} cars.");
+        b.Append(Facts(("Body style", Escape(m.BodyType)), ("Curb weight", $"{s.CurbWeightLbs:N0} lb"),
+            ("Power", $"{s.Horsepower} hp"), ("Torque", $"{s.PeakTorqueLbFt} lb-ft"),
+            ("0–60 mph", $"{s.ZeroToSixtySec:0.0} seconds"), ("Combined fuel economy", $"{s.CombinedMpg:0.0} mpg"),
+            ("Original new price", Money(s.Msrp)), ("Annual sales", $"{s.AnnualSalesVolume:N0} cars")));
         b.AppendLine("Used prices depend on condition and today's market; the original new price is not a current valuation.");
         b.Append(Heading("Shared hardware"));
         b.AppendLine(Link("engine:" + s.EngineId, Catalog.FindEngine(s.EngineId)?.Name ?? s.EngineId));
@@ -61,31 +66,46 @@ public sealed partial class WikiPages
     {
         var c = Catalog.FindChassis(id);
         if (c is null || c.FirstYear > Year) return Missing();
-        return Title(c.Name) + MakerLink(c.ManufacturerId) + $" | {Years(c.FirstYear, c.LastYear, c.ManufacturerId)}\nBody: {Escape(c.BodyType)}. {WikiDatabase.DriveName(c.Drivetrain)} drive.\nSize: {c.LengthM:0.00} m long by {c.WidthM:0.00} m wide. Base weight: {c.BaseCurbWeightLbs:N0} lb.\n"
+        return Title(c.Name) + MakerLink(c.ManufacturerId) + $" | {Years(c.FirstYear, c.LastYear, c.ManufacturerId)}\n"
+            + Heading("Platform specifications")
+            + Facts(("Body style", Escape(c.BodyType)), ("Drive", WikiDatabase.DriveName(c.Drivetrain)),
+                ("Length", $"{c.LengthM:0.00} m"), ("Width", $"{c.WidthM:0.00} m"),
+                ("Base weight", $"{c.BaseCurbWeightLbs:N0} lb"))
             + Heading("Models using this platform") + ModelsUsing(s => s.ChassisId == id)
             + Heading("Known recurring problems") + Problems(Catalog.Quirks.Where(q => q.TargetFamilyId == id));
     }
 
     private string Vehicle(string id)
     {
-        if (!int.TryParse(id, out int carId) || sim.FindAnyCar(carId) is not { } c) return Missing();
-        // Trades are live private offers; only inventory and the public auction list belong in the world database.
-        if (!sim.Cars.ContainsKey(carId) && !sim.State.AuctionCars.ContainsKey(carId)) return Missing();
+        if (PublicCar(id) is not { } c) return Missing();
         var b = new StringBuilder(Title(sim.Describe(c)));
         var m = Catalog.FindModel(c.ModelId);
         if (m is not null) b.AppendLine(ModelLink(m) + " | " + MakerLink(m.ManufacturerId));
-        b.AppendLine($"Individual car #{c.Id}. {c.Year} model year. Odometer shows {Miles(c.DisplayedMileage)}.\n" + new WikiDatabase(sim).VehicleLocation(c));
-        if (!sim.Cars.ContainsKey(c.Id) && sim.State.Auction.Lots.FirstOrDefault(l => l.CarId == c.Id) is { Status: DealershipTycoon.Sim.Inventory.LotStatus.Lost } lot)
-            b.AppendLine($"Recorded auction price: {Money(lot.SoldFor)}.");
-        b.AppendLine($"Guide price: {Money(sim.Guide.Retail(c))}.");
-        if (sim.Cars.ContainsKey(c.Id)) b.AppendLine($"Asking price: {Money(c.StickerPrice)}. Total invested: {Money(c.TotalInvested)}. Days on your lot: {c.DaysInStock(sim.Today)}.");
+        b.AppendLine($"Individual car #{c.Id}");
+        List<string[]> details =
+        [
+            ["Model year", c.Year.ToString()],
+            ["Odometer", Miles(c.DisplayedMileage)],
+            ["Location", Escape(new WikiDatabase(sim).VehicleLocation(c))],
+            ["Guide price", Money(sim.Guide.Retail(c))],
+        ];
+        if (sim.Cars.ContainsKey(c.Id))
+        {
+            details.Add(["Asking price", Money(c.StickerPrice)]);
+            details.Add(["Total invested", Money(c.TotalInvested)]);
+            details.Add(["Days in stock", c.DaysInStock(sim.Today).ToString()]);
+        }
+        else if (sim.State.Auction.Lots.FirstOrDefault(l => l.CarId == c.Id) is { Status: DealershipTycoon.Sim.Inventory.LotStatus.Lost } lot)
+            details.Add(["Recorded auction price", Money(lot.SoldFor)]);
+        b.Append(Heading("Vehicle details"));
+        b.Append(Table(["Detail", "Value"], details));
         b.Append(Heading("What your dealership knows"));
         var defects = c.KnownDefects.Select(d => sim.Content.Defects.TryGet(d.DefectId, out var def) ? def.Name : d.DefectId);
-        b.AppendLine(string.Join(", ", defects.DefaultIfEmpty("No known problems recorded; this does not rule out hidden problems.")));
+        b.AppendLine(Escape(string.Join(", ", defects.DefaultIfEmpty("No known problems recorded; this does not rule out hidden problems."))));
         foreach (string symptom in c.ObservedSymptoms)
             b.AppendLine(Escape(sim.Content.Symptoms.TryGet(symptom, out var known) ? known.Name : symptom) + " (noticed; cause unknown)");
         if (c.ModelYearSpecId.Length > 0 && Catalog.FindSpec(c.ModelYearSpecId) is { } carSpec)
-            b.AppendLine($"{TrimLabel(carSpec)} trim. Factory equipment: {EquipmentText(carSpec)}");
+            b.AppendLine($"{Escape(TrimLabel(carSpec))} trim. Factory equipment: {Escape(EquipmentText(carSpec))}");
         if (c.ModelYearSpecId.Length > 0) b.AppendLine(Link("spec:" + c.ModelYearSpecId, "Factory specifications for this model year"));
         return b.ToString();
     }
@@ -96,9 +116,21 @@ public sealed partial class WikiPages
         var p = sim.Staff.Concat(sim.State.Candidates).FirstOrDefault(p => p.Id == staffId);
         if (p is null) return Missing();
         var b = new StringBuilder(Title(p.Name));
-        b.AppendLine($"{Escape(sim.Content.Roles.Get(p.Role).Name)}. {Money(p.DailyWage)} per open day.\nSkill: {Math.Clamp((int)Math.Round(p.Skill * 5), 1, 5)} out of 5. Specialty: {p.Specialty}.");
-        if (sim.Staff.Any(s => s.Id == p.Id)) b.AppendLine($"Hired {sim.Calendar.DateOf(p.HiredDay).FormatMonthYear()}. Cars sold: {p.CarsSold}. Sales profit: {Money(p.GrossProfit)}.");
-        else b.AppendLine("Currently available to hire.");
+        List<string[]> profile =
+        [
+            ["Role", Escape(sim.Content.Roles.Get(p.Role).Name)],
+            ["Pay per open day", Money(p.DailyWage)],
+            ["Skill", $"{Math.Clamp((int)Math.Round(p.Skill * 5), 1, 5)} out of 5"],
+            ["Specialty", p.Specialty.ToString()],
+        ];
+        if (sim.Staff.Any(s => s.Id == p.Id))
+        {
+            profile.Add(["Hired", sim.Calendar.DateOf(p.HiredDay).FormatMonthYear()]);
+            profile.Add(["Cars sold", p.CarsSold.ToString()]);
+            profile.Add(["Sales profit", Money(p.GrossProfit)]);
+        }
+        else profile.Add(["Status", "Available to hire"]);
+        b.Append(Table(["Profile", "Details"], profile));
         b.Append(Heading("Personality"));
         foreach (string trait in p.Traits) if (sim.Content.Traits.TryGet(trait, out var t)) b.AppendLine($"{Escape(t.Name)}: {Escape(t.Description)}");
         return b.ToString();
