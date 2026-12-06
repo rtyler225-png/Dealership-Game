@@ -77,11 +77,11 @@ default handling, cars to turn down) and moves the sandbox switch to Settings; t
 Not yet built, proposed in [ui-overhaul-design.md](docs/ui-overhaul-design.md): the tow truck as a vehicle you own and
 repair, a redesigned Desk, a redesigned Wiki, and staff experience and separate skills. None seen on screen.
 
-Build 139 is in progress and UNCOMMITTED (owner asked for Software-Inc-style spreadsheets): Shift-click column titles to
+Build 139 (committed f8fc292, not pushed; the owner asked for Software-Inc-style spreadsheets): Shift-click column titles to
 sort by several columns, right-click a title to show or hide columns (`ColumnChooser`, saved in user://columns.cfg),
 new `ListSorter` with several keys; the Cars and Auction lists use them (extra columns Condition, Miles, Days, Cost,
-Worth, Buyers, Body). Still to do: headless check with --window=inventory and auction, docs/builds.md entry, full
-tests, commit, maybe other lists (Staff, Recon, loans).
+Worth, Buyers, Body). Headless runs of both windows are clean; the multi-sort was not exercised interactively. Possible
+next: the same chooser on Staff, Recon and the loans list.
 
 Waiting for the owner: approval of [the living-industry design](docs/living-industry-design.md) (rivals and
 manufacturers with real books, charts, car history and VINs; nothing built), and a design for clearer staff stats
