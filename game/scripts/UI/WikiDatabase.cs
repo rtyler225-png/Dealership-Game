@@ -5,9 +5,11 @@ using DealershipTycoon.Sim.Catalog;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Inventory;
 
+using DealershipTycoon.Sim.People;
+
 namespace DealershipTycoon.Game.UI;
 
-public enum WikiCategory { Models, ModelYears, Makers, Engines, Transmissions, Chassis, Rivals, Vehicles, Staff, Parts, Markets, Notices, Findings, WorldLog }
+public enum WikiCategory { Models, ModelYears, Makers, Engines, Transmissions, Chassis, Rivals, Vehicles, Staff, People, Parts, Markets, Notices, Findings, WorldLog }
 public enum WikiProduction { All, Current, Historical }
 public sealed record WikiQuery(WikiCategory Category, string Search = "", string MakerId = "", string Body = "",
     WikiProduction Production = WikiProduction.All, int FromYear = 0, int ToYear = 9999, int SortColumn = 0, bool Descending = false);
@@ -26,7 +28,7 @@ public sealed class WikiDatabase(Simulation sim)
     public static string CategoryName(WikiCategory category) => category switch
     {
         WikiCategory.ModelYears => "Model years and trims", WikiCategory.Makers => "Car makers", WikiCategory.Rivals => "Rival dealers",
-        WikiCategory.Vehicles => "Cars in your world", WikiCategory.Parts => "Parts and supply", WikiCategory.Markets => "Car markets",
+        WikiCategory.Vehicles => "Cars in your world", WikiCategory.People => "People directory", WikiCategory.Parts => "Parts and supply", WikiCategory.Markets => "Car markets",
         WikiCategory.Notices => "Recalls and bulletins", WikiCategory.Findings => "Shop findings", WikiCategory.WorldLog => "World log", _ => category.ToString(),
     };
     public static string[] Columns(WikiCategory c) => c switch
@@ -40,6 +42,7 @@ public sealed class WikiDatabase(Simulation sim)
         WikiCategory.Rivals => ["Dealer", "Town", "Since", "Bought", "Spent", "Beat you"],
         WikiCategory.Vehicles => ["Car", "Year", "Miles", "Where", "Guide", "Problems"],
         WikiCategory.Staff => ["Person", "Job", "Skill / 100", "Daily pay", "Specialty", "Status"],
+        WikiCategory.People => ["Name", "Role", "Age", "Income", "Credit", "Cars"],
         WikiCategory.Parts => ["Part type", "Unit price", "Stock", "Order days", "Supply", "Price x"],
         WikiCategory.Markets => ["Buyers", "Looking for", "Dealers", "Guide", "Change", "Yours"],
         WikiCategory.Notices => ["Notice", "Maker", "Year", "Mo.", "Type", "Models"],
@@ -49,7 +52,7 @@ public sealed class WikiDatabase(Simulation sim)
     public static bool HasMaker(WikiCategory c) => c is WikiCategory.Models or WikiCategory.ModelYears or WikiCategory.Engines or WikiCategory.Transmissions or WikiCategory.Chassis or WikiCategory.Notices or WikiCategory.Findings or WikiCategory.WorldLog or WikiCategory.Vehicles;
     public static bool HasBody(WikiCategory c) => c is WikiCategory.Models or WikiCategory.ModelYears or WikiCategory.Chassis or WikiCategory.Vehicles;
     public static bool HasProduction(WikiCategory c) => c is WikiCategory.Models or WikiCategory.Makers or WikiCategory.Engines or WikiCategory.Transmissions or WikiCategory.Chassis;
-    public static bool HasYears(WikiCategory c) => c is not (WikiCategory.Staff or WikiCategory.Parts or WikiCategory.Markets);
+    public static bool HasYears(WikiCategory c) => c is not (WikiCategory.Staff or WikiCategory.People or WikiCategory.Parts or WikiCategory.Markets);
     public bool IsCurrent(int lastYear, string makerId) => lastYear >= Year && !(Catalog.FindManufacturer(makerId)?.DefunctYear <= Year);
     private string Maker(string id) => Catalog.FindManufacturer(id)?.Name ?? "";
     private string ModelName(VehicleModel model) => Catalog.GenerationsOf(model).Count(m => m.FirstYear <= Year) > 1
@@ -157,6 +160,16 @@ public sealed class WikiDatabase(Simulation sim)
                     var visibleTraits = exact ? s.Traits : s.Traits.Take(1);
                     yield return Row("staff:" + s.Id, [s.Name, job, skillText, Money(s.DailyWage), s.Specialty.ToString(), hired ? "Employee" : s.Interviewed ? "Interviewed" : "Candidate"],
                         [null, null, skillSort, s.DailyWage, null, null], terms: string.Join(' ', visibleTraits));
+                }
+                break;
+            case WikiCategory.People:
+                foreach (var p in sim.State.PeopleRegistry.Values.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id))
+                {
+                    int age = p.Age(Year);
+                    int cars = p.OwnershipHistory.Count;
+                    string role = RoleLabel(p.Role);
+                    yield return Row("person:" + p.Id, [p.Name, role, age.ToString(), Money(p.AnnualIncome), p.CreditScore.ToString(), cars.ToString()],
+                        [null, null, age, p.AnnualIncome, p.CreditScore, cars], terms: $"{p.Occupation} {p.Hometown}");
                 }
                 break;
             case WikiCategory.Parts:
@@ -270,4 +283,12 @@ public sealed class WikiDatabase(Simulation sim)
     public static string DriveName(DrivetrainKind kind) => kind == DrivetrainKind.Fwd ? "Front-wheel" : kind == DrivetrainKind.Rwd ? "Rear-wheel" : "Four-wheel";
     public static string CarStatusName(CarStatus status) => status switch { CarStatus.OnStall => "On your lot", CarStatus.InRecon => "In your shop", CarStatus.Sublet => "At specialist", CarStatus.Consigned => "At auction", CarStatus.OnTestDrive => "Test drive", CarStatus.Moving => "Moving", _ => "Needs parking" };
     private static string DisposalName(string kind) => kind switch { "Retail" => "sold to customer", "Wholesale" => "sold to dealer", "Auction" => "sold at auction", "Stolen" => "stolen", "Returned" => "returned", "WriteOff" => "store loan written off", _ => kind };
+    public static string RoleLabel(PersonRoleTag tag) => tag switch
+    {
+        PersonRoleTag.Staff => "Employee",
+        PersonRoleTag.Candidate => "Applicant",
+        PersonRoleTag.RivalOwner => "Rival owner",
+        PersonRoleTag.PriorOwner => "Prior owner",
+        _ => "Customer",
+    };
 }

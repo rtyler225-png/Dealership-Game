@@ -13,7 +13,7 @@ public partial class StaffWindow : HudWindow
     private Tree _list = null!;
     private Label _summary = null!, _name = null!, _role = null!, _advice = null!, _needs = null!, _skill = null!, _subSkills = null!, _specialty = null!, _history = null!, _workRecord = null!;
     private VBoxContainer _traitBox = null!;
-    private Button _interview = null!, _hire = null!, _actions = null!;
+    private Button _interview = null!, _hire = null!, _actions = null!, _wiki = null!;
     private OptionButton _mode = null!;
     private int _selected;
     private bool _candidates;
@@ -44,6 +44,7 @@ public partial class StaffWindow : HudWindow
         _interview = UiTheme.Primary(Ui.Button("Interview candidate", () => _session.Issue(new InterviewCandidateCommand(_selected)),
             "Meet this applicant to uncover their exact 0–100 skills and any hidden trait"));
         _hire = Ui.Button("Hire this person", () => _session.Issue(new HireCommand(_selected)));
+        _wiki = Ui.Button("View in Wiki", () => _session.FollowLink("staff", "catalog", () => _session.ShowWikiPage("person:" + _selected), _selected));
         _actions = Ui.ActionsButton(position => OpenStaffMenu(_selected, position));
         _needs = Ui.Text("", 370, null, 14);
         _skill = Ui.Label("", null, 16);
@@ -54,7 +55,7 @@ public partial class StaffWindow : HudWindow
         _workRecord = Ui.Text("", 370, null, 13);
         // Skill, traits and history are always on show: a hiring choice is made from them.
         var details = Ui.Column(8, Ui.Row(8, _name, _actions), _role, _skill, _subSkills, _specialty, UiTheme.Caption("Personality"), _traitBox,
-            Ui.Callout(_advice, UiTheme.Accent), Ui.Row(8, _interview, _hire), UiTheme.Caption("Experience"), _history, _needs, _workRecord);
+            Ui.Callout(_advice, UiTheme.Accent), Ui.Row(8, _interview, _hire, _wiki), UiTheme.Caption("Experience"), _history, _needs, _workRecord);
         Body.AddChild(Ui.ListAndDetails(Ui.Column(8, _mode, _list), details, 405, 470));
         Body.AddChild(Ui.Text("New people apply on auction days; a bigger lot and more cars sold bring more of them. Employees need a restroom and a break room to stay productive and grow more skilled as they work.", 940, UiTheme.Muted, 13));
     }
@@ -169,6 +170,7 @@ public partial class StaffWindow : HudWindow
         var person = (_candidates ? sim.State.Candidates : sim.Staff).FirstOrDefault(s => s.Id == _selected);
         _interview.Visible = person is not null && _candidates && !person.Interviewed;
         _hire.Visible = person is not null && _candidates;
+        _wiki.Visible = person is not null && sim.State.PeopleRegistry.ContainsKey(person.Id);
         _actions.Visible = person is not null;
         _needs.Visible = person is not null && !_candidates;
         _workRecord.Visible = person is not null && !_candidates;

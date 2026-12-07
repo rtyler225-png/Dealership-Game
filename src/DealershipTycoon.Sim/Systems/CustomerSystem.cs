@@ -132,10 +132,17 @@ internal sealed class CustomerSystem : ISimSystem
             * (loanBuyer ? StoreLoans.BudgetFactor : 1)
             * Math.Exp(CarFactory.Normal(rng, 0, balance.BudgetSpread)), 100);
         int primeCreditScore = Math.Clamp((int)Math.Round(725 + (budget / Math.Max(1.0, sim.TypicalBuyerBudget) - 1.0) * 35 + CarFactory.Normal(rng, 0, 40)), 640, 835);
+        var profileSeed = PeopleDirectory.CreateCustomerSeed(sim, budget, borrower?.CreditScore ?? primeCreditScore, loanBuyer);
         var mind = new CustomerMind
         {
             Credit = borrower?.Credit,
-            CreditScore = borrower?.CreditScore ?? primeCreditScore,
+            CreditScore = profileSeed.CreditScore,
+            PersonProfileId = profileSeed.ProfileId,
+            Name = profileSeed.Name,
+            BirthYear = profileSeed.BirthYear,
+            AnnualIncome = profileSeed.AnnualIncome,
+            Occupation = profileSeed.Occupation,
+            Hometown = profileSeed.Hometown,
             CanPutDown = borrower?.CanPutDown ?? 0,
             Budget = budget,
             WantedDemographic = wanted,

@@ -60,7 +60,7 @@ internal static partial class SaveMapper
                     .Select(e => new LedgerEntrySave(e.Tick, e.DayIndex, e.Category.ToString(), e.Amount, e.Memo))
                     .ToList(),
                 Disposals = ledger.Disposals
-                    .Select(d => new DisposalSave(d.DayIndex, d.Kind.ToString(), d.Description, d.Price, d.Invested, d.DaysInStock, d.ModelId, d.OnStoreLoan, d.LoanId))
+                    .Select(d => new DisposalSave(d.DayIndex, d.Kind.ToString(), d.Description, d.Price, d.Invested, d.DaysInStock, d.ModelId, d.OnStoreLoan, d.LoanId, d.BuyerPersonId, d.BuyerName))
                     .ToList(),
             },
             Rules = new RulesSave(state.Rules.Sandbox, state.Rules.Bankrupt, state.Rules.EverSandbox, state.Rules.AcceptTradeIns, state.Rules.FreezeMarket,
@@ -146,7 +146,7 @@ internal static partial class SaveMapper
                 d.Description,
                 d.Price,
                 d.Invested,
-                d.DaysInStock, d.ModelId, d.OnStoreLoan, d.LoanId)));
+                d.DaysInStock, d.ModelId, d.OnStoreLoan, d.LoanId, d.BuyerPersonId, d.BuyerName)));
 
             int catalogYear = save.CatalogYear > 0 ? save.CatalogYear : content.Scenarios.Get(save.ScenarioId).Year;
             var catalog = WorldCatalogGenerator.Generate(content, save.CareerSeed, catalogYear, save.Naming);
@@ -181,6 +181,11 @@ internal static partial class SaveMapper
             state.Rules.TradeInMaxMiles = Math.Max(0, save.Rules.TradeInMaxMiles);
             state.Rules.RefuseUpsideDownTradeIns = save.Rules.RefuseUpsideDownTradeIns;
             LoadExtra(state, content, save.Extra);
+            if (save.Version < 34)
+            {
+                Systems.PeopleDirectory.BackfillLegacy(state, content);
+            }
+
             return state;
         }
         catch (ArgumentException ex)

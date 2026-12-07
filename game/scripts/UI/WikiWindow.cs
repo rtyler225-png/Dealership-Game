@@ -380,6 +380,7 @@ public partial class WikiWindow : HudWindow
         WikiCategory.Rivals => [228, 112, 60, 74, 68, 86],
         WikiCategory.Vehicles => [232, 54, 66, 104, 66, 100],
         WikiCategory.Staff => [150, 100, 76, 90, 110, 90],
+        WikiCategory.People => [165, 92, 46, 86, 62, 52],
         WikiCategory.Parts => [205, 96, 64, 104, 74, 70],
         WikiCategory.Markets => [262, 82, 76, 66, 78, 64],
         WikiCategory.Notices => [276, 96, 56, 48, 68, 74],

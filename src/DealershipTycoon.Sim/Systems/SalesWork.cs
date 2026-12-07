@@ -234,7 +234,7 @@ internal static class SalesWork
 
                     if (signedDeal is { TradeInAccepted: true })
                     {
-                        sim.TakeTradeIn(signedDeal);
+                        sim.TakeTradeIn(signedDeal, customer);
                     }
 
                     if (signedDeal is not null)

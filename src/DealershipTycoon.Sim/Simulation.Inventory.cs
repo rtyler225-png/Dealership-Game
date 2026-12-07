@@ -112,6 +112,7 @@ public sealed partial class Simulation
         SetSticker(car, MarketGuide.StickerFor(Guide.Retail(car), Content.Balance.Inventory.DefaultMarkup));
         car.Status = CarStatus.AwaitingStall;
         car.BuyersGuide = State.Rules.DefaultBuyersGuide;
+        Systems.PeopleDirectory.PopulateInitialTitleHistory(this, car);
         State.MutableCars.Add(car.Id, car);
         Ledger.FloorplanBalance += cost;
         Publish(new CarAcquired(Clock.Tick, car.Id, how));

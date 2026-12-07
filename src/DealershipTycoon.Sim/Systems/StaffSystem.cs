@@ -665,7 +665,7 @@ internal static class StaffPayroll
         double wageMod = traits.Sum(t => content.Traits.TryGet(t, out var def) ? def.Modifiers.GetValueOrDefault(TraitModifiers.WageDemand) : 0);
         double wageShare = Math.Clamp(0.2 + candidate.Skill * 0.8 + CarFactory.Normal(rng, 0, 0.08) + wageMod - (traits.Contains("lazy") ? 0.1 : 0), 0, 1);
         long wage = (long)Math.Round(role.DailyWageMin + (role.DailyWageMax - role.DailyWageMin) * wageShare);
-        return new StaffMember(candidate.Id, name, role.Id, candidate.Skill, traits, wage)
+        var built = new StaffMember(candidate.Id, name, role.Id, candidate.Skill, traits, wage)
         {
             SellingSkill = candidate.SellingSkill,
             NegotiationSkill = candidate.NegotiationSkill,
@@ -678,5 +678,7 @@ internal static class StaffPayroll
             ResumeEstimateHigh = candidate.ResumeEstimateHigh,
             Specialty = specialty,
         };
+        PeopleDirectory.EnsureStaffProfile(sim, built, isCandidate: true);
+        return built;
     }
 }

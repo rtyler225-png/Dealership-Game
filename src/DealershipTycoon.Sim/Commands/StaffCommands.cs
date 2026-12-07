@@ -41,6 +41,7 @@ public sealed record HireCommand(int CandidateId) : ISimCommand
         candidate.Interviewed = true;
         candidate.HiredDay = sim.Today;
         sim.State.MutableStaff.Add(candidate);
+        PeopleDirectory.EnsureStaffProfile(sim, candidate, isCandidate: false);
         sim.Publish(new StaffHired(sim.Clock.Tick, candidate.Id, candidate.Name, candidate.Role));
         if (sim.IsStoreOpen)
         {

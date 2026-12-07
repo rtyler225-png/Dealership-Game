@@ -151,6 +151,9 @@ public sealed class SimState
     public ulong CareerSeed { get; }
 
     private readonly Dictionary<string, RivalTrackRecord> _rivalRecords;
+    private readonly Dictionary<int, People.PersonProfile> _peopleRegistry = [];
+    public IReadOnlyDictionary<int, People.PersonProfile> PeopleRegistry => _peopleRegistry;
+    internal Dictionary<int, People.PersonProfile> MutablePeopleRegistry => _peopleRegistry;
     public IReadOnlyList<RivalDealer> RivalDealers { get; }
     public IReadOnlyDictionary<string, RivalTrackRecord> RivalRecords => _rivalRecords;
     internal Dictionary<string, RivalTrackRecord> MutableRivalRecords => _rivalRecords;

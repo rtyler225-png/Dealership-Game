@@ -271,6 +271,7 @@ public static class StoreLoans
         loan.Status = LoanStatus.Repossessed;
         Wear(sim, car);
         RoughHandling(sim, car, loan.Credit);
+        PeopleDirectory.RecordRepossession(sim, loan, car);
         sim.TakeBack(car, loan, unpaid);
         sim.Publish(new CarRepossessed(sim.Clock.Tick, loan.Id, car.Id, loan.BuyerName, loan.CarDescription));
     }

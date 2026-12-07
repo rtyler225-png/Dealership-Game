@@ -67,6 +67,13 @@ public sealed class CustomerMind
     /// <summary>Realistic personal credit score (300–850).</summary>
     public int CreditScore { get; init; } = 700;
 
+    public int PersonProfileId { get; init; }
+    public string Name { get; init; } = string.Empty;
+    public int BirthYear { get; init; }
+    public long AnnualIncome { get; init; }
+    public string Occupation { get; init; } = string.Empty;
+    public string Hometown { get; init; } = string.Empty;
+
     /// <summary>The most a loan buyer can put down, as a percentage of the price.</summary>
     public int CanPutDown { get; init; }
 

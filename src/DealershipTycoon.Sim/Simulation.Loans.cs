@@ -52,10 +52,13 @@ public sealed partial class Simulation
         var terms = StoreLoans.TermsFor(car.StickerPrice, State.Rules.MinDownPercent);
         ReleaseCarFromWork(car);
         string description = Describe(car);
+        int buyerPersonId = Systems.PeopleDirectory.RecordCustomerSale(this, buyer, car, terms.Total, isStoreLoan: true);
+        string buyerName = State.PeopleRegistry[buyerPersonId].Name;
         var loan = new StoreLoan
         {
             Id = State.NewId(),
-            BuyerName = RandomName(),
+            BuyerName = buyerName,
+            BuyerPersonId = buyerPersonId,
             CarId = car.Id,
             CarDescription = description,
             Credit = mind.Credit ?? CreditGrade.Fair,
@@ -73,7 +76,13 @@ public sealed partial class Simulation
         Comebacks.RecordSale(this, car, description, terms.Price);
         // The books count the whole contract as the sale; money that never arrives is written off later.
         RemoveCar(car, terms.DownPayment, LedgerCategory.CarSales, $"Down payment: {description}", disposalPrice: terms.Total);
-        Ledger.MutableDisposals[^1] = Ledger.MutableDisposals[^1] with { OnStoreLoan = true, LoanId = loan.Id };
+        Ledger.MutableDisposals[^1] = Ledger.MutableDisposals[^1] with
+        {
+            OnStoreLoan = true,
+            LoanId = loan.Id,
+            BuyerPersonId = buyerPersonId,
+            BuyerName = buyerName,
+        };
         car.StallId = 0;
         car.Status = CarStatus.AwaitingStall;
         State.MutableLoanCars.Add(car.Id, car);

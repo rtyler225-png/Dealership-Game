@@ -163,7 +163,7 @@ public sealed partial class Simulation
     /// Takes the customer's trade-in onto the books at the allowance (trade-ins are owned outright, not floored),
     /// then follows the deal's plan: keep it, keep it and queue recon, or wholesale it at once.
     /// </summary>
-    internal void TakeTradeIn(Deal deal)
+    internal void TakeTradeIn(Deal deal, Person? seller = null)
     {
         if (deal.TradeInCarId == 0 || !_tradeInCars.Remove(deal.TradeInCarId, out var car))
         {
@@ -177,6 +177,8 @@ public sealed partial class Simulation
         car.AcquiredDay = Today;
         SetSticker(car, MarketGuide.StickerFor(Guide.Retail(car), Content.Balance.Inventory.DefaultMarkup));
         car.Status = CarStatus.AwaitingStall;
+        Systems.PeopleDirectory.PopulateInitialTitleHistory(this, car);
+        Systems.PeopleDirectory.RecordTradeIn(this, seller, car, deal.TradeInAllowance);
         State.MutableCars.Add(car.Id, car);
         // The allowance covers the customer's loan first: the store pays the lender, the customer gets what's left
         // (or adds cash if they're upside down). Either way the store is out the allowance.

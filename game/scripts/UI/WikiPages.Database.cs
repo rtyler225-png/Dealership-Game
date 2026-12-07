@@ -107,6 +107,27 @@ public sealed partial class WikiPages
         if (c.ModelYearSpecId.Length > 0 && Catalog.FindSpec(c.ModelYearSpecId) is { } carSpec)
             b.AppendLine($"{Escape(TrimLabel(carSpec))} trim. Factory equipment: {Escape(EquipmentText(carSpec))}");
         if (c.ModelYearSpecId.Length > 0) b.AppendLine(Link("spec:" + c.ModelYearSpecId, "Factory specifications for this model year"));
+
+        b.Append(Heading("Ownership & title history"));
+        if (c.TitleHistory.Count == 0)
+        {
+            b.AppendLine(c.IsFactoryNew ? "Direct from manufacturer; no prior private owners." : "No ownership transfers recorded.");
+        }
+        else
+        {
+            b.Append(Table(["Owner", "Role / background", "Years", "Event", "Amount"],
+                c.TitleHistory.Select(t => new[]
+                {
+                    t.PersonId > 0 && sim.State.PeopleRegistry.ContainsKey(t.PersonId)
+                        ? Link("person:" + t.PersonId, t.OwnerName)
+                        : Escape(t.OwnerName),
+                    Escape(t.RoleNote),
+                    t.ToYear is { } to ? $"{t.FromYear}–{to}" : $"{t.FromYear}–present",
+                    Escape(t.Event),
+                    t.Price > 0 ? Money(t.Price) : "—",
+                })));
+        }
+
         return b.ToString();
     }
 
@@ -147,6 +168,19 @@ public sealed partial class WikiPages
         }
         else profile.Add(["Status", p.Interviewed ? "Interviewed · available to hire" : "Available to hire"]);
         b.Append(Table(["Profile", "Details"], profile));
+        if (sim.State.PeopleRegistry.TryGetValue(p.Id, out var bio))
+        {
+            b.Append(Heading("Personal background"));
+            b.Append(Table(["Detail", "Value"],
+            [
+                ["Age", $"{bio.Age(Year)} (born {bio.BirthYear})"],
+                ["Hometown", Escape(bio.Hometown)],
+                ["Annual wage income", Money(bio.AnnualIncome)],
+                ["Personal credit score", $"{bio.CreditScore} / 850"],
+            ]));
+            b.AppendLine(Link("person:" + bio.Id, "Open full person dossier & car history"));
+        }
+
         b.Append(Heading("Personality"));
         var visibleTraits = exact ? p.Traits : p.Traits.Take(1);
         foreach (string trait in visibleTraits)
@@ -154,6 +188,83 @@ public sealed partial class WikiPages
                 b.AppendLine($"{Escape(t.Name)}: {Escape(t.Description)}");
         if (!exact && p.Traits.Count > 1)
             b.AppendLine($"+ {p.Traits.Count - 1} hidden trait{(p.Traits.Count > 2 ? "s" : "")} (interview in Staff to uncover).");
+        return b.ToString();
+    }
+
+    private string Person(string id)
+    {
+        if (!int.TryParse(id, out int personId) || !sim.State.PeopleRegistry.TryGetValue(personId, out var bio))
+        {
+            return Missing();
+        }
+
+        var b = new StringBuilder(Title(bio.Name));
+        b.AppendLine($"{Escape(WikiDatabase.RoleLabel(bio.Role))} · {Escape(bio.Occupation)} · {Escape(bio.Hometown)}");
+
+        b.Append(Heading("Personal profile"));
+        b.Append(Table(["Attribute", "Details"],
+        [
+            ["Age", $"{bio.Age(Year)} years old (born {bio.BirthYear})"],
+            ["Occupation", Escape(bio.Occupation)],
+            ["Hometown", Escape(bio.Hometown)],
+            ["Annual income", Money(bio.AnnualIncome)],
+            ["Credit score", $"{bio.CreditScore} / 850 ({DealershipTycoon.Sim.Systems.BankLoans.CreditRating(bio.CreditScore)})"],
+        ]));
+
+        if (sim.Staff.Concat(sim.State.Candidates).Any(s => s.Id == bio.Id))
+        {
+            b.AppendLine(Link("staff:" + bio.Id, "View employee / applicant record"));
+        }
+
+        if (!string.IsNullOrEmpty(bio.RivalDealerId) && sim.State.RivalDealers.FirstOrDefault(d => d.Id == bio.RivalDealerId) is { } rival)
+        {
+            b.AppendLine("Dealership: " + Link("rival:" + rival.Id, rival.Name));
+        }
+
+        b.Append(Heading("Vehicle ownership & dealership transactions"));
+        if (bio.OwnershipHistory.Count == 0)
+        {
+            b.AppendLine("No vehicle purchases or trade-ins recorded at your dealership yet.");
+        }
+        else
+        {
+            b.Append(Table(["Vehicle", "Date", "Transaction", "Status / ended", "Price"],
+                bio.OwnershipHistory.Select(h => new[]
+                {
+                    PublicCar(h.CarId.ToString()) is not null
+                        ? Link("car:" + h.CarId, h.CarDescription)
+                        : !string.IsNullOrEmpty(h.ModelId) && Catalog.FindModel(h.ModelId) is not null
+                            ? Link("model:" + h.ModelId, h.CarDescription)
+                            : Escape(h.CarDescription),
+                    sim.Calendar.DateOf(h.AcquiredDay).FormatMonthYear(),
+                    Escape(h.How),
+                    h.DisposedDay is { } end ? sim.Calendar.DateOf(end).FormatMonthYear() : "Active / current",
+                    Money(h.Price),
+                })));
+        }
+
+        var borrowerLoans = sim.Loans.Where(l => l.BuyerPersonId == bio.Id).ToList();
+        if (borrowerLoans.Count > 0)
+        {
+            b.Append(Heading("Store loans"));
+            b.Append(Table(["Vehicle", "Financed", "Payments", "Status"],
+                borrowerLoans.Select(l => new[]
+                {
+                    Escape(l.CarDescription),
+                    Money(l.Financed),
+                    $"{l.PaymentsMade} of {l.PaymentsDue}",
+                    l.Status switch
+                    {
+                        DealershipTycoon.Sim.Economy.LoanStatus.PaidOff => "Paid off",
+                        DealershipTycoon.Sim.Economy.LoanStatus.Repossessed => "Repossessed",
+                        DealershipTycoon.Sim.Economy.LoanStatus.Lost => "Car not found",
+                        DealershipTycoon.Sim.Economy.LoanStatus.Towing => "Being towed",
+                        _ => l.PaymentsMissed > 0 ? $"Missed {l.PaymentsMissed}" : "Paying",
+                    },
+                })));
+        }
+
+        b.AppendLine("\n" + Link("db:People", "Back to People directory"));
         return b.ToString();
     }
 

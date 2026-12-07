@@ -119,7 +119,10 @@ public sealed partial class Simulation
         long profit = price - car.TotalInvested;
         var departFrom = car.Position;
         Systems.Comebacks.RecordSale(this, car, description, price);
+        int buyerPersonId = Systems.PeopleDirectory.RecordCustomerSale(this, buyer, car, price, isStoreLoan: false);
+        string buyerName = State.PeopleRegistry[buyerPersonId].Name;
         RemoveCar(car, price, LedgerCategory.CarSales, $"Sold {description}");
+        Ledger.MutableDisposals[^1] = Ledger.MutableDisposals[^1] with { BuyerPersonId = buyerPersonId, BuyerName = buyerName };
         Publish(new CarSold(Clock.Tick, car.Id, description, price, profit, salespersonStaffId));
         State.Reputation = Math.Clamp(State.Reputation + 0.01, 0, 1);
 

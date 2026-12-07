@@ -38,8 +38,10 @@ public partial class FinancesWindow : HudWindow
     private Label _towLine = null!;
     private OptionButton _loanFilter = null!;
     private Button _openRepoCar = null!;
+    private Button _openBuyerWiki = null!;
     private int _selectedLoan;
     private int _selectedLoanCarId;
+    private int _selectedLoanBuyerId;
     private Tree _loans = null!;
     private (int Count, int Day, long Owed, int Missed, int Filter)? _shownLoans;
     private Action _showLoanPage = () => { };
@@ -97,6 +99,12 @@ public partial class FinancesWindow : HudWindow
             if (_selectedLoanCarId != 0) CarActions.OpenInCars(_session, _selectedLoanCarId, "finances");
         });
         _openRepoCar.Visible = false;
+        _openBuyerWiki = Ui.Button("View buyer in Wiki", () =>
+        {
+            if (_selectedLoanBuyerId != 0)
+                _session.FollowLink("finances", "catalog", () => _session.ShowWikiPage("person:" + _selectedLoanBuyerId));
+        });
+        _openBuyerWiki.Visible = false;
         _noLoans = Ui.Text("No store loans yet.", 650, UiTheme.Muted, 13);
         _towLine = Ui.Text("", 650, UiTheme.Muted, 13);
         _loanFilter = new OptionButton { FocusMode = FocusModeEnum.None };
@@ -108,7 +116,7 @@ public partial class FinancesWindow : HudWindow
             _whoQualifies,
             _towLine,
             new HSeparator(), _loanSummary, Ui.Row(8, Ui.Label("Show:"), _loanFilter), _noLoans, _loans,
-            Ui.Callout(Ui.Column(6, _loanDetail, Ui.Row(0, _openRepoCar)), UiTheme.Accent));
+            Ui.Callout(Ui.Column(6, _loanDetail, Ui.Row(6, _openRepoCar, _openBuyerWiki)), UiTheme.Accent));
         Page("Store policies", Ui.Label("Store policies", UiTheme.Accent, 20),
             Ui.Text("Trade-ins, the Buyers Guide, store loan terms, new arrivals and default repairs now have their own window.", 650, null, 14),
             Ui.Button("Open Store policies", () => _session.FollowLink("finances", "policies", () => _session.ShowWindow("policies")), "Rules for the whole store (P)"));
@@ -187,6 +195,8 @@ public partial class FinancesWindow : HudWindow
         _loanDetail.Text = loan is not null ? LoanDetails.Describe(sim, loan) : "Pick a loan to see its details.";
         _selectedLoanCarId = loan is { Status: LoanStatus.Repossessed } && sim.FindCar(loan.CarId) is not null ? loan.CarId : 0;
         _openRepoCar.Visible = _selectedLoanCarId != 0;
+        _selectedLoanBuyerId = loan is not null && sim.State.PeopleRegistry.ContainsKey(loan.BuyerPersonId) ? loan.BuyerPersonId : 0;
+        _openBuyerWiki.Visible = _selectedLoanBuyerId != 0;
     }
 
     private void RefreshLoans(DealershipTycoon.Sim.Simulation sim)

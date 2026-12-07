@@ -30,6 +30,7 @@ public sealed record GameplaySave
     /// <summary>Sales the store lent on, and the cars still owed on (v25+).</summary>
     public IReadOnlyList<LoanSave> Loans { get; init; } = [];
     public IReadOnlyList<BankLoanSave> BankLoans { get; init; } = [];
+    public IReadOnlyList<PersonProfileSave> PeopleRegistry { get; init; } = [];
 
     public IReadOnlyList<CarSave> LoanCars { get; init; } = [];
 
@@ -59,7 +60,15 @@ public sealed record SoldCarSave(int CarId, string Description, int SoldDay, lon
 
 public sealed record LoanSave(int Id, string BuyerName, int CarId, string CarDescription, string Credit, int SoldDay,
     long DownPayment, long Financed, int PaymentsDue, long Invested, int PaymentsMade, int PaymentsMissed, bool Stopped,
-    int NextDueDay, long Collected, string Status, int PickupDay = 0, int BuyerCreditScore = 0);
+    int NextDueDay, long Collected, string Status, int PickupDay = 0, int BuyerCreditScore = 0, int BuyerPersonId = 0);
+
+public sealed record CarOwnershipRecordSave(int CarId, string CarDescription, string ModelId, int AcquiredDay, int? DisposedDay, string How, long Price);
+
+public sealed record PersonProfileSave(int Id, string Name, string Role, int BirthYear, long AnnualIncome,
+    string Occupation, string Hometown, int CreditScore, string RivalDealerId,
+    IReadOnlyList<CarOwnershipRecordSave> OwnershipHistory);
+
+public sealed record CarTitleEntrySave(int PersonId, string OwnerName, string RoleNote, int FromYear, int? ToYear, string Event, long Price);
 
 public sealed record BankLoanSave(int Id, string Purpose, long Principal, double Apr, int TermPayments, long PaymentAmount,
     long RemainingBalance, int PaymentsMade, int PaymentsMissed, int OriginatedDay, int NextDueDay, string Status);
@@ -188,6 +197,7 @@ public sealed record CarSave
     public required IReadOnlyList<CarDefectSave> Defects { get; init; }
     public IReadOnlyList<PartStateSave> Parts { get; init; } = [];
     public IReadOnlyList<string> OwnerHistory { get; init; } = [];
+    public IReadOnlyList<CarTitleEntrySave> TitleHistory { get; init; } = [];
     public IReadOnlyList<string> ObservedSymptoms { get; init; } = [];
     public IReadOnlyList<string> ActiveQuirkIds { get; init; } = [];
     public bool BatteryFlat { get; init; }
@@ -257,9 +267,15 @@ internal static partial class SaveMapper
             c.Problems.Select(p => new HiddenProblemSave(p.Name, p.RepairCost, p.Chance, p.WarrantyOnly, p.Concealed)).ToList())).ToList(),
         Loans = state.Loans.Select(l => new LoanSave(l.Id, l.BuyerName, l.CarId, l.CarDescription, l.Credit.ToString(), l.SoldDay,
             l.DownPayment, l.Financed, l.PaymentsDue, l.Invested, l.PaymentsMade, l.PaymentsMissed, l.Stopped,
-            l.NextDueDay, l.Collected, l.Status.ToString(), l.PickupDay, l.BuyerCreditScore)).ToList(),
+            l.NextDueDay, l.Collected, l.Status.ToString(), l.PickupDay, l.BuyerCreditScore, l.BuyerPersonId)).ToList(),
         BankLoans = state.BankLoans.Select(l => new BankLoanSave(l.Id, l.Purpose.ToString(), l.Principal, l.Apr, l.TermPayments,
             l.PaymentAmount, l.RemainingBalance, l.PaymentsMade, l.PaymentsMissed, l.OriginatedDay, l.NextDueDay, l.Status.ToString())).ToList(),
+        PeopleRegistry = state.PeopleRegistry.Values.OrderBy(p => p.Id)
+            .Select(p => new PersonProfileSave(
+                p.Id, p.Name, p.Role.ToString(), p.BirthYear, p.AnnualIncome, p.Occupation, p.Hometown,
+                p.CreditScore, p.RivalDealerId,
+                p.OwnershipHistory.Select(h => new CarOwnershipRecordSave(h.CarId, h.CarDescription, h.ModelId, h.AcquiredDay, h.DisposedDay, h.How, h.Price)).ToList()))
+            .ToList(),
         LoanCars = state.LoanCars.Values.OrderBy(c => c.Id).Select(SaveCar).ToList(),
         Complaints = state.Complaints.ToList(),
         LicenceSuspendedUntilDay = state.LicenceSuspendedUntilDay,
@@ -349,6 +365,7 @@ internal static partial class SaveMapper
             {
                 Id = l.Id,
                 BuyerName = l.BuyerName,
+                BuyerPersonId = l.BuyerPersonId,
                 CarId = l.CarId,
                 CarDescription = l.CarDescription,
                 Credit = credit,
@@ -382,6 +399,24 @@ internal static partial class SaveMapper
             NextDueDay = l.NextDueDay,
             Status = Enum.TryParse<BankLoanStatus>(l.Status, out var bStatus) ? bStatus : BankLoanStatus.Active,
         }));
+        foreach (var ps in save.PeopleRegistry)
+        {
+            var profile = new PersonProfile
+            {
+                Id = ps.Id,
+                Name = ps.Name,
+                Role = Enum.TryParse<PersonRoleTag>(ps.Role, out var tag) ? tag : PersonRoleTag.Customer,
+                BirthYear = ps.BirthYear,
+                AnnualIncome = ps.AnnualIncome,
+                Occupation = ps.Occupation,
+                Hometown = ps.Hometown,
+                CreditScore = ps.CreditScore,
+                RivalDealerId = ps.RivalDealerId,
+            };
+            profile.MutableOwnershipHistory.AddRange(ps.OwnershipHistory
+                .Select(h => new CarOwnershipRecord(h.CarId, h.CarDescription, h.ModelId, h.AcquiredDay, h.DisposedDay, h.How, h.Price)));
+            state.MutablePeopleRegistry[profile.Id] = profile;
+        }
         foreach (var carSave in save.LoanCars)
         {
             var car = LoadCar(content, state.Catalog, carSave);
@@ -652,6 +687,7 @@ internal static partial class SaveMapper
             p.PatchedDay,
             p.CheckedHealth)).ToList(),
         OwnerHistory = car.OwnerHistory.Select(o => o.ToString()).ToList(),
+        TitleHistory = car.TitleHistory.Select(t => new CarTitleEntrySave(t.PersonId, t.OwnerName, t.RoleNote, t.FromYear, t.ToYear, t.Event, t.Price)).ToList(),
         ObservedSymptoms = car.ObservedSymptoms.ToList(),
         ActiveQuirkIds = car.ActiveQuirkIds.ToList(),
         BatteryFlat = car.BatteryFlat,
@@ -832,6 +868,11 @@ internal static partial class SaveMapper
             {
                 car.MutableOwnerHistory.Add(parsedOwner);
             }
+        }
+
+        foreach (var title in save.TitleHistory)
+        {
+            car.MutableTitleHistory.Add(new CarTitleEntry(title.PersonId, title.OwnerName, title.RoleNote, title.FromYear, title.ToYear, title.Event, title.Price));
         }
 
         foreach (string sym in save.ObservedSymptoms)

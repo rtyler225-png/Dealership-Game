@@ -46,7 +46,7 @@ public enum DisposalKind
 
 /// <summary>A car leaving the books, with what it made or lost after everything spent on it.</summary>
 public sealed record CarDisposal(int DayIndex, DisposalKind Kind, string Description, long Price, long Invested, int DaysInStock, string ModelId = "",
-    bool OnStoreLoan = false, int LoanId = 0)
+    bool OnStoreLoan = false, int LoanId = 0, int BuyerPersonId = 0, string BuyerName = "")
 {
     public long Profit => Price - Invested;
 }

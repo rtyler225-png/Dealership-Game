@@ -9,7 +9,7 @@ namespace DealershipTycoon.Sim.Save;
 public sealed record SaveData
 {
     public const string FormatId = "dealership-tycoon-save";
-    public const int CurrentVersion = 33;
+    public const int CurrentVersion = 34;
 
     /// <summary>Saves older than this can't be migrated (prototype builds changed the format freely).</summary>
     public const int OldestSupportedVersion = 7;
@@ -58,7 +58,7 @@ public sealed record LedgerSave
     public IReadOnlyList<DisposalSave> Disposals { get; init; } = [];
 }
 
-public sealed record DisposalSave(int Day, string Kind, string Description, long Price, long Invested, int DaysInStock, string ModelId = "", bool OnStoreLoan = false, int LoanId = 0);
+public sealed record DisposalSave(int Day, string Kind, string Description, long Price, long Invested, int DaysInStock, string ModelId = "", bool OnStoreLoan = false, int LoanId = 0, int BuyerPersonId = 0, string BuyerName = "");
 
 public sealed record LedgerEntrySave(long Tick, int Day, string Category, long Amount, string Memo);
 

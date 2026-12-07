@@ -51,12 +51,16 @@ public sealed class CarDefect
     public bool Known { get; internal set; }
 }
 
+/// <summary>One recorded entry on a vehicle's title / ownership timeline.</summary>
+public sealed record CarTitleEntry(int PersonId, string OwnerName, string RoleNote, int FromYear, int? ToYear, string Event, long Price);
+
 /// <summary>A car the store owns (or one listed at auction, before it's bought).</summary>
 public sealed class Car
 {
     private readonly List<CarDefect> _defects;
     private readonly PartState[] _parts;
     private readonly List<OwnerArchetype> _ownerHistory = [];
+    private readonly List<CarTitleEntry> _titleHistory = [];
     private readonly List<string> _observedSymptoms = [];
     private readonly List<string> _activeQuirkIds = [];
 
@@ -105,6 +109,10 @@ public sealed class Car
     public IReadOnlyList<OwnerArchetype> OwnerHistory => _ownerHistory;
 
     internal List<OwnerArchetype> MutableOwnerHistory => _ownerHistory;
+
+    public IReadOnlyList<CarTitleEntry> TitleHistory => _titleHistory;
+
+    internal List<CarTitleEntry> MutableTitleHistory => _titleHistory;
 
     /// <summary>Observable symptoms discovered on auction preview, lot inspection, or test drives (symptom IDs).</summary>
     public IReadOnlyList<string> ObservedSymptoms => _observedSymptoms;

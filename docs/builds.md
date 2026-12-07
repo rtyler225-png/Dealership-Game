@@ -2126,3 +2126,9 @@ From a check of Build 129 while the owner was away.
 - **Bank loans:** Owners can borrow fixed-term (6–36 month) **Construction**, **Expansion**, or **Working capital** term loans at credit-adjusted APR (`TakeBankLoanCommand`, `PrepayBankLoanCommand`), managed in **Money → Credit & bank loans**.
 - **Customer credit scores:** All walk-in customers carry 300–850 credit scores (640–835 prime/near-prime shoppers; 380–659 BHPH buyers by tier), feeding loan default calibration and shown in `Store loans` and `LoanDetails`.
 - **True Bankruptcy Game Over:** Exhausting `BankruptcyDaysNegativeCash` shuts down daily charges/wages, blocks operational commands, clears walk-ins, and presents a **BANKRUPT — GAME OVER** modal in `Hud`.
+
+## Build 161 — Interconnected People Wiki, person profiles, car ownership history, age & income (Save v34)
+
+- **Persistent People Directory (`PeopleRegistry`):** Staff, hiring applicants, rival dealer owners, and transacting/returning customers carry persistent `PersonProfile` dossiers (`BirthYear` / `Age`, `Occupation`, `Hometown`, `AnnualIncome`, `CreditScore`, `OwnershipHistory`, `RivalDealerId`), saved in `SaveData.CurrentVersion = 34` with clean v33 legacy backfill.
+- **Bidirectional Car Title History (`Car.TitleHistory`):** Used cars record prior owners (`CarTitleEntry`), retail buyers, store-loan borrowers, trade-in sellers, and repossessions, linking directly between `person:<id>` and `car:<id>` Wiki pages.
+- **Returning Shoppers & UI Cross-Links:** ~20% of walk-ins draw from past local buyers in `PeopleRegistry`; added **People directory** (`WikiCategory.People`), `person:<id>` dossiers, buyer demographics on `DealWindow`, and **View in Wiki** buttons in `StaffWindow` and **Money → Store loans** (preserving hidden skills/traits on un-interviewed applicants).

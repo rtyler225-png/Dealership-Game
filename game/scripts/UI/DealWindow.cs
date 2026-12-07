@@ -33,7 +33,7 @@ public partial class DealWindow : HudWindow
     private Button _acceptButton = null!;
     private Button _dealActions = null!;
     private int _dealId;
-    private Label _guidance = null!, _tradeHelp = null!;
+    private Label _guidance = null!, _tradeHelp = null!, _buyerInfo = null!;
 
     public void Bind(GameSession session)
     {
@@ -46,6 +46,8 @@ public partial class DealWindow : HudWindow
         negotiation.AddChild(Ui.Callout(_guidance, UiTheme.Accent));
 
         _reply = Ui.Label(string.Empty, Colors.White, 18);
+        _buyerInfo = Ui.Text(string.Empty, 450, UiTheme.Muted, 13);
+        negotiation.AddChild(_buyerInfo);
         _reply.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _reply.CustomMinimumSize = new Vector2(450, 0);
         _reply.MouseFilter = MouseFilterEnum.Pass;
@@ -208,6 +210,19 @@ public partial class DealWindow : HudWindow
 
         var car = sim.FindCar(deal.CarId);
         TitleLabel.Text = car is null ? "Deal" : $"Deal: {sim.Describe(car)}";
+        if (sim.FindPerson(deal.CustomerPersonId)?.Customer is { } buyer)
+        {
+            int age = buyer.BirthYear > 0 ? Math.Max(18, sim.Clock.CurrentDate.Year - buyer.BirthYear) : 32;
+            string returningNote = sim.State.PeopleRegistry.TryGetValue(buyer.PersonProfileId, out var prior) && prior.OwnershipHistory.Count > 0
+                ? $"  ·  Returning buyer ({prior.OwnershipHistory.Count} prior car{(prior.OwnershipHistory.Count == 1 ? "" : "s")})"
+                : "";
+            _buyerInfo.Visible = true;
+            _buyerInfo.Text = $"{buyer.Name}, age {age} · {buyer.Occupation} ({buyer.Hometown}) · {Ui.Money(buyer.AnnualIncome)}/yr · Credit {buyer.CreditScore}{returningNote}";
+        }
+        else
+        {
+            _buyerInfo.Visible = false;
+        }
         _reply.Text = deal.Status switch
         {
             DealStatus.Agreed => $"\"{deal.LastReply}\"  Sold at {Ui.Money(deal.AgreedPrice)}: they're signing now.",

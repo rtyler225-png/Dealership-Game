@@ -122,6 +122,7 @@ public sealed partial class Simulation : ITickable
         state.MutableWorldHistory.Add(new WorldHistoryEntry(sim.Today, sim.Clock.Tick, "Monthly snapshots", "World market at career start", WorldHistory.Snapshot(sim)));
         AuctionSystem.PostList(sim);
         StaffPayroll.PostCandidates(sim);
+        PeopleDirectory.EnsureRivalOwners(sim);
         return sim;
     }
 

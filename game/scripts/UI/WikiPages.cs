@@ -56,7 +56,7 @@ public sealed partial class WikiPages(Simulation sim)
     {
         // Pending trade-ins are private offers.
         if (!int.TryParse(id, out int carId)) return null;
-        return sim.FindCar(carId) ?? sim.State.AuctionCars.GetValueOrDefault(carId);
+        return sim.FindCar(carId) ?? sim.State.AuctionCars.GetValueOrDefault(carId) ?? sim.State.LoanCars.GetValueOrDefault(carId);
     }
     private string MakerLink(string id) => Link("maker:" + id, Catalog.FindManufacturer(id)?.Name ?? id);
     private string ModelName(VehicleModel model) => Catalog.GenerationsOf(model).Count(m => m.FirstYear <= Year) > 1
@@ -82,6 +82,7 @@ public sealed partial class WikiPages(Simulation sim)
         entries.AddRange(Catalog.ModelYearSpecs.Where(s => s.Year <= Year).Select(s => ("spec:" + s.Id, $"{s.Year} {Catalog.FindManufacturer(s.ManufacturerId)?.Name} {Catalog.FindModel(s.ModelId)?.Name} {TrimLabel(s)}")));
         entries.AddRange(sim.Cars.Values.Concat(sim.State.AuctionCars.Values).Select(c => ("car:" + c.Id, sim.Describe(c) + " (individual car)")));
         entries.AddRange(sim.Staff.Concat(sim.State.Candidates).Select(p => ("staff:" + p.Id, p.Name)));
+        entries.AddRange(sim.State.PeopleRegistry.Values.Select(p => ("person:" + p.Id, $"{p.Name} ({WikiDatabase.RoleLabel(p.Role)})")));
         entries.AddRange(sim.Content.PartCategories.Select(p => ("part:" + p.Id, p.Name)));
         entries.AddRange(sim.Content.Segments.Select(p => ("market:" + p.Id, p.Name + " buyers")));
         entries.AddRange(Catalog.Quirks.Where(q => Catalog.IsKnownIssue(q.Id) || published.Contains(q.Id)).Select(q => ("issue:" + q.Id, q.Name)));
@@ -103,7 +104,7 @@ public sealed partial class WikiPages(Simulation sim)
             "maker" => Maker(id), "model" => Model(id), "engine" => Engine(id), "trans" => Transmission(id),
             "rival" => Rival(id), "rivals" => Rival(""), "notices" => Notices(), "findings" => Findings(),
             "search" => SearchPage(id), "spec" => Specification(id), "chassis" => Chassis(id),
-            "car" => Vehicle(id), "staff" => Staff(id), "part" => Part(id), "market" => Market(id),
+            "car" => Vehicle(id), "staff" => Staff(id), "person" => Person(id), "part" => Part(id), "market" => Market(id),
             "issue" => Issue(id), "log" => Log(id), _ => Home(),
         };
     }
@@ -118,6 +119,7 @@ public sealed partial class WikiPages(Simulation sim)
             [Link("db:Models", "Vehicle models"), "Model histories, generations and equipment"],
             [Link("db:ModelYears", "Model years and trims"), "Factory specifications and original prices"],
             [Link("db:Vehicles", "Individual cars"), "Cars in stock and at auction"],
+            [Link("db:People", "People directory"), "Customers, staff, applicants and rival owners with car histories"],
             [Link("rivals", "Rival dealers"), "Owners, towns and auction records"],
             [Link("notices", "Recalls & bulletins"), "Problems made public by the industry"],
             [Link("findings", "Shop findings"), "Recurring problems your mechanics have seen"],
@@ -305,7 +307,11 @@ public sealed partial class WikiPages(Simulation sim)
         if (d is null) return Missing();
         var r = sim.State.RivalRecords[id];
         var b = new StringBuilder(Title(d.Name));
-        b.AppendLine($"Owner: {Escape(d.Owner)} • {Escape(d.Town)} • Founded {d.FoundedYear}\n{Escape(d.Blurb)}");
+        var ownerProfile = sim.State.PeopleRegistry.Values.FirstOrDefault(p => p.RivalDealerId == d.Id);
+        string ownerDisplay = ownerProfile is not null
+            ? $"{Link("person:" + ownerProfile.Id, d.Owner)} (age {ownerProfile.Age(Year)})"
+            : Escape(d.Owner);
+        b.AppendLine($"Owner: {ownerDisplay} • {Escape(d.Town)} • Founded {d.FoundedYear}\n{Escape(d.Blurb)}");
         b.Append(Heading("Auction track record"));
         b.Append(Table(["Record", "Total"],
         [

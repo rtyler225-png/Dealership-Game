@@ -35,6 +35,8 @@ public sealed class StoreLoan
 
     public required string BuyerName { get; init; }
 
+    public int BuyerPersonId { get; init; }
+
     public required int CarId { get; init; }
 
     public required string CarDescription { get; init; }
