@@ -107,6 +107,9 @@ Build 144 lets the owner order unstarted work in Repairs with Move to front. The
 saved queue in order, and prioritizing a car preserves assigned lifts. The Repairs list follows that queue,
 shows when ordered parts are due, and exposes Take out of line on individual waiting cars.
 
+Build 145 fixes typed counteroffers and trade allowances. Clicking the action applies the edited amount
+before issuing its command, through the same submission method as Enter.
+
 Waiting for the owner: approval of [the living-industry design](docs/living-industry-design.md) (rivals and
 manufacturers with real books, charts, car history and VINs; nothing built), and a design for clearer staff stats
 and interviews that reveal what is hidden until you do one.

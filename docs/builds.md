@@ -1994,3 +1994,8 @@ From a check of Build 129 while the owner was away.
   to put it ahead of the other unstarted jobs. Mechanics keep their assignments, and the queue order survives a save.
 - **Take out of line** is visible for the selected waiting car. Cars on a parts wait show the remaining wait
   in the detail card.
+
+## Build 145 — Submit the typed offer
+
+- **Ask this price** and **Offer this** now submit the amount you typed, even while the field still has focus.
+  Pressing Enter uses the same submission path.

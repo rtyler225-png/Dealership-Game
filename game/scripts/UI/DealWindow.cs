@@ -103,12 +103,8 @@ public partial class DealWindow : HudWindow
         _tradeBox.AddChild(_tradeNumbers);
         _allowance = Ui.MoneyBox(0, 100_000, 25, 1000);
         _allowance.TooltipText = "What you give them for their car, taken off the price";
-        _allowance.GetLineEdit().TextSubmitted += _ =>
-        {
-            _allowance.Apply();
-            SetAllowance((long)_allowance.Value);
-        };
-        _setAllowance = Ui.Button("Offer this", () => SetAllowance((long)_allowance.Value),
+        _allowance.GetLineEdit().TextSubmitted += _ => SubmitAllowance();
+        _setAllowance = Ui.Button("Offer this", SubmitAllowance,
             "Below their number, they'll pay less for your car, and cutting it mid-deal annoys them");
         _theirNumber = Ui.Button("Their number", () => SetAllowance(CurrentDeal()?.CustomerTradeNumber ?? 0),
             "Give them what they think their car is worth");
@@ -129,12 +125,8 @@ public partial class DealWindow : HudWindow
 
         negotiation.AddChild(new HSeparator());
         _counter = Ui.MoneyBox(100, 100_000, 25, 1000);
-        _counter.GetLineEdit().TextSubmitted += _ =>
-        {
-            _counter.Apply();
-            _session.Issue(new CounterOfferCommand(_dealId, (long)_counter.Value));
-        };
-        _counterButton = UiTheme.Primary(Ui.Button("Ask this price", () => _session.Issue(new CounterOfferCommand(_dealId, (long)_counter.Value))));
+        _counter.GetLineEdit().TextSubmitted += _ => SubmitCounter();
+        _counterButton = UiTheme.Primary(Ui.Button("Ask this price", SubmitCounter));
         _acceptButton = Ui.Button("Accept offer", () => _session.Issue(new AcceptOfferCommand(_dealId)));
         _dealActions = Ui.ActionsButton(OpenDealMenu);
         negotiation.AddChild(Ui.Label("Your counteroffer", UiTheme.Muted, 13));
@@ -162,6 +154,18 @@ public partial class DealWindow : HudWindow
             new("Walk away…", () => _session.Issue(new WalkAwayCommand(deal.Id)),
                 Confirmation: "End negotiations with this customer?"),
         ]);
+    }
+
+    private void SubmitCounter()
+    {
+        _counter.Apply();
+        _session.Issue(new CounterOfferCommand(_dealId, (long)_counter.Value));
+    }
+
+    private void SubmitAllowance()
+    {
+        _allowance.Apply();
+        SetAllowance((long)_allowance.Value);
     }
 
     private void SetAllowance(long allowance)
