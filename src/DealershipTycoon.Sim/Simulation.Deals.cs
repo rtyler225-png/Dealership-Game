@@ -170,6 +170,7 @@ public sealed partial class Simulation
         }
 
         car.PurchaseCost = deal.TradeInAllowance;
+        car.AuctionBuyerFee = 0;
         car.BookValueAtPurchase = Guide.Retail(car);
         car.FloorplanOwed = 0;
         car.AcquiredDay = Today;

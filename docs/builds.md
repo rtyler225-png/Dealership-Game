@@ -2006,3 +2006,12 @@ From a check of Build 129 while the owner was away.
   and licence suspensions. Refused claims show the repair quote and the goodwill limit in use at the time.
 - Comeback and complaint notifications open the history. Review Selling policies from the same page.
   Incident history starts in this build and is saved with the career.
+
+## Build 147 — See the full auction cost
+
+- Live bids, jump bids, and single max bids show how much would go on the car loan and what you would pay
+  in cash. The quote compares the landed price with the public guide before repairs and other costs.
+  Buttons indicate credit and cash limits, and clicking Leave max bid uses the amount entered.
+- Buyer fees on new auction purchases count toward the car's invested cost and its profit when sold.
+  Arbitration refunds the hammer price. The return result includes both fees in the recorded loss.
+- Save format 27 records new buyer fees per car. Earlier saves retain their recorded purchase costs and payments.

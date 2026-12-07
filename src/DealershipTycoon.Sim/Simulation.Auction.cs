@@ -19,6 +19,17 @@ public sealed partial class Simulation
 
     public AuctionLot? FindLot(int lotId) => State.Auction.Lots.FirstOrDefault(l => l.Id == lotId);
 
+    /// <summary>Whether a public bid price fits the store's parking, credit and cash. No rival limits are used.</summary>
+    public string? AuctionPurchaseBlock(long price)
+    {
+        if (State.Rules.Bankrupt) return "The bank has stopped lending you money for cars.";
+        if (ParkingRoom == 0) return NoParkingRoom;
+        if (!State.Rules.Sandbox && price > Ledger.FloorplanAvailable)
+            return $"The bank will only lend you ${Ledger.FloorplanAvailable:N0} more.";
+        long fee = BuyerFeeFor(price);
+        return CanAfford(fee) ? null : $"You need ${fee:N0} cash for the buyer's fee.";
+    }
+
     internal CommandResult StartAuction(int lotId)
     {
         if (LiveAuction is { Finished: false })
@@ -136,28 +147,8 @@ public sealed partial class Simulation
             return CommandResult.Fail("You already have the high bid.");
         }
 
-        // A trade-in can take the last space while a car is on the block.
-        if (ParkingRoom == 0)
-        {
-            return CommandResult.Fail(NoParkingRoom);
-        }
-
-        long price = run.NextBid;
-        for (int i = 1; i < steps; i++)
-        {
-            price += AuctionHouse.Step(price);
-        }
-
-        long fee = BuyerFeeFor(price);
-        if (!State.Rules.Sandbox && price > Ledger.FloorplanAvailable)
-        {
-            return CommandResult.Fail($"The bank will only lend you ${Ledger.FloorplanAvailable:N0} more.");
-        }
-
-        if (!CanAfford(fee))
-        {
-            return CommandResult.Fail($"You need ${fee:N0} cash for the buyer's fee.");
-        }
+        long price = run.PriceForBid(steps);
+        if (AuctionPurchaseBlock(price) is { } reason) return CommandResult.Fail(reason);
 
         run.Price = price;
         run.HasBid = true;

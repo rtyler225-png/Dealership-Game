@@ -109,6 +109,7 @@ public sealed partial class Simulation
 
         long value = Guide.AuctionWholesale(car);
         car.PurchaseCost = value;
+        car.AuctionBuyerFee = 0;
         car.BookValueAtPurchase = Guide.Retail(car);
         car.FloorplanOwed = 0;
         car.InterestPaid = 0;

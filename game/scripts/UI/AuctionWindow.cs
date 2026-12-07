@@ -65,6 +65,7 @@ public partial class AuctionWindow : HudWindow
     private VBoxContainer _absenteeSection = null!;
     private SpinBox _absentee = null!;
     private Button _absenteeButton = null!;
+    private Label _absenteeQuote = null!;
     private Label _empty = null!;
 
     // The block (a sale running or just finished).
@@ -240,6 +241,7 @@ public partial class AuctionWindow : HudWindow
         _bulkTotal = Ui.Text(string.Empty, 500, UiTheme.Muted, 13);
         _bulkBid = UiTheme.Primary(Ui.Button(string.Empty, () =>
         {
+            _bulkPct.Apply();
             var ids = PickedOpen().Select(l => l.Id).ToList();
             _session.Issue(new PlaceBidsCommand(ids, _bulkPct.Value / 100.0));
             _session.Sim.ProcessCommands();
@@ -334,12 +336,17 @@ public partial class AuctionWindow : HudWindow
         }
 
         _absentee = Ui.MoneyBox(100, 50_000, 25, 1000);
-        _absenteeButton = Ui.Button("Leave max bid", () => _session.Issue(new PlaceBidCommand(_selectedLotId, (long)_absentee.Value)));
+        _absenteeQuote = Ui.Text("", Width - 10, UiTheme.Muted, 13);
+        _absentee.UpdateOnTextChanged = true;
+        _absentee.ValueChanged += _ => RefreshMaxBidQuote();
+        _absentee.GetLineEdit().TextSubmitted += _ => LeaveMaxBid();
+        _absenteeButton = Ui.Button("Leave max bid", LeaveMaxBid);
         var absenteeSection = Ui.Section("Can't stay for the sale? Leave a max bid", false, out var absenteeBody,
             "The auctioneer bids for you, up to your limit");
         absenteeBody.AddChild(Ui.Text("The auctioneer bids for you, up to your limit. If your limit beats every other dealer, "
             + "you win it for one step over the next-best bid. You find out right away.", Width - 10, UiTheme.Muted, 13));
         absenteeBody.AddChild(Ui.Row(8, Ui.Label("Up to"), _absentee, _absenteeButton));
+        absenteeBody.AddChild(_absenteeQuote);
         _absenteeSection = Ui.Column(6, new HSeparator(), absenteeSection);
 
         _details = Ui.Column(6,
@@ -479,6 +486,13 @@ public partial class AuctionWindow : HudWindow
         _session.Issue(new AuctionBidCommand(steps));
         _session.Sim.ProcessCommands();
         Refresh();
+    }
+
+    private void LeaveMaxBid()
+    {
+        _absentee.Apply();
+        if (FindLot(_selectedLotId) is { Status: LotStatus.Open } lot && _absentee.Value >= lot.OpeningBid)
+            _session.Issue(new PlaceBidCommand(lot.Id, (long)_absentee.Value));
     }
 
     private void Drop()
@@ -732,7 +746,26 @@ public partial class AuctionWindow : HudWindow
                                      + "The other dealers don't get the report.";
         string? cantBid = CantBid(sim);
         Ui.Allow(_liveButton, cantBid, "Put the car on the block and bid against the other dealers. Shortcut: Enter");
-        Ui.Allow(_absenteeButton, cantBid, "Skip the sale: the auctioneer bids for you up to this amount");
+        RefreshMaxBidQuote();
+    }
+
+    private static string PurchaseCostText(Simulation sim, long hammer) =>
+        $"{Ui.Money(hammer)} on the car loan + {Ui.Money(sim.BuyerFeeFor(hammer))} cash fee";
+
+    private static string GuideMarginText(Simulation sim, long hammer, long retail) =>
+        $"At guide, that leaves {Ui.SignedMoney(retail - hammer - sim.BuyerFeeFor(hammer))} before repairs and other costs.";
+
+    private void RefreshMaxBidQuote()
+    {
+        if (FindLot(_selectedLotId) is not { Status: LotStatus.Open } lot || _session.Sim.FindAnyCar(lot.CarId) is not { } car)
+            return;
+        var sim = _session.Sim;
+        long max = (long)_absentee.Value;
+        string? why = CantBid(sim) ?? (max < lot.OpeningBid ? $"Bidding opens at {Ui.Money(lot.OpeningBid)}." : null);
+        _absenteeQuote.Text = why ?? $"At your max: {PurchaseCostText(sim, max)}. {GuideMarginText(sim, max, sim.Guide.Retail(car))}";
+        if (why is null && sim.AuctionPurchaseBlock(max) is { } budget)
+            _absenteeQuote.Text += $"\nAt this price: {budget} You may win for less.";
+        Ui.Allow(_absenteeButton, why, "The auctioneer bids for you up to this amount.");
     }
 
     private void RefreshBlock(AuctionRun run)
@@ -797,29 +830,33 @@ public partial class AuctionWindow : HudWindow
 
         _log.Text = string.Join('\n', run.Log.TakeLast(5));
 
-        long next = run.NextBid;
-        long jump = next;
-        for (int i = 1; i < AuctionBidCommand.JumpSteps; i++)
-        {
-            jump += AuctionHouse.Step(jump);
-        }
+        long next = run.PriceForBid(1);
+        long jump = run.PriceForBid(AuctionBidCommand.JumpSteps);
 
         _bidButton.Text = $"Bid {Ui.Money(next)}";
         _jumpButton.Text = $"Jump to {Ui.Money(jump)}";
         string? whyNot = run.Finished ? "The sale is over."
             : run.PlayerOut ? "You dropped out of this one."
             : run.PlayerLeads ? "You already have the high bid. Wait for someone to outbid you."
-            : CantBid(sim);
-        Ui.Allow(_bidButton, whyNot, "Raise the bid one step. Shortcut: Space");
-        Ui.Allow(_jumpButton, whyNot, "Raise three steps at once: nervous dealers may fold. Shortcut: J");
+            : null;
+        string? bidBlock = whyNot ?? sim.AuctionPurchaseBlock(next);
+        Ui.Allow(_bidButton, bidBlock, "Raise the bid one step. Shortcut: Space");
+        Ui.Allow(_jumpButton, whyNot ?? sim.AuctionPurchaseBlock(jump), "Raise three steps at once: nervous dealers may fold. Shortcut: J");
         _bidButton.Visible = _jumpButton.Visible = !run.Finished;
         _dropButton.Visible = !run.Finished;
         _dropButton.Disabled = run.PlayerOut;
         _doneButton.Visible = run.Finished;
         _openWonCar.Visible = run.Finished && lot is { Status: LotStatus.Won } && sim.FindCar(lot.CarId) is not null;
-        _limit.Text = run.Finished || car is null
-            ? string.Empty
-            : $"Dealers usually pay about {Ui.Money(sim.Guide.AuctionWholesale(car))}. You can spend {Ui.Money(sim.Ledger.FloorplanAvailable)}.";
+        _limit.Text = "";
+        if (!run.Finished && car is not null)
+        {
+            long retail = sim.Guide.Retail(car);
+            _limit.Text = run.PlayerLeads
+                ? $"If you win: {PurchaseCostText(sim, run.Price)}. {GuideMarginText(sim, run.Price, retail)}"
+                : $"Next bid: {PurchaseCostText(sim, next)}. {GuideMarginText(sim, next, retail)}\n"
+                    + $"Jump bid: {PurchaseCostText(sim, jump)}. {GuideMarginText(sim, jump, retail)}"
+                    + (bidBlock is null ? "" : $"\n{bidBlock}");
+        }
     }
 
     private void RebuildList(DealershipTycoon.Sim.Simulation sim, AuctionHouse house)

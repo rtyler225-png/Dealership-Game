@@ -155,6 +155,9 @@ public sealed class Car
     /// <summary>What the store paid, before fees.</summary>
     public long PurchaseCost { get; internal set; }
 
+    /// <summary>Cash buyer fee on an auction acquisition. The hammer price is the loan and arbitration basis.</summary>
+    public long AuctionBuyerFee { get; internal set; }
+
     /// <summary>Retail book value recorded on the day the store acquired this car.</summary>
     public long BookValueAtPurchase { get; internal set; }
 
@@ -359,7 +362,7 @@ public sealed class Car
     public int DaysInStock(int today) => Math.Max(0, today - AcquiredDay);
 
     /// <summary>Everything the car has cost so far: purchase, interest and recon.</summary>
-    public long TotalInvested => PurchaseCost + InterestPaid + ReconSpent;
+    public long TotalInvested => PurchaseCost + AuctionBuyerFee + InterestPaid + ReconSpent;
 
     private static PartState[] CreateDefaultParts(int health, int mileage)
     {

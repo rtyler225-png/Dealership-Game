@@ -82,7 +82,9 @@ public class AuctionTests
         Assert.Equal(lot.SoldFor, won.Price);
         Assert.Equal(won.Price, sim.Ledger.FloorplanBalance);
         Assert.Equal(cash - sim.BuyerFeeFor(won.Price), sim.Ledger.Cash);
-        Assert.NotNull(sim.FindCar(lot.CarId));
+        var bought = Assert.IsType<Car>(sim.FindCar(lot.CarId));
+        Assert.Equal(sim.BuyerFeeFor(won.Price), bought.AuctionBuyerFee);
+        Assert.Equal(won.Price + bought.AuctionBuyerFee, bought.TotalInvested);
 
         // The top rival shows nerves near their limit (they then drop out, or hesitate past the hammer).
         var top = lot.Rivals.MaxBy(r => r.MaxBid)!;
@@ -156,6 +158,26 @@ public class AuctionTests
         Assert.True(sim.LiveAuction!.PlayerLeads);
         var again = InventoryTests.Run(sim, new AuctionBidCommand()).OfType<CommandRejected>();
         Assert.Contains("high bid", Assert.Single(again).Reason);
+    }
+
+    [Fact]
+    public void A_max_bid_cannot_win_above_the_entered_limit_even_when_no_rival_bids()
+    {
+        var sim = TestContent.NewGame();
+        InventoryTests.AddStalls(sim, 1);
+        var original = sim.State.Auction.Lots[0];
+        var lot = new AuctionLot(original.Id, original.CarId, original.Grade, [], openingBid: 2000);
+        sim.State.Auction.MutableLots[0] = lot;
+        long cash = sim.Ledger.Cash;
+
+        var rejected = InventoryTests.Run(sim, new PlaceBidCommand(lot.Id, 1975));
+        Assert.Contains("Bidding opens", Assert.Single(rejected.OfType<CommandRejected>()).Reason);
+        Assert.Equal(LotStatus.Open, lot.Status);
+        Assert.Equal(cash, sim.Ledger.Cash);
+        Assert.Empty(sim.Cars);
+
+        var won = InventoryTests.Run(sim, new PlaceBidCommand(lot.Id, 2000));
+        Assert.Equal(2000, Assert.Single(won.OfType<AuctionWon>()).Price);
     }
 
     [Fact]

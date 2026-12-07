@@ -499,7 +499,9 @@ public partial class CarDetails : VBoxContainer
     {
         long atPurchase = car.BookValueAtPurchase > 0 ? car.BookValueAtPurchase : guide;
         long bookDelta = guide - atPurchase;
-        _money["Paid"].Text = Ui.Money(car.PurchaseCost);
+        _money["Paid"].Text = car.AuctionBuyerFee > 0
+            ? $"{Ui.Money(car.PurchaseCost + car.AuctionBuyerFee)} (includes {Ui.Money(car.AuctionBuyerFee)} auction fee)"
+            : Ui.Money(car.PurchaseCost);
         _money["Repairs"].Text = Ui.Money(car.ReconSpent);
         _money["Interest so far"].Text = Ui.Money(car.InterestPaid);
         _money["Car loan owed"].Text = Ui.Money(car.FloorplanOwed);

@@ -161,4 +161,12 @@ public sealed class AuctionRun
 
     /// <summary>What the next bid would be.</summary>
     public long NextBid => HasBid ? Price + AuctionHouse.Step(Price) : Price;
+
+    /// <summary>The price after one bid or a jump of several bid steps.</summary>
+    public long PriceForBid(int steps)
+    {
+        long price = NextBid;
+        for (int step = 1; step < steps; step++) price += AuctionHouse.Step(price);
+        return price;
+    }
 }

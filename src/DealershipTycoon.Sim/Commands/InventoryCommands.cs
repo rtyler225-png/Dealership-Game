@@ -44,20 +44,11 @@ public sealed record PlaceBidCommand(int LotId, long MaxBid) : ISimCommand
         var top = lot.Rivals.MaxBy(r => r.MaxBid);
         bool wins = MaxBid > lot.RivalTopBid;
         long price = Math.Max(lot.OpeningBid, Math.Min(MaxBid, lot.RivalTopBid + AuctionHouse.Step(lot.RivalTopBid)));
-        long fee = sim.BuyerFeeFor(price);
 
         if (wins)
         {
-            long available = sim.Ledger.FloorplanAvailable;
-            if (!sim.State.Rules.Sandbox && price > available)
-            {
-                return CommandResult.Fail($"The bank will only lend you ${available:N0} more; this car needs ${price:N0}.");
-            }
-
-            if (!sim.CanAfford(fee))
-            {
-                return CommandResult.Fail($"You need ${fee:N0} cash for the buyer's fee.");
-            }
+            if (price > MaxBid) return CommandResult.Fail($"Bidding opens at ${lot.OpeningBid:N0}.");
+            if (sim.AuctionPurchaseBlock(price) is { } reason) return CommandResult.Fail(reason);
         }
 
         if (!wins)

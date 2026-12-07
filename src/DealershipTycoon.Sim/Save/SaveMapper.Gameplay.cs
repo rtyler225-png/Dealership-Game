@@ -177,6 +177,7 @@ public sealed record CarSave
     public int DaysSinceStarted { get; init; }
     public int PriorLifeCascadesCount { get; init; }
     public long PurchaseCost { get; init; }
+    public long AuctionBuyerFee { get; init; }
     public long BookValueAtPurchase { get; init; }
     public long FloorplanOwed { get; init; }
     public long InterestPaid { get; init; }
@@ -581,6 +582,7 @@ internal static partial class SaveMapper
         DaysSinceStarted = car.DaysSinceStarted,
         PriorLifeCascadesCount = car.PriorLifeCascadesCount,
         PurchaseCost = car.PurchaseCost,
+        AuctionBuyerFee = car.AuctionBuyerFee,
         BookValueAtPurchase = car.BookValueAtPurchase,
         FloorplanOwed = car.FloorplanOwed,
         InterestPaid = car.InterestPaid,
@@ -648,6 +650,7 @@ internal static partial class SaveMapper
             DaysSinceStarted = save.DaysSinceStarted,
             PriorLifeCascadesCount = save.PriorLifeCascadesCount,
             PurchaseCost = save.PurchaseCost,
+            AuctionBuyerFee = save.AuctionBuyerFee,
             BookValueAtPurchase = save.BookValueAtPurchase,
             FloorplanOwed = save.FloorplanOwed,
             InterestPaid = save.InterestPaid,

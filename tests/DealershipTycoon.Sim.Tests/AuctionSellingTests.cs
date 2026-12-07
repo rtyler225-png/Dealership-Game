@@ -107,6 +107,10 @@ public class AuctionSellingTests
         car.MutableAnnouncedAtSale.Remove("slipping_transmission");
         Assert.Equal("slipping_transmission", sim.ArbitrableDefect(car));
 
+        long buyerFee = sim.BuyerFeeFor(won.Price);
+        Assert.Equal(buyerFee, car.AuctionBuyerFee);
+        sim = Simulation.FromSave(sim.Content, SaveSerializer.Deserialize(SaveSerializer.Serialize(sim.CreateSave())));
+        Assert.Equal(buyerFee, sim.FindCar(car.Id)!.AuctionBuyerFee);
         long floorplanBefore = sim.Ledger.FloorplanBalance;
         long cash = sim.Ledger.Cash;
         events = InventoryTests.Run(sim, new FileArbitrationCommand(car.Id));
@@ -115,7 +119,8 @@ public class AuctionSellingTests
         Assert.Null(sim.FindCar(car.Id));
         Assert.Equal(floorplanBefore - won.Price, sim.Ledger.FloorplanBalance);
         Assert.Equal(cash - sim.Content.Balance.Auction.ArbitrationFee, sim.Ledger.Cash);
-        Assert.Contains(sim.Ledger.Disposals, d => d.Kind == DisposalKind.Returned);
+        Assert.Equal(buyerFee + sim.Content.Balance.Auction.ArbitrationFee, returned.Lost);
+        Assert.Equal(-returned.Lost, Assert.Single(sim.Ledger.Disposals, d => d.Kind == DisposalKind.Returned).Profit);
     }
 
     [Fact]

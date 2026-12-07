@@ -31,7 +31,7 @@ internal static class WorldHistory
         (string Category, string Headline, string Detail)? text = e switch
         {
             CarAcquired { How: "repossession" } => ("Your dealership", $"Repossessed {name}", $"Back in stock, worth {Money(car?.PurchaseCost ?? 0)}."),
-            CarAcquired x => ("Your dealership", $"Acquired {name}", $"Acquired through {x.How}. Paid {Money(car?.PurchaseCost ?? 0)}."),
+            CarAcquired x => ("Your dealership", $"Acquired {name}", $"Acquired through {x.How}. Paid {Money((car?.PurchaseCost ?? 0) + (car?.AuctionBuyerFee ?? 0))}."),
             ReconFinished x => ("Repairs", $"Finished repairs on {name}", $"Found {x.DefectsFound} problems and fixed {x.DefectsFixed}. Total spent on repairs: {Money(x.Spent)}."),
             CarCameBack { Concealed: true } x => (Comebacks.HistoryCategory, $"Concealed fault · {x.Description}",
                 $"{x.Problem} was known at the time of sale. The store paid {Money(x.Cost)} for the repair and the buyer's costs."),

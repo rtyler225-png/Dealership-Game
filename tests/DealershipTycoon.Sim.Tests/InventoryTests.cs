@@ -258,11 +258,12 @@ public class InventoryTests
 
         var events = Run(sim, new WholesaleCarCommand(car.Id));
 
-        Assert.Single(events.OfType<CarWholesaled>());
+        var sold = Assert.Single(events.OfType<CarWholesaled>());
         Assert.Empty(sim.Cars);
         Assert.Equal(0, sim.Ledger.FloorplanBalance);
         Assert.True(stall.IsFree);
         Assert.Equal(cash + wholesale - car.PurchaseCost, sim.Ledger.Cash);
+        Assert.Equal(wholesale - car.PurchaseCost - sim.BuyerFeeFor(car.PurchaseCost), sold.Profit);
     }
 
     [Fact]

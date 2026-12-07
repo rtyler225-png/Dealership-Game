@@ -35,7 +35,8 @@ public sealed partial class Simulation
     {
         RecordPlayerAuctionWin(lot);
         State.MutableAuctionCars.Remove(car.Id);
-        Pay(LedgerCategory.AuctionFees, BuyerFeeFor(price), $"Auction fee: {Describe(car)}");
+        car.AuctionBuyerFee = BuyerFeeFor(price);
+        Pay(LedgerCategory.AuctionFees, car.AuctionBuyerFee, $"Auction fee: {Describe(car)}");
         AcquireCar(car, price, "auction");
         car.ArbitrationUntilDay = Today + Content.Balance.Auction.ArbitrationDays;
         Publish(new AuctionWon(Clock.Tick, lot.Id, car.Id, price));
@@ -222,7 +223,8 @@ public sealed partial class Simulation
         long lost = car.TotalInvested - refund + fee;
         Pay(LedgerCategory.AuctionFees, fee, $"Return fee: {description}");
         car.ArbitrationUntilDay = 0;
-        RemoveCar(car, refund, LedgerCategory.CarPurchases, $"Arbitration refund: {description}", DisposalKind.Returned);
+        RemoveCar(car, refund, LedgerCategory.CarPurchases, $"Arbitration refund: {description}", DisposalKind.Returned,
+            disposalPrice: refund - fee);
         string defectName = Content.Defects.TryGet(defectId, out var def) ? def.Name : defectId;
         Publish(new CarReturnedByArbitration(Clock.Tick, car.Id, description, defectName, refund, lost));
         return CommandResult.Ok;
