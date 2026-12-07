@@ -41,6 +41,8 @@ public partial class FinancesWindow : HudWindow
     private Tree _loans = null!;
     private (int Count, int Day, long Owed, int Missed, int Filter)? _shownLoans;
     private Action _showLoanPage = () => { };
+    private Action<string> _openPage = _ => { };
+    private string _activePage = "Overview";
     private DealershipTycoon.Sim.Simulation? _lastSim;
 
     public void Bind(GameSession session)
@@ -94,14 +96,14 @@ public partial class FinancesWindow : HudWindow
         _loanFilter.ItemSelected += _ => { _shownLoans = null; RefreshLoans(_session.Sim); };
         Page("Store loans", Ui.Label("Store loans", UiTheme.Accent, 20),
             Ui.Text("Sell to buyers the banks turn down and collect the money yourself (Buy Here Pay Here). While you offer loans, extra shoppers come who need one.", 650, null, 14),
-            Ui.Row(8, _terms, Ui.Button("Change terms", () => _session.ShowWindow("policies"), "Open Store policies: who you lend to and how much down")),
+            Ui.Row(8, _terms, Ui.Button("Change terms", () => _session.FollowLink("finances", "policies", () => _session.ShowPoliciesTab("Store loans")), "Open Store policies: who you lend to and how much down")),
             _whoQualifies,
             _towLine,
             new HSeparator(), _loanSummary, Ui.Row(8, Ui.Label("Show:"), _loanFilter), _noLoans, _loans, Ui.Callout(_loanDetail, UiTheme.Accent));
         Page("Store policies", Ui.Label("Store policies", UiTheme.Accent, 20),
             Ui.Text("Trade-ins, the Buyers Guide, store loan terms, new arrivals and default repairs now have their own window.", 650, null, 14),
             Ui.Button("Open Store policies", () => _session.ShowWindow("policies"), "Rules for the whole store (P)"));
-        void ShowPage(string title) { foreach (var page in pages) page.Value.Visible = page.Key == title; }
+        void ShowPage(string title) { _activePage = title; foreach (var page in pages) page.Value.Visible = page.Key == title; }
         topics.ItemSelected += () => { if (topics.GetSelected() is { } item) ShowPage(item.GetMetadata(0).AsString()); };
         void OpenPage(string title)
         {
@@ -109,6 +111,7 @@ public partial class FinancesWindow : HudWindow
                 if (item.GetMetadata(0).AsString() == title) { item.Select(0); break; }
             ShowPage(title);
         }
+        _openPage = OpenPage;
         _showLoanPage = () => OpenPage("Store loans");
         _showComebackPage = () => OpenPage("Comebacks");
         Ui.OnTextRowContextClick(topics, (title, position) =>
@@ -123,6 +126,12 @@ public partial class FinancesWindow : HudWindow
         if (!pages.ContainsKey(firstPage)) firstPage = "Overview";
         OpenPage(firstPage);
         Body.AddChild(Ui.ListAndDetails(topics, details, 690, 440));
+    }
+
+    public override Action CaptureReturn(int? sourceRow)
+    {
+        string page = _activePage;
+        return () => _openPage(page);
     }
 
     /// <summary>Opens the Store loans page, for a message about a loan.</summary>

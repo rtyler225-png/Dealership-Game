@@ -302,6 +302,14 @@ public sealed partial class GameSession
     public event Action<int>? LoanShowRequested;
     public void ShowLoan(int loanId) => LoanShowRequested?.Invoke(loanId);
 
+    /// <summary>Opens Store policies directly on the named tab ("Selling", "Trade-ins", "Store loans", "Buying", "Repairs").</summary>
+    public event Action<string>? PoliciesTabRequested;
+    public void ShowPoliciesTab(string tab) => PoliciesTabRequested?.Invoke(tab);
+
+    /// <summary>Opens Market directly on Car prices (false) or Parts and stock (true).</summary>
+    public event Action<bool>? MarketTabRequested;
+    public void ShowMarketTab(bool parts) => MarketTabRequested?.Invoke(parts);
+
     /// <summary>Asks the auction window to show only cars matching these words.</summary>
     public event Action<string>? AuctionSearchRequested;
     public void SearchAuction(string words) => AuctionSearchRequested?.Invoke(words);

@@ -65,7 +65,7 @@ public partial class InventoryWindow : HudWindow
         BuildFrame("Your cars", new Vector2(1010, 0));
 
         _summary = Ui.Label(string.Empty, UiTheme.Muted);
-        var factory = Ui.Button("Factory & franchises", () => _session.ShowWindow("factory"));
+        var factory = Ui.Button("Factory & franchises", () => _session.FollowLink("inventory", "factory", () => _session.ShowWindow("factory")));
         Body.AddChild(Ui.Row(12, _summary, factory));
 
         _search = new LineEdit
@@ -169,7 +169,7 @@ public partial class InventoryWindow : HudWindow
     private Control BuildArrivals()
     {
         _arrivalsNote = Ui.Text("", 380, UiTheme.Muted, 13);
-        return Ui.Row(8, _arrivalsNote, Ui.Button("Change in Policies", () => _session.ShowWindow("policies"), "New arrivals are set in Store policies (P)"));
+        return Ui.Row(8, _arrivalsNote, Ui.Button("Change in Policies", () => _session.FollowLink("inventory", "policies", () => _session.ShowPoliciesTab("Buying")), "New arrivals are set in Store policies (P)"));
     }
 
     private void RefreshArrivals(Simulation sim)

@@ -113,6 +113,13 @@ public partial class MarketWindow : HudWindow
         _parts = parts; _selected = ""; _key = ""; Refresh();
     }
 
+    /// <summary>Opens Car prices (false) or Parts and stock (true).</summary>
+    public void ShowTab(bool parts)
+    {
+        if (_parts != parts) Switch(parts);
+        else Refresh();
+    }
+
     protected override void Refresh()
     {
         var sim = _session.Sim;

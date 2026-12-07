@@ -19,7 +19,7 @@ public partial class FinancesWindow
         _noComebacks = Ui.Text("New warranty claims, goodwill decisions and state complaints appear here.", 650, UiTheme.Muted, 14);
         _comebackDetail = Ui.Text("", 625, null, 14);
         var policies = Ui.Button("Review store policies", () =>
-            _session.FollowLink("finances", "policies", () => _session.ShowWindow("policies")),
+            _session.FollowLink("finances", "policies", () => _session.ShowPoliciesTab("Selling")),
             "The Selling tab has warranty defaults and the goodwill limit.");
         return Ui.Column(8, Ui.Row(10, Ui.Label("Comebacks", UiTheme.Accent, 20), policies), _noComebacks,
             _comebackHistory, Ui.Callout(_comebackDetail, UiTheme.Accent));

@@ -2064,3 +2064,12 @@ From a check of Build 129 while the owner was away.
 - Type exact whole values in SpinBox inputs (including trade-in offer percentages, goodwill limits, minimum down
   payments, asking prices, and pricing markups); arrows still step by 5 on percentage fields, and switching tabs,
   closing Policies/Car details, or clicking apply/dropdown controls commits typed values reliably.
+
+## Build 154 — Direct policy, market, and loan links with return trails
+
+- Links from Cars, Repairs, Money (Store loans and Comebacks), Policies, and unlock cards now open the exact
+  destination tab (Selling, Store loans, Buying, Repairs, or Parts and stock) and show a return link back to the
+  previous screen and tab/page.
+- Repairs adds a direct shortcut to Market → Parts and stock under Shop tools and parts stock once parts or the
+  market are unlocked.
+- Missed-payment, towing, and written-off loan notifications jump directly to that loan on Money → Store loans.

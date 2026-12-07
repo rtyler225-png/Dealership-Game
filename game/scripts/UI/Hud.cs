@@ -346,6 +346,7 @@ public partial class Hud : Control, ISessionView
 
         var market = new MarketWindow();
         market.Bind(session);
+        session.MarketTabRequested += parts => { session.ShowWindow("market"); market.ShowTab(parts); };
         yield return ("market", market);
 
         var finances = new FinancesWindow();
@@ -357,6 +358,7 @@ public partial class Hud : Control, ISessionView
         ColumnChooser.OpenMenu = session.ShowContextMenu;
         var policies = new PoliciesWindow();
         policies.Bind(session, () => finances.ShowLoans());
+        session.PoliciesTabRequested += tab => { session.ShowWindow("policies"); policies.ShowTab(tab); };
         yield return ("policies", policies);
 
         var factory = new FactoryStockWindow(); factory.Bind(session); yield return ("factory", factory);
@@ -723,7 +725,9 @@ public partial class Hud : Control, ISessionView
             _finances.ShowComebacks();
         }),
         CashNegative or WentBankrupt => ("Open Money", () => _session!.ShowWindow("finances")),
-        LoanPaymentMissed or LoanCarLost or CarTowDispatched => ("Open loans", () => { _session!.ShowWindow("finances"); _finances.ShowLoans(); }),
+        LoanPaymentMissed missed => ("Open loan", () => _session!.ShowLoan(missed.LoanId)),
+        LoanCarLost lost => ("Open loan", () => _session!.ShowLoan(lost.LoanId)),
+        CarTowDispatched tow => ("Open loan", () => _session!.ShowLoan(tow.LoanId)),
         _ => null,
     };
 

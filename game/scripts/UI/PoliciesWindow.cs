@@ -53,6 +53,8 @@ public partial class PoliciesWindow : HudWindow
     private VBoxContainer _repairsBox = null!;
     private string _repairsSignature = "__init__";
     private bool _applying;
+    private readonly Dictionary<string, Action> _openTab = new(StringComparer.Ordinal);
+    private string _activeTab = "Selling";
 
     public void Bind(GameSession session, Action openLoans)
     {
@@ -63,7 +65,6 @@ public partial class PoliciesWindow : HudWindow
         var group = new ButtonGroup();
         var tabs = Ui.Row(2);
         var pages = new List<VBoxContainer>();
-        Action? showBuying = null;
         VBoxContainer Page(string name, string tooltip)
         {
             var page = Ui.Column(8);
@@ -73,11 +74,12 @@ public partial class PoliciesWindow : HudWindow
             void Open()
             {
                 CommitInputs();
+                _activeTab = name;
                 tab.ButtonPressed = true;
                 for (int i = 0; i < pages.Count; i++) pages[i].Visible = i == index;
             }
             tab.Pressed += Open;
-            if (name == "Buying") showBuying = Open;
+            _openTab[name] = Open;
             tabs.AddChild(tab);
             pages.Add(page);
             Body.AddChild(page);
@@ -126,7 +128,7 @@ public partial class PoliciesWindow : HudWindow
         _tradeBox.AddChild(Ui.Text("Customers think their car is worth about 10% more than the guide. A low offer widens the gap; a deal can still lose a buyer who thinks you're stingy. You can change the offer on any single deal.", 620, UiTheme.Muted, 13));
         _tradeBox.AddChild(new HSeparator());
         _tradeBox.AddChild(Ui.Text("Accepted trades go on sale when they meet your arrival condition and have no known problems. Otherwise they're held off sale.", 620, UiTheme.Muted, 13));
-        _tradeBox.AddChild(Ui.Row(8, Ui.Button("Review arrival standard", () => showBuying?.Invoke())));
+        _tradeBox.AddChild(Ui.Row(8, Ui.Button("Review arrival standard", () => ShowTab("Buying"))));
         _tradeBox.AddChild(new HSeparator());
         _tradeBox.AddChild(Ui.Label("Cars you turn down", UiTheme.Accent, 16));
         _tradeBox.AddChild(Ui.Row(8, Ui.Label("Take cars in"), _minCondition, Ui.Label("condition or better")));
@@ -174,7 +176,11 @@ public partial class PoliciesWindow : HudWindow
         loansBody.AddChild(_buyTruck);
         loansBody.AddChild(Ui.Text("A car taken back is worn, and now and then it comes back wrecked or stripped: about 1 in 12 from Fair credit, "
             + "1 in 7 from Shaky and 1 in 4 from Bad. Inspect it in the shop to find out what is wrong.", 620, UiTheme.Muted, 13));
-        loansBody.AddChild(Ui.Button("Open Money, Store loans", () => { _session.ShowWindow("finances"); openLoans(); },
+        loansBody.AddChild(Ui.Button("Open Money, Store loans", () => _session.FollowLink("policies", "finances", () =>
+            {
+                _session.ShowWindow("finances");
+                openLoans();
+            }),
             "See every loan, who is paying and who is behind"));
 
         // New arrivals.
@@ -196,6 +202,17 @@ public partial class PoliciesWindow : HudWindow
         _repairsBox = repairs;
         Closed += CommitInputs;
         VisibilityChanged += () => { if (!Visible) CommitInputs(); };
+    }
+
+    public void ShowTab(string name)
+    {
+        if (_openTab.TryGetValue(name, out var open)) open();
+    }
+
+    public override Action CaptureReturn(int? sourceRow)
+    {
+        string tab = _activeTab;
+        return () => ShowTab(tab);
     }
 
     private void ApplyIfFocused(SpinBox box)

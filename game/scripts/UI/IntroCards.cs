@@ -14,7 +14,7 @@ public partial class IntroCards : PanelContainer
     private GameSession _session = null!;
     private Label _title = null!, _body = null!;
     private Button _open = null!;
-    private string _openWindow = "";
+    private Action? _openAction;
 
     /// <summary>Is the Market screen available yet? (Parts stock lives in it, so a parts wait opens it too.)</summary>
     public static bool MarketOpen(DealershipTycoon.Sim.Simulation sim) =>
@@ -33,7 +33,7 @@ public partial class IntroCards : PanelContainer
         _body = Ui.Text("", 460, null, 15);
         _open = UiTheme.Primary(Ui.Button("Open", () =>
         {
-            _session.ShowWindow(_openWindow);
+            _openAction?.Invoke();
             Next();
         }));
         var ok = Ui.Button("Got it", Next);
@@ -64,32 +64,32 @@ public partial class IntroCards : PanelContainer
             return;
         }
 
-        (string title, string body, string window, string button) = id switch
+        (string title, string body, string button, Action? open) = id switch
         {
             Unlocks.Market => ("The Market",
                 "Your first month is done. Car prices move from month to month with gas prices, interest rates and what "
                 + "buyers want. The Market screen shows which kinds of cars are in demand, so you know what to buy at the next auction.",
-                "market", "Open the Market"),
+                "Open the Market", (Action?)(() => _session.ShowMarketTab(false))),
             Unlocks.PartsWaits => ("Waiting for parts",
                 "A repair is on hold until its parts arrive. To skip the wait next time, build a Parts Room with shelves "
                 + "and keep common parts in stock: Market, then Parts and stock.",
-                "market", "Open the Market"),
+                "Open parts stock", () => _session.ShowMarketTab(true)),
             Unlocks.AuctionSelling => ("Slow seller?",
                 $"A car has been on your lot for {Unlocks.SlowSellerDays} days. Every day it sits costs car-loan interest. "
                 + "You can lower its price or send it to the auction. Right-click the car or open its Actions menu, "
                 + "then choose Send to auction.",
-                "inventory", "Open Cars"),
+                "Open Cars", () => _session.ShowWindow("inventory")),
             Unlocks.TradeIns => ("Trade-ins",
                 "A customer wants to trade in their old car. Your salesperson handles it for you, offering a bit less than "
                 + "the car is worth to you so there's room to profit. To set the offer yourself, click Take over on the deal.",
-                "", ""),
+                "", null),
             Unlocks.Comebacks => ("Comebacks",
                 "A buyer came back with a problem nobody knew about at the sale. Cars sold with your 30-day warranty get "
                 + "fixed at your cost. As Is buyers get help up to your goodwill limit; above it you refuse, and word gets "
                 + "around. Fixing cars up before you sell finds most problems first. Set each car's Buyers Guide in Cars, "
                 + "and the defaults under Policies.",
-                "policies", "Open Policies"),
-            _ => ("", "", "", ""),
+                "Open Policies", () => _session.ShowPoliciesTab("Selling")),
+            _ => ("", "", "", null),
         };
         if (title.Length == 0)
         {
@@ -99,9 +99,9 @@ public partial class IntroCards : PanelContainer
 
         _title.Text = title;
         _body.Text = body;
-        _openWindow = window;
+        _openAction = open;
         _open.Text = button;
-        _open.Visible = window.Length > 0;
+        _open.Visible = _openAction is not null;
         Visible = true;
     }
 }

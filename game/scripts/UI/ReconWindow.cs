@@ -35,7 +35,7 @@ public partial class ReconWindow : HudWindow
 
     private Label _progressSummary = null!;
     private Button _prioritize = null!, _pullOne = null!;
-    private Button _openStaff = null!, _openBuild = null!;
+    private Button _openStaff = null!, _openBuild = null!, _openParts = null!;
     private Control _queueActions = null!;
     private Tree _queue = null!;
     private ScrollContainer _detailScroll = null!;
@@ -95,7 +95,7 @@ public partial class ReconWindow : HudWindow
         _pullOne = Ui.Button("Take out of line", () => _session.Issue(new PullCarsFromRepairLineCommand([_selectedCar])),
             "Cancel the queued repair so the car can return to stock.");
         _queueActions = Ui.Row(8, _prioritize, _pullOne);
-        _openStaff = Ui.Button("Open Staff", () => session.ShowWindow("staff"));
+        _openStaff = Ui.Button("Open Staff", () => session.FollowLink("recon", "staff", () => session.ShowWindow("staff")));
         _openBuild = Ui.Button("Open Build mode", () => { session.SetMode(InteractionMode.Build); Close(); });
         var details = Ui.Column(8, Ui.Callout(Ui.Column(6, _progressSummary, _openStaff, _openBuild, _queueActions), UiTheme.Accent), _plansBox);
         Body.AddChild(Ui.ListAndDetails(_queue, details, 515, 470, out _detailScroll));
@@ -103,8 +103,10 @@ public partial class ReconWindow : HudWindow
         details.AddChild(Ui.Section("Shop tools and parts stock", settings, out var equipment));
         _toolsSummary = Ui.Text("", 470, UiTheme.Muted, 13);
         equipment.AddChild(_toolsSummary);
+        _openParts = Ui.Button("Open parts stock", () => session.FollowLink("recon", "market", () => session.ShowMarketTab(true)), "Buy spare parts to keep on your shelves");
+        equipment.AddChild(_openParts);
         details.AddChild(Ui.Row(8, Ui.Text("Default repairs and spending limits are in Store policies.", 330, UiTheme.Muted, 13),
-            Ui.Button("Open Policies", () => session.ShowWindow("policies"), "Rules for the whole store (P)")));
+            Ui.Button("Open Policies", () => session.FollowLink("recon", "policies", () => session.ShowPoliciesTab("Repairs")), "Rules for the whole store (P)")));
     }
 
     public override Action CaptureReturn(int? sourceRow)
@@ -168,6 +170,7 @@ public partial class ReconWindow : HudWindow
                 ? "Diagnostic tools: none yet (buy them in Build mode so your mechanics guess wrong less often)"
                 : "Tools in the shop: " + string.Join(", ", tools.OrderBy(t => t).Select(FormatToolTag));
             _toolsSummary.Text = $"{equipLine}\nParts in stock: {sim.PartsMarket.TotalStockUnits}/{partsCap}";
+            _openParts.Visible = IntroCards.MarketOpen(sim);
         }
 
         var cars = statuses.Select(status => status.CarId)
