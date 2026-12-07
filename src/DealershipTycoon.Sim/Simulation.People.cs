@@ -197,6 +197,25 @@ public sealed partial class Simulation
                 driver.Position = ViewingSpot(car, car.Position)?.Center ?? car.Position;
                 if (driver.Staff is { } mind)
                 {
+                    if (FindStaff(mind.StaffId) is { } staff)
+                    {
+                        staff.CarsMoved++;
+                        double care = staff.Modifier(Content, DealershipTycoon.Sim.Content.TraitModifiers.CarefulHandling);
+                        if (care < 0 && State.Random.Chance(-care * 0.25) && car.Condition > 15)
+                        {
+                            car.Condition--;
+                        }
+                        else if (care > 0 && State.Random.Chance(care * 0.15) && car.Condition < 98)
+                        {
+                            car.Condition++;
+                        }
+
+                        if (staff.GainExperience(0.25))
+                        {
+                            Publish(new StaffSkillImproved(Clock.Tick, staff.Id, staff.Name, staff.SkillScore));
+                        }
+                    }
+
                     Systems.StaffSystem.BackToPost(this, driver, mind);
                 }
             }

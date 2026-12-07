@@ -317,4 +317,102 @@ public class StaffTests
         Assert.Equal(keep.Traits, again.Traits);
         Assert.Equal(sim.State.Candidates.Count, loaded.State.Candidates.Count);
     }
+
+    [Fact]
+    public void Candidate_traits_are_scoped_to_their_role()
+    {
+        for (ulong seed = 1; seed <= 8; seed++)
+        {
+            var sim = TestContent.NewGame(seed: seed);
+            foreach (var candidate in sim.State.Candidates)
+            {
+                foreach (var traitId in candidate.Traits)
+                {
+                    var trait = sim.Content.Traits.Get(traitId);
+                    Assert.True(
+                        trait.Roles.Count == 0 || trait.Roles.Contains(candidate.Role),
+                        $"Trait '{traitId}' should not roll for role '{candidate.Role}'");
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void Interviewing_reveals_candidate_and_roundtrips_with_resume_band()
+    {
+        var sim = TestContent.NewGame(seed: 4);
+        var candidate = Assert.IsType<StaffMember>(sim.State.Candidates.FirstOrDefault());
+        Assert.False(candidate.Interviewed);
+        Assert.InRange(candidate.SkillScore, 10, 95);
+        Assert.InRange(candidate.ResumeEstimateLow, 1, candidate.SkillScore);
+        Assert.InRange(candidate.ResumeEstimateHigh, candidate.SkillScore, 100);
+
+        var events = InventoryTests.Run(sim, new InterviewCandidateCommand(candidate.Id));
+        Assert.Contains(events, e => e is CandidateInterviewed ci && ci.CandidateId == candidate.Id);
+        Assert.True(candidate.Interviewed);
+
+        var loaded = Simulation.FromSave(TestContent.Database, SaveSerializer.Deserialize(SaveSerializer.Serialize(sim.CreateSave())));
+        var again = Assert.Single(loaded.State.Candidates, c => c.Id == candidate.Id);
+        Assert.True(again.Interviewed);
+        Assert.Equal(candidate.SkillScore, again.SkillScore);
+        Assert.Equal(candidate.ResumeEstimateLow, again.ResumeEstimateLow);
+        Assert.Equal(candidate.ResumeEstimateHigh, again.ResumeEstimateHigh);
+    }
+
+    [Fact]
+    public void Staff_gain_experience_in_role_subskills_over_time()
+    {
+        var sim = TestContent.NewGame(seed: 5);
+        var staff = Hire(sim, "porter");
+        staff.DrivingSkill = 40;
+        staff.RecalculatePrimarySkill();
+        var startScore = staff.SkillScore;
+
+        staff.SkillProgress = 0;
+        var improved = staff.GainExperience(1.5);
+        Assert.True(improved);
+        Assert.True(staff.DrivingSkill > 40);
+        Assert.True(staff.SkillScore >= startScore);
+    }
+
+    [Fact]
+    public void Legacy_v30_staff_save_upgrades_subskills_and_interview_state()
+    {
+        var sim = TestContent.NewGame(seed: 6);
+        var hired = Hire(sim, "salesperson");
+        var save = sim.CreateSave();
+        var raw = save.Extra.Staff.First(s => s.Id == hired.Id);
+        var strippedStaff = new StaffSave
+        {
+            Id = raw.Id,
+            Name = raw.Name,
+            Role = raw.Role,
+            HiredDay = raw.HiredDay,
+            DailyWage = raw.DailyWage,
+            Skill = raw.Skill,
+            Traits = raw.Traits,
+            Energy = raw.Energy,
+            Hunger = raw.Hunger,
+            Bladder = raw.Bladder,
+            BadDays = raw.BadDays,
+            CarsSold = raw.CarsSold,
+            GrossProfit = raw.GrossProfit,
+            Specialty = raw.Specialty,
+        };
+        var patchedSave = save with
+        {
+            Version = 30,
+            Extra = save.Extra with
+            {
+                Staff = [strippedStaff],
+            },
+        };
+
+        var loaded = Simulation.FromSave(TestContent.Database, patchedSave);
+        var restored = Assert.Single(loaded.Staff);
+        Assert.True(restored.Interviewed);
+        Assert.InRange(restored.SkillScore, 1, 100);
+        Assert.InRange(restored.SellingSkill, 1, 100);
+        Assert.InRange(restored.NegotiationSkill, 1, 100);
+    }
 }

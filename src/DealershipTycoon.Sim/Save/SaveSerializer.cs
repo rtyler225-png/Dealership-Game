@@ -53,6 +53,8 @@ public static class SaveSerializer
                         $"The save is from an older prototype build (save format {version}) and can't be loaded by this one.");
                 }
 
+                // v30 -> v31: staff gain 0-100 sub-skills, experience years, resume estimates, interview state,
+                // skill growth progress, and repair/move counters. Older saves derive 0-100 sub-skills from Skill.
                 // v29 -> v30: new trade-ins use the arrival standard. Earlier saves retain existing held cars.
                 // v28 -> v29: ongoing legacy repair visits default to zero recorded findings and repairs.
                 // v27 -> v28: shopper departure summaries start empty on earlier saves.

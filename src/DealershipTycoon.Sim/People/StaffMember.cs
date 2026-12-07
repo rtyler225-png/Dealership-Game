@@ -22,9 +22,18 @@ public sealed class StaffMember
         Id = id;
         Name = name;
         Role = role;
-        Skill = skill;
+        Skill = Math.Clamp(skill, 0.01, 1.0);
         _traits = traits.ToList();
         DailyWage = dailyWage;
+
+        int score = SkillScore;
+        SellingSkill = score;
+        NegotiationSkill = score;
+        DiagnosticsSkill = score;
+        RepairSkill = score;
+        DrivingSkill = score;
+        ResumeEstimateLow = Math.Max(1, score - 10);
+        ResumeEstimateHigh = Math.Min(100, score + 10);
     }
 
     public int Id { get; }
@@ -34,8 +43,31 @@ public sealed class StaffMember
     /// <summary>Role id from roles.json: salesperson, porter or recon_tech.</summary>
     public string Role { get; }
 
-    /// <summary>0 to 1.</summary>
-    public double Skill { get; }
+    /// <summary>Primary skill normalized 0 to 1 (drives 0–100 <see cref="SkillScore"/>).</summary>
+    public double Skill { get; internal set; }
+
+    /// <summary>Whole-number 1–100 rating derived from <see cref="Skill"/>.</summary>
+    public int SkillScore => Math.Clamp((int)Math.Round(Skill * 100), 1, 100);
+
+    public int SellingSkill { get; internal set; }
+
+    public int NegotiationSkill { get; internal set; }
+
+    public int DiagnosticsSkill { get; internal set; }
+
+    public int RepairSkill { get; internal set; }
+
+    public int DrivingSkill { get; internal set; }
+
+    public int ExperienceYears { get; internal set; }
+
+    public bool Interviewed { get; internal set; }
+
+    public int ResumeEstimateLow { get; internal set; }
+
+    public int ResumeEstimateHigh { get; internal set; }
+
+    public double SkillProgress { get; internal set; }
 
     public IReadOnlyList<string> Traits => _traits;
 
@@ -59,6 +91,10 @@ public sealed class StaffMember
 
     public long GrossProfit { get; internal set; }
 
+    public int CarsRepaired { get; internal set; }
+
+    public int CarsMoved { get; internal set; }
+
     /// <summary>The person on the map while at work, or 0. Not saved.</summary>
     public int PersonId { get; internal set; }
 
@@ -80,5 +116,61 @@ public sealed class StaffMember
         Energy = 100;
         Hunger = Math.Max(Hunger, 85);
         Bladder = 100;
+    }
+
+    internal void RecalculatePrimarySkill()
+    {
+        double avg = Role switch
+        {
+            "salesperson" => (SellingSkill + NegotiationSkill) / 200.0,
+            "recon_tech" => (DiagnosticsSkill + RepairSkill) / 200.0,
+            "porter" => DrivingSkill / 100.0,
+            _ => Skill,
+        };
+        Skill = Math.Round(Math.Clamp(avg, 0.01, 1.0), 2);
+    }
+
+    internal bool GainExperience(double amount)
+    {
+        if (amount <= 0 || SkillScore >= 100) return false;
+        SkillProgress += amount * Math.Max(0.25, 1.2 - Skill);
+        if (SkillProgress < 1.0) return false;
+
+        int previousScore = SkillScore;
+        while (SkillProgress >= 1.0)
+        {
+            SkillProgress -= 1.0;
+            bool raised = Role switch
+            {
+                "salesperson" => IncrementLowest(SellingSkill, v => SellingSkill = v, NegotiationSkill, v => NegotiationSkill = v),
+                "recon_tech" => IncrementLowest(DiagnosticsSkill, v => DiagnosticsSkill = v, RepairSkill, v => RepairSkill = v),
+                "porter" => IncrementSingle(DrivingSkill, v => DrivingSkill = v),
+                _ => false,
+            };
+            if (!raised)
+            {
+                SkillProgress = 0;
+                break;
+            }
+
+            RecalculatePrimarySkill();
+        }
+
+        return SkillScore > previousScore;
+    }
+
+    private static bool IncrementSingle(int value, Action<int> set)
+    {
+        if (value >= 100) return false;
+        set(value + 1);
+        return true;
+    }
+
+    private static bool IncrementLowest(int a, Action<int> setA, int b, Action<int> setB)
+    {
+        if (a >= 100 && b >= 100) return false;
+        if (a <= b && a < 100) setA(a + 1);
+        else setB(b + 1);
+        return true;
     }
 }

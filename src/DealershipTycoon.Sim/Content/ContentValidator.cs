@@ -332,9 +332,18 @@ internal sealed partial class ContentValidator
     {
         const string file = ContentDatabase.TraitsFileName;
         CheckIds(file, "trait", _traits.Traits);
+        var roleIds = _roles.Roles.Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var trait in _traits.Traits)
         {
             CheckName(file, trait.Id, trait.Name);
+            foreach (string roleId in trait.Roles)
+            {
+                if (!roleIds.Contains(roleId))
+                {
+                    Error(file, $"'{trait.Id}' references unknown role '{roleId}'.");
+                }
+            }
+
             foreach (var (key, value) in trait.Modifiers)
             {
                 if (!TraitModifiers.All.Contains(key))

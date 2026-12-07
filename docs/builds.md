@@ -2105,3 +2105,10 @@ From a check of Build 129 while the owner was away.
   from toasts or Desk automatically reset an excluding loan filter to **All loans**; repossessed loans still
   in stock offer **Open repossessed car in Cars** with a **Back to Money** trail restoring the selected loan.
 - **Lot rendering:** `CarLayer` filters cars, price/status pills, and driving-away sold vehicles by the active floor.
+
+## Build 158 — 0–100 staff skills, role-scoped traits, interviewing, and skill growth (Save v31)
+
+- **0–100 skill scale & sub-skills:** Staff members now carry `1..100` primary `SkillScore` plus role sub-skills (`SellingSkill`, `NegotiationSkill`, `DiagnosticsSkill`, `RepairSkill`, `DrivingSkill`), `ExperienceYears`, and `CarsRepaired` / `CarsMoved` counters wired into sales haggling, customer reviews, recon diagnostics/repairs, detailing condition bonuses, and porter speed/lot care.
+- **Role-scoped impactful traits:** `TraitDef.Roles` validates against known roles in `ContentValidator`; `game/data/traits.json` defines 17 role-scoped traits (`closer`, `honest`, `people_person`, `silver_tongue`, `pushy`, `sharp_appraiser`, `master_diagnostician`, `perfectionist`, `shade_tree`, `parts_whisperer`, `heavy_handed`, `hustler`, `white_glove`, `lead_foot`, plus shared `workhorse`, `lazy`, `frugal`) wired into `HagglePower`, `DiagnosticAccuracy`, `RepairQuality`, `NeedDrain`, `WageDemand`, and `CarefulHandling`.
+- **Resume range & interviewing:** Un-interviewed applicants show a noisy `~low–high` resume estimate and hide their second trait until `InterviewCandidateCommand` runs from the Staff window or context menu (`SaveData.CurrentVersion = 31` with legacy v30 load fallback).
+- **Skill growth over time:** Closed deals, completed shop repairs, and porter car moves/jump-starts increment `SkillProgress` and raise role sub-skills over time (`StaffSkillImproved` event + toast).

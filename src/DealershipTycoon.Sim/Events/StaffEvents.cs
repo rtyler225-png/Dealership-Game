@@ -4,6 +4,10 @@ public sealed record ReconQueued(long Tick, int CarId, bool FullInspection) : Si
 
 public sealed record StaffHired(long Tick, int StaffId, string Name, string Role) : SimEvent(Tick);
 
+public sealed record CandidateInterviewed(long Tick, int CandidateId, string Name) : SimEvent(Tick);
+
+public sealed record StaffSkillImproved(long Tick, int StaffId, string Name, int NewSkill) : SimEvent(Tick);
+
 public sealed record StaffLeft(long Tick, int StaffId, string Name, bool Quit, string Reason) : SimEvent(Tick);
 
 public sealed record CandidatesPosted(long Tick, int Count) : SimEvent(Tick);

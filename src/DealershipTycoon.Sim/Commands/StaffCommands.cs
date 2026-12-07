@@ -4,6 +4,28 @@ using DealershipTycoon.Sim.Systems;
 
 namespace DealershipTycoon.Sim.Commands;
 
+/// <summary>Interviews a job applicant, uncovering their exact 0-100 skills and any hidden trait.</summary>
+public sealed record InterviewCandidateCommand(int CandidateId) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        var candidate = sim.State.Candidates.FirstOrDefault(c => c.Id == CandidateId);
+        if (candidate is null)
+        {
+            return CommandResult.Fail("That candidate isn't available anymore.");
+        }
+
+        if (candidate.Interviewed)
+        {
+            return CommandResult.Ok;
+        }
+
+        candidate.Interviewed = true;
+        sim.Publish(new CandidateInterviewed(sim.Clock.Tick, candidate.Id, candidate.Name));
+        return CommandResult.Ok;
+    }
+}
+
 /// <summary>Hires one of this week's candidates. If the store is open they start right away.</summary>
 public sealed record HireCommand(int CandidateId) : ISimCommand
 {
@@ -16,6 +38,7 @@ public sealed record HireCommand(int CandidateId) : ISimCommand
         }
 
         sim.State.MutableCandidates.Remove(candidate);
+        candidate.Interviewed = true;
         candidate.HiredDay = sim.Today;
         sim.State.MutableStaff.Add(candidate);
         sim.Publish(new StaffHired(sim.Clock.Tick, candidate.Id, candidate.Name, candidate.Role));

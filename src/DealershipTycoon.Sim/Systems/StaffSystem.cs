@@ -115,8 +115,13 @@ internal sealed class StaffSystem : ISimSystem
 
     internal static string NeedsText(StaffMember staff) => $"Bladder {staff.Bladder:0}, hunger {staff.Hunger:0}, energy {staff.Energy:0}";
 
-    internal static double WalkSpeed(ContentDatabase content, StaffMember staff) =>
-        content.Balance.Customers.WalkMetersPerTick * (1.2 + 0.3 * staff.NeedFactor);
+    internal static double WalkSpeed(ContentDatabase content, StaffMember staff)
+    {
+        double baseSpeed = content.Balance.Customers.WalkMetersPerTick * (1.2 + 0.3 * staff.NeedFactor);
+        return staff.Role == "porter"
+            ? baseSpeed * Math.Clamp(0.85 + 0.3 * (staff.DrivingSkill / 100.0) + staff.Modifier(content, TraitModifiers.WorkSpeed), 0.6, 1.5)
+            : baseSpeed;
+    }
 
     // ------------------------------------------------------------------ shifts
 
@@ -246,8 +251,9 @@ internal sealed class StaffSystem : ISimSystem
     private static void DecayNeeds(Simulation sim, StaffMember staff)
     {
         var balance = sim.Content.Balance.Staff;
-        staff.Energy = Math.Max(0, staff.Energy - balance.EnergyPerHour / SimTime.TicksPerHour);
-        staff.Hunger = Math.Max(0, staff.Hunger - balance.HungerPerHour / SimTime.TicksPerHour);
+        double drain = Math.Clamp(1 + staff.Modifier(sim.Content, TraitModifiers.NeedDrain), 0.75, 1.25);
+        staff.Energy = Math.Max(0, staff.Energy - balance.EnergyPerHour * drain / SimTime.TicksPerHour);
+        staff.Hunger = Math.Max(0, staff.Hunger - balance.HungerPerHour * drain / SimTime.TicksPerHour);
         staff.Bladder = Math.Max(0, staff.Bladder - balance.BladderPerHour / SimTime.TicksPerHour);
     }
 
@@ -615,11 +621,16 @@ internal static class StaffPayroll
         var rng = sim.State.Random;
         var content = sim.Content;
         string name = sim.RandomName();
-        double skill = Math.Round(Math.Clamp(CarFactory.Normal(rng, 0.5, 0.2), 0.1, 0.95), 2);
+        double baseSkill = Math.Round(Math.Clamp(CarFactory.Normal(rng, 0.5, 0.2), 0.15, 0.90), 2);
+        int center = (int)Math.Round(baseSkill * 100);
+        int RollSub() => Math.Clamp(center + rng.Range(-10, 11), 10, 95);
 
         var traits = new List<string>();
-        int traitCount = rng.Chance(0.4) ? 2 : 1;
-        var pool = content.Traits.Select(t => t.Id).ToList();
+        int traitCount = rng.Chance(0.45) ? 2 : 1;
+        var pool = content.Traits
+            .Where(t => t.Roles.Count == 0 || t.Roles.Contains(role.Id))
+            .Select(t => t.Id)
+            .ToList();
         for (int i = 0; i < traitCount && pool.Count > 0; i++)
         {
             int pick = rng.NextInt(pool.Count);
@@ -627,14 +638,44 @@ internal static class StaffPayroll
             pool.RemoveAt(pick);
         }
 
-        // Better people cost more; lazy ones a little less.
-        double wageShare = Math.Clamp(0.2 + skill * 0.8 + CarFactory.Normal(rng, 0, 0.08) - (traits.Contains("lazy") ? 0.1 : 0), 0, 1);
-        long wage = (long)Math.Round(role.DailyWageMin + (role.DailyWageMax - role.DailyWageMin) * wageShare);
         var specialty = role.Id == "recon_tech"
             ? (StaffSpecialty)rng.Range(1, 6)
             : StaffSpecialty.None;
-        return new StaffMember(sim.State.NewId(), name, role.Id, skill, traits, wage)
+        var candidate = new StaffMember(sim.State.NewId(), name, role.Id, baseSkill, traits, role.DailyWageMin)
         {
+            SellingSkill = RollSub(),
+            NegotiationSkill = RollSub(),
+            DiagnosticsSkill = RollSub(),
+            RepairSkill = RollSub(),
+            DrivingSkill = RollSub(),
+            Specialty = specialty,
+            Interviewed = false,
+        };
+        candidate.RecalculatePrimarySkill();
+        candidate.ExperienceYears = Math.Clamp((int)Math.Round(candidate.Skill * 16 + CarFactory.Normal(rng, 0, 2.5)), 0, 24);
+
+        int width = rng.Range(16, 25);
+        int offset = rng.Range(2, width - 1);
+        int estLow = Math.Max(5, candidate.SkillScore - offset);
+        int estHigh = Math.Min(100, estLow + width);
+        candidate.ResumeEstimateLow = Math.Min(estLow, candidate.SkillScore);
+        candidate.ResumeEstimateHigh = Math.Max(estHigh, candidate.SkillScore);
+
+        // Better people cost more; frugal or lazy ones ask less, high-tier traits ask more.
+        double wageMod = traits.Sum(t => content.Traits.TryGet(t, out var def) ? def.Modifiers.GetValueOrDefault(TraitModifiers.WageDemand) : 0);
+        double wageShare = Math.Clamp(0.2 + candidate.Skill * 0.8 + CarFactory.Normal(rng, 0, 0.08) + wageMod - (traits.Contains("lazy") ? 0.1 : 0), 0, 1);
+        long wage = (long)Math.Round(role.DailyWageMin + (role.DailyWageMax - role.DailyWageMin) * wageShare);
+        return new StaffMember(candidate.Id, name, role.Id, candidate.Skill, traits, wage)
+        {
+            SellingSkill = candidate.SellingSkill,
+            NegotiationSkill = candidate.NegotiationSkill,
+            DiagnosticsSkill = candidate.DiagnosticsSkill,
+            RepairSkill = candidate.RepairSkill,
+            DrivingSkill = candidate.DrivingSkill,
+            ExperienceYears = candidate.ExperienceYears,
+            Interviewed = false,
+            ResumeEstimateLow = candidate.ResumeEstimateLow,
+            ResumeEstimateHigh = candidate.ResumeEstimateHigh,
             Specialty = specialty,
         };
     }

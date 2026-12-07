@@ -44,9 +44,10 @@ public sealed partial class Simulation
             var tradeIn = CarFactory.Create(Content, State.Catalog, rng, State.NewId(), year);
             tradeIn.IsTradeIn = true;
             tradeIn.Condition = Math.Max(10, tradeIn.Condition - 10);
+            double spotChance = Math.Clamp(0.3 + 0.5 * (staff.NegotiationSkill / 100.0) + 0.4 * staff.Modifier(Content, TraitModifiers.HagglePower), 0.1, 0.95);
             foreach (var defect in tradeIn.Defects)
             {
-                defect.Known = rng.Chance(0.3 + 0.5 * staff.Skill);
+                defect.Known = rng.Chance(spotChance);
             }
 
             _tradeInCars[tradeIn.Id] = tradeIn;

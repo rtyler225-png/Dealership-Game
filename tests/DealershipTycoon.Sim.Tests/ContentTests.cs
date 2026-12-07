@@ -12,7 +12,7 @@ public class ContentTests
         Assert.Equal(12, content.CarModels.Count);
         Assert.Equal(3, content.BodyTypes.Count);
         Assert.Equal(22, content.Objects.Count);
-        Assert.Equal(4, content.Traits.Count);
+        Assert.Equal(17, content.Traits.Count);
         Assert.Equal(3, content.Roles.Count);
         Assert.Equal(6, content.Rooms.Count);
         Assert.Equal(10, content.PartCategories.Count);

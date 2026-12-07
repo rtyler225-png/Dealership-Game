@@ -39,7 +39,7 @@ public sealed class WikiDatabase(Simulation sim)
         WikiCategory.Chassis => ["Platform", "Maker", "Body", "Drive", "Weight lb", "Since"],
         WikiCategory.Rivals => ["Dealer", "Town", "Since", "Bought", "Spent", "Beat you"],
         WikiCategory.Vehicles => ["Car", "Year", "Miles", "Where", "Guide", "Problems"],
-        WikiCategory.Staff => ["Person", "Job", "Skill / 5", "Daily pay", "Specialty", "Status"],
+        WikiCategory.Staff => ["Person", "Job", "Skill / 100", "Daily pay", "Specialty", "Status"],
         WikiCategory.Parts => ["Part type", "Unit price", "Stock", "Order days", "Supply", "Price x"],
         WikiCategory.Markets => ["Buyers", "Looking for", "Dealers", "Guide", "Change", "Yours"],
         WikiCategory.Notices => ["Notice", "Maker", "Year", "Mo.", "Type", "Models"],
@@ -149,10 +149,14 @@ public sealed class WikiDatabase(Simulation sim)
             case WikiCategory.Staff:
                 foreach (var s in sim.Staff.Concat(sim.State.Candidates))
                 {
+                    bool hired = sim.Staff.Any(x => x.Id == s.Id);
+                    bool exact = hired || s.Interviewed;
                     string job = sim.Content.Roles.Get(s.Role).Name;
-                    int skill = Math.Clamp((int)Math.Round(s.Skill * 5), 1, 5);
-                    yield return Row("staff:" + s.Id, [s.Name, job, skill.ToString(), Money(s.DailyWage), s.Specialty.ToString(), sim.Staff.Any(x => x.Id == s.Id) ? "Employee" : "Candidate"],
-                        [null, null, skill, s.DailyWage, null, null], terms: string.Join(' ', s.Traits));
+                    string skillText = exact ? s.SkillScore.ToString() : $"{s.ResumeEstimateLow}–{s.ResumeEstimateHigh}?";
+                    double skillSort = exact ? s.SkillScore : (s.ResumeEstimateLow + s.ResumeEstimateHigh) / 2.0;
+                    var visibleTraits = exact ? s.Traits : s.Traits.Take(1);
+                    yield return Row("staff:" + s.Id, [s.Name, job, skillText, Money(s.DailyWage), s.Specialty.ToString(), hired ? "Employee" : s.Interviewed ? "Interviewed" : "Candidate"],
+                        [null, null, skillSort, s.DailyWage, null, null], terms: string.Join(' ', visibleTraits));
                 }
                 break;
             case WikiCategory.Parts:

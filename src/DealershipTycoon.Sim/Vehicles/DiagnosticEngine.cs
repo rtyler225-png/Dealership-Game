@@ -108,8 +108,9 @@ public static class DiagnosticEngine
         SimRandom rng,
         PartsMarketState? partsMarket = null)
     {
+        double diagSkill = Math.Clamp(tech.DiagnosticsSkill / 100.0 + tech.Modifier(content, TraitModifiers.DiagnosticAccuracy), 0.05, 1.0);
         // Tech on the lift visually catches active symptoms (better than walkaround preview).
-        SymptomEngine.ObserveOnAuctionPreview(content, car, rng, inspectorSkill: deepTeardown ? 0.98 : Math.Clamp(0.60 + 0.35 * tech.Skill, 0.55, 0.95));
+        SymptomEngine.ObserveOnAuctionPreview(content, car, rng, inspectorSkill: deepTeardown ? 0.98 : Math.Clamp(0.60 + 0.35 * diagSkill, 0.55, 0.95));
 
         var plan = new ReconPlan { DeepTeardown = deepTeardown };
         var activeSymptoms = SymptomEngine.EvaluateActiveSymptoms(content, car);
@@ -129,7 +130,7 @@ public static class DiagnosticEngine
                                    && quirksForRoot.Any(catalog.IsKnownIssue);
 
             double accuracy = symptom.BaseClarity
-                              + 0.35 * tech.Skill
+                              + 0.35 * diagSkill
                               + SpecialtyBonus(catalog, tech, car, trueRoot)
                               + EquipmentAccuracyBonus(symptom, bayToolTags)
                               + (knownIssueBoost ? KnownIssueAccuracyBonus : 0.0)
@@ -153,7 +154,7 @@ public static class DiagnosticEngine
                     .Where(c => VehicleComponentCatalog.TryFromContentId(c.PartId, out var pid) && pid != trueRoot)
                     .ToList();
 
-                double misdiagChance = deepTeardown ? 0.15 : Math.Clamp(0.68 - 0.35 * tech.Skill, 0.25, 0.72);
+                double misdiagChance = deepTeardown ? 0.15 : Math.Clamp(0.68 - 0.35 * diagSkill, 0.20, 0.72);
                 if (plausibleWrong.Count > 0 && rng.Chance(misdiagChance))
                 {
                     var pickedWrong = PickCandidate(plausibleWrong, rng);
@@ -184,7 +185,7 @@ public static class DiagnosticEngine
                 continue;
             }
 
-            double catchChance = deepTeardown ? 0.95 : Math.Clamp(0.45 + 0.45 * tech.Skill, 0.40, 0.92);
+            double catchChance = deepTeardown ? 0.95 : Math.Clamp(0.45 + 0.45 * diagSkill, 0.40, 0.94);
             if (!rng.Chance(catchChance))
             {
                 continue;
@@ -286,7 +287,7 @@ public static class DiagnosticEngine
     /// </summary>
     internal static void RecordReadings(Car car, StaffMember tech, bool deepTeardown, SimRandom rng)
     {
-        double spread = 4 + 10 * (1 - Math.Clamp(tech.Skill, 0, 1));
+        double spread = 4 + 10 * (1 - Math.Clamp(tech.DiagnosticsSkill / 100.0, 0, 1));
         // A teardown also settles what an earlier look only suspected or estimated.
         foreach (var part in car.Parts.Where(p => p.Knowledge == PartKnowledge.Unknown
                      || deepTeardown && p.Knowledge is PartKnowledge.Suspected or PartKnowledge.Checked))
@@ -618,16 +619,8 @@ public static class DiagnosticEngine
         };
     }
 
-    internal static double SpecialtyBonus(WorldCatalog catalog, StaffMember tech, Car car, PartId partId)
-    {
-        double bonus = tech.Traits.Contains("careful") ? 0.08 : 0.0;
-        if (MatchesSpecialty(catalog, tech, car, partId))
-        {
-            bonus += 0.12;
-        }
-
-        return bonus;
-    }
+    internal static double SpecialtyBonus(WorldCatalog catalog, StaffMember tech, Car car, PartId partId) =>
+        MatchesSpecialty(catalog, tech, car, partId) ? 0.12 : 0.0;
 
     internal static double SpecialtyLaborMultiplier(WorldCatalog catalog, StaffMember tech, Car car, PartId partId) =>
         MatchesSpecialty(catalog, tech, car, partId) ? 0.80 : 1.0;

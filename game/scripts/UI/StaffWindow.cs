@@ -1,18 +1,19 @@
 using DealershipTycoon.Game.Core;
 using DealershipTycoon.Sim.Commands;
+using DealershipTycoon.Sim.Content;
 using DealershipTycoon.Sim.People;
 using Godot;
 
 namespace DealershipTycoon.Game.UI;
 
-/// <summary>Pick an employee or candidate; their needs, job and next action stay together.</summary>
+/// <summary>Pick an employee or candidate; their needs, job, interview status and skills stay together.</summary>
 public partial class StaffWindow : HudWindow
 {
     private GameSession _session = null!;
     private Tree _list = null!;
-    private Label _summary = null!, _name = null!, _role = null!, _advice = null!, _needs = null!, _skill = null!, _specialty = null!, _history = null!, _sales = null!;
+    private Label _summary = null!, _name = null!, _role = null!, _advice = null!, _needs = null!, _skill = null!, _subSkills = null!, _specialty = null!, _history = null!, _workRecord = null!;
     private VBoxContainer _traitBox = null!;
-    private Button _hire = null!, _actions = null!;
+    private Button _interview = null!, _hire = null!, _actions = null!;
     private OptionButton _mode = null!;
     private int _selected;
     private bool _candidates;
@@ -23,13 +24,15 @@ public partial class StaffWindow : HudWindow
     {
         _session = session;
         _candidates = OS.GetCmdlineUserArgs().Contains("--staff-candidates");
-        BuildFrame("Staff", new Vector2(970, 0));
-        _summary = Ui.Text("", 930, UiTheme.Muted, 14);
+        BuildFrame("Staff", new Vector2(980, 0));
+        _summary = Ui.Text("", 940, UiTheme.Muted, 14);
         Body.AddChild(_summary);
         _mode = new OptionButton { FocusMode = FocusModeEnum.None };
         _mode.AddItem("Your employees"); _mode.AddItem("People you can hire"); _mode.Select(_candidates ? 1 : 0);
         _mode.ItemSelected += index => { _candidates = index == 1; _selected = 0; _roster = ""; Refresh(); };
-        _list = Ui.List(["Name", "Job", "Skill", "Daily pay", "Status"], [140, 100, 70, 78, 110], new Vector2(515, 430));
+        _list = Ui.List(["Name", "Job", "Skill", "Daily pay", "Status"], [140, 100, 82, 78, 120], new Vector2(530, 430));
+        ListSorter.SortByValue(_list, 2);
+        ListSorter.SortByValue(_list, 3);
         _list.ItemSelected += () => { if (_list.GetSelected() is { } item) { _selected = (int)item.GetMetadata(0); RefreshDetails(); } };
         Ui.OnRowContextClick(_list, OpenStaffMenu);
         Ui.OnRowDoubleClick(_list, id => _session.LocateStaff(id.AsInt32()));
@@ -38,19 +41,22 @@ public partial class StaffWindow : HudWindow
         _name = Ui.Label("", UiTheme.Accent, 20);
         _role = Ui.Text("", 370, null, 14);
         _advice = Ui.Text("", 340, null, 14);
-        _hire = UiTheme.Primary(Ui.Button("Hire this person", () => _session.Issue(new HireCommand(_selected))));
+        _interview = UiTheme.Primary(Ui.Button("Interview candidate", () => _session.Issue(new InterviewCandidateCommand(_selected)),
+            "Meet this applicant to uncover their exact 0–100 skills and any hidden trait"));
+        _hire = Ui.Button("Hire this person", () => _session.Issue(new HireCommand(_selected)));
         _actions = Ui.ActionsButton(position => OpenStaffMenu(_selected, position));
         _needs = Ui.Text("", 370, null, 14);
         _skill = Ui.Label("", null, 16);
+        _subSkills = Ui.Text("", 370, null, 13);
         _specialty = Ui.Text("", 370, null, 14);
         _history = Ui.Text("", 370, null, 13);
         _traitBox = Ui.Column(4);
-        _sales = Ui.Text("", 370, null, 13);
+        _workRecord = Ui.Text("", 370, null, 13);
         // Skill, traits and history are always on show: a hiring choice is made from them.
-        var details = Ui.Column(8, Ui.Row(8, _name, _actions), _role, _skill, _specialty, UiTheme.Caption("Personality"), _traitBox,
-            Ui.Callout(_advice, UiTheme.Accent), _hire, UiTheme.Caption("Experience"), _history, _needs, _sales);
-        Body.AddChild(Ui.ListAndDetails(Ui.Column(8, _mode, _list), details, 400, 470));
-        Body.AddChild(Ui.Text("New people apply on auction days; a bigger lot and more cars sold bring more of them. Employees need a restroom and a break room to stay productive.", 930, UiTheme.Muted, 13));
+        var details = Ui.Column(8, Ui.Row(8, _name, _actions), _role, _skill, _subSkills, _specialty, UiTheme.Caption("Personality"), _traitBox,
+            Ui.Callout(_advice, UiTheme.Accent), Ui.Row(8, _interview, _hire), UiTheme.Caption("Experience"), _history, _needs, _workRecord);
+        Body.AddChild(Ui.ListAndDetails(Ui.Column(8, _mode, _list), details, 405, 470));
+        Body.AddChild(Ui.Text("New people apply on auction days; a bigger lot and more cars sold bring more of them. Employees need a restroom and a break room to stay productive and grow more skilled as they work.", 940, UiTheme.Muted, 13));
     }
 
     private void ShowPerson(int id)
@@ -101,7 +107,11 @@ public partial class StaffWindow : HudWindow
             new("Open staff profile in Wiki", () => _session.FollowLink("staff", "catalog", () => _session.ShowWikiPage("staff:" + id))),
         };
         if (sim.FindStaff(id) is null)
+        {
+            if (!person.Interviewed)
+                options.Add(new("Interview candidate", () => _session.Issue(new InterviewCandidateCommand(id))));
             options.Add(new($"Hire · {Ui.Money(person.DailyWage)}/day", () => _session.Issue(new HireCommand(id))));
+        }
         else
         {
             options.Add(new("Show on lot", () => _session.LocateStaff(id)));
@@ -118,8 +128,8 @@ public partial class StaffWindow : HudWindow
         var sim = _session.Sim;
         _summary.Text = $"{sim.Staff.Count} employees. Daily pay on open days: {Ui.Money(sim.Staff.Sum(s => s.DailyWage))}. {sim.State.Candidates.Count} people available to hire.";
         var people = (_candidates ? sim.State.Candidates : sim.Staff).ToList();
-        _list.SetColumnTitle(4, _candidates ? "Specialty" : "Status");
-        string key = $"{_candidates}|" + string.Join(',', people.Select(s => s.Id));
+        _list.SetColumnTitle(4, _candidates ? "Notes" : "Status");
+        string key = $"{_candidates}|" + string.Join(',', people.Select(s => $"{s.Id}:{(s.Interviewed ? 1 : 0)}:{s.SkillScore}"));
         if (key != _roster)
         {
             _roster = key; _list.Clear(); _items.Clear(); var root = _list.CreateItem();
@@ -133,13 +143,22 @@ public partial class StaffWindow : HudWindow
         foreach (var person in people)
         {
             var item = _items[person.Id];
+            bool exact = !_candidates || person.Interviewed;
             item.SetText(0, person.Name); item.SetTooltipText(0, person.Name);
-            int stars = UiTheme.Stars(person.Skill);
             item.SetText(1, RoleName(person.Role));
-            item.SetText(2, $"{stars} / 5"); item.SetCustomColor(2, UiTheme.Rate(person.Skill)); item.SetTooltipText(2, "Skill, from 1 (poor) to 5 (excellent).");
+            int sortSkill = exact ? person.SkillScore : (person.ResumeEstimateLow + person.ResumeEstimateHigh) / 2;
+            item.SetText(2, exact ? $"{person.SkillScore} / 100" : $"~{person.ResumeEstimateLow}–{person.ResumeEstimateHigh}");
+            item.SetMetadata(2, sortSkill);
+            item.SetCustomColor(2, exact ? UiTheme.Rate(person.Skill) : UiTheme.Muted);
+            item.SetTooltipText(2, exact
+                ? "Overall skill from 1 to 100. Staff gain skill by completing work."
+                : "Estimated skill range from their resume. Interview to uncover exact 0–100 skills.");
             item.SetText(3, Ui.Money(person.DailyWage));
-            item.SetText(4, _candidates ? SpecialtyName(person) : Doing(person)); item.SetTooltipText(4, _candidates ? TraitSummary(person) : Doing(person));
-            item.SetCustomColor(4, _candidates ? TraitTone(person) : UiTheme.TextPrimary);
+            item.SetMetadata(3, (double)person.DailyWage);
+            string candNote = person.Role == "recon_tech" ? SpecialtyName(person) : TraitSummary(person, exact);
+            item.SetText(4, _candidates ? candNote : Doing(person));
+            item.SetTooltipText(4, _candidates ? TraitSummary(person, exact) : Doing(person));
+            item.SetCustomColor(4, _candidates ? TraitTone(person, exact) : UiTheme.TextPrimary);
         }
         RefreshDetails();
     }
@@ -148,60 +167,128 @@ public partial class StaffWindow : HudWindow
     {
         var sim = _session.Sim;
         var person = (_candidates ? sim.State.Candidates : sim.Staff).FirstOrDefault(s => s.Id == _selected);
+        _interview.Visible = person is not null && _candidates && !person.Interviewed;
         _hire.Visible = person is not null && _candidates;
         _actions.Visible = person is not null;
         _needs.Visible = person is not null && !_candidates;
-        _sales.Visible = person is not null && !_candidates && person.Role == "salesperson";
-        if (person is null) { _name.Text = _candidates ? "No candidates available" : "No employees yet"; _role.Text = ""; _advice.Text = "Choose People you can hire to find help for your dealership."; _skill.Text = ""; _specialty.Text = ""; _history.Text = ""; FillTraits(null); return; }
+        _workRecord.Visible = person is not null && !_candidates;
+        if (person is null)
+        {
+            _name.Text = _candidates ? "No candidates available" : "No employees yet";
+            _role.Text = ""; _advice.Text = "Choose People you can hire to find help for your dealership.";
+            _skill.Text = ""; _subSkills.Text = ""; _specialty.Text = ""; _history.Text = "";
+            FillTraits(null, showAll: true);
+            return;
+        }
+
+        bool exact = !_candidates || person.Interviewed;
         _name.Text = person.Name;
         _role.Text = $"{RoleName(person.Role)}. Pay: {Ui.Money(person.DailyWage)} per open day.";
-        int stars = UiTheme.Stars(person.Skill);
-        _skill.Text = $"Skill  {UiTheme.Bar(stars)}  {stars} out of 5 · {SkillWord(stars)}";
-        _skill.AddThemeColorOverride("font_color", UiTheme.Rate(person.Skill));
-        string job = person.Role switch { "salesperson" => "Helps customers, takes test drives and negotiates sales.", "porter" => "Moves cars between parking spaces and the shop.", _ => "Inspects, repairs and cleans cars in your repair shop." };
+
+        if (exact)
+        {
+            int stars = UiTheme.Stars(person.Skill);
+            _skill.Text = $"Skill  {UiTheme.Bar(stars)}  {person.SkillScore} / 100 · {SkillWord(person.SkillScore)}";
+            _skill.AddThemeColorOverride("font_color", UiTheme.Rate(person.Skill));
+            _subSkills.Text = SubSkillText(person);
+            _subSkills.Modulate = UiTheme.TextPrimary;
+        }
+        else
+        {
+            _skill.Text = $"Estimated skill: {person.ResumeEstimateLow}–{person.ResumeEstimateHigh} / 100";
+            _skill.AddThemeColorOverride("font_color", UiTheme.Muted);
+            _subSkills.Text = "Exact skills hidden until interviewed.";
+            _subSkills.Modulate = UiTheme.Muted;
+        }
+
+        string job = person.Role switch
+        {
+            "salesperson" => "Helps customers, takes test drives and negotiates sales.",
+            "porter" => "Moves cars between parking spaces and the shop.",
+            _ => "Inspects, repairs and cleans cars in your repair shop.",
+        };
         bool needsHelp = Math.Min(person.Energy, Math.Min(person.Hunger, person.Bladder)) < 25;
-        _advice.Text = _candidates ? $"{job} Hiring adds {Ui.Money(person.DailyWage)} to daily pay."
+        _advice.Text = _candidates
+            ? (person.Interviewed ? $"{job} Interview complete. Hiring adds {Ui.Money(person.DailyWage)} to daily pay."
+                : $"Interview {person.Name.Split(' ')[0]} to check exact skills and hidden traits before hiring.")
             : needsHelp ? "Needs a break. Check that a restroom and a break room are built and reachable." : $"{Doing(person)}. {job}";
+
         _needs.Text = $"Energy: {person.Energy:0}%\nFood: {person.Hunger:0}%\nRestroom comfort: {person.Bladder:0}%";
         _needs.AddThemeColorOverride("font_color", UiTheme.Rate(person.LowestNeed / 100.0));
-        _sales.Text = $"Cars sold: {person.CarsSold}. Sales profit: {Ui.Money(person.GrossProfit)}.";
+
+        _workRecord.Text = person.Role switch
+        {
+            "salesperson" => $"Cars sold: {person.CarsSold}. Sales profit: {Ui.Money(person.GrossProfit)}.",
+            "recon_tech" => $"Cars repaired: {person.CarsRepaired}.",
+            _ => $"Cars moved: {person.CarsMoved}.",
+        };
+
+        _specialty.Visible = person.Role == "recon_tech" || person.Specialty != StaffSpecialty.None;
         _specialty.Text = $"Specialty: {SpecialtyName(person)}";
         _specialty.AddThemeColorOverride("font_color", person.Specialty == StaffSpecialty.None ? UiTheme.Muted : UiTheme.Positive);
-        _history.Text = _candidates ? "No work history yet: you'd find out how they work after hiring them."
-            : $"Hired on day {person.HiredDay} ({Math.Max(0, sim.Today - person.HiredDay)} days with you).";
-        FillTraits(person);
+
+        string years = person.ExperienceYears == 1 ? "1 year in the trade" : $"{person.ExperienceYears} years in the trade";
+        _history.Text = _candidates ? years : $"{years} · Hired on day {person.HiredDay} ({Math.Max(0, sim.Today - person.HiredDay)} days with you).";
+        FillTraits(person, exact);
     }
 
+    private static string SubSkillText(StaffMember person) => person.Role switch
+    {
+        "salesperson" => $"Selling {person.SellingSkill}/100  ·  Negotiation {person.NegotiationSkill}/100",
+        "recon_tech" => $"Diagnostics {person.DiagnosticsSkill}/100  ·  Repairs {person.RepairSkill}/100",
+        _ => $"Driving & lot care {person.DrivingSkill}/100",
+    };
+
     /// <summary>One line per trait, tinted by what it does: green helps, red hurts, yellow does both.</summary>
-    private void FillTraits(StaffMember? person)
+    private void FillTraits(StaffMember? person, bool showAll)
     {
         foreach (var child in _traitBox.GetChildren()) { _traitBox.RemoveChild(child); child.QueueFree(); }
         if (person is null) return;
         if (person.Traits.Count == 0) { _traitBox.AddChild(Ui.Text("Nothing stands out about them.", 370, UiTheme.Muted, 13)); return; }
-        foreach (string id in person.Traits)
+
+        int visibleCount = showAll ? person.Traits.Count : 1;
+        for (int i = 0; i < visibleCount; i++)
         {
+            string id = person.Traits[i];
             bool known = _session.Content.Traits.TryGet(id, out var def);
             _traitBox.AddChild(Ui.Text(known ? $"{def!.Name}: {def.Description}" : id, 370, known ? ToneOf(def!) : UiTheme.Muted, 14));
         }
+
+        if (!showAll && person.Traits.Count > visibleCount)
+        {
+            int hidden = person.Traits.Count - visibleCount;
+            _traitBox.AddChild(Ui.Text($"+ {hidden} hidden trait{(hidden == 1 ? "" : "s")} (interview to uncover)", 370, UiTheme.Muted, 13));
+        }
     }
 
-    private static Color ToneOf(DealershipTycoon.Sim.Content.TraitDef trait)
+    private static bool IsHelpfulModifier(string key, double value) =>
+        key is TraitModifiers.NeedDrain or TraitModifiers.WageDemand ? value < 0 : value > 0;
+
+    private static Color ToneOf(TraitDef trait)
     {
-        bool up = trait.Modifiers.Values.Any(v => v > 0), down = trait.Modifiers.Values.Any(v => v < 0);
+        bool up = trait.Modifiers.Any(kv => kv.Value != 0 && IsHelpfulModifier(kv.Key, kv.Value));
+        bool down = trait.Modifiers.Any(kv => kv.Value != 0 && !IsHelpfulModifier(kv.Key, kv.Value));
         return up && down ? UiTheme.Mixed : down ? UiTheme.Negative : up ? UiTheme.Positive : UiTheme.Muted;
     }
 
-    /// <summary>The overall tone of a person's traits, for a list cell.</summary>
-    private Color TraitTone(StaffMember person)
+    /// <summary>The overall tone of a person's visible traits, for a list cell.</summary>
+    private Color TraitTone(StaffMember person, bool showAll)
     {
-        var tones = person.Traits.Where(t => _session.Content.Traits.TryGet(t, out _)).Select(t => { _session.Content.Traits.TryGet(t, out var d); return ToneOf(d!); }).ToList();
+        var visible = showAll ? person.Traits : person.Traits.Take(1);
+        var tones = visible.Where(t => _session.Content.Traits.TryGet(t, out _)).Select(t => { _session.Content.Traits.TryGet(t, out var d); return ToneOf(d!); }).ToList();
         if (tones.Count == 0) return UiTheme.TextPrimary;
         bool good = tones.Contains(UiTheme.Positive), bad = tones.Contains(UiTheme.Negative);
         return good && bad || tones.Contains(UiTheme.Mixed) ? UiTheme.Mixed : bad ? UiTheme.Negative : good ? UiTheme.Positive : UiTheme.TextPrimary;
     }
 
-    private string TraitSummary(StaffMember person) =>
-        string.Join(", ", person.Traits.Select(t => _session.Content.Traits.TryGet(t, out var d) ? d.Name : t));
+    private string TraitSummary(StaffMember person, bool showAll)
+    {
+        var visible = (showAll ? person.Traits : person.Traits.Take(1))
+            .Select(t => _session.Content.Traits.TryGet(t, out var d) ? d.Name : t);
+        string text = string.Join(", ", visible);
+        if (!showAll && person.Traits.Count > 1) text += $" (+{person.Traits.Count - 1} hidden)";
+        return text;
+    }
 
     private static string SpecialtyName(StaffMember person) => person.Specialty switch
     {
@@ -210,7 +297,7 @@ public partial class StaffWindow : HudWindow
         var other => other.ToString(),
     };
 
-    private static string SkillWord(int stars) => stars switch { 5 => "excellent", 4 => "good", 3 => "average", 2 => "weak", _ => "poor" };
+    private static string SkillWord(int score) => score switch { >= 85 => "excellent", >= 65 => "good", >= 45 => "average", >= 25 => "weak", _ => "poor" };
 
     private string RoleName(string role) => _session.Content.Roles.TryGet(role, out var def) ? def.Name : role;
 

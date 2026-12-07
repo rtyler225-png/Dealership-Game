@@ -79,8 +79,13 @@ internal static class WorldHistory
     private static string StaffDetails(Simulation sim, int id)
     {
         var p = sim.Staff.Concat(sim.State.Candidates).FirstOrDefault(p => p.Id == id);
-        return p is null ? "Profile unavailable." : $"{Role(p.Role)}. Pay ${p.DailyWage:N0} per open day. Skill {Math.Clamp((int)Math.Round(p.Skill * 5), 1, 5)}/5. Specialty: {p.Specialty}. "
-            + string.Join(", ", p.Traits.Select(t => sim.Content.Traits.TryGet(t, out var d) ? d.Name : t));
+        if (p is null) return "Profile unavailable.";
+        bool exact = sim.Staff.Any(s => s.Id == p.Id) || p.Interviewed;
+        string skillText = exact ? $"{p.SkillScore}/100" : $"~{p.ResumeEstimateLow}-{p.ResumeEstimateHigh}/100";
+        var visibleTraits = (exact ? p.Traits : p.Traits.Take(1))
+            .Select(t => sim.Content.Traits.TryGet(t, out var d) ? d.Name : t);
+        return $"{Role(p.Role)}. Pay ${p.DailyWage:N0} per open day. Skill {skillText}. Experience {p.ExperienceYears}y. Specialty: {p.Specialty}. "
+            + string.Join(", ", visibleTraits);
     }
     internal static string Snapshot(Simulation sim) =>
         $"Interest rate {sim.Market.PrimeRate:P1}. Gas {sim.Market.GasPriceIndex:0.00}x. Buyer confidence {sim.Market.ConsumerConfidence:0.00}x. Import taxes {sim.Market.ImportTariffIndex:0.00}x.\n"

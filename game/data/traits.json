@@ -1,26 +1,109 @@
-// Staff traits. Each hire has 1 to 2. Modifiers are added to a base stat (for example +0.15 close
-// chance). Allowed modifier names: closeChance, reviewScore, workSpeed, customerPatience.
+// Staff traits. Each hire has 1 to 2, scoped by role (empty roles = any job).
+// Allowed modifier names: closeChance, reviewScore, workSpeed, customerPatience,
+// hagglePower, diagnosticAccuracy, repairQuality, needDrain, wageDemand, carefulHandling.
 {
   "traits": [
     {
       "id": "closer", "name": "Closer",
-      "description": "Pushes deals over the line.",
+      "description": "Pushes deals over the line at the desk.",
+      "roles": ["salesperson"],
       "modifiers": { "closeChance": 0.15 }
     },
     {
       "id": "honest", "name": "Honest",
-      "description": "Customers trust them and leave better reviews, even if a few deals slip away.",
-      "modifiers": { "reviewScore": 0.2, "closeChance": -0.05 }
-    },
-    {
-      "id": "lazy", "name": "Lazy",
-      "description": "Takes the long way to everything.",
-      "modifiers": { "workSpeed": -0.25 }
+      "description": "Customers trust them and leave stronger reputation, even if a few tight deals slip.",
+      "roles": ["salesperson"],
+      "modifiers": { "reviewScore": 0.25, "closeChance": -0.05 }
     },
     {
       "id": "people_person", "name": "People Person",
-      "description": "Customers are happy to wait a little longer for them.",
-      "modifiers": { "customerPatience": 0.3 }
+      "description": "Shoppers are happy to wait longer while they help someone else.",
+      "roles": ["salesperson"],
+      "modifiers": { "customerPatience": 0.35 }
+    },
+    {
+      "id": "silver_tongue", "name": "Silver Tongue",
+      "description": "Talks buyers up toward full sticker, at higher pay.",
+      "roles": ["salesperson"],
+      "modifiers": { "hagglePower": 0.08, "wageDemand": 0.12 }
+    },
+    {
+      "id": "pushy", "name": "Pushy",
+      "description": "Hard-sells hesitant shoppers into closing, hurting word of mouth.",
+      "roles": ["salesperson"],
+      "modifiers": { "closeChance": 0.10, "reviewScore": -0.25 }
+    },
+    {
+      "id": "sharp_appraiser", "name": "Sharp Appraiser",
+      "description": "Spots hidden faults on trade-ins and protects store margin.",
+      "roles": ["salesperson"],
+      "modifiers": { "hagglePower": 0.06, "closeChance": -0.03 }
+    },
+    {
+      "id": "master_diagnostician", "name": "Master Diagnostician",
+      "description": "Isolates the true root cause on the lift, asking higher pay.",
+      "roles": ["recon_tech"],
+      "modifiers": { "diagnosticAccuracy": 0.15, "wageDemand": 0.12 }
+    },
+    {
+      "id": "perfectionist", "name": "Perfectionist",
+      "description": "Takes extra care on every repair and detail, working a bit slower.",
+      "roles": ["recon_tech"],
+      "modifiers": { "repairQuality": 0.12, "workSpeed": -0.15 }
+    },
+    {
+      "id": "shade_tree", "name": "Shade-Tree Mechanic",
+      "description": "Races through repairs fast, with more guesswork on tricky faults.",
+      "roles": ["recon_tech"],
+      "modifiers": { "workSpeed": 0.25, "diagnosticAccuracy": -0.15 }
+    },
+    {
+      "id": "parts_whisperer", "name": "Parts Saver",
+      "description": "Finds cheaper parts without cutting corners.",
+      "roles": ["recon_tech"],
+      "modifiers": { "repairQuality": 0.15 }
+    },
+    {
+      "id": "heavy_handed", "name": "Heavy-Handed",
+      "description": "Snaps bolts and wastes extra hardware during repairs.",
+      "roles": ["recon_tech"],
+      "modifiers": { "repairQuality": -0.15 }
+    },
+    {
+      "id": "hustler", "name": "Lot Hustler",
+      "description": "Sprints between spaces to stage inventory fast, tiring sooner.",
+      "roles": ["porter"],
+      "modifiers": { "workSpeed": 0.25, "needDrain": 0.12 }
+    },
+    {
+      "id": "white_glove", "name": "White-Glove Porter",
+      "description": "Treats every car gently and keeps the lot looking crisp.",
+      "roles": ["porter"],
+      "modifiers": { "carefulHandling": 0.20, "workSpeed": -0.10 }
+    },
+    {
+      "id": "lead_foot", "name": "Lead Foot",
+      "description": "Drives cars across the lot in a hurry, risking extra wear.",
+      "roles": ["porter"],
+      "modifiers": { "workSpeed": 0.30, "carefulHandling": -0.25 }
+    },
+    {
+      "id": "workhorse", "name": "Workhorse",
+      "description": "Keeps steady focus through long shifts and needs fewer breaks.",
+      "roles": [],
+      "modifiers": { "workSpeed": 0.12, "needDrain": -0.15 }
+    },
+    {
+      "id": "lazy", "name": "Lazy",
+      "description": "Takes the long way to everything and burns energy fast.",
+      "roles": [],
+      "modifiers": { "workSpeed": -0.25, "needDrain": 0.12 }
+    },
+    {
+      "id": "frugal", "name": "Modest Expectations",
+      "description": "Happy to work for less daily pay than peers of equal skill.",
+      "roles": [],
+      "modifiers": { "wageDemand": -0.15 }
     }
   ]
 }

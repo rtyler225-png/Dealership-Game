@@ -126,6 +126,10 @@ Money, and Deal links, and adds direct open buttons to actionable HUD notificati
 Build 157 surfaces auction arbitration alerts and Return it to the auction actions directly in Repairs when
 inspecting an eligible auction buy, fixes Store loans deep-linking past active filters, due-today labels, and
 repossessed-car links back to Cars/Money, and filters CarLayer rendering and price tags by the viewed floor.
+Build 158 (Save v31) moves staff skills to a 0–100 scale with role sub-skills (`SellingSkill`,
+`NegotiationSkill`, `DiagnosticsSkill`, `RepairSkill`, `DrivingSkill`), adds role-scoped high-impact traits in
+`game/data/traits.json`, hides un-interviewed applicant exact skills/2nd trait behind a resume range until
+`InterviewCandidateCommand` runs, and grows skills from completed sales, repairs, and lot moves.
 
 Build 154 adds direct policy, market, and loan links with return trails across Cars, Repairs, Money, Policies,
 Factory & franchises, unlock intro cards, and loan notifications (UI only; no sim or save changes).

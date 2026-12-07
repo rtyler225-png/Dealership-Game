@@ -1,3 +1,4 @@
+using DealershipTycoon.Sim.Content;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Events;
@@ -68,6 +69,12 @@ internal static class PorterWork
             if (person.Advance(walk))
             {
                 sim.JumpStartCar(car.Id);
+                staff.CarsMoved++;
+                if (staff.GainExperience(0.20))
+                {
+                    sim.Publish(new StaffSkillImproved(sim.Clock.Tick, staff.Id, staff.Name, staff.SkillScore));
+                }
+
                 person.Think("Jump-started it", sim.Clock.Tick + SimTime.TicksPerMinute * 8, true);
                 StaffSystem.BackToPost(sim, person, mind);
             }
@@ -183,7 +190,7 @@ internal static class ReconWork
             return;
         }
 
-        double skillTime = (1.3 - 0.6 * staff.Skill) / speed;
+        double skillTime = (1.3 - 0.6 * (staff.RepairSkill / 100.0)) / speed;
         switch (mind.Task)
         {
             case StaffTask.GoingToLift:
@@ -288,9 +295,10 @@ internal static class ReconWork
                 }
 
                 int found = 0;
+                double diagChance = Math.Clamp(0.5 + 0.4 * (staff.DiagnosticsSkill / 100.0) + staff.Modifier(sim.Content, TraitModifiers.DiagnosticAccuracy), 0.2, 0.96);
                 foreach (var defect in car.Defects.Where(d => !d.Known))
                 {
-                    if (sim.State.Random.Chance(0.5 + 0.4 * staff.Skill))
+                    if (sim.State.Random.Chance(diagChance))
                     {
                         defect.Known = true;
                         found++;
@@ -319,7 +327,9 @@ internal static class ReconWork
                 if (plannedItem is not null)
                 {
                     // A kit from the Parts Room has already been paid for. Bill only any parts cost above it.
-                    long bill = Math.Max(0, plannedItem.EstimatedCost - plannedItem.StockKitCredit);
+                    double partsMod = Math.Clamp(1 - staff.Modifier(sim.Content, TraitModifiers.RepairQuality), 0.75, 1.25);
+                    long baseBill = Math.Max(0, plannedItem.EstimatedCost - plannedItem.StockKitCredit);
+                    long bill = Math.Max(0, (long)Math.Round(baseBill * partsMod));
                     if (sim.CanAfford(bill))
                     {
                         string partName = sim.Content.VehicleParts[(int)plannedItem.PartId].Name;
@@ -369,7 +379,8 @@ internal static class ReconWork
                 {
                     sim.Pay(LedgerCategory.Recon, (long)balance.DetailCost, $"Cleaning: {sim.Describe(car)}");
                     car.ReconSpent += (long)balance.DetailCost;
-                    car.Condition = Math.Min(98, car.Condition + balance.DetailConditionGain);
+                    int qualityBonus = staff.Modifier(sim.Content, TraitModifiers.RepairQuality) > 0 ? 1 : 0;
+                    car.Condition = Math.Min(99, car.Condition + balance.DetailConditionGain + qualityBonus);
                     car.Detailed = true;
                 }
 
@@ -392,6 +403,12 @@ internal static class ReconWork
                 var price = sim.FollowRepairWithPrice(car);
                 sim.Publish(new ReconFinished(now, car.Id, foundProblems, repairs, car.ReconSpent, price.Old, price.New, cleaned));
                 sim.CompleteGoal(Goals.FixOne);
+                staff.CarsRepaired++;
+                if (staff.GainExperience(0.40))
+                {
+                    sim.Publish(new StaffSkillImproved(now, staff.Id, staff.Name, staff.SkillScore));
+                }
+
                 person.Think("Good as new", now + SimTime.TicksPerMinute * 10, true);
                 StaffSystem.BackToPost(sim, person, mind);
                 break;

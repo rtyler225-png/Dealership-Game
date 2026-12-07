@@ -148,6 +148,18 @@ public sealed record StaffSave
     public int CarsSold { get; init; }
     public long GrossProfit { get; init; }
     public string Specialty { get; init; } = nameof(People.StaffSpecialty.None);
+    public int SellingSkill { get; init; }
+    public int NegotiationSkill { get; init; }
+    public int DiagnosticsSkill { get; init; }
+    public int RepairSkill { get; init; }
+    public int DrivingSkill { get; init; }
+    public int ExperienceYears { get; init; }
+    public bool Interviewed { get; init; }
+    public int ResumeEstimateLow { get; init; }
+    public int ResumeEstimateHigh { get; init; }
+    public double SkillProgress { get; init; }
+    public int CarsRepaired { get; init; }
+    public int CarsMoved { get; init; }
 }
 
 public sealed record CarDefectSave(string Id, bool Known);
@@ -481,8 +493,8 @@ internal static partial class SaveMapper
 
         state.Auction.ListDay = save.AuctionListDay;
         state.Reputation = Math.Clamp(save.Reputation, 0, 1);
-        state.MutableStaff.AddRange(save.Staff.Where(s => content.Roles.Contains(s.Role)).Select(LoadStaff));
-        state.MutableCandidates.AddRange(save.Candidates.Where(s => content.Roles.Contains(s.Role)).Select(LoadStaff));
+        state.MutableStaff.AddRange(save.Staff.Where(s => content.Roles.Contains(s.Role)).Select(s => LoadStaff(s, isCandidate: false)));
+        state.MutableCandidates.AddRange(save.Candidates.Where(s => content.Roles.Contains(s.Role)).Select(s => LoadStaff(s, isCandidate: true)));
 
         // The line is kept. A half-done car stays in the shop; one nobody has started on waits parked
         // (older saves marked those as in the shop), as does a car marked in recon but not queued.
@@ -541,19 +553,49 @@ internal static partial class SaveMapper
         CarsSold = s.CarsSold,
         GrossProfit = s.GrossProfit,
         Specialty = s.Specialty.ToString(),
+        SellingSkill = s.SellingSkill,
+        NegotiationSkill = s.NegotiationSkill,
+        DiagnosticsSkill = s.DiagnosticsSkill,
+        RepairSkill = s.RepairSkill,
+        DrivingSkill = s.DrivingSkill,
+        ExperienceYears = s.ExperienceYears,
+        Interviewed = s.Interviewed,
+        ResumeEstimateLow = s.ResumeEstimateLow,
+        ResumeEstimateHigh = s.ResumeEstimateHigh,
+        SkillProgress = s.SkillProgress,
+        CarsRepaired = s.CarsRepaired,
+        CarsMoved = s.CarsMoved,
     };
 
-    private static People.StaffMember LoadStaff(StaffSave s) => new(s.Id, s.Name, s.Role, s.Skill, s.Traits, s.DailyWage)
+    private static People.StaffMember LoadStaff(StaffSave s, bool isCandidate)
     {
-        HiredDay = s.HiredDay,
-        Energy = s.Energy,
-        Hunger = s.Hunger,
-        Bladder = s.Bladder,
-        BadDays = s.BadDays,
-        CarsSold = s.CarsSold,
-        GrossProfit = s.GrossProfit,
-        Specialty = Enum.TryParse<People.StaffSpecialty>(s.Specialty, out var spec) ? spec : People.StaffSpecialty.None,
-    };
+        int fallbackScore = Math.Clamp((int)Math.Round(s.Skill * 100), 1, 100);
+        int low = s.ResumeEstimateLow > 0 ? s.ResumeEstimateLow : Math.Max(1, fallbackScore - 10);
+        int high = s.ResumeEstimateHigh > 0 ? s.ResumeEstimateHigh : Math.Min(100, fallbackScore + 10);
+        return new People.StaffMember(s.Id, s.Name, s.Role, s.Skill, s.Traits, s.DailyWage)
+        {
+            HiredDay = s.HiredDay,
+            Energy = s.Energy,
+            Hunger = s.Hunger,
+            Bladder = s.Bladder,
+            BadDays = s.BadDays,
+            CarsSold = s.CarsSold,
+            GrossProfit = s.GrossProfit,
+            Specialty = Enum.TryParse<People.StaffSpecialty>(s.Specialty, out var spec) ? spec : People.StaffSpecialty.None,
+            SellingSkill = s.SellingSkill > 0 ? s.SellingSkill : fallbackScore,
+            NegotiationSkill = s.NegotiationSkill > 0 ? s.NegotiationSkill : fallbackScore,
+            DiagnosticsSkill = s.DiagnosticsSkill > 0 ? s.DiagnosticsSkill : fallbackScore,
+            RepairSkill = s.RepairSkill > 0 ? s.RepairSkill : fallbackScore,
+            DrivingSkill = s.DrivingSkill > 0 ? s.DrivingSkill : fallbackScore,
+            ExperienceYears = s.ExperienceYears,
+            Interviewed = !isCandidate || s.Interviewed,
+            ResumeEstimateLow = low,
+            ResumeEstimateHigh = high,
+            SkillProgress = s.SkillProgress,
+            CarsRepaired = s.CarsRepaired,
+            CarsMoved = s.CarsMoved,
+        };
+    }
 
     private static CarSave SaveCar(Car car) => new()
     {

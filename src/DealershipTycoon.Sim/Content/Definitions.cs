@@ -176,6 +176,9 @@ public sealed record TraitDef : IContentDef
     public required string Name { get; init; }
     public required string Description { get; init; }
 
+    /// <summary>Roles that can roll this trait (empty = any role).</summary>
+    public IReadOnlyList<string> Roles { get; init; } = [];
+
     /// <summary>Stat modifiers keyed by <see cref="TraitModifiers"/> names, for example { "closeChance": 0.15 }.</summary>
     public IReadOnlyDictionary<string, double> Modifiers { get; init; } = new Dictionary<string, double>();
 }
@@ -187,6 +190,12 @@ public static class TraitModifiers
     public const string ReviewScore = "reviewScore";
     public const string WorkSpeed = "workSpeed";
     public const string CustomerPatience = "customerPatience";
+    public const string HagglePower = "hagglePower";
+    public const string DiagnosticAccuracy = "diagnosticAccuracy";
+    public const string RepairQuality = "repairQuality";
+    public const string NeedDrain = "needDrain";
+    public const string WageDemand = "wageDemand";
+    public const string CarefulHandling = "carefulHandling";
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -194,6 +203,12 @@ public static class TraitModifiers
         ReviewScore,
         WorkSpeed,
         CustomerPatience,
+        HagglePower,
+        DiagnosticAccuracy,
+        RepairQuality,
+        NeedDrain,
+        WageDemand,
+        CarefulHandling,
     };
 }
 

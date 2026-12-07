@@ -115,24 +115,45 @@ public sealed partial class WikiPages
         if (!int.TryParse(id, out int staffId)) return Missing();
         var p = sim.Staff.Concat(sim.State.Candidates).FirstOrDefault(p => p.Id == staffId);
         if (p is null) return Missing();
+        bool hired = sim.Staff.Any(s => s.Id == p.Id);
+        bool exact = hired || p.Interviewed;
         var b = new StringBuilder(Title(p.Name));
         List<string[]> profile =
         [
             ["Role", Escape(sim.Content.Roles.Get(p.Role).Name)],
             ["Pay per open day", Money(p.DailyWage)],
-            ["Skill", $"{Math.Clamp((int)Math.Round(p.Skill * 5), 1, 5)} out of 5"],
-            ["Specialty", p.Specialty.ToString()],
+            ["Experience", $"{p.ExperienceYears} year{(p.ExperienceYears == 1 ? "" : "s")}"],
+            ["Overall skill", exact ? $"{p.SkillScore} / 100" : $"~{p.ResumeEstimateLow}–{p.ResumeEstimateHigh} / 100 (not interviewed)"],
         ];
-        if (sim.Staff.Any(s => s.Id == p.Id))
+        if (exact)
+        {
+            if (p.Role == "salesperson") profile.Add(["Sales skills", $"Selling {p.SellingSkill}/100, Negotiation {p.NegotiationSkill}/100"]);
+            else if (p.Role == "recon_tech") profile.Add(["Shop skills", $"Diagnostics {p.DiagnosticsSkill}/100, Repairs {p.RepairSkill}/100"]);
+            else profile.Add(["Lot skill", $"Driving & handling {p.DrivingSkill}/100"]);
+        }
+        profile.Add(["Specialty", p.Specialty.ToString()]);
+        if (hired)
         {
             profile.Add(["Hired", sim.Calendar.DateOf(p.HiredDay).FormatMonthYear()]);
-            profile.Add(["Cars sold", p.CarsSold.ToString()]);
-            profile.Add(["Sales profit", Money(p.GrossProfit)]);
+            if (p.Role == "salesperson")
+            {
+                profile.Add(["Cars sold", p.CarsSold.ToString()]);
+                profile.Add(["Sales profit", Money(p.GrossProfit)]);
+            }
+            else if (p.Role == "recon_tech")
+                profile.Add(["Cars repaired", p.CarsRepaired.ToString()]);
+            else
+                profile.Add(["Cars moved", p.CarsMoved.ToString()]);
         }
-        else profile.Add(["Status", "Available to hire"]);
+        else profile.Add(["Status", p.Interviewed ? "Interviewed · available to hire" : "Available to hire"]);
         b.Append(Table(["Profile", "Details"], profile));
         b.Append(Heading("Personality"));
-        foreach (string trait in p.Traits) if (sim.Content.Traits.TryGet(trait, out var t)) b.AppendLine($"{Escape(t.Name)}: {Escape(t.Description)}");
+        var visibleTraits = exact ? p.Traits : p.Traits.Take(1);
+        foreach (string trait in visibleTraits)
+            if (sim.Content.Traits.TryGet(trait, out var t))
+                b.AppendLine($"{Escape(t.Name)}: {Escape(t.Description)}");
+        if (!exact && p.Traits.Count > 1)
+            b.AppendLine($"+ {p.Traits.Count - 1} hidden trait{(p.Traits.Count > 2 ? "s" : "")} (interview in Staff to uncover).");
         return b.ToString();
     }
 

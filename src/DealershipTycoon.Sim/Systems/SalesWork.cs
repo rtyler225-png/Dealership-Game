@@ -148,7 +148,7 @@ internal static class SalesWork
                         {
                             // Salespeople bump the trade toward the customer's number; better ones get closer.
                             long gap = openDeal.CustomerTradeNumber - openDeal.TradeInAllowance;
-                            long bumped = openDeal.TradeInAllowance + (long)(gap * (0.4 + 0.4 * staff.Skill));
+                            long bumped = openDeal.TradeInAllowance + (long)(gap * (0.4 + 0.4 * (staff.NegotiationSkill / 100.0)));
                             openDeal.TradeInAllowance = Inventory.MarketGuide.RoundTo(bumped, 25);
                         }
 
@@ -211,9 +211,15 @@ internal static class SalesWork
 
                     staff.CarsSold++;
                     staff.GrossProfit += mind.AgreedPrice - car.TotalInvested;
-                    if (staff.Traits.Contains("honest"))
+                    double repDelta = 0.04 * staff.Modifier(sim.Content, TraitModifiers.ReviewScore);
+                    if (Math.Abs(repDelta) > 0.0001)
                     {
-                        sim.ChangeReputation(0.01);
+                        sim.ChangeReputation(repDelta);
+                    }
+
+                    if (staff.GainExperience(0.35))
+                    {
+                        sim.Publish(new StaffSkillImproved(now, staff.Id, staff.Name, staff.SkillScore));
                     }
 
                     var signedDeal = sim.FindDeal(mind.DealId);
@@ -394,7 +400,10 @@ internal static class SalesWork
         var content = sim.Content;
         var rng = sim.State.Random;
         double closeMod = staff.Modifier(content, TraitModifiers.CloseChance);
-        double persuasion = 0.02 + 0.06 * staff.Skill + 0.3 * closeMod;
+        double haggleMod = staff.Modifier(content, TraitModifiers.HagglePower);
+        double negSkill = staff.NegotiationSkill / 100.0;
+        double sellSkill = staff.SellingSkill / 100.0;
+        double persuasion = 0.02 + 0.06 * negSkill + 0.3 * closeMod + haggleMod;
         double style = cm.Haggle switch
         {
             HaggleStyle.Easygoing => 1.02,
@@ -422,13 +431,13 @@ internal static class SalesWork
         }
         else
         {
-            price = floor + (long)((effectiveMax - floor) * (0.4 + 0.4 * staff.Skill));
+            price = floor + (long)((effectiveMax - floor) * (0.4 + 0.4 * negSkill));
         }
 
         price = Math.Min(car.StickerPrice, Math.Max(floor, price / 25 * 25));
 
         bool hasOffice = sim.RoomsOn(0).RoomsOfType("sales_office").Any();
-        double closeChance = 0.8 + 0.15 * staff.Skill + closeMod + (hasOffice ? 0 : -0.1) - (1 - staff.NeedFactor) * 0.5;
+        double closeChance = 0.8 + 0.15 * sellSkill + closeMod + (hasOffice ? 0 : -0.1) - (1 - staff.NeedFactor) * 0.5;
         if (!rng.Chance(closeChance))
         {
             return (false, 0, "I need to think about it");
