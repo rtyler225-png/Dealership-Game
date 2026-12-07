@@ -118,6 +118,11 @@ Build 155 adds Desk queue alerts and direct links for stalled repair shops (miss
 store loans, arbitrable auction buys, and suspended licences, routes hiring shortcuts straight to Staff
 candidates with return-trail support, and fixes Auction column muting after column reordering (UI only).
 
+Build 156 protects consigned cars from single and bulk sticker repricing, adds a direct Take back from auction
+button and keeps Choose repairs accessible on arbitrable cars in Car details, clarifies owned-car cash and
+unencumbered trade-in text in the Deal screen, completes Back-to return trails across Staff, Market, Factory,
+Money, and Deal links, and adds direct open buttons to actionable HUD notifications.
+
 Build 154 adds direct policy, market, and loan links with return trails across Cars, Repairs, Money, Policies,
 Factory & franchises, unlock intro cards, and loan notifications (UI only; no sim or save changes).
 

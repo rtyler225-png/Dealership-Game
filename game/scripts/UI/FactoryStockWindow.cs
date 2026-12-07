@@ -30,7 +30,7 @@ public partial class FactoryStockWindow : HudWindow
         _session = session;
         BuildFrame("Factory orders and franchises", new Vector2(1100, 0));
         _summary = Ui.Text("", 920, UiTheme.Muted, 14); Body.AddChild(_summary);
-        _makers = new OptionButton();
+        _makers = new OptionButton { FocusMode = FocusModeEnum.None };
         _makers.ItemSelected += _ => Refresh();
         _sign = Ui.Button("Review franchise terms", ReviewFranchise);
         _franchiseRow = Ui.Row(8, Ui.Label("Manufacturer"), _makers, _sign);
@@ -65,7 +65,7 @@ public partial class FactoryStockWindow : HudWindow
                     current.Select(0);
                     SelectTrim(id);
                 }),
-                new("Open specs in Wiki", () => session.ShowWikiPage("spec:" + id)),
+                new("Open specs in Wiki", () => session.FollowLink("factory", "catalog", () => session.ShowWikiPage("spec:" + id))),
             ]);
         });
         _title = Ui.Text("", 380, UiTheme.Accent, 20);
@@ -74,6 +74,19 @@ public partial class FactoryStockWindow : HudWindow
             Ui.Facts(out _facts, "Suits", "Body", "Engine", "Power", "Fuel economy", "Sticker price", "Factory invoice", "Delivery", "Profit at sticker", "On your lot now"));
         Body.AddChild(Ui.ListAndDetails(_list, details, 400, 390));
         session.SimEventRaised += OnSimEvent;
+    }
+
+    public override Action CaptureReturn(int? sourceRow)
+    {
+        string selected = _selected;
+        float scroll = _list.GetScroll().Y;
+        return () =>
+        {
+            _selected = selected;
+            _key = "";
+            Refresh();
+            Ui.RestoreListScroll(_list, scroll);
+        };
     }
 
     protected override void Refresh()

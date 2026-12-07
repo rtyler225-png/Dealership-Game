@@ -100,12 +100,13 @@ public static class CarActions
             options.Add(new(group ? $"Jump-start {Count(flatIds.Length)}" : "Jump-start", () =>
                 session.Issue(group ? new JumpStartCarsCommand(flatIds) : new JumpStartCarCommand(clickedId))));
         }
-        if (group || clicked.Status != CarStatus.Consigned)
+        int[] priceable = cars.Where(c => c.Status != CarStatus.Consigned).Select(c => c.Id).ToArray();
+        if (priceable.Length > 0)
         {
-            options.Add(new(group ? $"Price {cars.Count} cars at guide" : "Price at guide", () =>
+            options.Add(new(group ? $"Price {Count(priceable.Length)} at guide" : "Price at guide", () =>
             {
-                if (group) session.Issue(new PriceCarsAtGuideCommand(ids, 0));
-                else PriceAtGuide(session, clickedId);
+                if (group) session.Issue(new PriceCarsAtGuideCommand(priceable, 0));
+                else PriceAtGuide(session, priceable[0]);
             }));
         }
 
@@ -138,7 +139,8 @@ public static class CarActions
         }
         int[] consigned = cars.Where(c => c.Status == CarStatus.Consigned).Select(c => c.Id).ToArray();
         if (consigned.Length > 0)
-            options.Add(new($"Take {Count(consigned.Length)} back from auction", () => session.Issue(new WithdrawConsignmentsCommand(consigned))));
+            options.Add(new(group ? $"Take {Count(consigned.Length)} back from auction" : "Take back from auction",
+                () => session.Issue(new WithdrawConsignmentsCommand(consigned))));
 
         return options;
     }
@@ -220,10 +222,12 @@ public static class CarActions
     public static void PriceEveryCar(GameSession session, double markup)
     {
         var sim = session.Sim;
-        int changed = sim.Cars.Values.Count(car => MarketGuide.StickerFor(sim.Guide.Retail(car), markup) != car.StickerPrice);
+        var priceable = sim.Cars.Values.Where(c => c.Status != CarStatus.Consigned).ToList();
+        int changed = priceable.Count(car => MarketGuide.StickerFor(sim.Guide.Retail(car), markup) != car.StickerPrice);
         double percent = Math.Round(markup * 100);
         string at = percent == 0 ? "the guide price" : $"guide {(percent > 0 ? "+" : "−")}{Math.Abs(percent):0}%";
         session.Notify(sim.Cars.Count == 0 ? "You have no cars to price."
+            : priceable.Count == 0 ? "No cars on the lot to price."
             : changed == 0 ? $"Every car is already priced at {at}."
             : $"Repriced {changed} car{(changed == 1 ? string.Empty : "s")} to {at}.");
         session.Issue(new PriceAllAtGuideCommand(markup));

@@ -98,7 +98,7 @@ public partial class StaffWindow : HudWindow
         var options = new List<ContextOption>
         {
             new("View staff details", () => ShowPerson(id)),
-            new("Open staff profile in Wiki", () => _session.ShowWikiPage("staff:" + id)),
+            new("Open staff profile in Wiki", () => _session.FollowLink("staff", "catalog", () => _session.ShowWikiPage("staff:" + id))),
         };
         if (sim.FindStaff(id) is null)
             options.Add(new($"Hire · {Ui.Money(person.DailyWage)}/day", () => _session.Issue(new HireCommand(id))));

@@ -77,6 +77,11 @@ public sealed record SetStickerPriceCommand(int CarId, long Price) : ISimCommand
             return CommandResult.Fail("That car isn't in stock.");
         }
 
+        if (car.Status == CarStatus.Consigned)
+        {
+            return CommandResult.Fail("It's away at the auction.");
+        }
+
         if (Price < 100 || Price > 1_000_000)
         {
             return CommandResult.Fail("Prices must be between $100 and $1,000,000.");
@@ -97,7 +102,7 @@ public sealed record PriceAllAtGuideCommand(double Markup) : ISimCommand
             return CommandResult.Fail("Pick a markup between -50% and +200%.");
         }
 
-        foreach (var car in sim.State.Cars.Values)
+        foreach (var car in sim.State.Cars.Values.Where(c => c.Status != CarStatus.Consigned))
         {
             sim.SetSticker(car, MarketGuide.StickerFor(sim.Guide.Retail(car), Markup));
         }

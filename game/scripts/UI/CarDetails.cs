@@ -49,6 +49,7 @@ public partial class CarDetails : VBoxContainer
     private Label _nextStep = null!;
     private Label _shopNote = null!;
     private Button _arbitrate = null!;
+    private Button _withdrawAuction = null!;
     private Button _approve = null!;
     private Button _openShop = null!;
     private Button _leaveLine = null!;
@@ -115,6 +116,8 @@ public partial class CarDetails : VBoxContainer
         // ---- What to do with it now. ----
         _nextStep = Ui.Text(string.Empty, Width - 30, null, 14);
         _arbitrate = UiTheme.Primary(Ui.Button("Return it", () => _session.Issue(new FileArbitrationCommand(CarId))));
+        _withdrawAuction = Ui.Button("Take back from auction", () => _session.Issue(new WithdrawConsignmentCommand(CarId)),
+            "Bring this car back from the auction before the sale");
         _approve = UiTheme.Primary(Ui.Button("Approve repairs", () => _session.Issue(new ApproveReconPlanCommand(CarId)),
             "Pay for the repairs and let the mechanic finish"));
         _openShop = Ui.Button("Choose repairs", () => CarActions.OpenRepairs(_session, CarId, _source),
@@ -123,7 +126,7 @@ public partial class CarDetails : VBoxContainer
             "No mechanic has started on it yet. This cancels the repair; the car stays as it is.");
         _skip = Ui.Button("Skip repairs", () => _session.Issue(new SkipRepairsOnCarsCommand([CarId])),
             "Drop the rest of the repair plan. The car can be sold as it is.");
-        _calloutButtons = Ui.Row(6, _arbitrate, _approve, _openShop, _leaveLine, _skip);
+        _calloutButtons = Ui.Row(6, _arbitrate, _withdrawAuction, _approve, _openShop, _leaveLine, _skip);
         _callout = Ui.Callout(Ui.Column(6, _nextStep, _calloutButtons), UiTheme.Accent);
         _calloutStyle = (StyleBoxFlat)_callout.GetThemeStylebox("panel");
         AddChild(_callout);
@@ -467,14 +470,15 @@ public partial class CarDetails : VBoxContainer
                 + $"interest or repairs. Open until day {car.ArbitrationUntilDay + 1}.";
         }
 
+        _withdrawAuction.Visible = car.Status == CarStatus.Consigned;
         bool awaitingApproval = car.ActiveReconPlan is { AwaitingApproval: true };
         _approve.Visible = awaitingApproval && arbitrable is null;
         bool queued = sim.State.ReconQueue.Contains(car.Id);
-        _openShop.Visible = (awaitingApproval && arbitrable is null) || car.Status == CarStatus.InRecon || queued;
+        _openShop.Visible = awaitingApproval || car.Status == CarStatus.InRecon || queued;
         _openShop.Text = awaitingApproval ? "Choose repairs" : "View repair progress";
         _leaveLine.Visible = sim.CanPullFromRepairLine(car);
         _skip.Visible = sim.CanSkipRepairs(car);
-        _calloutButtons.Visible = _arbitrate.Visible || _approve.Visible || _openShop.Visible || _leaveLine.Visible || _skip.Visible;
+        _calloutButtons.Visible = _arbitrate.Visible || _withdrawAuction.Visible || _approve.Visible || _openShop.Visible || _leaveLine.Visible || _skip.Visible;
 
         // The main buttons: only the ones that can apply to this car right now; the rest are hidden, not greyed.
         bool consigned = car.Status == CarStatus.Consigned;

@@ -83,7 +83,7 @@ public partial class MarketWindow : HudWindow
                 SyncOrderQuantity();
                 RefreshDetails();
             }),
-            new("Open in Wiki", () => _session.ShowWikiPage((_parts ? "part:" : "market:") + id)),
+            new("Open in Wiki", () => _session.FollowLink("market", "catalog", () => _session.ShowWikiPage((_parts ? "part:" : "market:") + id))),
         };
         if (_parts)
         {
@@ -118,6 +118,21 @@ public partial class MarketWindow : HudWindow
     {
         if (_parts != parts) Switch(parts);
         else Refresh();
+    }
+
+    public override Action CaptureReturn(int? sourceRow)
+    {
+        bool parts = _parts;
+        string selected = _selected;
+        float scroll = _list.GetScroll().Y;
+        return () =>
+        {
+            _parts = parts;
+            _selected = selected;
+            _key = "";
+            Refresh();
+            Ui.RestoreListScroll(_list, scroll);
+        };
     }
 
     protected override void Refresh()

@@ -313,4 +313,38 @@ public class BulkActionTests
         Assert.All(sim.Cars.Values.Skip(before), c => Assert.True(c.IsFactoryNew));
         Assert.False(new OrderNewCarsCommand(spec.Id, 0).Execute(sim).Succeeded);
     }
+
+    [Fact]
+    public void Consigned_cars_cannot_be_repriced_and_are_skipped_by_bulk_pricing()
+    {
+        var sim = Demo();
+        var cars = sim.Cars.Values.Where(c => c.Status == CarStatus.OnStall).Take(2).ToList();
+        var consigned = cars[0];
+        var onLot = cars[1];
+        consigned.StickerPrice = 4_321;
+        onLot.StickerPrice = 1_234;
+        new ConsignCarCommand(consigned.Id, 0).Execute(sim);
+        Assert.Equal(CarStatus.Consigned, consigned.Status);
+        Drain(sim);
+
+        var single = new SetStickerPriceCommand(consigned.Id, 5_000).Execute(sim);
+        Assert.False(single.Succeeded);
+        Assert.Equal("It's away at the auction.", single.Error);
+        Assert.Equal(4_321, consigned.StickerPrice);
+
+        Assert.True(new PriceAllAtGuideCommand(0.05).Execute(sim).Succeeded);
+        Assert.Equal(4_321, consigned.StickerPrice);
+        Assert.Equal(MarketGuide.StickerFor(sim.Guide.Retail(onLot), 0.05), onLot.StickerPrice);
+
+        onLot.StickerPrice = 1_500;
+        Assert.True(new PriceCarsAtGuideCommand([consigned.Id, onLot.Id], 0.08).Execute(sim).Succeeded);
+        var finished = Drain(sim).OfType<BulkActionFinished>().Single();
+        Assert.Equal(BulkAction.PriceAtGuide, finished.Action);
+        Assert.Equal(1, finished.Done);
+        var skipped = Assert.Single(finished.Skipped);
+        Assert.Equal(consigned.Id, skipped.Id);
+        Assert.Equal("It's away at the auction.", skipped.Reason);
+        Assert.Equal(4_321, consigned.StickerPrice);
+        Assert.Equal(MarketGuide.StickerFor(sim.Guide.Retail(onLot), 0.08), onLot.StickerPrice);
+    }
 }

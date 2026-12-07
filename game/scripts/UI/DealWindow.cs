@@ -149,7 +149,7 @@ public partial class DealWindow : HudWindow
 
         _session.ShowContextMenu(position,
         [
-            new("Open car details", () => CarActions.OpenInCars(_session, deal.CarId)),
+            new("Open car details", () => CarActions.OpenInCars(_session, deal.CarId, "deal")),
             new("Show customer on lot", () => _session.LocatePerson(deal.CustomerPersonId)),
             new("Walk away…", () => _session.Issue(new WalkAwayCommand(deal.Id)),
                 Confirmation: "End negotiations with this customer?"),
@@ -239,7 +239,11 @@ public partial class DealWindow : HudWindow
             long price = deal.Status == DealStatus.Agreed ? deal.AgreedPrice : deal.CustomerOffer;
             long cash = sim.EstimateCashFromDeal(car, deal, price, deal.TradeInPlan);
             string tradeNote = deal.TradeInAccepted ? " and trade-in" : string.Empty;
-            _cashEffect.Text = $"Cash change after the car loan{tradeNote}: {Ui.SignedMoney(cash)}.";
+            _cashEffect.Text = car.FloorplanOwed > 0
+                ? $"Cash change after the car loan{tradeNote}: {Ui.SignedMoney(cash)}."
+                : deal.TradeInAccepted
+                    ? $"Cash change after the trade-in: {Ui.SignedMoney(cash)}."
+                    : $"Cash from this sale: {Ui.SignedMoney(cash)}.";
             if (!sim.State.Rules.Sandbox && sim.Ledger.Cash + cash < 0)
                 _cashEffect.Text += $" Cash after signing would be {Ui.Money(sim.Ledger.Cash + cash)}.";
             if (deal.HasTradeIn)
@@ -253,7 +257,8 @@ public partial class DealWindow : HudWindow
 
         var trade = deal.HasTradeIn ? sim.FindAnyCar(deal.TradeInCarId) : null;
         _tradeBox.Visible = trade is not null;
-        if (trade is null) _guidance.Text += deal.Status == DealStatus.Open ? " No trade-in is included." : "";
+        if (trade is null && deal.Status == DealStatus.Open)
+            _guidance.Text = string.IsNullOrEmpty(_guidance.Text) ? "No trade-in is included." : _guidance.Text + " No trade-in is included.";
         if (trade is not null)
         {
             var issues = trade.KnownDefects.Select(d => _session.Content.Defects.TryGet(d.DefectId, out var def) ? def.Name : d.DefectId).ToList();
@@ -286,7 +291,9 @@ public partial class DealWindow : HudWindow
                   + (underwater > 0 ? $" They have to cover {Ui.Money(underwater)} still owed on top of the price." : string.Empty);
             _tradeOutcome.Text = deal.TradeInPlan switch
             {
-                TradeInPlan.Decline => "They keep their car (and their loan) and pay the full price in cash.",
+                TradeInPlan.Decline => deal.TradeInPayoff > 0
+                    ? "They keep their car (and their loan) and pay the full price in cash."
+                    : "They keep their car and pay the full price in cash.",
                 TradeInPlan.Wholesale => $"Another dealer pays {Ui.Money(wholesale)} for it: {Ui.SignedMoney(wholesale - deal.TradeInAllowance)} compared with your offer.",
                 TradeInPlan.KeepAndRecon => "It goes on the lot and into the repair shop.",
                 _ => sim.MeetsSaleStandard(trade) ? "It goes on sale once it's in a For sale space."
@@ -390,7 +397,7 @@ public partial class DealsTray : PanelContainer
             Ui.OnContextClick(row, position => _session.ShowContextMenu(row.GetGlobalTransformWithCanvas() * position,
             [
                 new(deal.PlayerControlled ? "Open deal" : "Take over deal", () => TakeOver?.Invoke(id)),
-                new("Open car details", () => CarActions.OpenInCars(_session, deal.CarId)),
+                new("Open car details", () => CarActions.OpenInCars(_session, deal.CarId, "deal")),
                 new("Show customer on lot", () => _session.LocatePerson(deal.CustomerPersonId)),
             ]));
             _list.AddChild(row);

@@ -102,7 +102,7 @@ public partial class FinancesWindow : HudWindow
             new HSeparator(), _loanSummary, Ui.Row(8, Ui.Label("Show:"), _loanFilter), _noLoans, _loans, Ui.Callout(_loanDetail, UiTheme.Accent));
         Page("Store policies", Ui.Label("Store policies", UiTheme.Accent, 20),
             Ui.Text("Trade-ins, the Buyers Guide, store loan terms, new arrivals and default repairs now have their own window.", 650, null, 14),
-            Ui.Button("Open Store policies", () => _session.ShowWindow("policies"), "Rules for the whole store (P)"));
+            Ui.Button("Open Store policies", () => _session.FollowLink("finances", "policies", () => _session.ShowWindow("policies")), "Rules for the whole store (P)"));
         void ShowPage(string title) { _activePage = title; foreach (var page in pages) page.Value.Visible = page.Key == title; }
         topics.ItemSelected += () => { if (topics.GetSelected() is { } item) ShowPage(item.GetMetadata(0).AsString()); };
         void OpenPage(string title)

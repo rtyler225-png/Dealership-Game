@@ -2082,3 +2082,17 @@ From a check of Build 129 while the owner was away.
 - Hiring shortcuts from Desk, Repairs (missing mechanic), and first-week goals open Staff directly on People you
   can hire and preserve the tab across return links.
 - Finished lots in Auction now mute the Car cell by column title so reordered Status columns keep their colour.
+
+## Build 156 — Consigned-car guards, clearer deal copy, complete return trails, and actionable toasts
+
+- **Sim & Cars:** Cars currently away at the auction (`Consigned`) reject individual repricing and are skipped by
+  bulk guide-pricing commands; Cars bulk pricing counts only cars on the lot, and Car details shows a direct
+  **Take back from auction** button plus keeps **Choose repairs** accessible when an arbitrable car has a pending
+  repair plan.
+- **Deal copy:** Cash change lines distinguish unfloored cars from floored stock (`Cash from this sale` /
+  `Cash change after the trade-in`), declined trade-ins without a loan omit "(and their loan)", and guidance
+  text avoids a leading space when no trade-in is present.
+- **Return trails & notifications:** Staff, Market, Factory & franchises, Money → Store policies, and Deal → Open car
+  details links now attach full return trails, and actionable toasts (store loans, paid-off loans, queued repairs,
+  parts arrivals/waits, specialist returns, job candidates, auction lists, staff alerts, monthly results, parts
+  shortages, price guide updates, and industry notices) offer one-click shortcuts to the relevant screen.
