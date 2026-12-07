@@ -18,6 +18,7 @@ namespace DealershipTycoon.Sim.Systems;
 public static class Comebacks
 {
     public const int WindowDays = 30;
+    public const string HistoryCategory = "Comebacks";
 
     /// <summary>Chance a hidden problem shows up at some point in the window.</summary>
     public const double HiddenChance = 0.6;

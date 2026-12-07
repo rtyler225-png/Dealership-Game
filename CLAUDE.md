@@ -110,6 +110,10 @@ shows when ordered parts are due, and exposes Take out of line on individual wai
 Build 145 fixes typed counteroffers and trade allowances. Clicking the action applies the edited amount
 before issuing its command, through the same submission method as Enter.
 
+Build 146 adds Money → Comebacks, backed by the existing saved WorldHistory journal. Paid and refused
+claims, fines, and suspensions record the public outcome when it happens. Notifications open the history.
+Pending faults stay hidden. The current goodwill rules and save version 26 still apply.
+
 Waiting for the owner: approval of [the living-industry design](docs/living-industry-design.md) (rivals and
 manufacturers with real books, charts, car history and VINs; nothing built), and a design for clearer staff stats
 and interviews that reveal what is hidden until you do one.

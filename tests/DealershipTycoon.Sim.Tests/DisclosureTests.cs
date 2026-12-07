@@ -113,6 +113,10 @@ public class DisclosureTests
         Assert.Equal(sim.Today + Comebacks.SuspensionDays, suspended.UntilDay);
         Assert.True(Comebacks.Suspended(sim));
         Assert.Equal(0, Comebacks.ComplaintsThisYear(sim));
+        var records = sim.State.WorldHistory.Where(entry => entry.Category == Comebacks.HistoryCategory).ToList();
+        Assert.Equal(3, records.Count(entry => entry.Headline.StartsWith("State complaint", StringComparison.Ordinal)));
+        Assert.Contains(records, entry => entry.Detail.Contains("paid a $2,250 fine", StringComparison.Ordinal));
+        Assert.Equal("Dealer licence suspended", records[^1].Headline);
     }
 
     [Fact]

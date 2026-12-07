@@ -716,6 +716,11 @@ public partial class Hud : Control, ISessionView
         NoSpaceToMoveTo stuck => OpenCar(stuck.CarId),
         CarNoSaleAtAuction noSale => OpenCar(noSale.CarId),
         DefectFoundOnTestDrive defect => OpenCar(defect.CarId),
+        CarCameBack or ComplaintFiled or LicenceSuspended => ("View comebacks", () =>
+        {
+            _session!.ShowWindow("finances");
+            _finances.ShowComebacks();
+        }),
         CashNegative or WentBankrupt => ("Open Money", () => _session!.ShowWindow("finances")),
         LoanPaymentMissed or LoanCarLost or CarTowDispatched => ("Open loans", () => { _session!.ShowWindow("finances"); _finances.ShowLoans(); }),
         _ => null,

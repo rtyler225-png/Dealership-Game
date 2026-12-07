@@ -76,6 +76,7 @@ public partial class FinancesWindow : HudWindow
         Page("Cars sold", Ui.Label("Cars this month", UiTheme.Accent, 20), _cars);
         _recent = Ui.Text("", 650, null, 14);
         Page("Recent payments", Ui.Label("Recent payments", UiTheme.Accent, 20), _recent);
+        Page("Comebacks", BuildComebackHistory());
         _loanSummary = Ui.Text("", 650, null, 14);
         _whoQualifies = Ui.Text("", 650, null, 14);
         _terms = Ui.Text("", 480, null, 14);
@@ -102,20 +103,17 @@ public partial class FinancesWindow : HudWindow
             Ui.Button("Open Store policies", () => _session.ShowWindow("policies"), "Rules for the whole store (P)"));
         void ShowPage(string title) { foreach (var page in pages) page.Value.Visible = page.Key == title; }
         topics.ItemSelected += () => { if (topics.GetSelected() is { } item) ShowPage(item.GetMetadata(0).AsString()); };
-        _showLoanPage = () =>
+        void OpenPage(string title)
         {
             for (var item = root.GetFirstChild(); item is not null; item = item.GetNext())
-                if (item.GetMetadata(0).AsString() == "Store loans") item.Select(0);
-            ShowPage("Store loans");
-        };
+                if (item.GetMetadata(0).AsString() == title) { item.Select(0); break; }
+            ShowPage(title);
+        }
+        _showLoanPage = () => OpenPage("Store loans");
+        _showComebackPage = () => OpenPage("Comebacks");
         Ui.OnTextRowContextClick(topics, (title, position) =>
         {
-            var options = new List<ContextOption> { new("Open " + title, () =>
-            {
-                for (var item = root.GetFirstChild(); item is not null; item = item.GetNext())
-                    if (item.GetMetadata(0).AsString() == title) item.Select(0);
-                ShowPage(title);
-            }) };
+            var options = new List<ContextOption> { new("Open " + title, () => OpenPage(title)) };
             string? report = title switch { "Recent payments" => _recent.Text, "Cars sold" => _cars.Text, "Overview" => _summary.Text, _ => null };
             if (!string.IsNullOrWhiteSpace(report))
                 options.Add(new("Copy " + (title == "Overview" ? "summary" : "report"), () => DisplayServer.ClipboardSet(report)));
@@ -123,9 +121,7 @@ public partial class FinancesWindow : HudWindow
         });
         string firstPage = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--money-page="))?.Split('=', 2)[1] ?? "Overview";
         if (!pages.ContainsKey(firstPage)) firstPage = "Overview";
-        for (var item = root.GetFirstChild(); item is not null; item = item.GetNext())
-            if (item.GetMetadata(0).AsString() == firstPage) item.Select(0);
-        ShowPage(firstPage);
+        OpenPage(firstPage);
         Body.AddChild(Ui.ListAndDetails(topics, details, 690, 440));
     }
 
@@ -229,6 +225,7 @@ public partial class FinancesWindow : HudWindow
         var ledger = sim.Ledger;
         var rules = sim.State.Rules;
         RefreshLoans(sim);
+        RefreshComebacks(sim);
 
         string health = rules.Bankrupt
             ? "  ·  BANKRUPT: no more customers"

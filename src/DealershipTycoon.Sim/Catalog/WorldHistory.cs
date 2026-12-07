@@ -1,5 +1,7 @@
 using System.Globalization;
 using DealershipTycoon.Sim.Events;
+using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.Systems;
 
 namespace DealershipTycoon.Sim.Catalog;
 
@@ -31,6 +33,18 @@ internal static class WorldHistory
             CarAcquired { How: "repossession" } => ("Your dealership", $"Repossessed {name}", $"Back in stock, worth {Money(car?.PurchaseCost ?? 0)}."),
             CarAcquired x => ("Your dealership", $"Acquired {name}", $"Acquired through {x.How}. Paid {Money(car?.PurchaseCost ?? 0)}."),
             ReconFinished x => ("Repairs", $"Finished repairs on {name}", $"Found {x.DefectsFound} problems and fixed {x.DefectsFixed}. Total spent on repairs: {Money(x.Spent)}."),
+            CarCameBack { Concealed: true } x => (Comebacks.HistoryCategory, $"Concealed fault · {x.Description}",
+                $"{x.Problem} was known at the time of sale. The store paid {Money(x.Cost)} for the repair and the buyer's costs."),
+            CarCameBack { Guide: BuyersGuide.Warranty30 } x => (Comebacks.HistoryCategory, $"Warranty repair · {x.Description}",
+                $"{x.Problem} was covered by the store warranty. The store paid {Money(x.Cost)}."),
+            CarCameBack { StorePaid: true } x => (Comebacks.HistoryCategory, $"Goodwill repair · {x.Description}",
+                $"The car was sold As Is. The store paid {Money(x.Cost)} toward {x.Problem.ToLowerInvariant()}. The goodwill limit at the time was {Money(sim.State.Rules.AsIsGoodwillLimit)}."),
+            CarCameBack x => (Comebacks.HistoryCategory, $"Goodwill declined · {x.Description}",
+                $"The car was sold As Is. The {Money(x.Cost)} quote for {x.Problem.ToLowerInvariant()} exceeded the {Money(sim.State.Rules.AsIsGoodwillLimit)} goodwill limit at the time. The store paid $0."),
+            ComplaintFiled x => (Comebacks.HistoryCategory, $"State complaint · {x.Description}",
+                $"The buyer reported {x.Problem.ToLowerInvariant()}. The store paid a {Money(x.Fine)} fine. Complaints at this point in the year: {x.ComplaintsThisYear}."),
+            LicenceSuspended x => (Comebacks.HistoryCategory, "Dealer licence suspended",
+                $"The store cannot receive customers until {sim.Calendar.DateOf(x.UntilDay).FormatCompact(sim.Calendar.DaysPerMonth)}."),
             CarSubletStarted x => ("Repairs", $"Sent {name} to a specialist", $"{Shop(x.ShopType)}. Paid {Money(x.Cost)}. Due back {sim.Calendar.DateOf(x.ReturnDay).FormatMonthYear()}, day {sim.Calendar.DateOf(x.ReturnDay).DayOfMonth}."),
             CarSubletReturned x => ("Repairs", $"{name} returned from specialist", $"{Shop(x.ShopType)} fixed {x.PartsFixed} parts."),
             DefectFoundOnTestDrive x => ("Shop findings", $"Problem spotted on {name}", x.DefectName),

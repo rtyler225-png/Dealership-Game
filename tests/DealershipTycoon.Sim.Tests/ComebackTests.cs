@@ -115,6 +115,9 @@ public class ComebackTests
         Assert.True(sim.State.Reputation > rep);
         Assert.Empty(sim.State.SoldCars);
         Assert.True(sim.IsUnlocked(Unlocks.Comebacks));
+        var history = Assert.Single(sim.State.WorldHistory, entry => entry.Category == Comebacks.HistoryCategory);
+        Assert.StartsWith("Warranty repair", history.Headline);
+        Assert.Contains("paid $900", history.Detail);
     }
 
     [Fact]
@@ -127,6 +130,9 @@ public class ComebackTests
         long cash = sim.Ledger.Cash;
         Assert.True(RunDay(sim).StorePaid);
         Assert.Equal(cash - 250, sim.Ledger.Cash);
+        var goodwill = Assert.Single(sim.State.WorldHistory, entry => entry.Category == Comebacks.HistoryCategory);
+        Assert.Contains("paid $250", goodwill.Detail);
+        Assert.Contains("limit at the time was $300", goodwill.Detail);
 
         Sell(sim, BuyersGuide.AsIs, 1200);
         cash = sim.Ledger.Cash;
@@ -144,6 +150,28 @@ public class ComebackTests
             [new HiddenProblem("Leak", 100, Chance: 0.0)]));
         Comebacks.CheckDaily(sim);
         Assert.Empty(sim.State.SoldCars);
+    }
+
+    [Fact]
+    public void A_refused_comeback_keeps_its_original_policy_after_reload_and_is_hidden_before_the_return()
+    {
+        var sim = Demo();
+        Assert.True(new SetSalesPolicyCommand(BuyersGuide.AsIs, 300).Execute(sim).Succeeded);
+        Sell(sim, BuyersGuide.AsIs, 1200);
+        var loaded = Simulation.FromSave(sim.Content, SaveSerializer.Deserialize(SaveSerializer.Serialize(sim.CreateSave())));
+        Assert.DoesNotContain(loaded.State.WorldHistory, entry => entry.Category == Comebacks.HistoryCategory);
+
+        long cash = loaded.Ledger.Cash;
+        Assert.False(RunDay(loaded).StorePaid);
+        Assert.Equal(cash, loaded.Ledger.Cash);
+        Assert.True(new SetSalesPolicyCommand(BuyersGuide.AsIs, 1500).Execute(loaded).Succeeded);
+        var resumed = Simulation.FromSave(sim.Content, SaveSerializer.Deserialize(SaveSerializer.Serialize(loaded.CreateSave())));
+        var refusal = Assert.Single(resumed.State.WorldHistory, entry => entry.Category == Comebacks.HistoryCategory);
+        Assert.StartsWith("Goodwill declined", refusal.Headline);
+        Assert.Contains("Bad radiator", refusal.Detail, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("$1,200", refusal.Detail);
+        Assert.Contains("$300 goodwill limit at the time", refusal.Detail);
+        Assert.Contains("paid $0", refusal.Detail);
     }
 
     [Fact]

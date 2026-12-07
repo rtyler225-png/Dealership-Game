@@ -1999,3 +1999,10 @@ From a check of Build 129 while the owner was away.
 
 - **Ask this price** and **Offer this** now submit the amount you typed, even while the field still has focus.
   Pressing Enter uses the same submission path.
+
+## Build 146 — Comeback history in Money
+
+- **Money → Comebacks** records warranty repairs, goodwill payments and refusals, concealed faults, state fines,
+  and licence suspensions. Refused claims show the repair quote and the goodwill limit in use at the time.
+- Comeback and complaint notifications open the history. Review Selling policies from the same page.
+  Incident history starts in this build and is saved with the career.
