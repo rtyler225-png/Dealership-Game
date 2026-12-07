@@ -13,6 +13,12 @@ public readonly record struct LoanTerms(long Price, long DownPayment, long Finan
 
     /// <summary>The down payment and every payment together.</summary>
     public long Total => DownPayment + Financed;
+
+    public long CashAfterPayoff(long floorplanOwed) => DownPayment - floorplanOwed;
+
+    /// <summary>Chance for a borrower of this credit grade to stop paying during the loan.</summary>
+    public double StopChanceFor(CreditGrade credit) =>
+        StoreLoans.StopChance(credit, DownPayment / (double)Math.Max(1, Price));
 }
 
 /// <summary>
@@ -112,7 +118,7 @@ public static class StoreLoans
         if (mind.Credit > rules.WeakestCredit) return "Turned down for credit";
         if (mind.CanPutDown < rules.MinDownPercent) return "Couldn't make the down payment";
         if (car is not null && !rules.Sandbox
-            && sim.Ledger.Cash + TermsFor(car.StickerPrice, rules.MinDownPercent).DownPayment < car.FloorplanOwed)
+            && sim.Ledger.Cash + TermsFor(car.StickerPrice, rules.MinDownPercent).CashAfterPayoff(car.FloorplanOwed) < 0)
         {
             return "Not enough cash to lend";
         }

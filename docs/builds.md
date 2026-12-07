@@ -2023,3 +2023,11 @@ From a check of Build 129 while the owner was away.
 - **Let the sale finish** settles the auction without submitting another bid. Your high bid stands if you
   close the auction window. Bid shortcuts only apply when the auction window is in front.
 - Save and quicksave are available once the live sale settles. The existing save format records the result.
+
+## Build 149 — Compare cash sales and store loans
+
+- **Policies → Store loans** compares a cash sale at asking price with a store loan for any car on sale.
+  The estimate shows the car loan payoff, what reaches or leaves your bank balance today, and which payments
+  arrive later if the borrower pays in full.
+- The comparison updates with the lending terms, shows the estimated risk for the weakest credit you accept,
+  and flags extra cash needed to write the loan.

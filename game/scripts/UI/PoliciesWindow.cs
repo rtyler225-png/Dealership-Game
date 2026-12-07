@@ -42,6 +42,11 @@ public partial class PoliciesWindow : HudWindow
     private SpinBox _minDown = null!;
     private Label _whoQualifies = null!;
     private Label _loanTerms = null!;
+    private OptionButton _loanExampleCar = null!;
+    private GridContainer _loanComparison = null!;
+    private Dictionary<string, Label> _loanFacts = null!;
+    private Label _loanExampleNote = null!;
+    private (int Id, string Name)[] _loanExamples = [];
     private Label _towText = null!;
     private Button _buyTruck = null!;
     private OptionButton _standard = null!;
@@ -148,6 +153,16 @@ public partial class PoliciesWindow : HudWindow
         loansBody.AddChild(Ui.Row(8, Ui.Label("Smallest down payment:"), _minDown));
         loansBody.AddChild(_whoQualifies);
         loansBody.AddChild(_loanTerms);
+        var examples = Ui.Section("Compare cash and a store loan", true, out var exampleBody,
+            "Compare the cash you get today with the payments you may collect on one car");
+        _loanExampleCar = new OptionButton { FocusMode = FocusModeEnum.None };
+        _loanExampleCar.ItemSelected += _ => RefreshLoanExample(_session.Sim);
+        _loanComparison = Ui.Facts(out _loanFacts, "Car loan payoff", "Cash sale at asking price", "Store loan cash today", "Store loan payments later", "Store loan total if paid");
+        _loanExampleNote = Ui.Text("", 620, UiTheme.Muted, 13);
+        exampleBody.AddChild(_loanExampleCar);
+        exampleBody.AddChild(_loanComparison);
+        exampleBody.AddChild(_loanExampleNote);
+        loansBody.AddChild(examples);
         _towText = Ui.Text("", 620, null, 14);
         _buyTruck = UiTheme.Primary(Ui.Button($"Buy a tow truck ({Ui.Money(StoreLoans.TowTruckPrice)})", () => _session.Issue(new BuyTowTruckCommand()),
             "A one-off purchase. Repossessions then cost little and happen the same day"));
@@ -221,6 +236,7 @@ public partial class PoliciesWindow : HudWindow
 
         _whoQualifies.Text = WhoQualifies(StoreLoans.ShareWhoQualify(rules.WeakestCredit, rules.MinDownPercent));
         _loanTerms.Text = LoanTermsText();
+        RefreshLoanExample(sim);
         _towText.Text = rules.OwnsTowTruck
             ? $"You own a tow truck. A repossession costs about {Ui.Money(StoreLoans.OwnTruckFee)} in fuel and the car is back the same day."
             : $"A tow company charges {Ui.Money(StoreLoans.RepossessionFee)} for each repossession and brings the car back {StoreLoans.HiredTowDays} days later. "
@@ -231,6 +247,47 @@ public partial class PoliciesWindow : HudWindow
         if (!_standard.GetPopup().Visible) _standard.Select(Math.Max(0, shown));
         if (!_problems.GetPopup().Visible) _problems.Select(rules.HoldKnownProblems ? 1 : 0);
         RefreshRepairs();
+    }
+
+    private void RefreshLoanExample(Simulation sim)
+    {
+        var cars = sim.Cars.Values.Where(sim.IsForSale).OrderBy(car => car.Id)
+            .Select(car => (car.Id, sim.Describe(car))).ToArray();
+        if (!_loanExampleCar.GetPopup().Visible && !_loanExamples.SequenceEqual(cars))
+        {
+            int previous = _loanExampleCar.GetSelectedId();
+            _loanExamples = cars;
+            _loanExampleCar.Clear();
+            foreach (var (id, name) in _loanExamples) _loanExampleCar.AddItem(name, id);
+            int index = _loanExampleCar.GetItemIndex(previous);
+            if (index < 0) index = _loanExampleCar.GetItemIndex(_session.SelectedCarId);
+            if (cars.Length > 0) _loanExampleCar.Select(Math.Max(0, index));
+        }
+
+        var car = sim.FindCar(_loanExampleCar.GetSelectedId());
+        _loanExampleCar.Visible = cars.Length > 0;
+        _loanComparison.Visible = car is not null && sim.IsForSale(car);
+        if (car is null || !_loanComparison.Visible)
+        {
+            _loanExampleNote.Text = "Put a car on sale to compare the cash and store-loan proceeds.";
+            _loanExampleNote.Modulate = UiTheme.Muted;
+            return;
+        }
+
+        var rules = sim.State.Rules;
+        var terms = StoreLoans.TermsFor(car.StickerPrice, rules.MinDownPercent);
+        long cash = terms.CashAfterPayoff(car.FloorplanOwed);
+        long retailCash = car.StickerPrice - car.FloorplanOwed;
+        _loanFacts["Car loan payoff"].Text = Ui.Money(car.FloorplanOwed);
+        _loanFacts["Cash sale at asking price"].Text = $"{Ui.SignedMoney(retailCash)} after payoff";
+        _loanFacts["Store loan cash today"].Text = $"{Ui.SignedMoney(cash)} after payoff ({Ui.Money(terms.DownPayment)} down)";
+        _loanFacts["Store loan cash today"].Modulate = cash < 0 ? UiTheme.Negative : UiTheme.TextPrimary;
+        _loanFacts["Store loan payments later"].Text = $"{Ui.Money(terms.Financed)} over {terms.Payments} payments, {StoreLoans.DaysBetweenPayments} days apart";
+        _loanFacts["Store loan total if paid"].Text = $"{Ui.SignedMoney(terms.Total - car.FloorplanOwed)} after payoff";
+        long cashShortfall = rules.Sandbox ? 0 : Math.Max(0, -cash - sim.Ledger.Cash);
+        _loanExampleNote.Text = $"At these terms, about {terms.StopChanceFor(rules.WeakestCredit):P0} of {rules.WeakestCredit}-credit borrowers stop paying before the loan is paid off."
+            + (cashShortfall > 0 ? $"\nYou need {Ui.Money(cashShortfall)} more cash to write this loan today." : "");
+        _loanExampleNote.Modulate = cashShortfall > 0 ? UiTheme.Negative : UiTheme.Muted;
     }
 
     /// <summary>The loan rules in one paragraph; the Store loans page in Money shows the same words.</summary>

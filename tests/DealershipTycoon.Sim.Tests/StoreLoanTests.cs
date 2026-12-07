@@ -68,17 +68,20 @@ public class StoreLoanTests
         Assert.True(StoreLoans.ShareWhoQualify(CreditGrade.Fair, StoreLoans.MaxDownPercent) > 0);
     }
 
-    [Fact]
-    public void A_loan_sale_takes_the_down_payment_pays_the_bank_and_sends_the_car_away()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(20)]
+    public void A_loan_sale_releases_quoted_cash_pays_the_bank_and_sends_the_car_away(int downPercent)
     {
-        var sim = Lender();
+        var sim = Lender(down: downPercent);
         var car = AddUsedCar(sim);
         long cash = sim.Ledger.Cash, floored = sim.Ledger.FloorplanBalance, owed = car.FloorplanOwed;
-        var terms = StoreLoans.TermsFor(car.StickerPrice, 20);
+        var terms = StoreLoans.TermsFor(car.StickerPrice, downPercent);
 
         var loan = sim.CompleteLoanSale(Borrower(sim, CreditGrade.Shaky), car, 0);
 
         Assert.Equal(cash + terms.DownPayment - owed, sim.Ledger.Cash);
+        Assert.Equal(sim.Ledger.Cash - cash, terms.CashAfterPayoff(owed));
         Assert.Equal(floored - owed, sim.Ledger.FloorplanBalance);
         Assert.Null(sim.FindCar(car.Id));
         Assert.True(sim.State.LoanCars.ContainsKey(car.Id));
