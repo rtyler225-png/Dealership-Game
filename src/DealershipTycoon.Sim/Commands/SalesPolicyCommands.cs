@@ -14,6 +14,11 @@ public sealed record SetBuyersGuideCommand(int CarId, BuyersGuide Guide) : ISimC
             return CommandResult.Fail("That car isn't in stock.");
         }
 
+        if (car.IsServiceVehicle)
+        {
+            return CommandResult.Fail("Service vehicles are not for sale.");
+        }
+
         if (car.IsFactoryNew)
         {
             return CommandResult.Fail("New cars carry the maker's warranty.");
@@ -61,6 +66,11 @@ public sealed record SetDisclosureCommand(int CarId, bool Disclose) : ISimComman
             return CommandResult.Fail("That car isn't in stock.");
         }
 
+        if (car.IsServiceVehicle)
+        {
+            return CommandResult.Fail("Service vehicles are not for sale.");
+        }
+
         // Same price, but buyers now see a different car: keep the markup the price had.
         long before = sim.Guide.BuyerValue(car);
         car.DiscloseProblems = Disclose;
@@ -69,15 +79,18 @@ public sealed record SetDisclosureCommand(int CarId, bool Disclose) : ISimComman
     }
 }
 
-/// <summary>Buys the store's own tow truck, once.</summary>
-public sealed record BuyTowTruckCommand : ISimCommand
+/// <summary>Buys a used tow truck as a real dealership vehicle, in rough or good condition.</summary>
+public sealed record BuyTowTruckCommand(bool GoodCondition = true) : ISimCommand
 {
     public CommandResult Execute(Simulation sim)
     {
-        if (sim.State.Rules.OwnsTowTruck) return CommandResult.Fail("You already own a tow truck.");
-        if (!sim.CanAfford(StoreLoans.TowTruckPrice)) return CommandResult.Fail($"A tow truck costs ${StoreLoans.TowTruckPrice:N0}.");
-        sim.Pay(LedgerCategory.Construction, StoreLoans.TowTruckPrice, "Tow truck");
+        if (sim.FindTowTruck() is not null || sim.State.Rules.OwnsTowTruck) return CommandResult.Fail("You already own a tow truck.");
+        long price = GoodCondition ? StoreLoans.GoodTowTruckPrice : StoreLoans.RoughTowTruckPrice;
+        if (!sim.CanAfford(price)) return CommandResult.Fail($"A tow truck costs ${price:N0}.");
+        sim.Pay(LedgerCategory.Construction, price, GoodCondition ? "Good tow truck" : "Rough tow truck");
+        var truck = sim.CreateTowTruck(GoodCondition, price);
         sim.State.Rules.OwnsTowTruck = true;
+        sim.Publish(new DealershipTycoon.Sim.Events.CarAcquired(sim.Clock.Tick, truck.Id, "tow truck"));
         return CommandResult.Ok;
     }
 }

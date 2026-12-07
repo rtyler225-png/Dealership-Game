@@ -29,8 +29,8 @@ public partial class InventoryWindow : HudWindow
         new("Body", 90, false, "Body style."),
     ];
 
-    private static readonly string[] Filters = ["All stock", "Needs attention", "On sale", "In the shop", "Waiting for parking", "Away from the lot", "Long time in stock", "Off sale"];
-    private enum StockFilter { All, Attention, Display, Shop, Parking, Away, Aging, OffSale }
+    private static readonly string[] Filters = ["All stock", "Needs attention", "On sale", "In the shop", "Waiting for parking", "Away from the lot", "Long time in stock", "Off sale", "Service vehicles"];
+    private enum StockFilter { All, Attention, Display, Shop, Parking, Away, Aging, OffSale, Service }
 
     private GameSession _session = null!;
     private Tree _tree = null!;
@@ -338,7 +338,8 @@ public partial class InventoryWindow : HudWindow
             StockFilter.Shop => car.Status is CarStatus.InRecon or CarStatus.Sublet || _session.Sim.State.ReconQueue.Contains(car.Id),
             StockFilter.Parking => car.Status == CarStatus.AwaitingStall,
             StockFilter.Away => car.Status is CarStatus.Consigned or CarStatus.Sublet or CarStatus.OnTestDrive,
-            StockFilter.Aging => car.DaysInStock(sim.Today) >= _session.Content.Balance.Inventory.AgedCarDays,
+            StockFilter.Aging => !car.IsServiceVehicle && car.DaysInStock(sim.Today) >= _session.Content.Balance.Inventory.AgedCarDays,
+            StockFilter.Service => car.IsServiceVehicle,
             _ => true,
         };
         return inFilter && CarActions.Matches(_session, car, terms);
@@ -423,8 +424,8 @@ public partial class InventoryWindow : HudWindow
             var name = sim.Describe(car);
             _columns.Set(item, "Car", Ui.ShortCarName(name, car.Year, car.IsFactoryNew), tip: name);
             item.SetMetadata(0, car.Id);
-            _columns.Set(item, "Asking", Ui.Money(car.StickerPrice));
-            _columns.Set(item, "Profit", Ui.SignedMoney(margin), margin >= 0 ? UiTheme.Positive : UiTheme.Negative);
+            _columns.Set(item, "Asking", car.IsServiceVehicle ? "Service" : Ui.Money(car.StickerPrice));
+            _columns.Set(item, "Profit", car.IsServiceVehicle ? "—" : Ui.SignedMoney(margin), car.IsServiceVehicle ? UiTheme.Muted : margin >= 0 ? UiTheme.Positive : UiTheme.Negative);
             _columns.Set(item, "Condition", car.Condition.ToString(), UiTheme.Rate(car.Condition / 100.0), $"{car.Condition}/100 ({CarDetails.ConditionWord(car.Condition)})");
             _columns.Set(item, "Next step", advice.Tag, advice.Color, advice.Text, Urgency(advice.Color) * 100_000 - days);
             _columns.Set(item, "Miles", car.DisplayedMileage.ToString("N0", Ui.Culture), null, null, car.DisplayedMileage);

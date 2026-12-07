@@ -243,6 +243,12 @@ public sealed class Car
     /// <summary>Whether the store took this car in trade. A known problem keeps a trade-in off sale when it arrives.</summary>
     internal bool IsTradeIn { get; set; }
 
+    /// <summary>True for dealership service vehicles (such as the owned tow truck), which are never listed for retail sale.</summary>
+    public bool IsServiceVehicle { get; internal set; }
+
+    /// <summary>Role tag for service vehicles (e.g. "tow_truck"), or empty for inventory cars.</summary>
+    public string ServiceRole { get; internal set; } = string.Empty;
+
     /// <summary>The stall the car is on or heading to, or 0.</summary>
     public int StallId { get; internal set; }
 

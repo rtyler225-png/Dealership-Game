@@ -31,6 +31,7 @@ internal static class WorldHistory
         (string Category, string Headline, string Detail)? text = e switch
         {
             CarAcquired { How: "repossession" } => ("Your dealership", $"Repossessed {name}", $"Back in stock, worth {Money(car?.PurchaseCost ?? 0)}."),
+            CarAcquired { How: "tow truck" } => ("Your dealership", $"Bought tow truck · {name}", $"Ready for same-day repossessions. Cost {Money(car?.PurchaseCost ?? 0)}."),
             CarAcquired x => ("Your dealership", $"Acquired {name}", $"Acquired through {x.How}. Paid {Money((car?.PurchaseCost ?? 0) + (car?.AuctionBuyerFee ?? 0))}."),
             ReconFinished x => ("Repairs", $"Finished shop work on {name}",
                 $"Problems noted {x.DefectsFound}. Repairs completed {x.DefectsFixed}. "
@@ -60,6 +61,7 @@ internal static class WorldHistory
             PartsShockStarted x => ("Parts supply", x.Headline, $"Affected parts: {sim.Content.PartCategories.Get(x.CategoryId).Name}. Supply disruption begins."),
             PartsShockEnded x => ("Parts supply", $"Supply recovered: {sim.Content.PartCategories.Get(x.CategoryId).Name}", x.Headline),
             WentBankrupt => ("Your dealership", "The dealership went bankrupt", "The bank stopped lending money for cars."),
+            TowTruckUnavailable x => ("Store loans", "Tow truck could not dispatch", $"Your tow truck was unavailable ({x.Reason}), so a tow company was hired instead."),
             _ => null,
         };
         if (text is not { } t) return;

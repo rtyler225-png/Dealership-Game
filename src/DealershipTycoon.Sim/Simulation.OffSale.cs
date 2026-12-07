@@ -16,15 +16,15 @@ public sealed partial class Simulation
     /// <summary>The standard new stores start with: "fair" shape or better.</summary>
     public const int DefaultMinSaleCondition = 50;
 
-    public bool IsForSale(Car car) => car.Status == CarStatus.OnStall && !car.HeldOffSale
+    public bool IsForSale(Car car) => !car.IsServiceVehicle && car.Status == CarStatus.OnStall && !car.HeldOffSale
         && World.FindStall(car.StallId) is { Role: StallRole.Display } && !IsAwaitingRepair(car);
 
     /// <summary>In line for the shop, or part way through a repair plan (waiting for the owner's OK or for parts).</summary>
     public bool IsAwaitingRepair(Car car) => car.ActiveReconPlan is not null || State.ReconQueue.Contains(car.Id);
 
-    /// <summary>True for a car good enough to go straight on sale when it arrives. Factory-new cars always are.</summary>
-    public bool MeetsSaleStandard(Car car) => car.IsFactoryNew || car.Condition >= State.Rules.MinSaleCondition
-        && !((car.IsTradeIn || State.Rules.HoldKnownProblems) && (car.KnownDefects.Any() || car.ObservedSymptoms.Count > 0));
+    /// <summary>True for a car good enough to go straight on sale when it arrives. Service vehicles stay off sale.</summary>
+    public bool MeetsSaleStandard(Car car) => !car.IsServiceVehicle && (car.IsFactoryNew || car.Condition >= State.Rules.MinSaleCondition
+        && !((car.IsTradeIn || State.Rules.HoldKnownProblems) && (car.KnownDefects.Any() || car.ObservedSymptoms.Count > 0)));
 
     /// <summary>Holds a car that is coming into stock off sale if it's below the store's standard.</summary>
     internal void HoldIfBelowStandard(Car car)
@@ -46,23 +46,74 @@ public sealed partial class Simulation
         }
     }
 
-    /// <summary>True when "Take off sale" applies: the owner hasn't already, and the car isn't away or on the move.</summary>
-    public bool CanTakeOffSale(Car car) => !car.HeldOffSale
+    /// <summary>True when "Take off sale" applies: the owner hasn't already, and the car isn't away, a service vehicle, or on the move.</summary>
+    public bool CanTakeOffSale(Car car) => !car.IsServiceVehicle && !car.HeldOffSale
         && car.Status is CarStatus.OnStall or CarStatus.AwaitingStall or CarStatus.InRecon or CarStatus.Sublet
         // A car standing in a space shoppers don't look in is off sale already, unless a repair is what's holding it.
         && !(car.Status == CarStatus.OnStall && !IsAwaitingRepair(car)
             && World.FindStall(car.StallId) is { Role: not StallRole.Display });
 
     /// <summary>True when "Put back on sale" applies: taken off sale, or parked in a space shoppers don't look in.</summary>
-    public bool CanPutOnSale(Car car) => car.Status is not (CarStatus.Moving or CarStatus.Consigned or CarStatus.OnTestDrive)
+    public bool CanPutOnSale(Car car) => !car.IsServiceVehicle
+        && car.Status is not (CarStatus.Moving or CarStatus.Consigned or CarStatus.OnTestDrive)
         && !IsAwaitingRepair(car)
         && (car.HeldOffSale || car.Status == CarStatus.OnStall && World.FindStall(car.StallId) is { Role: not StallRole.Display });
+
+    public Car? FindTowTruck() => State.Cars.Values.FirstOrDefault(c => c.IsServiceVehicle && c.ServiceRole == "tow_truck");
+
+    public bool CanDispatchTowTruck(out string reason)
+    {
+        if (FindTowTruck() is { } truck)
+        {
+            if (truck.Status is not (CarStatus.OnStall or CarStatus.AwaitingStall))
+            {
+                reason = "in the shop or away";
+                return false;
+            }
+
+            if (truck.BatteryFlat)
+            {
+                reason = "dead battery";
+                return false;
+            }
+
+            bool criticalFailure = truck.Condition < 25 || new[]
+            {
+                DealershipTycoon.Sim.Vehicles.PartId.BlockPistonsRings,
+                DealershipTycoon.Sim.Vehicles.PartId.TransmissionCore,
+                DealershipTycoon.Sim.Vehicles.PartId.AxleDiffCv,
+                DealershipTycoon.Sim.Vehicles.PartId.Tires,
+                DealershipTycoon.Sim.Vehicles.PartId.Brakes,
+                DealershipTycoon.Sim.Vehicles.PartId.Battery,
+                DealershipTycoon.Sim.Vehicles.PartId.Alternator,
+                DealershipTycoon.Sim.Vehicles.PartId.StarterMotor,
+            }.Any(pid => truck.Part(pid).FaultState == DealershipTycoon.Sim.Vehicles.PartFaultState.Failed);
+
+            if (criticalFailure)
+            {
+                reason = "broken down and needs repair";
+                return false;
+            }
+
+            reason = string.Empty;
+            return true;
+        }
+
+        if (State.Rules.OwnsTowTruck)
+        {
+            reason = string.Empty;
+            return true;
+        }
+
+        reason = "no tow truck owned";
+        return false;
+    }
 
     /// <summary>How well a kind of space suits this car: 0 is the right kind, higher is a worse fit.</summary>
     private int SpaceRank(Car car, StallRole role)
     {
         StallRole[] order = IsAwaitingRepair(car) ? [StallRole.ServiceQueue, StallRole.OffSale, StallRole.Display]
-            : car.HeldOffSale ? [StallRole.OffSale, StallRole.ServiceQueue, StallRole.Display]
+            : car.HeldOffSale || car.IsServiceVehicle ? [StallRole.OffSale, StallRole.ServiceQueue, StallRole.Display]
             : [StallRole.Display, StallRole.OffSale, StallRole.ServiceQueue];
         int rank = Array.IndexOf(order, role);
         return rank < 0 ? order.Length : rank;

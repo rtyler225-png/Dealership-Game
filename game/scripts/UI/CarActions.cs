@@ -100,7 +100,7 @@ public static class CarActions
             options.Add(new(group ? $"Jump-start {Count(flatIds.Length)}" : "Jump-start", () =>
                 session.Issue(group ? new JumpStartCarsCommand(flatIds) : new JumpStartCarCommand(clickedId))));
         }
-        int[] priceable = cars.Where(c => c.Status != CarStatus.Consigned).Select(c => c.Id).ToArray();
+        int[] priceable = cars.Where(c => !c.IsServiceVehicle && c.Status != CarStatus.Consigned).Select(c => c.Id).ToArray();
         if (priceable.Length > 0)
         {
             options.Add(new(group ? $"Price {Count(priceable.Length)} at guide" : "Price at guide", () =>
@@ -118,8 +118,8 @@ public static class CarActions
                 () => session.Issue(new ApproveReconPlansCommand(awaiting.Select(c => c.Id).ToArray()))));
         }
 
-        int warranty = cars.Count(c => !c.IsFactoryNew && c.BuyersGuide == BuyersGuide.AsIs);
-        int asIs = cars.Count(c => !c.IsFactoryNew && c.BuyersGuide == BuyersGuide.Warranty30);
+        int warranty = cars.Count(c => !c.IsServiceVehicle && !c.IsFactoryNew && c.BuyersGuide == BuyersGuide.AsIs);
+        int asIs = cars.Count(c => !c.IsServiceVehicle && !c.IsFactoryNew && c.BuyersGuide == BuyersGuide.Warranty30);
         if (warranty > 0)
             options.Add(new(group ? $"30-day warranty ({warranty})" : "Set 30-day warranty",
                 () => session.Issue(new SetBuyersGuidesCommand(ids, BuyersGuide.Warranty30))));
@@ -130,8 +130,13 @@ public static class CarActions
         var onLot = cars.Where(c => CanPark(c) || c.Status == CarStatus.InRecon).ToList();
         if (onLot.Count > 0)
         {
+            var auctionable = onLot.Where(c => !c.IsServiceVehicle).ToList();
+            if (auctionable.Count > 0)
+            {
+                int[] auctionIds = auctionable.Select(c => c.Id).ToArray();
+                options.Add(new($"Send {Count(auctionable.Count)} to auction", () => session.Issue(new ConsignCarsCommand(auctionIds))));
+            }
             int[] sellableIds = onLot.Select(c => c.Id).ToArray();
-            options.Add(new($"Send {Count(onLot.Count)} to auction", () => session.Issue(new ConsignCarsCommand(sellableIds))));
             long quote = onLot.Sum(sim.Guide.Wholesale);
             long cash = quote - onLot.Sum(car => car.FloorplanOwed);
             options.Add(new($"Sell {Count(onLot.Count)} to dealers · {Ui.SignedMoney(cash)} cash…", () => session.Issue(new WholesaleCarsCommand(sellableIds)),

@@ -174,6 +174,11 @@ internal sealed class DailySystem : ISimSystem
         int aged = sim.Content.Balance.Inventory.AgedCarDays;
         foreach (var car in sim.State.Cars.Values.OrderBy(c => c.Id))
         {
+            if (car.IsServiceVehicle)
+            {
+                continue;
+            }
+
             if (car.DaysInStock(sim.Today) == aged)
             {
                 sim.Publish(new CarAged(sim.Clock.Tick, car.Id, aged));

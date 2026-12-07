@@ -164,7 +164,70 @@ public static class CarFactory
         car.ActualMileage = Math.Max(1500, (int)Math.Round(actualMiles / 100.0) * 100);
         car.PriorLifeCascadesCount = cascades;
         car.RecalculateCondition(content);
+        SyncLegacyDefects(content, car);
+        return car;
+    }
 
+    /// <summary>Builds a dealership tow truck in either rough ($1,800) or good ($3,600) mechanical condition.</summary>
+    public static Car CreateTowTruck(ContentDatabase content, WorldCatalog catalog, SimRandom rng, int id, int currentYear, bool goodCondition)
+    {
+        var allSpecs = catalog.SpecsUpTo(currentYear);
+        var truckSpecs = allSpecs.Where(s =>
+        {
+            string? body = catalog.FindModel(s.ModelId)?.BodyType;
+            return body is not null && (body.Contains("truck", StringComparison.OrdinalIgnoreCase)
+                || body.Contains("pickup", StringComparison.OrdinalIgnoreCase)
+                || body.Contains("van", StringComparison.OrdinalIgnoreCase));
+        }).ToList();
+        if (truckSpecs.Count == 0) truckSpecs = allSpecs.ToList();
+
+        int targetAge = goodCondition ? rng.Range(4, 9) : rng.Range(10, 16);
+        int targetYear = currentYear - targetAge;
+        var spec = truckSpecs.OrderBy(s => Math.Abs(s.Year - targetYear))
+            .ThenBy(_ => rng.NextInt(100))
+            .First();
+
+        var model = catalog.FindModel(spec.ModelId)!;
+        var paint = PickWeighted(rng, content.PaintColors.ToList(), p => p.Popularity);
+        int mileage = goodCondition ? rng.Range(55_000, 95_000) : rng.Range(125_000, 175_000);
+        int baseHealth = goodCondition ? rng.Range(75, 89) : rng.Range(40, 56);
+        var car = new Car(id, model.Id, spec.Year, mileage, baseHealth, paint.Id, [])
+        {
+            ModelYearSpecId = spec.Id,
+            IsServiceVehicle = true,
+            ServiceRole = "tow_truck",
+            HeldOffSale = true,
+        };
+
+        for (int p = 0; p < VehicleComponentCatalog.PartCount; p++)
+        {
+            int partHealth = Math.Clamp(baseHealth + rng.Range(-10, 11), 22, 95);
+            car.Parts[p].ExactHealth = partHealth;
+            car.Parts[p].FaultState = PartState.FaultForHealth(partHealth);
+            car.Parts[p].QualityTier = PartQualityTier.Oem;
+            car.Parts[p].InstalledMileage = Math.Max(0, mileage - rng.Range(15_000, 55_000));
+            car.Parts[p].LastServicedMileage = car.Parts[p].InstalledMileage;
+            car.Parts[p].Knowledge = PartKnowledge.Unknown;
+        }
+
+        if (!goodCondition)
+        {
+            PartId[] truckWearParts = [PartId.Brakes, PartId.Tires, PartId.Alternator, PartId.StarterMotor, PartId.Battery, PartId.ShocksBushings];
+            PartId first = truckWearParts[rng.NextInt(truckWearParts.Length)];
+            PartId second = truckWearParts[(Array.IndexOf(truckWearParts, first) + rng.Range(1, truckWearParts.Length)) % truckWearParts.Length];
+            car.Part(first).ExactHealth = rng.Range(24, 38);
+            car.Part(first).FaultState = PartFaultState.Failing;
+            car.Part(second).ExactHealth = rng.Range(28, 42);
+            car.Part(second).FaultState = PartFaultState.Failing;
+        }
+
+        car.RecalculateCondition(content);
+        SyncLegacyDefects(content, car);
+        return car;
+    }
+
+    private static void SyncLegacyDefects(ContentDatabase content, Car car)
+    {
         // Build synchronized bridge CarDefect entries from failing/failed parts so existing auction/recon/sales keep working.
         var seenDefects = new HashSet<string>(StringComparer.Ordinal);
         for (int p = 0; p < VehicleComponentCatalog.PartCount; p++)
@@ -181,8 +244,6 @@ public static class CarFactory
                 car.MutableDefects.Add(new CarDefect(legacyId, known: false));
             }
         }
-
-        return car;
     }
 
     /// <summary>Factory stock has no prior owners or wear, but can carry latent family quirks.</summary>

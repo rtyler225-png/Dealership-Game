@@ -47,7 +47,9 @@ public partial class PoliciesWindow : HudWindow
     private Label _loanExampleNote = null!;
     private (int Id, string Name)[] _loanExamples = [];
     private Label _towText = null!;
+    private Button _buyRoughTruck = null!;
     private Button _buyTruck = null!;
+    private Button _inspectTruck = null!;
     private OptionButton _standard = null!;
     private OptionButton _problems = null!;
     private VBoxContainer _repairsBox = null!;
@@ -168,12 +170,18 @@ public partial class PoliciesWindow : HudWindow
         exampleBody.AddChild(_loanExampleNote);
         loansBody.AddChild(examples);
         _towText = Ui.Text("", 620, null, 14);
-        _buyTruck = UiTheme.Primary(Ui.Button($"Buy a tow truck ({Ui.Money(StoreLoans.TowTruckPrice)})", () => _session.Issue(new BuyTowTruckCommand()),
-            "A one-off purchase. Repossessions then cost little and happen the same day"));
+        _buyRoughTruck = Ui.Button($"Buy rough tow truck ({Ui.Money(StoreLoans.RoughTowTruckPrice)})", () => _session.Issue(new BuyTowTruckCommand(false)),
+            "An older high-mile truck. Works now, though worn parts may need shop repairs later");
+        _buyTruck = UiTheme.Primary(Ui.Button($"Buy good tow truck ({Ui.Money(StoreLoans.GoodTowTruckPrice)})", () => _session.Issue(new BuyTowTruckCommand(true)),
+            "A well-kept used truck. Repossessions cost about $50 and finish the same day"));
+        _inspectTruck = Ui.Button("Inspect tow truck in Cars", () =>
+        {
+            if (_session.Sim.FindTowTruck() is { } truck) CarActions.OpenInCars(_session, truck.Id, "policies");
+        });
         loansBody.AddChild(new HSeparator());
         loansBody.AddChild(Ui.Label("Repossessions", UiTheme.Accent, 16));
         loansBody.AddChild(_towText);
-        loansBody.AddChild(_buyTruck);
+        loansBody.AddChild(Ui.Row(8, _buyRoughTruck, _buyTruck, _inspectTruck));
         loansBody.AddChild(Ui.Text("A car taken back is worn, and now and then it comes back wrecked or stripped: about 1 in 12 from Fair credit, "
             + "1 in 7 from Shaky and 1 in 4 from Bad. Inspect it in the shop to find out what is wrong.", 620, UiTheme.Muted, 13));
         loansBody.AddChild(Ui.Button("Open Money, Store loans", () => _session.FollowLink("policies", "finances", () =>
@@ -287,12 +295,24 @@ public partial class PoliciesWindow : HudWindow
         _whoQualifies.Text = WhoQualifies(StoreLoans.ShareWhoQualify(rules.WeakestCredit, rules.MinDownPercent));
         _loanTerms.Text = LoanTermsText();
         RefreshLoanExample(sim);
-        _towText.Text = rules.OwnsTowTruck
-            ? $"You own a tow truck. A repossession costs about {Ui.Money(StoreLoans.OwnTruckFee)} in fuel and the car is back the same day."
+        var truck = sim.FindTowTruck();
+        bool hasTruck = truck is not null || rules.OwnsTowTruck;
+        string whyDown = string.Empty;
+        bool truckReady = hasTruck && sim.CanDispatchTowTruck(out whyDown);
+        _towText.Text = hasTruck
+            ? (truck is null
+                ? $"You own a tow truck. A repossession costs about {Ui.Money(StoreLoans.OwnTruckFee)} in fuel and returns the car the same day."
+                : $"Owned tow truck: {sim.Describe(truck)} ({truck.Condition}/100 shape). "
+                  + (truckReady
+                      ? $"Ready for same-day repossessions (~{Ui.Money(StoreLoans.OwnTruckFee)} fuel/trip)."
+                      : $"Currently unavailable ({whyDown}) — repossessions fall back to the {Ui.Money(StoreLoans.RepossessionFee)} tow company until fixed."))
             : $"A tow company charges {Ui.Money(StoreLoans.RepossessionFee)} for each repossession and brings the car back {StoreLoans.HiredTowDays} days later. "
-                + $"Your own truck would cost {Ui.Money(StoreLoans.TowTruckPrice)}, once, and pay for itself after about {Math.Ceiling(StoreLoans.TowTruckPrice / (double)(StoreLoans.RepossessionFee - StoreLoans.OwnTruckFee)):0} repossessions.";
-        _buyTruck.Visible = !rules.OwnsTowTruck;
-        _buyTruck.Disabled = sim.Ledger.Cash < StoreLoans.TowTruckPrice && !rules.Sandbox;
+                + $"Buy a real used truck as a lot vehicle: rough ({Ui.Money(StoreLoans.RoughTowTruckPrice)}) or good ({Ui.Money(StoreLoans.GoodTowTruckPrice)}).";
+        _buyRoughTruck.Visible = !hasTruck;
+        _buyRoughTruck.Disabled = sim.Ledger.Cash < StoreLoans.RoughTowTruckPrice && !rules.Sandbox;
+        _buyTruck.Visible = !hasTruck;
+        _buyTruck.Disabled = sim.Ledger.Cash < StoreLoans.GoodTowTruckPrice && !rules.Sandbox;
+        _inspectTruck.Visible = truck is not null;
         int shown = Array.FindLastIndex(Standards, s => s.Min <= rules.MinSaleCondition);
         if (!_standard.GetPopup().Visible) _standard.Select(Math.Max(0, shown));
         if (!_problems.GetPopup().Visible) _problems.Select(rules.HoldKnownProblems ? 1 : 0);

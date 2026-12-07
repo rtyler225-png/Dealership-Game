@@ -38,8 +38,10 @@ public static class StoreLoans
 
     public const int HiredTowDays = 2;
 
+    public const long RoughTowTruckPrice = 1_800;
+    public const long GoodTowTruckPrice = 3_600;
     /// <summary>The store's own truck, bought once: fuel and a porter's afternoon per repossession, done the same day.</summary>
-    public const long TowTruckPrice = 3_000;
+    public const long TowTruckPrice = GoodTowTruckPrice;
 
     public const long OwnTruckFee = 50;
 
@@ -178,21 +180,62 @@ public static class StoreLoans
     /// <summary>The price the loan was written at: the down payment plus what was borrowed before the charge.</summary>
     private static long PriceOf(StoreLoan loan) => loan.DownPayment + (long)Math.Round(loan.Financed / (1 + FinanceCharge));
 
-    /// <summary>Sends for the car. With the store's own truck it's back today; a tow company takes a couple of days.</summary>
+    /// <summary>Sends for the car. With a working tow truck it's back today; otherwise a tow company takes a couple of days.</summary>
     private static void Repossess(Simulation sim, StoreLoan loan)
     {
-        long fee = TowFee(sim.State.Rules.OwnsTowTruck);
+        bool useOwnTruck = sim.CanDispatchTowTruck(out string unavailableReason);
+        long fee = TowFee(useOwnTruck);
         sim.Pay(LedgerCategory.Repossession, fee, $"Repossession: {loan.CarDescription}");
         sim.State.MutableSoldCars.RemoveAll(s => s.CarId == loan.CarId); // they no longer have it to bring back
-        if (sim.State.Rules.OwnsTowTruck)
+        if (useOwnTruck)
         {
+            DispatchTowTruck(sim);
             CompleteRepossession(sim, loan);
             return;
+        }
+
+        if (sim.FindTowTruck() is { } brokenTruck)
+        {
+            sim.Publish(new TowTruckUnavailable(sim.Clock.Tick, loan.Id, brokenTruck.Id, unavailableReason));
         }
 
         loan.Status = LoanStatus.Towing;
         loan.PickupDay = sim.Today + HiredTowDays;
         sim.Publish(new CarTowDispatched(sim.Clock.Tick, loan.Id, loan.BuyerName, loan.CarDescription, loan.PickupDay, fee));
+    }
+
+    private static void DispatchTowTruck(Simulation sim)
+    {
+        if (sim.FindTowTruck() is { } truck)
+        {
+            var rng = sim.State.Random;
+            truck.ActualMileage += rng.Range(45, 131);
+            truck.DaysSinceStarted = 0;
+            PartId[] worn =
+            [
+                PartId.Tires, PartId.Brakes, PartId.ShocksBushings,
+                PartId.BlockPistonsRings, PartId.TransmissionCore, PartId.Battery,
+            ];
+            foreach (var partId in worn)
+            {
+                truck.Part(partId).ApplyWear(0.6 + rng.NextDouble() * 1.1);
+            }
+
+            truck.RecalculateCondition(sim.Content);
+        }
+
+        var porter = sim.State.Staff.Where(s => s.Role == "porter")
+            .OrderByDescending(s => s.Energy)
+            .ThenBy(s => s.Id)
+            .FirstOrDefault();
+        if (porter is not null)
+        {
+            porter.CarsMoved++;
+            if (porter.GainExperience(0.30))
+            {
+                sim.Publish(new StaffSkillImproved(sim.Clock.Tick, porter.Id, porter.Name, porter.SkillScore));
+            }
+        }
     }
 
     /// <summary>The tow reaches the car, or doesn't: it comes back to the lot, or it can't be found.</summary>

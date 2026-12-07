@@ -439,6 +439,74 @@ public class StoreLoanTests
     }
 
     [Fact]
+    public void Owned_tow_truck_is_a_real_service_vehicle_with_rough_and_good_options()
+    {
+        var sim = Lender(CreditGrade.Bad, 10);
+        long cash = sim.Ledger.Cash;
+        Assert.True(new BuyTowTruckCommand(GoodCondition: false).Execute(sim).Succeeded);
+        Assert.Equal(cash - StoreLoans.RoughTowTruckPrice, sim.Ledger.Cash);
+        var truck = sim.FindTowTruck();
+        Assert.NotNull(truck);
+        Assert.True(truck!.IsServiceVehicle);
+        Assert.Equal("tow_truck", truck.ServiceRole);
+        Assert.False(sim.IsForSale(truck));
+        Assert.False(sim.CanPutOnSale(truck));
+        Assert.False(new SetStickerPriceCommand(truck.Id, 4_000).Execute(sim).Succeeded);
+        Assert.False(new ConsignCarCommand(truck.Id, 0).Execute(sim).Succeeded);
+        Assert.InRange(truck.Condition, 25, 65);
+
+        string json = SaveSerializer.Serialize(sim.CreateSave() with { SavedAtUtc = DateTime.UnixEpoch });
+        var loaded = Simulation.FromSave(TestContent.Database, SaveSerializer.Deserialize(json));
+        Assert.Equal(json, SaveSerializer.Serialize(loaded.CreateSave() with { SavedAtUtc = DateTime.UnixEpoch }));
+        Assert.NotNull(loaded.FindTowTruck());
+
+        // Selling the truck wholesales it and clears ownership so another can be bought.
+        Assert.True(new WholesaleCarCommand(truck.Id).Execute(sim).Succeeded);
+        Assert.Null(sim.FindTowTruck());
+        Assert.False(sim.State.Rules.OwnsTowTruck);
+        Assert.True(new BuyTowTruckCommand(GoodCondition: true).Execute(sim).Succeeded);
+        Assert.InRange(sim.FindTowTruck()!.Condition, 70, 95);
+    }
+
+    [Fact]
+    public void Tow_truck_dispatches_porter_and_falls_back_when_broken_down()
+    {
+        var sim = Lender(CreditGrade.Bad, 10);
+        Assert.True(new BuyTowTruckCommand(GoodCondition: true).Execute(sim).Succeeded);
+        var truck = sim.FindTowTruck()!;
+        int startMiles = truck.ActualMileage;
+
+        var loan = SellOne(sim, out _, CreditGrade.Bad);
+        InventoryTests.Run(sim, new HireCommand(sim.State.Candidates.First(c => c.Role == "porter").Id));
+        var porter = sim.Staff.First(s => s.Role == "porter");
+        int startMoved = porter.CarsMoved;
+        loan.Stopped = true;
+        loan.NextDueDay = sim.Today;
+        StoreLoans.CollectDaily(sim);
+        loan.NextDueDay = sim.Today;
+        StoreLoans.CollectDaily(sim);
+
+        Assert.True(truck.ActualMileage > startMiles);
+        Assert.Equal(startMoved + 1, porter.CarsMoved);
+        Assert.Contains(sim.Ledger.Entries, e => e.Category == LedgerCategory.Repossession && e.Amount == -StoreLoans.OwnTruckFee);
+
+        // If the tow truck breaks down, repossession falls back to the hired tow company.
+        truck.BatteryFlat = true;
+        Assert.False(sim.CanDispatchTowTruck(out _));
+        var loan2 = SellOne(sim, out _, CreditGrade.Bad);
+        loan2.Stopped = true;
+        loan2.NextDueDay = sim.Today;
+        StoreLoans.CollectDaily(sim);
+        loan2.NextDueDay = sim.Today;
+        StoreLoans.CollectDaily(sim);
+        var events = new List<SimEvent>();
+        sim.DrainEvents(events);
+        Assert.Equal(LoanStatus.Towing, loan2.Status);
+        Assert.Contains(events, e => e is TowTruckUnavailable);
+        Assert.Contains(sim.Ledger.Entries, e => e.Category == LedgerCategory.Repossession && e.Amount == -StoreLoans.RepossessionFee);
+    }
+
+    [Fact]
     public void Rougher_borrowers_wreck_more_cars_and_a_tow_in_progress_survives_a_save()
     {
         Assert.True(StoreLoans.RoughHandlingChance(CreditGrade.Fair) < StoreLoans.RoughHandlingChance(CreditGrade.Shaky));

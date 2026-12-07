@@ -195,10 +195,15 @@ public partial class FinancesWindow : HudWindow
             : "You are not offering store loans.";
         _whoQualifies.Text = rules.LendingEnabled ? PoliciesWindow.WhoQualifies(StoreLoans.ShareWhoQualify(rules.WeakestCredit, rules.MinDownPercent)) : "Turn them on in Store policies.";
 
-        _towLine.Text = rules.OwnsTowTruck
-            ? $"Repossessions: your own tow truck gets the car back the same day for about {Ui.Money(StoreLoans.OwnTruckFee)}."
-            : $"Repossessions: a tow company charges {Ui.Money(StoreLoans.RepossessionFee)} and brings the car back {StoreLoans.HiredTowDays} days later. "
-                + $"A tow truck of your own costs {Ui.Money(StoreLoans.TowTruckPrice)} (buy it in Store policies).";
+        _towLine.Text = sim.FindTowTruck() is { } truck
+            ? $"Repossessions: {sim.Describe(truck)} ({truck.Condition}/100 shape) — "
+              + (sim.CanDispatchTowTruck(out string why)
+                  ? $"ready for same-day pickups (~{Ui.Money(StoreLoans.OwnTruckFee)} fuel)."
+                  : $"down ({why}), hiring {Ui.Money(StoreLoans.RepossessionFee)} tow company until fixed.")
+            : rules.OwnsTowTruck
+                ? $"Repossessions: your own tow truck gets the car back the same day for about {Ui.Money(StoreLoans.OwnTruckFee)}."
+                : $"Repossessions: a tow company charges {Ui.Money(StoreLoans.RepossessionFee)} and brings the car back {StoreLoans.HiredTowDays} days later. "
+                    + $"Used tow trucks start at {Ui.Money(StoreLoans.RoughTowTruckPrice)} rough / {Ui.Money(StoreLoans.GoodTowTruckPrice)} good in Store policies.";
 
         var all = sim.Loans;
         var key = (all.Count, sim.Today, all.Sum(l => l.Owed), all.Sum(l => (l.Status == LoanStatus.Open ? l.PaymentsMissed : 0) + (int)l.Status * 100), _loanFilter.Selected);

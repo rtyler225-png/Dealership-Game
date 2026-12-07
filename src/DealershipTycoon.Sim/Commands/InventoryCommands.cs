@@ -77,6 +77,11 @@ public sealed record SetStickerPriceCommand(int CarId, long Price) : ISimCommand
             return CommandResult.Fail("That car isn't in stock.");
         }
 
+        if (car.IsServiceVehicle)
+        {
+            return CommandResult.Fail("Service vehicles are not for sale.");
+        }
+
         if (car.Status == CarStatus.Consigned)
         {
             return CommandResult.Fail("It's away at the auction.");
@@ -102,7 +107,7 @@ public sealed record PriceAllAtGuideCommand(double Markup) : ISimCommand
             return CommandResult.Fail("Pick a markup between -50% and +200%.");
         }
 
-        foreach (var car in sim.State.Cars.Values.Where(c => c.Status != CarStatus.Consigned))
+        foreach (var car in sim.State.Cars.Values.Where(c => !c.IsServiceVehicle && c.Status != CarStatus.Consigned))
         {
             sim.SetSticker(car, MarketGuide.StickerFor(sim.Guide.Retail(car), Markup));
         }
@@ -134,8 +139,8 @@ public sealed record MoveCarCommand(int CarId, int StallId) : ISimCommand
             return CommandResult.Fail("That space is taken.");
         }
 
-        // Moving a car into a For sale space is the player offering it again.
-        if (stall.Role == Grid.StallRole.Display)
+        // Moving a car into a For sale space is the player offering it again (service vehicles stay off sale).
+        if (!car.IsServiceVehicle && stall.Role == Grid.StallRole.Display)
         {
             car.HeldOffSale = car.HeldForStandard = false;
         }

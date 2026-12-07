@@ -360,7 +360,8 @@ public partial class CarDetails : VBoxContainer
 
         Title = sim.Describe(car);
         _name.Text = Title;
-        _subtitle.Text = (car.IsFactoryNew ? "Factory-new. " : "Used car. ") + $"{paint} {body.ToLowerInvariant()}  ·  {Ui.Miles(car.DisplayedMileage)}  ·  {ConditionWord(car.Condition)} shape  ·  "
+        string kindPrefix = car.IsServiceVehicle ? "Service tow truck (not for sale). " : car.IsFactoryNew ? "Factory-new. " : "Used car. ";
+        _subtitle.Text = kindPrefix + $"{paint} {body.ToLowerInvariant()}  ·  {Ui.Miles(car.DisplayedMileage)}  ·  {ConditionWord(car.Condition)} shape  ·  "
                          + (days == 1 ? "1 day on the lot" : $"{days} days on the lot");
         _picture.Show(model.BodyType, p is not null ? Color.FromHtml(p.Hex) : Colors.Gray);
 
@@ -393,18 +394,23 @@ public partial class CarDetails : VBoxContainer
     private void RefreshPrice(Car car, long guide)
     {
         ShowPrice(car);
-        _asIs.Visible = _warranty.Visible = !car.IsFactoryNew;
+        bool service = car.IsServiceVehicle;
+        _sticker.GetParent<Control>().Visible = !service;
+        _asIs.Visible = _warranty.Visible = !service && !car.IsFactoryNew;
+        _guideRow.Visible = !service;
         _asIs.Modulate = car.BuyersGuide == BuyersGuide.AsIs ? UiTheme.Accent : Colors.White;
         _warranty.Modulate = car.BuyersGuide == BuyersGuide.Warranty30 ? UiTheme.Accent : Colors.White;
         _guideNote.Text = car.IsFactoryNew ? "Maker's warranty" : string.Empty;
         long margin = car.StickerPrice - car.TotalInvested;
         double vsGuide = guide > 0 ? (car.StickerPrice - guide) * 100.0 / guide : 0;
         _summary["Cost so far"].Text = Ui.Money(car.TotalInvested);
-        _summary["Guide price"].Text = Ui.Money(guide) + (Math.Abs(vsGuide) < 2 ? "  (you're at guide)"
-            : vsGuide > 0 ? $"  (you're {vsGuide:0}% above)" : $"  (you're {-vsGuide:0}% below)");
-        _summary["Guide price"].Modulate = vsGuide > 12 ? UiTheme.Accent : Colors.White;
-        _summary["Profit at asking"].Text = Ui.SignedMoney(margin);
-        _summary["Profit at asking"].Modulate = margin >= 0 ? UiTheme.Positive : UiTheme.Negative;
+        _summary["Guide price"].Text = service
+            ? $"{Ui.Money(guide)} (dealer resale {Ui.Money(_session.Sim.Guide.Wholesale(car))})"
+            : Ui.Money(guide) + (Math.Abs(vsGuide) < 2 ? "  (you're at guide)"
+                : vsGuide > 0 ? $"  (you're {vsGuide:0}% above)" : $"  (you're {-vsGuide:0}% below)");
+        _summary["Guide price"].Modulate = !service && vsGuide > 12 ? UiTheme.Accent : Colors.White;
+        _summary["Profit at asking"].Text = service ? "Not for sale (service truck)" : Ui.SignedMoney(margin);
+        _summary["Profit at asking"].Modulate = service ? UiTheme.Muted : margin >= 0 ? UiTheme.Positive : UiTheme.Negative;
     }
 
     private void ShowPrice(Car car)
@@ -439,10 +445,10 @@ public partial class CarDetails : VBoxContainer
 
         var sim = _session.Sim;
         long knownCost = sim.Guide.KnownRepairCost(car);
-        _discloseRow.Visible = knownCost > 0 || !car.DiscloseProblems;
+        _discloseRow.Visible = !car.IsServiceVehicle && (knownCost > 0 || !car.DiscloseProblems);
         _tell.Modulate = car.DiscloseProblems ? UiTheme.Accent : Colors.White;
         _quiet.Modulate = car.DiscloseProblems ? Colors.White : UiTheme.Accent;
-        _discloseNote.Visible = !car.DiscloseProblems;
+        _discloseNote.Visible = !car.IsServiceVehicle && !car.DiscloseProblems;
         if (!car.DiscloseProblems)
         {
             long extra = sim.Guide.BuyerValue(car) - sim.Guide.Retail(car);
@@ -500,12 +506,12 @@ public partial class CarDetails : VBoxContainer
         Ui.Allow(_inspect, busy, "The mechanic takes the car apart and measures every part exactly. Finds what an ordinary look misses.");
         _jumpStart.Visible = car.BatteryFlat && parked;
         bool putBack = sim.CanPutOnSale(car);
-        _sale.Visible = putBack || sim.CanTakeOffSale(car);
+        _sale.Visible = !car.IsServiceVehicle && (putBack || sim.CanTakeOffSale(car));
         _sale.Text = putBack ? "Put back on sale" : "Take off sale";
         _sale.TooltipText = putBack
             ? "Shoppers can buy it again. A porter moves it to a For sale space if one is free."
             : "Nobody can buy it until you put it back. A porter moves it to an Off sale space if one is free.";
-        _nudges.Visible = !consigned;
+        _nudges.Visible = !consigned && !car.IsServiceVehicle;
     }
 
     private void RefreshMoney(Simulation sim, Car car, long guide, long wholesale)
@@ -561,9 +567,10 @@ public partial class CarDetails : VBoxContainer
         long reserve = sim.Guide.AuctionWholesale(car);
         int saleIn = Math.Max(1, sim.NextAuctionDay() - sim.Today);
         bool consigned = car.Status == CarStatus.Consigned;
+        bool hideAuction = consigned || car.IsServiceVehicle;
         _auctionReserve.Text = $"Auction it (min {Ui.Money(reserve)})";
-        _auctionReserve.Visible = !consigned;
-        _auctionNoReserve.Visible = !consigned;
+        _auctionReserve.Visible = !hideAuction;
+        _auctionNoReserve.Visible = !hideAuction;
         Ui.Allow(_auctionReserve, notHere,
             $"Send it to the next auction (in {saleIn} day{(saleIn == 1 ? string.Empty : "s")}). Other dealers bid, usually a little more than a dealer would offer you today. "
             + $"If nobody bids {Ui.Money(reserve)} it comes back and you pay a {Ui.Money(_session.Content.Balance.Auction.NoSaleFee)} fee. "
@@ -658,6 +665,19 @@ public partial class CarDetails : VBoxContainer
         if (sim.ReconStatuses().FirstOrDefault(s => s.CarId == car.Id) is { } inLine)
         {
             return DescribeRepairWait(inLine) ?? ("Queued for repair", "In line for the shop. Open Repairs to see progress.", UiTheme.Accent);
+        }
+
+        if (car.IsServiceVehicle)
+        {
+            if (car.Status is CarStatus.OnStall or CarStatus.AwaitingStall)
+            {
+                bool ready = sim.CanDispatchTowTruck(out string why);
+                if (!ready)
+                    return ("Tow truck down", $"Your tow truck cannot go out ({why}). Fix it up or jump-start it so repossessions stay same-day.", UiTheme.Negative);
+                if (car.BatteryFlat)
+                    return ("Dead battery", "The battery is dead. Jump-start the tow truck before dispatching it.", UiTheme.Negative);
+                return ("Tow truck ready", "Service tow truck (not for sale). Dispatches same-day on repossessions for about $50 fuel.", UiTheme.Positive);
+            }
         }
 
         if (car.Status == CarStatus.AwaitingStall)

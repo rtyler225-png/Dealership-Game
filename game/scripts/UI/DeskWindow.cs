@@ -286,6 +286,13 @@ public sealed partial class DeskWindow : HudWindow
         foreach (var car in sim.Cars.Values)
         {
             string name = sim.Describe(car);
+            if (car.IsServiceVehicle)
+            {
+                if (!sim.CanDispatchTowTruck(out string whyDown) && car.Status is CarStatus.OnStall or CarStatus.AwaitingStall)
+                    yield return new(new(WorkKind.Repair, car.Id), "Tow truck down", name,
+                        $"Your tow truck can't roll ({whyDown}). Inspect or repair it in Cars before the next repossession.");
+                continue;
+            }
             if (sim.ArbitrableDefect(car) is { } defectId)
             {
                 string defectName = sim.Content.Defects.TryGet(defectId, out var def) ? def.Name : defectId;
@@ -332,7 +339,7 @@ public sealed partial class DeskWindow : HudWindow
                 sim.ParkingSpaces == 0 ? "Customers shop in For Sale spaces. Build one on paving."
                     : "Customers shop in For Sale spaces. Mark an existing parking space For Sale to start displaying cars.");
 
-        var stock = sim.Cars.Values.Where(car => car.Status != CarStatus.Consigned).ToArray();
+        var stock = sim.Cars.Values.Where(car => !car.IsServiceVehicle && car.Status != CarStatus.Consigned).ToArray();
         if (stock.Length > 0)
         {
             var ready = stock.Where(sim.CanPutOnSale).OrderByDescending(sim.MeetsSaleStandard).FirstOrDefault();
@@ -368,7 +375,8 @@ public sealed partial class DeskWindow : HudWindow
     private Work? FindWork(string key) => _work.FirstOrDefault(item => RowKey(item) == key);
     private static string RowKey(Work work) => $"{work.Key.Kind}:{work.Key.Id}";
 
-    private bool IsBatteryTask(int carId) => _session.Sim.FindCar(carId) is { BatteryFlat: true } car && _session.Sim.IsForSale(car);
+    private bool IsBatteryTask(int carId) => _session.Sim.FindCar(carId) is { BatteryFlat: true } car
+        && (_session.Sim.IsForSale(car) || car.IsServiceVehicle);
 
     private void JumpStart(int carId)
     {

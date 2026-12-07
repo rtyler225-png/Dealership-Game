@@ -42,6 +42,9 @@ public sealed record CashNegative(long Tick, int Days, int DaysAllowed) : SimEve
 
 public sealed record WentBankrupt(long Tick) : SimEvent(Tick);
 
+/// <summary>The owned tow truck could not go out for a repossession, so a tow company was hired instead.</summary>
+public sealed record TowTruckUnavailable(long Tick, int LoanId, int TruckCarId, string Reason) : SimEvent(Tick);
+
 /// <summary>The first day of a new short month started. <paramref name="PreviousMonthIndex"/> is the month index that just ended.</summary>
 public sealed record MonthStarted(long Tick, int PreviousYear, int PreviousMonth, int NewYear, int NewMonth) : SimEvent(Tick);
 

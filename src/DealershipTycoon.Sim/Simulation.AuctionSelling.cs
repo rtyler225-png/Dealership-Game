@@ -63,6 +63,11 @@ public sealed partial class Simulation
             return CommandResult.Fail("That car isn't in stock.");
         }
 
+        if (car.IsServiceVehicle)
+        {
+            return CommandResult.Fail("Service vehicles cannot be consigned to the customer car auction. Wholesale it directly if replacing it.");
+        }
+
         if (car.Status is not (CarStatus.OnStall or CarStatus.AwaitingStall))
         {
             return CommandResult.Fail("The car has to be parked on the lot to go to auction.");

@@ -696,6 +696,7 @@ public partial class Hud : Control, ISessionView
                                           + $"{Ui.Money(noSale.Reserve)} minimum. It's back on the lot ({Ui.Money(noSale.Fee)} fee)", false),
             CarReturnedByArbitration arb => ($"Returned {arb.Description} to the auction ({arb.DefectName}). "
                                              + $"Refunded {Ui.Money(arb.Refund)}, out {Ui.Money(arb.Lost)}", true),
+            TowTruckUnavailable towDown => ($"Tow truck couldn't roll ({towDown.Reason}). Hired a tow company for {Ui.Money(DealershipTycoon.Sim.Systems.StoreLoans.RepossessionFee)}.", false),
             _ => null,
         };
 
@@ -730,6 +731,7 @@ public partial class Hud : Control, ISessionView
         LoanPaymentMissed missed => ("Open loan", () => _session!.ShowLoan(missed.LoanId)),
         LoanCarLost lost => ("Open loan", () => _session!.ShowLoan(lost.LoanId)),
         CarTowDispatched tow => ("Open loan", () => _session!.ShowLoan(tow.LoanId)),
+        TowTruckUnavailable towDown => OpenCar(towDown.TruckCarId),
         CarSold { LoanId: > 0 } lent => ("Open loan", () => _session!.ShowLoan(lent.LoanId)),
         LoanPaidOff paid => ("Open loan", () => _session!.ShowLoan(paid.LoanId)),
         ReconQueued queued => ("Open Repairs", () => _session!.ShowRepairs(queued.CarId)),

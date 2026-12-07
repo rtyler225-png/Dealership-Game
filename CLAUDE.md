@@ -129,7 +129,7 @@ repossessed-car links back to Cars/Money, and filters CarLayer rendering and pri
 Build 158 (Save v31) moves staff skills to a 0–100 scale with role sub-skills (`SellingSkill`,
 `NegotiationSkill`, `DiagnosticsSkill`, `RepairSkill`, `DrivingSkill`), adds role-scoped high-impact traits in
 `game/data/traits.json`, hides un-interviewed applicant exact skills/2nd trait behind a resume range until
-`InterviewCandidateCommand` runs, and grows skills from completed sales, repairs, and lot moves.
+`InterviewCandidateCommand` runs, and grows skills from completed sales, repairs, and lot moves. Build 159 (Save v32) turns the store tow truck into a real `IsServiceVehicle` `Car` purchasable in rough (`$1,800`) or good (`$3,600`) shape, parkable/inspectable/repairable/sellable in `Cars` & `Repairs`, driven by porters on same-day repossessions with fallback to a hired tow company when broken down.
 
 Build 154 adds direct policy, market, and loan links with return trails across Cars, Repairs, Money, Policies,
 Factory & franchises, unlock intro cards, and loan notifications (UI only; no sim or save changes).

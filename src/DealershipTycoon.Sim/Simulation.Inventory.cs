@@ -23,7 +23,8 @@ public sealed partial class Simulation
         if (State.Rules.Sandbox || State.Rules.Bankrupt || outlook.CashAfterBills >= 0) return null;
         long shortfall = -outlook.CashAfterBills;
         return Cars.Values
-            .Where(car => (car.Status is CarStatus.OnStall or CarStatus.AwaitingStall or CarStatus.InRecon)
+            .Where(car => !car.IsServiceVehicle
+                && (car.Status is CarStatus.OnStall or CarStatus.AwaitingStall or CarStatus.InRecon)
                 && !IsBeingBought(car.Id))
             .Select(car =>
             {
@@ -163,6 +164,28 @@ public sealed partial class Simulation
         }
     }
 
+    internal Car CreateTowTruck(bool goodCondition, long purchaseCost)
+    {
+        var truck = CarFactory.CreateTowTruck(Content, State.Catalog, State.Random, State.NewId(), Clock.CurrentDate.Year, goodCondition);
+        truck.PurchaseCost = purchaseCost;
+        truck.BookValueAtPurchase = Guide.Retail(truck);
+        truck.FloorplanOwed = 0;
+        truck.AcquiredDay = Today;
+        truck.StickerPrice = 0;
+        truck.Status = CarStatus.AwaitingStall;
+        State.MutableCars.Add(truck.Id, truck);
+        if (FreeStallFor(truck) is { } stall)
+        {
+            ParkCar(truck, stall);
+        }
+        else
+        {
+            Publish(new CarNeedsStall(Clock.Tick, truck.Id));
+        }
+
+        return truck;
+    }
+
     /// <summary>Takes a car off the books: frees its stall and pays off its floorplan from the proceeds.</summary>
     internal void RemoveCar(Car car, long proceeds, LedgerCategory category, string memo, DisposalKind? kindOverride = null,
         long? disposalPrice = null)
@@ -181,6 +204,10 @@ public sealed partial class Simulation
         }
 
         State.MutableCars.Remove(car.Id);
+        if (car.IsServiceVehicle)
+        {
+            State.Rules.OwnsTowTruck = FindTowTruck() is not null;
+        }
         var kind = kindOverride ?? category switch
         {
             LedgerCategory.CarSales => DisposalKind.Retail,
