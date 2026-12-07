@@ -164,6 +164,14 @@ public partial class CarDetails : VBoxContainer
                 _session.Sim.ProcessCommands();
             }
         };
+        VisibilityChanged += () =>
+        {
+            if (!IsVisibleInTree() && _sticker.GetLineEdit().HasFocus())
+            {
+                _sticker.Apply();
+                _sticker.GetLineEdit().ReleaseFocus();
+            }
+        };
         AddChild(Ui.Row(10, Ui.Term("Asking price"), _sticker));
         _nudges = Ui.Row(4,
             Ui.Button("-500", () => Nudge(-500), "Lower the asking price by $500"),

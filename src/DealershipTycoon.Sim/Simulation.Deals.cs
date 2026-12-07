@@ -42,6 +42,7 @@ public sealed partial class Simulation
         {
             int year = Clock.CurrentDate.Year;
             var tradeIn = CarFactory.Create(Content, State.Catalog, rng, State.NewId(), year);
+            tradeIn.IsTradeIn = true;
             tradeIn.Condition = Math.Max(10, tradeIn.Condition - 10);
             foreach (var defect in tradeIn.Defects)
             {
@@ -69,8 +70,7 @@ public sealed partial class Simulation
             bool refused = offered.Condition < rules.TradeInMinCondition
                 || rules.TradeInMaxMiles > 0 && offered.Mileage > rules.TradeInMaxMiles
                 || rules.RefuseUpsideDownTradeIns && payoff > acv;
-            plan = refused ? TradeInPlan.Decline
-                : rules.DefaultTradeInPlan == TradeInPlan.KeepAndRecon && !CanRecon ? TradeInPlan.Keep : rules.DefaultTradeInPlan;
+            plan = refused ? TradeInPlan.Decline : TradeInPlan.Keep;
         }
 
         double opening = mind.Haggle switch

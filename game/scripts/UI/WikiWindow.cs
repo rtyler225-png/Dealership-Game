@@ -99,8 +99,8 @@ public partial class WikiWindow : HudWindow
         _production = new OptionButton { FocusMode = FocusModeEnum.None, FitToLongestItem = false, CustomMinimumSize = new Vector2(124, 0) };
         foreach (string label in new[] { "All production", "Current", "Historical" }) _production.AddItem(label);
         _maker.ItemSelected += _ => FilterChanged(); _body.ItemSelected += _ => FilterChanged(); _production.ItemSelected += _ => FilterChanged();
-        _from = new SpinBox { MinValue = 1900, MaxValue = 9999, Value = 1900, CustomMinimumSize = new Vector2(90, 0) };
-        _to = new SpinBox { MinValue = 1900, MaxValue = 9999, Value = _session.Sim.Clock.CurrentDate.Year, CustomMinimumSize = new Vector2(90, 0) };
+        _from = new SpinBox { MinValue = 1900, MaxValue = 9999, Value = 1900, SelectAllOnFocus = true, CustomMinimumSize = new Vector2(90, 0) };
+        _to = new SpinBox { MinValue = 1900, MaxValue = 9999, Value = _session.Sim.Clock.CurrentDate.Year, SelectAllOnFocus = true, CustomMinimumSize = new Vector2(90, 0) };
         _from.ValueChanged += _ => FilterChanged();
         _to.ValueChanged += value => { if (!_restoring) _latestYear = (int)value == _year; FilterChanged(); };
         _comparisonFilters = Ui.Row(6, _maker, _body, _production);

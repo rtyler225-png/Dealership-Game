@@ -30,7 +30,6 @@ public partial class PoliciesWindow : HudWindow
     private GameSession _session = null!;
     private CheckBox _tradeIns = null!;
     private VBoxContainer _tradeBox = null!;
-    private OptionButton _handling = null!;
     private SpinBox _offer = null!;
     private OptionButton _minCondition = null!;
     private OptionButton _maxMiles = null!;
@@ -53,6 +52,7 @@ public partial class PoliciesWindow : HudWindow
     private OptionButton _problems = null!;
     private VBoxContainer _repairsBox = null!;
     private string _repairsSignature = "__init__";
+    private bool _applying;
 
     public void Bind(GameSession session, Action openLoans)
     {
@@ -63,13 +63,21 @@ public partial class PoliciesWindow : HudWindow
         var group = new ButtonGroup();
         var tabs = Ui.Row(2);
         var pages = new List<VBoxContainer>();
+        Action? showBuying = null;
         VBoxContainer Page(string name, string tooltip)
         {
             var page = Ui.Column(8);
             page.Visible = pages.Count == 0;
             var tab = UiTheme.Tab(new Button { Text = name, TooltipText = tooltip, ButtonGroup = group, ButtonPressed = pages.Count == 0 });
             int index = pages.Count;
-            tab.Pressed += () => { for (int i = 0; i < pages.Count; i++) pages[i].Visible = i == index; };
+            void Open()
+            {
+                CommitInputs();
+                tab.ButtonPressed = true;
+                for (int i = 0; i < pages.Count; i++) pages[i].Visible = i == index;
+            }
+            tab.Pressed += Open;
+            if (name == "Buying") showBuying = Open;
             tabs.AddChild(tab);
             pages.Add(page);
             Body.AddChild(page);
@@ -103,17 +111,12 @@ public partial class PoliciesWindow : HudWindow
         trades.AddChild(Ui.Text("About a third of buyers bring a car to trade. With this off, nobody can trade a car in.", 620, UiTheme.Muted, 13));
         _tradeBox = Ui.Column(8);
         trades.AddChild(_tradeBox);
-        _handling = new OptionButton { FocusMode = FocusModeEnum.None };
-        _handling.AddItem("Keep it on the lot", (int)TradeInPlan.Keep);
-        _handling.AddItem("Keep it and have it fixed", (int)TradeInPlan.KeepAndRecon);
-        _handling.AddItem("Sell it to a dealer at once", (int)TradeInPlan.Wholesale);
-        _offer = new SpinBox { MinValue = Simulation.MinTradeInOfferPercent, MaxValue = Simulation.MaxTradeInOfferPercent, Step = 5, Suffix = "%", CustomMinimumSize = new Vector2(100, 0), SelectAllOnFocus = true };
+        _offer = new SpinBox { MinValue = Simulation.MinTradeInOfferPercent, MaxValue = Simulation.MaxTradeInOfferPercent, Step = 1, CustomArrowStep = 5, Suffix = "%", CustomMinimumSize = new Vector2(100, 0), SelectAllOnFocus = true };
         _minCondition = new OptionButton { FocusMode = FocusModeEnum.None };
         foreach (var (min, label) in Standards) _minCondition.AddItem(min == 0 ? "Anything" : $"{label} ({min}+)", min);
         _maxMiles = new OptionButton { FocusMode = FocusModeEnum.None };
         foreach (int miles in MileLimits) _maxMiles.AddItem(miles == 0 ? "Any mileage" : $"Up to {Ui.Miles(miles)}", miles);
         _refuseUpsideDown = new CheckBox { Text = "Turn down cars that still owe more than they are worth", FocusMode = FocusModeEnum.None };
-        _handling.ItemSelected += _ => IssueTradeTerms();
         _offer.ValueChanged += _ => IssueTradeTerms();
         _minCondition.ItemSelected += _ => IssueTradeTerms();
         _maxMiles.ItemSelected += _ => IssueTradeTerms();
@@ -122,9 +125,8 @@ public partial class PoliciesWindow : HudWindow
         _tradeBox.AddChild(Ui.Row(8, Ui.Label("Offer"), _offer, Ui.Label("of the car's trade-in guide value")));
         _tradeBox.AddChild(Ui.Text("Customers think their car is worth about 10% more than the guide. A low offer widens the gap; a deal can still lose a buyer who thinks you're stingy. You can change the offer on any single deal.", 620, UiTheme.Muted, 13));
         _tradeBox.AddChild(new HSeparator());
-        _tradeBox.AddChild(Ui.Label("What you do with it", UiTheme.Accent, 16));
-        _tradeBox.AddChild(Ui.Row(8, Ui.Label("When you take one in:"), _handling));
-        _tradeBox.AddChild(Ui.Text("This is the starting choice on each deal. The deal window lets you pick differently. Fixing needs a repair shop with a mechanic; without one the car is just kept.", 620, UiTheme.Muted, 13));
+        _tradeBox.AddChild(Ui.Text("Accepted trades go on sale when they meet your arrival condition and have no known problems. Otherwise they're held off sale.", 620, UiTheme.Muted, 13));
+        _tradeBox.AddChild(Ui.Row(8, Ui.Button("Review arrival standard", () => showBuying?.Invoke())));
         _tradeBox.AddChild(new HSeparator());
         _tradeBox.AddChild(Ui.Label("Cars you turn down", UiTheme.Accent, 16));
         _tradeBox.AddChild(Ui.Row(8, Ui.Label("Take cars in"), _minCondition, Ui.Label("condition or better")));
@@ -187,22 +189,54 @@ public partial class PoliciesWindow : HudWindow
         arrivalsBody.AddChild(Ui.Label("New arrivals", UiTheme.Accent, 16));
         arrivalsBody.AddChild(Ui.Row(8, Ui.Label("Put on sale if"), _standard, _problems));
         arrivalsBody.AddChild(Ui.Text("Cars below this are held off sale when they arrive. They go on sale by themselves once repairs "
-            + "bring them up to it, or put them on sale yourself. Factory-new cars always go on sale.", 620, UiTheme.Muted, 13));
+            + "bring them up to it, or put them on sale yourself. Trade-ins also stay off sale with known problems. Factory-new cars always go on sale.", 620, UiTheme.Muted, 13));
 
         // Default repairs.
         var repairs = Page("Repairs", "The repair approach and spending limits new repair plans start from");
         _repairsBox = repairs;
+        Closed += CommitInputs;
+        VisibilityChanged += () => { if (!Visible) CommitInputs(); };
     }
 
-    private void IssueTradeTerms() =>
-        _session.Issue(new SetTradeInTermsCommand((TradeInPlan)_handling.GetSelectedId(), (int)_offer.Value,
+    private void ApplyIfFocused(SpinBox box)
+    {
+        if (!box.GetLineEdit().HasFocus()) return;
+        _applying = true;
+        box.Apply();
+        _applying = false;
+    }
+
+    private void CommitInputs()
+    {
+        foreach (var box in new[] { _offer, _goodwill, _minDown })
+        {
+            if (!box.GetLineEdit().HasFocus()) continue;
+            box.Apply();
+            box.GetLineEdit().ReleaseFocus();
+        }
+    }
+
+    private void IssueTradeTerms()
+    {
+        if (_applying) return;
+        ApplyIfFocused(_offer);
+        _session.Issue(new SetTradeInTermsCommand((int)_offer.Value,
             _minCondition.GetSelectedId(), _maxMiles.GetSelectedId(), _refuseUpsideDown.ButtonPressed));
+    }
 
-    private void IssueSalesPolicy() =>
+    private void IssueSalesPolicy()
+    {
+        if (_applying) return;
+        ApplyIfFocused(_goodwill);
         _session.Issue(new SetSalesPolicyCommand((BuyersGuide)_defaultGuide.GetSelectedId(), (long)_goodwill.Value));
+    }
 
-    private void IssueLendingPolicy() =>
+    private void IssueLendingPolicy()
+    {
+        if (_applying) return;
+        ApplyIfFocused(_minDown);
         _session.Issue(new SetLendingPolicyCommand(_lending.ButtonPressed, (CreditGrade)_weakest.GetSelectedId(), (int)_minDown.Value));
+    }
 
     private void SetStandard() => _session.Issue(new SetArrivalStandardCommand(Standards[_standard.Selected].Min, _problems.Selected == 1));
 
@@ -212,9 +246,8 @@ public partial class PoliciesWindow : HudWindow
         var rules = sim.State.Rules;
         _tradeIns.SetPressedNoSignal(rules.AcceptTradeIns);
         _tradeBox.Visible = rules.AcceptTradeIns;
-        if (!_offer.GetLineEdit().HasFocus() && !_handling.GetPopup().Visible && !_minCondition.GetPopup().Visible && !_maxMiles.GetPopup().Visible)
+        if (!_offer.GetLineEdit().HasFocus() && !_minCondition.GetPopup().Visible && !_maxMiles.GetPopup().Visible)
         {
-            _handling.Select(_handling.GetItemIndex((int)rules.DefaultTradeInPlan));
             _offer.SetValueNoSignal(rules.TradeInOfferPercent);
             _minCondition.Select(Math.Max(0, Array.FindLastIndex(Standards, st => st.Min <= rules.TradeInMinCondition)));
             _maxMiles.Select(Math.Max(0, Array.FindLastIndex(MileLimits, m => rules.TradeInMaxMiles == 0 ? m == 0 : m != 0 && m <= rules.TradeInMaxMiles)));

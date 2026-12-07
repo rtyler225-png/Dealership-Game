@@ -240,6 +240,9 @@ public sealed class Car
     /// </summary>
     public bool HeldForStandard { get; internal set; }
 
+    /// <summary>Whether the store took this car in trade. A known problem keeps a trade-in off sale when it arrives.</summary>
+    internal bool IsTradeIn { get; set; }
+
     /// <summary>The stall the car is on or heading to, or 0.</summary>
     public int StallId { get; internal set; }
 

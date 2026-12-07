@@ -2051,3 +2051,16 @@ From a check of Build 129 while the owner was away.
   assignments and reloads, and still shows any asking-price increase. Open the finished car from the notification.
 - The starter and Crossroads headless runs bought inspected stock, priced it, traded through the April price
   guide update, reloaded with matching cash, stock and prices, then bought another car.
+
+## Build 153 — Playtest controls and trade-in arrivals
+
+- Drag any multi-column list header divider to resize that column. In Cars and Auction, drag a header's middle to
+  reorder columns too; widths, order, and chosen columns are saved per list. Clicking still sorts, and right-clicking
+  in Cars or Auction still chooses visible columns.
+- Long vehicle names wrap within their column in Cars, Auction, Repairs, Factory & franchises, and Store loans.
+- Accepted trade-ins follow the condition threshold in Buying and stay off sale when they have known problems.
+  Trade-in Policies still sets offers and acceptance limits, and the deal window shows where the car will go.
+  Save format 30 tracks whether a car arrived as a trade-in; v29 saves load cleanly.
+- Type exact whole values in SpinBox inputs (including trade-in offer percentages, goodwill limits, minimum down
+  payments, asking prices, and pricing markups); arrows still step by 5 on percentage fields, and switching tabs,
+  closing Policies/Car details, or clicking apply/dropdown controls commits typed values reliably.

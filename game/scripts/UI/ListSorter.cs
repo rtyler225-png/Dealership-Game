@@ -183,9 +183,11 @@ public partial class ListSorter : Node
     /// <summary>Kind 0 is a number, 1 is words, 2 is empty.</summary>
     private (int Kind, double Value, string Text) Key(TreeItem row, int column)
     {
-        if (_tree.HasMeta($"sort_value_{column}") && row.GetMetadata(column) is var data && data.VariantType is Variant.Type.Int or Variant.Type.Float)
+        string key = $"sort_value_{column}";
+        if (_tree.HasMeta(key))
         {
-            return (0, data.AsDouble(), string.Empty);
+            var data = row.HasMeta(key) ? row.GetMeta(key) : row.GetMetadata(column);
+            if (data.VariantType is Variant.Type.Int or Variant.Type.Float) return (0, data.AsDouble(), string.Empty);
         }
 
         string text = row.GetText(column).Replace("$", string.Empty).Replace(",", string.Empty).Trim();

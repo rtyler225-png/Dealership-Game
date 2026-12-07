@@ -114,6 +114,11 @@ Build 146 adds Money → Comebacks, backed by the existing saved WorldHistory jo
 claims, fines, and suspensions record the public outcome when it happens. Notifications open the history.
 Pending faults stay hidden. The current goodwill rules and save version 26 still apply.
 
+Build 153 adds column resizing across multi-column lists, saved column widths and order in Cars and Auction,
+vehicle name wrapping across car tables, and routes kept trade-ins through the Buying condition threshold
+with a hold for known problems (save format 30; v29 loads cleanly). SpinBox fields accept exact whole values
+and commit reliably across tab switches, dropdowns, buttons, and window closes.
+
 Build 152 reports cleaning separately from repairs and keeps the completed repair count across shifts and saves.
 The completion notification opens that car. Save format 29 adds counters for older cars without modern repair plans.
 

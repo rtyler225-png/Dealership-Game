@@ -83,7 +83,7 @@ public partial class DealWindow : HudWindow
         foreach (var (plan, text, tip) in new[]
         {
             (TradeInPlan.Decline, "Decline trade-in", "Turn it down. Some buyers walk over it."),
-            (TradeInPlan.Keep, "Keep for sale", "Take it and put it on the lot for sale"),
+            (TradeInPlan.Keep, "Keep trade-in", "Put it on sale if it meets your arrival condition and has no known problems"),
             (TradeInPlan.KeepAndRecon, "Keep and fix up", "Take it and send it to your repair shop right away"),
             (TradeInPlan.Wholesale, "Sell to a dealer", "Take it and sell it straight on to another dealer for quick cash"),
         })
@@ -289,7 +289,8 @@ public partial class DealWindow : HudWindow
                 TradeInPlan.Decline => "They keep their car (and their loan) and pay the full price in cash.",
                 TradeInPlan.Wholesale => $"Another dealer pays {Ui.Money(wholesale)} for it: {Ui.SignedMoney(wholesale - deal.TradeInAllowance)} compared with your offer.",
                 TradeInPlan.KeepAndRecon => "It goes on the lot and into the repair shop.",
-                _ => "It goes on the lot, priced at guide.",
+                _ => sim.MeetsSaleStandard(trade) ? "It goes on sale once it's in a For sale space."
+                    : "It will be held off sale under your arrival standard.",
             } + feeling;
 
             if (car is not null)

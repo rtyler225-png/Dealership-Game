@@ -106,7 +106,9 @@ public partial class FactoryStockWindow : HudWindow
                 string maker = sim.State.Catalog.FindManufacturer(spec.ManufacturerId)?.Name ?? spec.ManufacturerId;
                 var item = _list.CreateItem(root); item.SetMetadata(0, spec.Id); _items[spec.Id] = item;
                 string name = $"{maker} {model?.Name ?? spec.ModelId} {spec.TrimName}".Trim();
-                item.SetText(0, name); item.SetTooltipText(0, name);
+                item.SetText(0, name);
+                item.SetAutowrapMode(0, TextServer.AutowrapMode.WordSmart);
+                item.SetTooltipText(0, name);
                 item.SetText(1, BuyerName(spec.MarketSegmentId));
                 item.SetText(2, Ui.Money(spec.Msrp));
                 long invoice = canOrder ? OrderNewCarCommand.InvoiceFor(sim, spec) : OrderNewCarCommand.FranchiseInvoice(spec);

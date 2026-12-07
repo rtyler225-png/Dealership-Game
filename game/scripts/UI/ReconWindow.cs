@@ -207,7 +207,9 @@ public partial class ReconWindow : HudWindow
             string step = car.ActiveReconPlan?.AwaitingApproval == true ? "Needs your OK"
                 : car.WaitingForPartsUntilDay > sim.Today ? "Waiting for parts"
                 : statuses.FirstOrDefault(st => st.CarId == car.Id) is { } status ? StepText(status) : "Plan ready";
-            item.SetText(0, Ui.ShortCarName(sim.Describe(car), car.Year, car.IsFactoryNew)); item.SetTooltipText(0, sim.Describe(car));
+            item.SetText(0, Ui.ShortCarName(sim.Describe(car), car.Year, car.IsFactoryNew));
+            item.SetAutowrapMode(0, TextServer.AutowrapMode.WordSmart);
+            item.SetTooltipText(0, sim.Describe(car));
             item.SetText(1, ShortStep(step)); item.SetTooltipText(1, step);
             item.SetText(2, car.ActiveReconPlan is { } plan ? Ui.Money(plan.EstimatedTotalCost)
                 : car.Status == CarStatus.InRecon ? "Inspecting" : "Not known yet");

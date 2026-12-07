@@ -65,7 +65,7 @@ internal static partial class SaveMapper
                 state.Rules.DefaultBuyersGuide.ToString(), state.Rules.AsIsGoodwillLimit,
                 state.Rules.MinSaleCondition, state.Rules.HoldKnownProblems,
                 state.Rules.LendingEnabled, state.Rules.WeakestCredit.ToString(), state.Rules.MinDownPercent, state.Rules.OwnsTowTruck,
-                state.Rules.DefaultTradeInPlan.ToString(), state.Rules.TradeInOfferPercent, state.Rules.TradeInMinCondition,
+                state.Rules.TradeInOfferPercent, state.Rules.TradeInMinCondition,
                 state.Rules.TradeInMaxMiles, state.Rules.RefuseUpsideDownTradeIns,
                 state.Rules.FranchiseMakerId, state.Rules.FranchiseEndsDay),
             NextId = state.NextId,
@@ -168,7 +168,6 @@ internal static partial class SaveMapper
             state.Rules.WeakestCredit = Enum.TryParse<CreditGrade>(save.Rules.WeakestCredit, out var weakest) ? weakest : CreditGrade.Fair;
             state.Rules.MinDownPercent = Math.Clamp(save.Rules.MinDownPercent, Systems.StoreLoans.MinDownPercent, Systems.StoreLoans.MaxDownPercent);
             state.Rules.OwnsTowTruck = save.Rules.OwnsTowTruck;
-            state.Rules.DefaultTradeInPlan = Enum.TryParse<Deals.TradeInPlan>(save.Rules.DefaultTradeInPlan, out var tradePlan) && tradePlan != Deals.TradeInPlan.Decline ? tradePlan : Deals.TradeInPlan.Keep;
             state.Rules.TradeInOfferPercent = Math.Clamp(save.Rules.TradeInOfferPercent, Simulation.MinTradeInOfferPercent, Simulation.MaxTradeInOfferPercent);
             state.Rules.TradeInMinCondition = Math.Clamp(save.Rules.TradeInMinCondition, 0, 100);
             state.Rules.TradeInMaxMiles = Math.Max(0, save.Rules.TradeInMaxMiles);

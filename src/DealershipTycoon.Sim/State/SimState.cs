@@ -26,9 +26,6 @@ public sealed class GameRules
     /// <summary>Store policy: salespeople take customers' trade-ins on deals.</summary>
     public bool AcceptTradeIns { get; internal set; } = true;
 
-    /// <summary>What happens to an accepted trade-in unless the deal says otherwise: Keep, KeepAndRecon or Wholesale.</summary>
-    public Deals.TradeInPlan DefaultTradeInPlan { get; internal set; } = Deals.TradeInPlan.Keep;
-
     /// <summary>What the store offers for a trade-in, as a percentage of its trade-in guide value.</summary>
     public int TradeInOfferPercent { get; internal set; } = Simulation.DefaultTradeInOfferPercent;
 

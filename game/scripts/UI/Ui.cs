@@ -120,7 +120,7 @@ public static class Ui
     /// The list half of a list + details screen: a few plain columns, whole-row selection. <paramref name="widths"/>
     /// gives each column's minimum width; the first column stretches.
     /// </summary>
-    public static Tree List(string[] columns, int[] widths, Vector2 minSize, bool sortable = true)
+    public static Tree List(string[] columns, int[] widths, Vector2 minSize, bool sortable = true, bool resizable = true)
     {
         var tree = new Tree
         {
@@ -146,6 +146,11 @@ public static class Ui
         if (sortable)
         {
             ListSorter.Attach(tree);
+        }
+
+        if (resizable && columns.Length > 1)
+        {
+            ColumnChooser.AttachResizeOnly(tree);
         }
 
         return tree;

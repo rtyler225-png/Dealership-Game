@@ -22,7 +22,7 @@ public partial class AuctionWindow : HudWindow
     private const float Width = 380;
     private static readonly ColumnChooser.Def[] Columns =
     [
-        new("Car", 200),
+        new("Car", 200, Wrap: true),
         new("Problems", 80, Tip: "Problems you already know about."),
         new("Dealers pay", 100, Tip: "About what a dealer pays for it, so a guide to what bidding is worth."),
         new("Status", 100),
@@ -112,7 +112,7 @@ public partial class AuctionWindow : HudWindow
         _consigned.MouseFilter = MouseFilterEnum.Pass;
         Body.AddChild(_consigned);
 
-        _tree = Ui.List(["Car"], [200], new Vector2(600, 300));
+        _tree = Ui.List(["Car"], [200], new Vector2(600, 300), resizable: false);
         _columns = ColumnChooser.Attach(_tree, "auction", Columns, () => { _signature = string.Empty; Refresh(); });
         _pick = new MultiPick(_tree, id => FindLot(id) is { Status: LotStatus.Open });
         Ui.OnRowContextClick(_tree, OpenLotMenu);
@@ -236,7 +236,7 @@ public partial class AuctionWindow : HudWindow
         });
         _bulkTitle = Ui.Label(string.Empty, UiTheme.Accent, 14);
         _bulkTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _bulkPct = new SpinBox { MinValue = 30, MaxValue = 200, Step = 1, CustomArrowStep = 5, Value = PlaceBidsCommand.DefaultPctOfDealerPrice * 100, Suffix = "%", CustomMinimumSize = new Vector2(90, 0) };
+        _bulkPct = new SpinBox { MinValue = 30, MaxValue = 200, Step = 1, CustomArrowStep = 5, Value = PlaceBidsCommand.DefaultPctOfDealerPrice * 100, Suffix = "%", SelectAllOnFocus = true, CustomMinimumSize = new Vector2(90, 0) };
         _bulkPct.ValueChanged += _ => Refresh();
         _bulkTotal = Ui.Text(string.Empty, 500, UiTheme.Muted, 13);
         _bulkBid = UiTheme.Primary(Ui.Button(string.Empty, () =>
@@ -881,8 +881,8 @@ public partial class AuctionWindow : HudWindow
             _shown.Add(lot.Id);
 
             var item = _tree.CreateItem(root);
-            item.SetText(0, Ui.ShortCarName(sim.Describe(car), car.Year));
-            item.SetTooltipText(0, sim.Describe(car));
+            var name = sim.Describe(car);
+            _columns.Set(item, "Car", Ui.ShortCarName(name, car.Year), tip: name);
             item.SetMetadata(0, lot.Id);
             int known = car.KnownDefects.Count() + car.ObservedSymptoms.Count;
             _columns.Set(item, "Problems", known == 0 ? "-" : $"{known} known", known == 0 ? UiTheme.Muted : UiTheme.Accent);

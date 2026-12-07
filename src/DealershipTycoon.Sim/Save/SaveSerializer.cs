@@ -53,6 +53,7 @@ public static class SaveSerializer
                         $"The save is from an older prototype build (save format {version}) and can't be loaded by this one.");
                 }
 
+                // v29 -> v30: new trade-ins use the arrival standard. Earlier saves retain existing held cars.
                 // v28 -> v29: ongoing legacy repair visits default to zero recorded findings and repairs.
                 // v27 -> v28: shopper departure summaries start empty on earlier saves.
                 // v26 -> v27: new auction acquisitions carry a per-car fee. Older fees stay in the ledger.

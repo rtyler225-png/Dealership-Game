@@ -192,6 +192,7 @@ public partial class FinancesWindow : HudWindow
             bool towing = loan.Status == LoanStatus.Towing;
             item.SetText(0, loan.BuyerName);
             item.SetText(1, Ui.ShortCarName(loan.CarDescription));
+            item.SetAutowrapMode(1, TextServer.AutowrapMode.WordSmart);
             item.SetTooltipText(1, loan.CarDescription);
             item.SetText(2, loan.Credit.ToString());
             item.SetText(3, $"{loan.PaymentsMade} of {loan.PaymentsDue}");

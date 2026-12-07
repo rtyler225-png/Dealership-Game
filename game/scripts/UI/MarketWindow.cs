@@ -53,7 +53,7 @@ public partial class MarketWindow : HudWindow
         _advice = Ui.Text("", 450, null, 14);
         _description = Ui.Text("", 480, UiTheme.Muted, 14);
         _rowActions = Ui.ActionsButton(position => OpenRowMenu(_selected, position));
-        _orderUnits = new SpinBox { MinValue = 0, MaxValue = 10, Step = 1, SelectAllOnFocus = true };
+        _orderUnits = new SpinBox { MinValue = 0, MaxValue = 10, Step = 1, SelectAllOnFocus = true, UpdateOnTextChanged = true };
         _orderUnits.ValueChanged += SetOrderQuantity;
         _orderQuantity = Ui.Row(8, Ui.Label("Units to order"), _orderUnits);
         _orderStatus = Ui.Text("", 420, UiTheme.Muted, 13);
