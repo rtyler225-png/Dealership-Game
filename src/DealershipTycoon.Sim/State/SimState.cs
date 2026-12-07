@@ -114,6 +114,10 @@ public sealed class SimState
     public IReadOnlyList<WorldHistoryEntry> WorldHistory => _worldHistory;
     internal List<WorldHistoryEntry> MutableWorldHistory => _worldHistory;
 
+    private readonly List<ShopperDeparture> _shopperDepartures = [];
+    public IReadOnlyList<ShopperDeparture> ShopperDepartures => _shopperDepartures;
+    internal List<ShopperDeparture> MutableShopperDepartures => _shopperDepartures;
+
     public SimState(
         ContentDatabase content,
         string scenarioId,

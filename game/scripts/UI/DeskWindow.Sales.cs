@@ -10,8 +10,7 @@ public sealed partial class DeskWindow
 
     private Tree _visitors = null!;
     private Label _visitorSubject = null!, _visitorDetail = null!, _salesEmpty = null!, _departures = null!;
-    private readonly Dictionary<string, int> _leftToday = [];
-    private long _leftDay = -1;
+    private OptionButton _departurePeriod = null!;
     private Control _visitorCard = null!;
     private Button _findSalesperson = null!, _openVisitorDeal = null!;
     private Visitor[] _shownVisitors = [];
@@ -57,39 +56,33 @@ public sealed partial class DeskWindow
         _salesEmpty.CustomMinimumSize = new Vector2(450, 200);
         var row = Ui.Row(12, _visitors, _visitorCard);
         row.SizeFlagsVertical = SizeFlags.ExpandFill;
+        _departurePeriod = new OptionButton { FocusMode = FocusModeEnum.None };
+        _departurePeriod.AddItem("Today");
+        _departurePeriod.AddItem($"Last {Simulation.ShopperHistoryDays} days");
+        _departurePeriod.ItemSelected += _ => RefreshDepartures();
         _departures = Ui.Text(string.Empty, 740, UiTheme.Muted, 15);
         _finds = Ui.Row(8);
-        var page = Ui.Column(8, _departures, _finds, _salesEmpty, row);
+        var page = Ui.Column(8, Ui.Row(8, Ui.Label("Left without buying"), _departurePeriod), _departures, _finds, _salesEmpty, row);
         page.Name = "Sales floor";
         _pages.AddChild(page);
     }
 
-    /// <summary>Counts why shoppers went home empty-handed. Kept for the day, and not saved.</summary>
-    private void CountDeparture(DealershipTycoon.Sim.Events.SimEvent simEvent)
-    {
-        if (simEvent is not DealershipTycoon.Sim.Events.CustomerLeft { Bought: false } left) return;
-        long day = left.Tick / DealershipTycoon.Sim.Core.SimTime.TicksPerDay;
-        if (day != _leftDay) _leftToday.Clear();
-        _leftDay = day;
-        _leftToday[left.Reason] = _leftToday.GetValueOrDefault(left.Reason) + 1;
-    }
-
     private void RefreshDepartures()
     {
-        _departures.Visible = _leftDay == _session.Sim.Today && _leftToday.Count > 0;
-        RefreshFinds();
-        if (!_departures.Visible) return;
-        _departures.Text = $"Left without buying today: {_leftToday.Values.Sum()}\n" + string.Join(",  ",
-            _leftToday.OrderByDescending(entry => entry.Value).ThenBy(entry => entry.Key)
+        var reasons = _session.Sim.ShopperDepartureReasons(includePreviousDays: _departurePeriod.Selected == 1);
+        RefreshFinds(reasons);
+        _departures.Text = reasons.Count == 0 ? "No departures recorded for this period."
+            : $"{reasons.Values.Sum()} shoppers · " + string.Join(",  ",
+            reasons.OrderByDescending(entry => entry.Value).ThenBy(entry => entry.Key)
                 .Select(entry => $"{entry.Key.ToLowerInvariant()} ({entry.Value})"));
     }
 
-    /// <summary>A shortcut to the auction for each kind of car shoppers came for today and didn't find.</summary>
-    private void RefreshFinds()
+    /// <summary>A shortcut to the auction for each kind of car recent shoppers came for and didn't find.</summary>
+    private void RefreshFinds(IReadOnlyDictionary<string, int> reasons)
     {
         // The reason is the sim's "No family car for sale"; match it against the demographics rather than pick it apart.
-        var missing = !_departures.Visible ? [] : _session.Content.Segments
-            .Select(demographic => (demographic.Car, Count: _leftToday.GetValueOrDefault($"No {demographic.Car} for sale")))
+        var missing = _session.Content.Segments
+            .Select(demographic => (demographic.Car, Count: reasons.GetValueOrDefault($"No {demographic.Car} for sale")))
             .Where(demographic => demographic.Count > 0)
             .OrderByDescending(demographic => demographic.Count).Take(3).Select(demographic => demographic.Car).ToList();
         _finds.Visible = missing.Count > 0;
@@ -116,6 +109,7 @@ public sealed partial class DeskWindow
 
     private void ResetSalesPage()
     {
+        _departurePeriod.Select(0);
         _visitorId = 0;
         _shownVisitors = [];
         _visitors.Clear();

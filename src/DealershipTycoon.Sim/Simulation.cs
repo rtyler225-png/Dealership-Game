@@ -242,6 +242,7 @@ public sealed partial class Simulation : ITickable
     {
         _events.Add(simEvent);
         Log.Write(Clock.Tick, SimLog.Categories.Event, simEvent.ToString());
+        if (simEvent is CustomerLeft { Bought: false } departure) RecordShopperDeparture(departure);
         WorldHistory.Record(this, simEvent);
     }
 }

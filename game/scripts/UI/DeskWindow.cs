@@ -56,11 +56,8 @@ public sealed partial class DeskWindow : HudWindow
         BuildHistoryPage();
         BuildSalesPage();
         _pages.TabChanged += _ => Refresh();
-        session.SimEventRaised += CountDeparture;
         session.SimulationReplaced += () =>
         {
-            _leftToday.Clear();
-            _leftDay = -1;
             _work = [];
             _workList.Clear();
             _selectedKey = string.Empty;

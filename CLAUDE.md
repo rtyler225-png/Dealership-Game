@@ -114,6 +114,9 @@ Build 146 adds Money → Comebacks, backed by the existing saved WorldHistory jo
 claims, fines, and suspensions record the public outcome when it happens. Notifications open the history.
 Pending faults stay hidden. The current goodwill rules and save version 26 still apply.
 
+Build 150 keeps today's and the last seven days' shopper departure reasons in Desk → Sales floor. Auction
+shortcuts follow the chosen period. Save format 28 keeps the counts; older saves start with no counts.
+
 Build 149 adds a cash sale and store loan comparison in Policies → Store loans. Pick a car currently on
 sale to see the payoff, cash at signing, scheduled installments, and default risk at your current terms.
 

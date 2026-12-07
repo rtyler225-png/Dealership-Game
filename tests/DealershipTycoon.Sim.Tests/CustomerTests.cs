@@ -4,11 +4,44 @@ using DealershipTycoon.Sim.Events;
 using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.People;
+using DealershipTycoon.Sim.Save;
 
 namespace DealershipTycoon.Sim.Tests;
 
 public class CustomerTests
 {
+    [Fact]
+    public void Shopper_departures_survive_reload_and_age_out_of_the_seven_day_total()
+    {
+        var sim = TestContent.NewGame();
+        const string missing = "No family car for sale";
+        const string browsing = "Done browsing";
+        void Depart(int personId, string reason, bool bought = false) =>
+            sim.Publish(new CustomerLeft(sim.Clock.Tick, personId, bought, reason));
+
+        Depart(1, missing);
+        Depart(2, missing);
+        Depart(3, "Bought a car", bought: true);
+        for (int i = 0; i < SimTime.TicksPerDay; i++) sim.Clock.Advance();
+        Depart(4, browsing);
+
+        sim = Simulation.FromSave(TestContent.Database, SaveSerializer.Deserialize(SaveSerializer.Serialize(sim.CreateSave())));
+        var today = sim.ShopperDepartureReasons(includePreviousDays: false);
+        Assert.Equal(1, Assert.Single(today).Value);
+        Assert.Equal(1, today[browsing]);
+        var week = sim.ShopperDepartureReasons(includePreviousDays: true);
+        Assert.Equal(2, week.Count);
+        Assert.Equal(2, week[missing]);
+        Assert.Equal(1, week[browsing]);
+
+        for (int i = 0; i < (Simulation.ShopperHistoryDays - 1) * SimTime.TicksPerDay; i++) sim.Clock.Advance();
+        Assert.Empty(sim.ShopperDepartureReasons(includePreviousDays: false));
+        Assert.Equal(browsing, Assert.Single(sim.ShopperDepartureReasons(includePreviousDays: true)).Key);
+        Depart(5, missing);
+        Assert.DoesNotContain(sim.State.ShopperDepartures, departure => departure.Day == 0);
+        Assert.Equal(1, sim.ShopperDepartureReasons(includePreviousDays: true)[missing]);
+    }
+
     /// <summary>A paved lot with stalls along the road, stocked from the auction and priced at <paramref name="markup"/>.</summary>
     internal static Simulation StockedLot(int cars = 8, double markup = 0.0, ulong seed = 7)
     {

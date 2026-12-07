@@ -6,7 +6,7 @@ using DealershipTycoon.Sim.People;
 
 namespace DealershipTycoon.Sim;
 
-// People and moving cars. Live only: customers and vehicles are not saved.
+// People and moving cars. The departure summary is saved, but live customers and vehicles are not.
 public sealed partial class Simulation
 {
     private readonly Dictionary<int, Person> _people = [];
@@ -16,6 +16,26 @@ public sealed partial class Simulation
     public IReadOnlyDictionary<int, Person> People => _people;
 
     public IReadOnlyList<Vehicle> Vehicles => _vehicles;
+
+    public const int ShopperHistoryDays = 7;
+
+    /// <summary>Counts today or the last seven calendar days, including the current day.</summary>
+    public IReadOnlyDictionary<string, int> ShopperDepartureReasons(bool includePreviousDays)
+    {
+        int firstDay = includePreviousDays ? Today - ShopperHistoryDays + 1 : Today;
+        return State.ShopperDepartures.Where(entry => entry.Day >= firstDay && entry.Day <= Today)
+            .GroupBy(entry => entry.Reason, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Sum(entry => entry.Count), StringComparer.Ordinal);
+    }
+
+    private void RecordShopperDeparture(CustomerLeft departure)
+    {
+        var history = State.MutableShopperDepartures;
+        history.RemoveAll(entry => entry.Day <= Today - ShopperHistoryDays);
+        int index = history.FindIndex(entry => entry.Day == Today && entry.Reason == departure.Reason);
+        if (index < 0) history.Add(new ShopperDeparture(Today, departure.Reason, 1));
+        else history[index] = history[index] with { Count = history[index].Count + 1 };
+    }
 
     /// <summary>Walk-ins per hour expected right now, from stock, sign, prices, lights and reputation.</summary>
     public double ExpectedArrivalsPerHour => Systems.CustomerSystem.ArrivalsPerHour(this);

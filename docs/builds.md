@@ -2031,3 +2031,9 @@ From a check of Build 129 while the owner was away.
   arrive later if the borrower pays in full.
 - The comparison updates with the lending terms, shows the estimated risk for the weakest credit you accept,
   and flags extra cash needed to write the loan.
+
+## Build 150 — Keep recent shopper departures in Desk
+
+- **Desk → Sales floor** shows why shoppers left without buying today or over the last seven in-game days.
+  The auction shortcuts follow the chosen period, so recurring gaps in stock are easier to act on.
+- Departure totals survive saving and loading. Earlier saves start counting from their next recorded departure.

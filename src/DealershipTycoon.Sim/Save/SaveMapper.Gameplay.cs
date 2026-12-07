@@ -6,6 +6,7 @@ using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.Market;
 using DealershipTycoon.Sim.Parts;
+using DealershipTycoon.Sim.People;
 using DealershipTycoon.Sim.State;
 using DealershipTycoon.Sim.Vehicles;
 
@@ -15,6 +16,7 @@ namespace DealershipTycoon.Sim.Save;
 public sealed record GameplaySave
 {
     public IReadOnlyList<WorldHistorySave> WorldHistory { get; init; } = [];
+    public IReadOnlyList<ShopperDeparture> ShopperDepartures { get; init; } = [];
 
     /// <summary>Null in saves from before unlocks (v11 and older): those careers load with everything unlocked.</summary>
     public IReadOnlyList<string>? Unlocked { get; init; }
@@ -227,6 +229,7 @@ internal static partial class SaveMapper
     private static GameplaySave SaveExtra(SimState state, ContentDatabase content) => new()
     {
         WorldHistory = state.WorldHistory.Select(e => new WorldHistorySave(e.Day, e.Tick, e.Category, e.Headline, e.Detail, e.ModelId, e.ManufacturerId, e.RivalId)).ToList(),
+        ShopperDepartures = state.ShopperDepartures.ToArray(),
         Unlocked = state.Unlocked.Order(StringComparer.Ordinal).ToList(),
         CompletedGoals = state.CompletedGoals.Order(StringComparer.Ordinal).ToList(),
         SoldCars = state.SoldCars.Select(c => new SoldCarSave(c.CarId, c.Description, c.SoldDay, c.Price, c.Guide.ToString(),
@@ -302,6 +305,7 @@ internal static partial class SaveMapper
     {
         state.MutableWorldHistory.AddRange(save.WorldHistory.Select(e => new WorldHistoryEntry(e.Day, e.Tick,
             e.Category, e.Headline, e.Detail, e.ModelId, e.ManufacturerId, e.RivalId)));
+        state.MutableShopperDepartures.AddRange(save.ShopperDepartures);
         foreach (string id in save.Unlocked ?? Systems.Unlocks.All)
         {
             state.MutableUnlocked.Add(id);
