@@ -41,6 +41,7 @@ public partial class ReconWindow : HudWindow
     private ScrollContainer _detailScroll = null!;
     private readonly Dictionary<int, TreeItem> _queueItems = [];
     private int _selectedCar;
+    private ReconStage? _openStaffStage;
     private bool _rebuildingQueue;
     private string _queueKey = "";
     private DealershipTycoon.Sim.Simulation? _lastSim;
@@ -95,7 +96,11 @@ public partial class ReconWindow : HudWindow
         _pullOne = Ui.Button("Take out of line", () => _session.Issue(new PullCarsFromRepairLineCommand([_selectedCar])),
             "Cancel the queued repair so the car can return to stock.");
         _queueActions = Ui.Row(8, _prioritize, _pullOne);
-        _openStaff = Ui.Button("Open Staff", () => session.FollowLink("recon", "staff", () => session.ShowWindow("staff")));
+        _openStaff = Ui.Button("Open Staff", () => session.FollowLink("recon", "staff", () =>
+        {
+            if (_openStaffStage == ReconStage.NoTech) session.ShowStaffCandidates();
+            else session.ShowWindow("staff");
+        }));
         _openBuild = Ui.Button("Open Build mode", () => { session.SetMode(InteractionMode.Build); Close(); });
         var details = Ui.Column(8, Ui.Callout(Ui.Column(6, _progressSummary, _openStaff, _openBuild, _queueActions), UiTheme.Accent), _plansBox);
         Body.AddChild(Ui.ListAndDetails(_queue, details, 515, 470, out _detailScroll));
@@ -230,6 +235,7 @@ public partial class ReconWindow : HudWindow
             ? WaitExplanation(selectedStatus.Stage)
                 ?? $"{StepText(selectedStatus)}. Progress: {selectedStatus.Progress:P0}. Mechanic: {selectedStatus.TechName ?? "not assigned"}."
             : "Choose a car to review its repairs. Add cars through Fix it up in the Cars window.";
+        _openStaffStage = stage;
         _openStaff.Visible = stage is ReconStage.NoTech or ReconStage.NoTechOnShift;
         _openBuild.Visible = stage == ReconStage.NoBay;
         _queueActions.Visible = selectedCar is not null && sim.CanPullFromRepairLine(selectedCar);

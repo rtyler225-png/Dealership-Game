@@ -34,6 +34,7 @@ public partial class StaffWindow : HudWindow
         Ui.OnRowContextClick(_list, OpenStaffMenu);
         Ui.OnRowDoubleClick(_list, id => _session.LocateStaff(id.AsInt32()));
         session.StaffRequested += id => { ShowPerson(id); session.ShowWindow("staff"); };
+        session.StaffCandidatesRequested += () => { ShowCandidates(); session.ShowWindow("staff"); };
         _name = Ui.Label("", UiTheme.Accent, 20);
         _role = Ui.Text("", 370, null, 14);
         _advice = Ui.Text("", 340, null, 14);
@@ -63,6 +64,29 @@ public partial class StaffWindow : HudWindow
         _selected = id;
         if (_items.TryGetValue(id, out var row)) row.Select(0);
         Refresh();
+    }
+
+    public void ShowCandidates()
+    {
+        _candidates = true;
+        _mode.Select(1);
+        _selected = 0;
+        _roster = "";
+        Refresh();
+    }
+
+    public override Action CaptureReturn(int? sourceRow)
+    {
+        bool candidates = _candidates;
+        int selected = _selected;
+        return () =>
+        {
+            _candidates = candidates;
+            _mode.Select(candidates ? 1 : 0);
+            _selected = selected;
+            _roster = "";
+            Refresh();
+        };
     }
 
     private void OpenStaffMenu(int id, Vector2 position)

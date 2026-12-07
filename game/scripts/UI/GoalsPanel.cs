@@ -64,7 +64,7 @@ public partial class GoalsPanel : PanelContainer
         switch (_next)
         {
             case Goals.BuyThree: _session.ShowWindow("auction"); break;
-            case Goals.HireSalesperson: _session.ShowWindow("staff"); break;
+            case Goals.HireSalesperson: _session.ShowStaffCandidates(); break;
             case Goals.BreakRoom: OpenBuildRooms?.Invoke(); break;
             case Goals.FixOne: _session.ShowWindow("inventory"); break;
             case Goals.SellForProfit:

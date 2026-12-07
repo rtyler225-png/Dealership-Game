@@ -2073,3 +2073,12 @@ From a check of Build 129 while the owner was away.
 - Repairs adds a direct shortcut to Market → Parts and stock under Shop tools and parts stock once parts or the
   market are unlocked.
 - Missed-payment, towing, and written-off loan notifications jump directly to that loan on Money → Store loans.
+
+## Build 155 — Desk stall and loan alerts, direct hiring views, and Auction color fix
+
+- Desk → Needs attention now surfaces stalled repair shops (no repair bay or no mechanic), overdue store loans,
+  and auction buys eligible for arbitration return, and links suspended-licence items straight to Money → Comebacks
+  and overdue loans straight to Money → Store loans.
+- Hiring shortcuts from Desk, Repairs (missing mechanic), and first-week goals open Staff directly on People you
+  can hire and preserve the tab across return links.
+- Finished lots in Auction now mute the Car cell by column title so reordered Status columns keep their colour.

@@ -114,6 +114,10 @@ Build 146 adds Money → Comebacks, backed by the existing saved WorldHistory jo
 claims, fines, and suspensions record the public outcome when it happens. Notifications open the history.
 Pending faults stay hidden. The current goodwill rules and save version 26 still apply.
 
+Build 155 adds Desk queue alerts and direct links for stalled repair shops (missing bay or mechanic), overdue
+store loans, arbitrable auction buys, and suspended licences, routes hiring shortcuts straight to Staff
+candidates with return-trail support, and fixes Auction column muting after column reordering (UI only).
+
 Build 154 adds direct policy, market, and loan links with return trails across Cars, Repairs, Money, Policies,
 Factory & franchises, unlock intro cards, and loan notifications (UI only; no sim or save changes).
 

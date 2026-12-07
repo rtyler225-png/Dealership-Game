@@ -899,9 +899,9 @@ public partial class AuctionWindow : HudWindow
                 _ => ("For sale", UiTheme.TextPrimary),
             };
             _columns.Set(item, "Status", status, color);
-            if (lot.Status != LotStatus.Open)
+            if (lot.Status != LotStatus.Open && _columns.Slot("Car") is >= 0 and int carSlot)
             {
-                item.SetCustomColor(0, UiTheme.Muted);
+                item.SetCustomColor(carSlot, UiTheme.Muted);
             }
 
             if (lot.Id == _selectedLotId)

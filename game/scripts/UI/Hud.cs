@@ -353,6 +353,7 @@ public partial class Hud : Control, ISessionView
         _finances = finances;
         finances.Bind(session);
         session.LoanShowRequested += id => { session.ShowWindow("finances"); finances.ShowLoans(id); };
+        session.ComebacksRequested += () => { session.ShowWindow("finances"); finances.ShowComebacks(); };
         yield return ("finances", finances);
 
         ColumnChooser.OpenMenu = session.ShowContextMenu;

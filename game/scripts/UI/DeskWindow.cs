@@ -7,6 +7,7 @@ using DealershipTycoon.Sim.Deals;
 using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.People;
+using DealershipTycoon.Sim.Systems;
 using Godot;
 
 namespace DealershipTycoon.Game.UI;
@@ -14,7 +15,7 @@ namespace DealershipTycoon.Game.UI;
 /// <summary>Live work that needs the owner and a short trading history drawn from the saved ledger.</summary>
 public sealed partial class DeskWindow : HudWindow
 {
-    private enum WorkKind { Money, Deal, DisplayParking, ReviewStock, Restock, Repair, Parking, Battery, Pricing, Staff, Hiring, Aging }
+    private enum WorkKind { Money, Deal, DisplayParking, ReviewStock, Restock, Arbitration, Repair, Parking, Battery, Pricing, Staff, Hiring, Aging }
     private readonly record struct WorkKey(WorkKind Kind, int Id);
     private sealed record Work(WorkKey Key, string Issue, string Subject, string Detail);
 
@@ -38,7 +39,7 @@ public sealed partial class DeskWindow : HudWindow
         ("All work", []),
         ("Deals", [WorkKind.Deal]),
         ("Inventory", [WorkKind.DisplayParking, WorkKind.ReviewStock, WorkKind.Restock,
-            WorkKind.Parking, WorkKind.Battery, WorkKind.Pricing, WorkKind.Aging]),
+            WorkKind.Arbitration, WorkKind.Parking, WorkKind.Battery, WorkKind.Pricing, WorkKind.Aging]),
         ("Repairs", [WorkKind.Repair]),
         ("Staff", [WorkKind.Staff, WorkKind.Hiring]),
         ("Money", [WorkKind.Money]),
@@ -98,7 +99,7 @@ public sealed partial class DeskWindow : HudWindow
         Ui.OnTextRowContextClick(_workList, (key, position) =>
         {
             if (FindWork(key) is not { } work) return;
-            var options = new List<ContextOption> { new(ReviewLabel(work.Key.Kind), () => Review(work)) };
+            var options = new List<ContextOption> { new(ReviewLabel(work), () => Review(work)) };
             if (MapAction(work) is { } locate) options.Add(new("Show on lot", locate));
             if (work.Key.Kind == WorkKind.Battery) options.Add(new("Jump-start car", () => JumpStart(work.Key.Id)));
             if (work.Key.Kind == WorkKind.Pricing) options.Add(new(RepriceLabel(1), () => Reprice([work.Key.Id])));
@@ -255,6 +256,15 @@ public sealed partial class DeskWindow : HudWindow
                 $"The next seven days of bills cost about {Ui.Money(outlook.Bills)}. Open Money to see what's due and whether a dealer sale could free up enough cash.");
         if (sim.State.LicenceSuspendedUntilDay > sim.Today)
             yield return new(new(WorkKind.Money, 2), "Licence suspended", "Dealer licence", "Customer visits are suspended. Open Money to check the suspension and complaints.");
+        var overdue = sim.Loans.Where(l => l.Status == LoanStatus.Towing
+            || (l.Status == LoanStatus.Open && l.PaymentsMissed > 0)).ToList();
+        if (overdue.Count > 0)
+        {
+            int towing = overdue.Count(l => l.Status == LoanStatus.Towing);
+            long owed = overdue.Sum(l => l.Owed);
+            yield return new(new(WorkKind.Money, 3), "Loans behind", "Store loans",
+                $"{overdue.Count} store loan{(overdue.Count == 1 ? "" : "s")} behind ({Ui.Money(owed)} owed{(towing > 0 ? $", {towing} being towed" : "")}). Open Money to check payment risk and repossession timing.");
+        }
         foreach (var deal in sim.OpenDeals.Where(deal => deal.PlayerControlled))
         {
             if (sim.FindCar(deal.CarId) is not { } car) continue;
@@ -263,10 +273,26 @@ public sealed partial class DeskWindow : HudWindow
         }
 
         if (ReadStockWork(sim) is { } stockWork) yield return stockWork;
+        var reconStatuses = sim.ReconStatuses(out _);
+        int noBay = reconStatuses.Count(s => s.Stage == ReconStage.NoBay);
+        if (noBay > 0)
+            yield return new(new(WorkKind.Repair, -1), "No repair bay", "Repair shop",
+                $"{noBay} queued car{(noBay == 1 ? "" : "s")} waiting — build a room with a lift and toolbox to start repairs.");
+        int noTech = reconStatuses.Count(s => s.Stage == ReconStage.NoTech);
+        if (noTech > 0)
+            yield return new(new(WorkKind.Repair, -2), "No mechanic", "Repair shop",
+                $"{noTech} queued car{(noTech == 1 ? "" : "s")} waiting — hire a mechanic in Staff to start repairs.");
         int aged = sim.Content.Balance.Inventory.AgedCarDays;
         foreach (var car in sim.Cars.Values)
         {
             string name = sim.Describe(car);
+            if (sim.ArbitrableDefect(car) is { } defectId)
+            {
+                string defectName = sim.Content.Defects.TryGet(defectId, out var def) ? def.Name : defectId;
+                int daysLeft = Math.Max(1, car.ArbitrationUntilDay - sim.Today + 1);
+                yield return new(new(WorkKind.Arbitration, car.Id), "Return to auction", name,
+                    $"Unannounced {defectName.ToLowerInvariant()}: returnable for {Ui.Money(car.PurchaseCost)} hammer refund ({daysLeft} day{(daysLeft == 1 ? "" : "s")} left). Open Cars to file arbitration.");
+            }
             if (car.ActiveReconPlan is { AwaitingApproval: true } plan)
                 yield return new(new(WorkKind.Repair, car.Id), "Approve repairs", name, $"The mechanic is waiting for approval on {Ui.Money(plan.EstimatedTotalCost)} in repairs.");
             if (car.Status == CarStatus.AwaitingStall)
@@ -336,7 +362,7 @@ public sealed partial class DeskWindow : HudWindow
         _jump.Visible = work?.Key.Kind == WorkKind.Battery;
         _reprice.Visible = work?.Key.Kind == WorkKind.Pricing;
         _reprice.Text = RepriceLabel(1);
-        if (work is not null) _review.Text = ReviewLabel(work.Key.Kind);
+        if (work is not null) _review.Text = ReviewLabel(work);
     }
 
     private Work? FindWork(string key) => _work.FirstOrDefault(item => RowKey(item) == key);
@@ -360,14 +386,19 @@ public sealed partial class DeskWindow : HudWindow
         if (ids.Length > 0) _session.Issue(new PriceCarsAtGuideCommand(ids, _session.Content.Balance.Inventory.DefaultMarkup));
     }
 
-    private static string ReviewLabel(WorkKind kind) => kind switch
+    private static string ReviewLabel(Work work) => work.Key switch
     {
-        WorkKind.Money => "Open Money",
-        WorkKind.Deal => "Open deal",
-        WorkKind.DisplayParking => "Set up For Sale parking",
-        WorkKind.Restock => "Open Auction",
-        WorkKind.Repair => "Review repairs",
-        WorkKind.Staff or WorkKind.Hiring => "Open Staff",
+        (WorkKind.Money, 2) => "View comebacks",
+        (WorkKind.Money, 3) => "Open Store loans",
+        (WorkKind.Money, _) => "Open Money",
+        (WorkKind.Deal, _) => "Open deal",
+        (WorkKind.DisplayParking, _) => "Set up For Sale parking",
+        (WorkKind.Restock, _) => "Open Auction",
+        (WorkKind.Repair, -2) => "Hire a mechanic",
+        (WorkKind.Repair, -1) => "Open Repairs",
+        (WorkKind.Repair, _) => "Review repairs",
+        (WorkKind.Hiring, _) => "Review candidates",
+        (WorkKind.Staff, _) => "Open Staff",
         _ => "Open in Cars",
     };
 
@@ -381,6 +412,19 @@ public sealed partial class DeskWindow : HudWindow
                 if (_session.Sim.FindDeal(id) is { Status: DealStatus.Open }) Follow("deal", () => _session.RequestDeal(id));
                 else _session.Notify("That deal has finished.");
                 break;
+            case WorkKind.Money when id == 2:
+                Follow("finances", () => _session.ShowComebacks());
+                break;
+            case WorkKind.Money when id == 3:
+                var loan = _session.Sim.Loans
+                    .Where(l => l.Status == LoanStatus.Towing || (l.Status == LoanStatus.Open && l.PaymentsMissed > 0))
+                    .OrderByDescending(l => l.Status == LoanStatus.Towing)
+                    .ThenByDescending(l => l.PaymentsMissed)
+                    .ThenByDescending(l => l.Owed)
+                    .FirstOrDefault();
+                if (loan is not null) Follow("finances", () => _session.ShowLoan(loan.Id));
+                else Follow("finances", () => _session.ShowWindow("finances"));
+                break;
             case WorkKind.Money: Follow("finances", () => _session.ShowWindow("finances")); break;
             case WorkKind.DisplayParking:
                 Close();
@@ -389,9 +433,11 @@ public sealed partial class DeskWindow : HudWindow
                 break;
             case WorkKind.ReviewStock when id == 0: Follow("inventory", () => _session.ShowWindow("inventory")); break;
             case WorkKind.Restock: Follow("auction", () => _session.ShowWindow("auction")); break;
+            case WorkKind.Repair when id == -1: Follow("recon", () => _session.ShowWindow("recon")); break;
+            case WorkKind.Repair when id == -2: Follow("staff", () => _session.ShowStaffCandidates()); break;
             case WorkKind.Repair: CarActions.OpenRepairs(_session, id, "desk"); break;
             case WorkKind.Staff: Follow("staff", () => _session.ShowStaff(id)); break;
-            case WorkKind.Hiring: Follow("staff", () => _session.ShowWindow("staff")); break;
+            case WorkKind.Hiring: Follow("staff", () => _session.ShowStaffCandidates()); break;
             default: CarActions.OpenInCars(_session, id, "desk"); break;
         }
     }
@@ -404,7 +450,8 @@ public sealed partial class DeskWindow : HudWindow
             WorkKind.Deal when _session.Sim.FindDeal(id) is { Status: DealStatus.Open } deal => () => _session.LocateCar(deal.CarId),
             WorkKind.Staff => () => _session.LocateStaff(id),
             WorkKind.ReviewStock when id != 0 => () => _session.LocateCar(id),
-            WorkKind.Repair or WorkKind.Parking or WorkKind.Battery or WorkKind.Pricing or WorkKind.Aging => () => _session.LocateCar(id),
+            WorkKind.Repair when id > 0 => () => _session.LocateCar(id),
+            WorkKind.Arbitration or WorkKind.Parking or WorkKind.Battery or WorkKind.Pricing or WorkKind.Aging => () => _session.LocateCar(id),
             _ => null,
         };
     }
