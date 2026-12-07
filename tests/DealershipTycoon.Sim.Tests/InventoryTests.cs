@@ -193,9 +193,14 @@ public class InventoryTests
         var sim = CustomerTests.StockedLot(cars: 1);
         StaffTests.BuildStore(sim);
         StaffTests.Hire(sim, "salesperson");
+        var car = sim.Cars.Values.Single();
+        var stall = sim.World.FindStall(car.StallId)!;
+        Run(sim, new BuildEdgesCommand(0, EdgeCoord.Between(
+            new TileCoord(stall.Rect.X, stall.Rect.Y),
+            new TileCoord(stall.Rect.X + stall.Rect.Width, stall.Rect.Y + stall.Rect.Height)), EdgeKind.Wall));
+        Assert.Equal(0, Systems.TheftSystem.RiskFor(sim, car));
         sim.State.Rules.Sandbox = false;
         sim.State.Rules.FreezeMarket = true;
-        var car = sim.Cars.Values.Single();
         car.AcquiredDay = sim.Today - sim.Content.Balance.Floorplan.CurtailmentDays + 1;
         Run(sim, new SetStickerPriceCommand(car.Id, 1_000_000));
         long initialCash = sim.Ledger.Cash;

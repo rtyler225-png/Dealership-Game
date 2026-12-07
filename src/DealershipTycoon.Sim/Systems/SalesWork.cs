@@ -437,7 +437,8 @@ internal static class SalesWork
         price = Math.Min(car.StickerPrice, Math.Max(floor, price / 25 * 25));
 
         bool hasOffice = sim.RoomsOn(0).RoomsOfType("sales_office").Any();
-        double closeChance = 0.8 + 0.15 * sellSkill + closeMod + (hasOffice ? 0 : -0.1) - (1 - staff.NeedFactor) * 0.5;
+        double bargainBoost = price <= effectiveMax * 0.6 ? 0.25 : 0;
+        double closeChance = 0.8 + 0.15 * sellSkill + closeMod + bargainBoost + (hasOffice ? 0 : -0.1) - (1 - staff.NeedFactor) * 0.5;
         if (!rng.Chance(closeChance))
         {
             return (false, 0, "I need to think about it");

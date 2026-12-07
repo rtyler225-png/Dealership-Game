@@ -119,7 +119,7 @@ internal sealed class StaffSystem : ISimSystem
     {
         double baseSpeed = content.Balance.Customers.WalkMetersPerTick * (1.2 + 0.3 * staff.NeedFactor);
         return staff.Role == "porter"
-            ? baseSpeed * Math.Clamp(0.85 + 0.3 * (staff.DrivingSkill / 100.0) + staff.Modifier(content, TraitModifiers.WorkSpeed), 0.6, 1.5)
+            ? baseSpeed * Math.Clamp(0.85 + 0.3 * (staff.DrivingSkill / 100.0) + staff.Modifier(content, TraitModifiers.WorkSpeed), 0.80, 1.5)
             : baseSpeed;
     }
 
