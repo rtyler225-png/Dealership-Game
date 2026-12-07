@@ -30,6 +30,11 @@ public sealed record PlaceBidCommand(int LotId, long MaxBid) : ISimCommand
             return CommandResult.Fail("Bids start at $100.");
         }
 
+        if (sim.GameOverBlock() is { } gameOver)
+        {
+            return gameOver;
+        }
+
         if (sim.State.Rules.Bankrupt)
         {
             return CommandResult.Fail("The bank has stopped lending you money for cars.");

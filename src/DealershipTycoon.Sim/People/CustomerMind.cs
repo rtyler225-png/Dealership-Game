@@ -64,6 +64,9 @@ public sealed class CustomerMind
     /// <summary>Set for a buyer who needs the store to lend them the money; null pays cash or brings a bank loan.</summary>
     public Economy.CreditGrade? Credit { get; init; }
 
+    /// <summary>Realistic personal credit score (300–850).</summary>
+    public int CreditScore { get; init; } = 700;
+
     /// <summary>The most a loan buyer can put down, as a percentage of the price.</summary>
     public int CanPutDown { get; init; }
 

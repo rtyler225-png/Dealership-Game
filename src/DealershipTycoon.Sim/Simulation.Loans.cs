@@ -59,6 +59,7 @@ public sealed partial class Simulation
             CarId = car.Id,
             CarDescription = description,
             Credit = mind.Credit ?? CreditGrade.Fair,
+            BuyerCreditScore = mind.Credit is { } g && mind.CreditScore >= 660 ? StoreLoans.DefaultScoreFor(g) : mind.CreditScore,
             SoldDay = Today,
             DownPayment = terms.DownPayment,
             Financed = terms.Financed,

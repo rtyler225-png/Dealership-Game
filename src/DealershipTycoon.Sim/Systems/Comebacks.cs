@@ -140,6 +140,8 @@ public static class Comebacks
         {
             sim.State.LicenceSuspendedUntilDay = Math.Max(sim.State.LicenceSuspendedUntilDay, sim.Today + SuspensionDays);
             sim.State.MutableComplaints.Clear(); // the suspension settles the record
+            sim.Ledger.AdjustCredit(-35);
+            BankLoans.RecalculateFloorplanLimit(sim);
             sim.Publish(new LicenceSuspended(sim.Clock.Tick, sim.State.LicenceSuspendedUntilDay));
         }
     }

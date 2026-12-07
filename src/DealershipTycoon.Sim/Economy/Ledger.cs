@@ -22,6 +22,8 @@ public enum LedgerCategory
     /// <summary>Payments buyers make on the store's own loans.</summary>
     LoanPayments,
     Repossession,
+    BankLoanProceeds,
+    BankLoanPayments,
 }
 
 public sealed record LedgerEntry(long Tick, int DayIndex, LedgerCategory Category, long Amount, string Memo);
@@ -58,16 +60,29 @@ public sealed class Ledger
     private readonly List<LedgerEntry> _entries = [];
     private readonly List<CarDisposal> _disposals = [];
 
+    public const int MinCreditScore = 300;
+    public const int MaxCreditScore = 850;
+
     public Ledger(long cash, long floorplanLimit)
     {
         Cash = cash;
         FloorplanLimit = floorplanLimit;
+        BaseFloorplanLimit = floorplanLimit;
     }
 
     public long Cash { get; private set; }
 
     /// <summary>The most the bank will lend against inventory.</summary>
     public long FloorplanLimit { get; internal set; }
+
+    /// <summary>Baseline floorplan limit before business credit adjustments.</summary>
+    public long BaseFloorplanLimit { get; internal set; }
+
+    /// <summary>Business credit score (300–850): drives floorplan limit, APR, and bank loan eligibility.</summary>
+    public int CreditScore { get; internal set; } = 660;
+
+    internal void AdjustCredit(int delta) =>
+        CreditScore = Math.Clamp(CreditScore + delta, MinCreditScore, MaxCreditScore);
 
     /// <summary>Principal currently owed on floored cars. Kept in sync by the inventory code.</summary>
     public long FloorplanBalance { get; internal set; }

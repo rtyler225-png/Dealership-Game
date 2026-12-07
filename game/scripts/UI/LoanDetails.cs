@@ -49,7 +49,7 @@ internal static class LoanDetails
         long each = loan.Financed / Math.Max(1, loan.PaymentsDue);
         var lines = new List<string>
         {
-            $"{loan.BuyerName} · {loan.Credit} credit",
+            $"{loan.BuyerName} · {loan.Credit} credit ({loan.BuyerCreditScore})",
             loan.CarDescription,
             $"Sold {DayText(sim, loan.SoldDay)} for {Ui.Money(contract)}: {Ui.Money(loan.DownPayment)} down, then {loan.PaymentsDue} payments of about {Ui.Money(each)}",
             $"Paid so far: {loan.PaymentsMade} of {loan.PaymentsDue} payments, {Ui.Money(loan.Collected)} collected",

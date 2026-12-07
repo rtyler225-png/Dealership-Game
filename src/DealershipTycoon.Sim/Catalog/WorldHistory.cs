@@ -60,7 +60,10 @@ internal static class WorldHistory
             MonthStarted x => ("Monthly snapshots", $"World market snapshot: {x.NewMonth:00}/{x.NewYear}", Snapshot(sim)),
             PartsShockStarted x => ("Parts supply", x.Headline, $"Affected parts: {sim.Content.PartCategories.Get(x.CategoryId).Name}. Supply disruption begins."),
             PartsShockEnded x => ("Parts supply", $"Supply recovered: {sim.Content.PartCategories.Get(x.CategoryId).Name}", x.Headline),
-            WentBankrupt => ("Your dealership", "The dealership went bankrupt", "The bank stopped lending money for cars."),
+            WentBankrupt => ("Your dealership", "The dealership went bankrupt", "The bank shut the dealership down after extended insolvency (Game Over)."),
+            BankLoanTaken x => ("Your dealership", $"Bank loan · {BankLoans.PurposeLabel(x.Purpose)}", $"Borrowed {Money(x.Principal)} at {x.Apr:P1} APR ({Money(x.PaymentAmount)}/mo for {x.TermPayments} months)."),
+            BankLoanPaidOff x => ("Your dealership", "Bank loan paid off", $"Paid off the {Money(x.Principal)} bank loan in full."),
+            BankLoanDefaulted x => ("Your dealership", "Defaulted on bank loan", $"Missed payments triggered default on {Money(x.RemainingBalance)} balance."),
             TowTruckUnavailable x => ("Store loans", "Tow truck could not dispatch", $"Your tow truck was unavailable ({x.Reason}), so a tow company was hired instead."),
             _ => null,
         };

@@ -562,6 +562,7 @@ public class StoreLoanTests
             CarsToBrowse = 3,
             Entrance = door,
             Credit = credit,
+            CreditScore = StoreLoans.DefaultScoreFor(credit),
             CanPutDown = canPutDown,
         };
         return person;

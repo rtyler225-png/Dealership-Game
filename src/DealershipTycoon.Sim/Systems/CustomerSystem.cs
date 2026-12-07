@@ -127,14 +127,17 @@ internal sealed class CustomerSystem : ISimSystem
         string? wanted = !loanBuyer && rng.Chance(Demographics.ShoppersWithAWant)
             ? CarFactory.PickWeighted(rng, content.Segments.ToList(), d => Demographics.BuyerWeight(d, sim.Market)).Id
             : null;
-        (Economy.CreditGrade Credit, int CanPutDown)? borrower = loanBuyer ? StoreLoans.DrawBuyer(rng) : null;
+        (Economy.CreditGrade Credit, int CreditScore, int CanPutDown)? borrower = loanBuyer ? StoreLoans.DrawBuyer(rng) : null;
+        long budget = MarketGuide.RoundTo(sim.TypicalBudgetFor(wanted)
+            * (loanBuyer ? StoreLoans.BudgetFactor : 1)
+            * Math.Exp(CarFactory.Normal(rng, 0, balance.BudgetSpread)), 100);
+        int primeCreditScore = Math.Clamp((int)Math.Round(725 + (budget / Math.Max(1.0, sim.TypicalBuyerBudget) - 1.0) * 35 + CarFactory.Normal(rng, 0, 40)), 640, 835);
         var mind = new CustomerMind
         {
             Credit = borrower?.Credit,
+            CreditScore = borrower?.CreditScore ?? primeCreditScore,
             CanPutDown = borrower?.CanPutDown ?? 0,
-            Budget = MarketGuide.RoundTo(sim.TypicalBudgetFor(wanted)
-                * (loanBuyer ? StoreLoans.BudgetFactor : 1)
-                * Math.Exp(CarFactory.Normal(rng, 0, balance.BudgetSpread)), 100),
+            Budget = budget,
             WantedDemographic = wanted,
             PatienceMinutes = rng.Range(balance.MinPatienceMinutes, balance.MaxPatienceMinutes),
             Haggle = (HaggleStyle)rng.NextInt(3),

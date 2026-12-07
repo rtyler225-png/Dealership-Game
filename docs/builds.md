@@ -2119,3 +2119,10 @@ From a check of Build 129 while the owner was away.
 - **Not for retail sale:** Service trucks stay out of customer browsing, sticker pricing, consignment, Buyers Guides, aging alerts, and cash-recovery alerts, while supporting shop inspections, repairs, jump-starts, specialist sublets, stall moves, and dealer resale.
 - **Porter dispatch & breakdown fallback:** Working tow trucks roll same-day repossessions (adding mileage, light wear, and porter `CarsMoved` + skill experience); if down with a flat battery, shop visit, low condition (`<25`), or failed running gear, `StoreLoans` logs `TowTruckUnavailable` and falls back to the `$300` hired tow company.
 - **UI integration:** Added **Service vehicles** filter in `InventoryWindow`, tow-truck status banners & resale controls in `CarDetails`, breakdown callouts in `DeskWindow` and `FinancesWindow`, and repair alerts in `Hud`.
+
+## Build 160 — Business credit score, bank loans, realistic APR, customer credit, and bankruptcy Game Over (Save v33)
+
+- **Business credit & dynamic floorplan:** `Ledger.CreditScore` (`300..850`, scenario-calibrated start) scales `FloorplanLimit` around `BaseFloorplanLimit` and drives `BankLoans.FloorplanApr` alongside `Market.PrimeRate`. Timely bank loan payments (+2), payoffs (+15), and profitable weeks (+1) build credit; negative cash days (-4/day), missed payments (-20), defaults (-60), and licence suspensions (-35) drop it (`SaveData.CurrentVersion = 33`).
+- **Bank loans:** Owners can borrow fixed-term (6–36 month) **Construction**, **Expansion**, or **Working capital** term loans at credit-adjusted APR (`TakeBankLoanCommand`, `PrepayBankLoanCommand`), managed in **Money → Credit & bank loans**.
+- **Customer credit scores:** All walk-in customers carry 300–850 credit scores (640–835 prime/near-prime shoppers; 380–659 BHPH buyers by tier), feeding loan default calibration and shown in `Store loans` and `LoanDetails`.
+- **True Bankruptcy Game Over:** Exhausting `BankruptcyDaysNegativeCash` shuts down daily charges/wages, blocks operational commands, clears walk-ins, and presents a **BANKRUPT — GAME OVER** modal in `Hud`.

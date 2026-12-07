@@ -39,6 +39,12 @@ internal sealed class DailySystem : ISimSystem
         MarketSystem.TickDaily(sim);
         PartsMarketSystem.TickDaily(sim);
 
+        if (sim.State.Rules.Bankrupt && !sim.State.Rules.Sandbox)
+        {
+            // True Game Over: operations are shut down so wages, upkeep, and interest stop accruing.
+            return;
+        }
+
         if (sim.Calendar.IsMonthStart(sim.Today) && sim.Today > 0)
         {
             var prevMonth = sim.Calendar.MonthDate(clock.MonthIndex - 1);
@@ -48,6 +54,7 @@ internal sealed class DailySystem : ISimSystem
         TickSubletsAndPartsArrivals(sim);
 
         long interest = ChargeFloorplan(sim, out long curtailments);
+        BankLoans.CollectDaily(sim);
         long upkeep = ChargeUpkeep(sim);
         long wages = StaffPayroll.PayDay(sim);
         TickLotDegradation(sim);
@@ -125,9 +132,10 @@ internal sealed class DailySystem : ISimSystem
     private static double FloorplanRate(Simulation sim)
     {
         double baselinePrime = Math.Max(0.01, sim.Content.Balance.Market.BaselinePrimeRate);
-        double rateMultiplier = sim.State.Rules.FreezeMarket
-            ? 1.0
-            : Math.Clamp(sim.Market.PrimeRate / baselinePrime, 0.4, 2.2);
+        double effectivePrime = sim.State.Rules.FreezeMarket ? baselinePrime : sim.Market.PrimeRate;
+        double baselineApr = Math.Max(0.01, BankLoans.FloorplanApr(640, baselinePrime));
+        double currentApr = BankLoans.FloorplanApr(sim.Ledger.CreditScore, effectivePrime);
+        double rateMultiplier = Math.Clamp(currentApr / baselineApr, 0.4, 2.5);
         return sim.Content.Balance.Floorplan.DailyInterestRate * rateMultiplier;
     }
 
@@ -166,7 +174,8 @@ internal sealed class DailySystem : ISimSystem
             paydowns += paydown;
         }
 
-        return new CashOutlook(sim.Ledger.Cash, wages, DailyUpkeep(sim) * CashOutlook.Days, interest, paydowns);
+        return new CashOutlook(sim.Ledger.Cash, wages, DailyUpkeep(sim) * CashOutlook.Days, interest, paydowns,
+            BankLoans.DueWithin(sim, CashOutlook.Days));
     }
 
     private static void FlagAgedCars(Simulation sim)
@@ -338,10 +347,17 @@ internal sealed class DailySystem : ISimSystem
         }
 
         ledger.DaysNegativeCash++;
+        ledger.AdjustCredit(-4);
+        BankLoans.RecalculateFloorplanLimit(sim);
         int allowed = sim.Content.Balance.Career.BankruptcyDaysNegativeCash;
         if (ledger.DaysNegativeCash >= allowed)
         {
             rules.Bankrupt = true;
+            foreach (var shopper in sim.People.Values.Where(p => p.Kind == People.PersonKind.Customer).ToList())
+            {
+                sim.RemovePerson(shopper);
+            }
+
             sim.Publish(new WentBankrupt(sim.Clock.Tick));
         }
         else

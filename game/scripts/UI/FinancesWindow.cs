@@ -80,6 +80,7 @@ public partial class FinancesWindow : HudWindow
         Page("Cars sold", Ui.Label("Cars this month", UiTheme.Accent, 20), _cars);
         _recent = Ui.Text("", 650, null, 14);
         Page("Recent payments", Ui.Label("Recent payments", UiTheme.Accent, 20), _recent);
+        Page("Credit & bank loans", BuildCreditAndBankPage());
         Page("Comebacks", BuildComebackHistory());
         _loanSummary = Ui.Text("", 650, null, 14);
         _whoQualifies = Ui.Text("", 650, null, 14);
@@ -121,6 +122,7 @@ public partial class FinancesWindow : HudWindow
         }
         _openPage = OpenPage;
         _showLoanPage = () => OpenPage("Store loans");
+        _showCreditPage = () => OpenPage("Credit & bank loans");
         _showComebackPage = () => OpenPage("Comebacks");
         Ui.OnTextRowContextClick(topics, (title, position) =>
         {
@@ -235,7 +237,7 @@ public partial class FinancesWindow : HudWindow
             item.SetText(1, Ui.ShortCarName(loan.CarDescription));
             item.SetAutowrapMode(1, TextServer.AutowrapMode.WordSmart);
             item.SetTooltipText(1, loan.CarDescription);
-            item.SetText(2, loan.Credit.ToString());
+            item.SetText(2, $"{loan.Credit} ({loan.BuyerCreditScore})");
             item.SetText(3, $"{loan.PaymentsMade} of {loan.PaymentsDue}");
             item.SetText(4, Ui.Money(loan.Owed));
             int days = loan.NextDueDay - sim.Today;
@@ -267,6 +269,7 @@ public partial class FinancesWindow : HudWindow
         var ledger = sim.Ledger;
         var rules = sim.State.Rules;
         RefreshLoans(sim);
+        RefreshCredit(sim);
         RefreshComebacks(sim);
 
         string health = rules.Bankrupt
@@ -276,15 +279,16 @@ public partial class FinancesWindow : HudWindow
         string legal = DealershipTycoon.Sim.Systems.Comebacks.Suspended(sim)
             ? $"  ·  LICENCE SUSPENDED, no customers for {sim.State.LicenceSuspendedUntilDay - sim.Today} more days"
             : complaints > 0 ? $"  ·  {complaints} of {DealershipTycoon.Sim.Systems.Comebacks.ComplaintsForSuspension} complaints this year" : string.Empty;
-        _summary.Text = $"Cash {Ui.Money(ledger.Cash)}. Car loan {Ui.Money(ledger.FloorplanBalance)}. Available to borrow: {Ui.Money(ledger.FloorplanAvailable)}. "
+        _summary.Text = $"Cash {Ui.Money(ledger.Cash)}. Business credit {ledger.CreditScore} ({BankLoans.CreditRating(ledger.CreditScore)}). Car loan {Ui.Money(ledger.FloorplanBalance)} / {Ui.Money(ledger.FloorplanLimit)} ({BankLoans.FloorplanApr(ledger.CreditScore, BankLoans.EffectivePrimeRate(sim)):P1} APR). "
                         + $"Reputation {sim.State.Reputation:P0}{health}{legal}{(rules.EverSandbox ? "  ·  sandbox game" : string.Empty)}";
         _summary.Modulate = rules.Bankrupt || ledger.Cash < 0 ? UiTheme.Negative : Colors.White;
 
         var outlook = sim.GetCashOutlook();
         _cashOutlook.Visible = !rules.Sandbox;
         _cashOutlook.Text = $"Next {CashOutlook.Days} days at today's costs · {Ui.Money(outlook.Bills)} in bills\n"
-            + $"Wages {Ui.Money(outlook.Wages)} · Upkeep {Ui.Money(outlook.Upkeep)} · Interest {Ui.Money(outlook.Interest)} · Early car-loan payments {Ui.Money(outlook.LoanPaydowns)}\n"
-            + $"Cash after those bills, with no new sales or purchases: {Ui.Money(outlook.CashAfterBills)}."
+            + $"Wages {Ui.Money(outlook.Wages)} · Upkeep {Ui.Money(outlook.Upkeep)} · Interest {Ui.Money(outlook.Interest)} · Early car-loan payments {Ui.Money(outlook.LoanPaydowns)}"
+            + (outlook.BankLoanPayments > 0 ? $" · Bank loan {Ui.Money(outlook.BankLoanPayments)}" : "")
+            + $"\nCash after those bills, with no new sales or purchases: {Ui.Money(outlook.CashAfterBills)}."
             + (sim.LoanPaymentsDueWithin(CashOutlook.Days) is > 0 and var due ? $"\nNot counted: {Ui.Money(due)} due from store loans, if everyone pays." : "");
         _cashOutlook.Modulate = outlook.CashAfterBills < 0 ? UiTheme.Negative : UiTheme.Muted;
         RefreshCashRecovery(sim, outlook);
@@ -483,6 +487,8 @@ public partial class FinancesWindow : HudWindow
         LedgerCategory.Comebacks => "Comebacks (warranty and goodwill repairs)",
         LedgerCategory.LoanPayments => "Store loan payments",
         LedgerCategory.Repossession => "Repossession fees",
+        LedgerCategory.BankLoanProceeds => "Bank loan proceeds",
+        LedgerCategory.BankLoanPayments => "Bank loan payments",
         _ => "Other",
     };
 }

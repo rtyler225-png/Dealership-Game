@@ -92,21 +92,37 @@ public static class StoreLoans
         return new LoanTerms(price, down, financed, Payments);
     }
 
-    /// <summary>The chance a buyer stops paying before the loan is done. Money down keeps people paying.</summary>
-    internal static double StopChance(CreditGrade credit, double downShare)
+    /// <summary>The chance a buyer stops paying before the loan is done. Money down and credit score keep people paying.</summary>
+    internal static double StopChance(CreditGrade credit, double downShare, int? creditScore = null)
     {
         double usual = credit switch { CreditGrade.Fair => 0.15, CreditGrade.Shaky => 0.40, _ => 0.70 };
-        return usual * Math.Clamp(1.35 - 2 * downShare, 0.4, 1.3);
+        double scoreFactor = creditScore is { } score
+            ? Math.Clamp(1.0 + (DefaultScoreFor(credit) - score) / 220.0, 0.75, 1.25)
+            : 1.0;
+        return usual * Math.Clamp(1.35 - 2 * downShare, 0.4, 1.3) * scoreFactor;
     }
 
-    /// <summary>A new loan shopper's credit, and the most they can put down as a share of the price.</summary>
-    internal static (CreditGrade Credit, int CanPutDown) DrawBuyer(Core.SimRandom rng)
+    public static int DefaultScoreFor(CreditGrade grade) => grade switch
+    {
+        CreditGrade.Fair => 620,
+        CreditGrade.Shaky => 540,
+        _ => 440,
+    };
+
+    /// <summary>A new loan shopper's credit tier, numeric FICO-style score, and max down share.</summary>
+    internal static (CreditGrade Credit, int CreditScore, int CanPutDown) DrawBuyer(Core.SimRandom rng)
     {
         double grade = rng.NextDouble();
         var credit = grade < FairShare ? CreditGrade.Fair : grade < FairShare + ShakyShare ? CreditGrade.Shaky : CreditGrade.Bad;
+        int creditScore = credit switch
+        {
+            CreditGrade.Fair => rng.Range(580, 660),
+            CreditGrade.Shaky => rng.Range(500, 580),
+            _ => rng.Range(380, 500),
+        };
         double money = rng.NextDouble();
         int band = money < CanPutDownBands[0].Share ? 0 : money < CanPutDownBands[0].Share + CanPutDownBands[1].Share ? 1 : 2;
-        return (credit, rng.Range(CanPutDownBands[band].Low, CanPutDownBands[band].High + 1));
+        return (credit, creditScore, rng.Range(CanPutDownBands[band].Low, CanPutDownBands[band].High + 1));
     }
 
     /// <summary>
@@ -142,7 +158,7 @@ public static class StoreLoans
         {
             if (!loan.Stopped)
             {
-                double p = StopChance(loan.Credit, loan.DownPayment / (double)Math.Max(1, PriceOf(loan)));
+                double p = StopChance(loan.Credit, loan.DownPayment / (double)Math.Max(1, PriceOf(loan)), loan.BuyerCreditScore);
                 double earlier = StopTiming.Take(loan.PaymentsMade).Sum();
                 double now = StopTiming[Math.Min(loan.PaymentsMade, StopTiming.Length - 1)];
                 loan.Stopped = rng.Chance(p * now / Math.Max(0.01, 1 - p * earlier));

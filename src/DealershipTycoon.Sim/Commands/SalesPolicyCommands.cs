@@ -84,6 +84,7 @@ public sealed record BuyTowTruckCommand(bool GoodCondition = true) : ISimCommand
 {
     public CommandResult Execute(Simulation sim)
     {
+        if (sim.GameOverBlock() is { } gameOver) return gameOver;
         if (sim.FindTowTruck() is not null || sim.State.Rules.OwnsTowTruck) return CommandResult.Fail("You already own a tow truck.");
         long price = GoodCondition ? StoreLoans.GoodTowTruckPrice : StoreLoans.RoughTowTruckPrice;
         if (!sim.CanAfford(price)) return CommandResult.Fail($"A tow truck costs ${price:N0}.");

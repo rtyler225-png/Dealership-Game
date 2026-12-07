@@ -41,6 +41,8 @@ public sealed class StoreLoan
 
     public required CreditGrade Credit { get; init; }
 
+    public int BuyerCreditScore { get; init; } = 600;
+
     public required int SoldDay { get; init; }
 
     public required long DownPayment { get; init; }

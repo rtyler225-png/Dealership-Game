@@ -89,6 +89,10 @@ public sealed class SimState
     /// <summary>Every sale the store has lent on, finished ones included.</summary>
     public IReadOnlyList<StoreLoan> Loans => _loans;
     internal List<StoreLoan> MutableLoans => _loans;
+    private readonly List<BankLoan> _bankLoans = [];
+    /// <summary>Fixed-term bank loans for construction, expansion, or working capital.</summary>
+    public IReadOnlyList<BankLoan> BankLoans => _bankLoans;
+    internal List<BankLoan> MutableBankLoans => _bankLoans;
     private readonly Dictionary<int, Car> _loanCars = [];
     /// <summary>Cars out with buyers who still owe on them, by id: they can come back.</summary>
     public IReadOnlyDictionary<int, Car> LoanCars => _loanCars;

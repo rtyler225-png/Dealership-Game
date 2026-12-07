@@ -54,6 +54,8 @@ internal static partial class SaveMapper
                 FloorplanLimit = ledger.FloorplanLimit,
                 FloorplanBalance = ledger.FloorplanBalance,
                 DaysNegativeCash = ledger.DaysNegativeCash,
+                CreditScore = ledger.CreditScore,
+                BaseFloorplanLimit = ledger.BaseFloorplanLimit,
                 Entries = ledger.Entries
                     .Select(e => new LedgerEntrySave(e.Tick, e.DayIndex, e.Category.ToString(), e.Amount, e.Memo))
                     .ToList(),
@@ -121,8 +123,14 @@ internal static partial class SaveMapper
             }
 
             var ls = save.Ledger;
+            long baseLimit = ls.BaseFloorplanLimit > 0 ? ls.BaseFloorplanLimit : ls.FloorplanLimit;
+            int creditScore = ls.CreditScore >= Ledger.MinCreditScore
+                ? Math.Clamp(ls.CreditScore, Ledger.MinCreditScore, Ledger.MaxCreditScore)
+                : Systems.BankLoans.StartingCreditScore(save.ScenarioId);
             var ledger = new Ledger(0, ls.FloorplanLimit)
             {
+                BaseFloorplanLimit = baseLimit,
+                CreditScore = creditScore,
                 FloorplanBalance = ls.FloorplanBalance,
                 DaysNegativeCash = ls.DaysNegativeCash,
             };

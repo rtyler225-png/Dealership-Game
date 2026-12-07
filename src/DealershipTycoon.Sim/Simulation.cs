@@ -100,7 +100,10 @@ public sealed partial class Simulation : ITickable
             ScenarioDef.ParseTime(scenario.Store.CloseTime),
             scenario.Store.OpenDays);
 
-        var ledger = new Ledger(scenario.StartingCash, scenario.FloorplanCreditLimit);
+        var ledger = new Ledger(scenario.StartingCash, scenario.FloorplanCreditLimit)
+        {
+            CreditScore = BankLoans.StartingCreditScore(scenario.Id),
+        };
         var catalog = WorldCatalogGenerator.Generate(content, seed, scenario.Year);
         var state = new SimState(content, scenario.Id, seed, catalog, clock, new SimRandom(seed), hours, world, ledger)
         {
@@ -196,6 +199,11 @@ public sealed partial class Simulation : ITickable
         return SaveMapper.FromState(State, Content);
     }
 
+    /// <summary>Returns a failure when a career game ended in bankruptcy and Sandbox is off.</summary>
+    internal CommandResult? GameOverBlock() => State.Rules.Bankrupt && !State.Rules.Sandbox
+        ? CommandResult.Fail("Your dealership is bankrupt (Game Over). Load a save, start a new career, or switch to Sandbox.")
+        : null;
+
     /// <summary>Applies queued commands now. The game calls this every frame so commands work while paused.</summary>
     public void ProcessCommands()
     {
@@ -207,7 +215,9 @@ public sealed partial class Simulation : ITickable
         foreach (var command in Commands.TakeAll())
         {
             // Until the hammer or a rival's bid, the high bid commits cash, credit and a place to park the car.
-            var result = LiveAuction is { Finished: false, PlayerLeads: true }
+            var result = command is not SetSandboxCommand && GameOverBlock() is { } gameOver
+                ? gameOver
+                : LiveAuction is { Finished: false, PlayerLeads: true }
                 && command is not (AuctionBeatCommand or AuctionBidCommand or AuctionPassCommand)
                 ? CommandResult.Fail("Your high bid is still on the block. Finish bidding before making other changes.")
                 : command.Execute(this);

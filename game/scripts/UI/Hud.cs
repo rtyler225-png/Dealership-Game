@@ -58,6 +58,8 @@ public partial class Hud : Control, ISessionView
     private Button _tickerButton = null!;
     private string _shownHeadline = string.Empty;
     private VBoxContainer _toasts = null!;
+    private Control _bankruptModal = null!;
+    private Label _bankruptStats = null!;
 
     /// <summary>Inside a bulk action: per-car alerts are folded into one summary (wholesale totals add up here).</summary>
     private bool _inBulk;
@@ -92,6 +94,7 @@ public partial class Hud : Control, ISessionView
         _debugLabel.Visible = OS.GetCmdlineUserArgs().Contains("--debug");
         _windows = new WindowManager();
         AddChild(_windows);
+        BuildBankruptOverlay();
         _contextMenu = new ContextMenu { Name = "ContextMenu" };
         AddChild(_contextMenu);
         BuildPreviewLabel();
@@ -498,6 +501,21 @@ public partial class Hud : Control, ISessionView
             _floorplanLabel.Text = $"Car loan {Ui.Money(ledger.FloorplanBalance)}  ·  can borrow {Ui.Money(Math.Max(0, ledger.FloorplanLimit - ledger.FloorplanBalance))} more";
         }
 
+        if (_bankruptModal is not null)
+        {
+            bool showGameOver = sim.State.Rules.Bankrupt && !sim.State.Rules.Sandbox;
+            if (showGameOver && !_bankruptModal.Visible)
+            {
+                int sold = ledger.Disposals.Count(d => d.Kind == DealershipTycoon.Sim.Economy.DisposalKind.Retail);
+                _bankruptStats.Text =
+                    $"Days operated: {sim.Today + 1}\n"
+                    + $"Retail cars sold: {sold}\n"
+                    + $"Final cash: {Ui.Money(ledger.Cash)}\n"
+                    + $"Final business credit: {ledger.CreditScore} / 850";
+            }
+            _bankruptModal.Visible = showGameOver;
+        }
+
         _repLabel.Text = $"Reputation {sim.State.Reputation * 100:0}";
         string latestNews = sim.Market.News.Count > 0 ? sim.Market.News[0].Headline : "Market calm";
         string tickerText = $"News: {latestNews}";
@@ -675,8 +693,12 @@ public partial class Hud : Control, ISessionView
             NoSpaceToMoveTo stuck => ($"No free Off sale space for {Describe(stuck.CarId)}, so it stays where it is. It's off sale all the same.", null),
             CarWholesaled sold => ($"Sold {sold.Description} to a dealer for {Ui.Money(sold.Price)} ({Ui.SignedMoney(sold.Profit)})", sold.Profit >= 0),
             CarAged aged => ($"{Describe(aged.CarId)} has sat {aged.Days} days: drop the price or sell it to a dealer", false),
-            CashNegative negative => ($"Cash is negative! Day {negative.Days} of {negative.DaysAllowed} before the bank pulls the plug", false),
-            WentBankrupt => ("BANKRUPT. Customers have stopped coming and the bank won't lend for cars. Load a save, start over, or turn on Sandbox in Settings.", false),
+            CashNegative negative => ($"Cash is negative! Day {negative.Days} of {negative.DaysAllowed} before bankruptcy Game Over (check Bank loans or sell stock).", false),
+            WentBankrupt => ("BANKRUPT — GAME OVER. Operations have shut down and creditors locked the doors.", false),
+            BankLoanTaken taken => ($"Bank loan funded: {Ui.Money(taken.Principal)} at {taken.Apr:P1} APR ({Ui.Money(taken.PaymentAmount)}/mo).", true),
+            BankLoanPaidOff paid => ($"Bank loan of {Ui.Money(paid.Principal)} paid in full! Business credit improved.", true),
+            BankLoanPaymentMissed missed => ($"Missed bank loan payment of {Ui.Money(missed.PaymentAmount)} (missed {missed.MissedCount} of {DealershipTycoon.Sim.Systems.BankLoans.MissesBeforeDefault}).", false),
+            BankLoanDefaulted def => ($"BANK LOAN DEFAULTED ({Ui.Money(def.RemainingBalance)}). Business credit dropped sharply.", false),
             MonthStarted month => ($"{new GameDate(month.PreviousYear, month.PreviousMonth, 1).FullMonthName} is over. Money (F) has the results", null),
             IndustryNoticePublished notice => ($"News: {notice.Headline} (C)", null),
             MarketNewsPublished news => ($"News: {news.Headline} (M)", null),
@@ -743,6 +765,11 @@ public partial class Hud : Control, ISessionView
         StaffHadBadDay or StaffNeedUnmet or StaffLeft => ("Open Staff", () => _session!.ShowWindow("staff")),
         StaffSkillImproved up => ("Open Staff", () => _session!.ShowStaff(up.StaffId)),
         MonthStarted => ("Open Money", () => _session!.ShowWindow("finances")),
+        BankLoanTaken or BankLoanPaidOff or BankLoanPaymentMissed or BankLoanDefaulted => ("Open Bank loans", () =>
+        {
+            _session!.ShowWindow("finances");
+            _finances.ShowCredit();
+        }),
         PartsShockStarted when IntroCards.MarketOpen(_session!.Sim) => ("Open parts stock", () => _session!.ShowMarketTab(parts: true)),
         MarketBookUpdated when IntroCards.MarketOpen(_session!.Sim) => ("Open Market", () => _session!.ShowMarketTab(parts: false)),
         IndustryNoticePublished => ("Open Wiki", () => _session!.ShowWindow("catalog")),
@@ -854,5 +881,37 @@ public partial class Hud : Control, ISessionView
         tween.TweenInterval(ToastSeconds);
         tween.TweenProperty(panel, "modulate:a", 0.0, 0.6);
         tween.TweenCallback(Callable.From(panel.QueueFree));
+    }
+
+    private void BuildBankruptOverlay()
+    {
+        var backdrop = new ColorRect
+        {
+            Visible = false,
+            Color = new Color(0.05f, 0.04f, 0.05f, 0.78f),
+            MouseFilter = MouseFilterEnum.Stop,
+        };
+        backdrop.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+
+        var card = new PanelContainer();
+        var style = UiTheme.Box(UiTheme.PanelColor, 26, 22);
+        style.BorderColor = UiTheme.Negative;
+        style.SetBorderWidthAll(2);
+        card.AddThemeStyleboxOverride("panel", style);
+        card.SetAnchorsAndOffsetsPreset(LayoutPreset.Center);
+        card.GrowHorizontal = GrowDirection.Both;
+        card.GrowVertical = GrowDirection.Both;
+
+        var title = Ui.Label("BANKRUPT — GAME OVER", UiTheme.Negative, 26);
+        var desc = Ui.Text("Your dealership stayed insolvent past the bank's grace period. Creditors shut the lot down, payroll and sales have halted.", 460, null, 15);
+        _bankruptStats = Ui.Text("", 460, UiTheme.Muted, 14);
+
+        var loadBtn = UiTheme.Primary(Ui.Button("Load a save", () => _session?.ShowWindow("save")));
+        var menuBtn = Ui.Button("Main menu", () => _session?.RequestAction(GameAction.MainMenu));
+        var sandboxBtn = UiTheme.Ghost(Ui.Button("Continue in Sandbox", () => _session?.Issue(new DealershipTycoon.Sim.Commands.SetSandboxCommand(true))));
+        card.AddChild(Ui.Column(12, title, desc, _bankruptStats, new HSeparator(), Ui.Row(8, loadBtn, menuBtn, sandboxBtn)));
+        backdrop.AddChild(card);
+        AddChild(backdrop);
+        _bankruptModal = backdrop;
     }
 }
