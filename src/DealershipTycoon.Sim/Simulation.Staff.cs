@@ -400,19 +400,30 @@ public sealed partial class Simulation
     /// Where each car in the recon queue stands, in queue order: who's on it, what step, how far along
     /// (0 to 1), or why it's waiting. For the recon screen.
     /// </summary>
-    public IReadOnlyList<ReconStatus> ReconStatuses()
+    public IReadOnlyList<ReconStatus> ReconStatuses() => ReconStatuses(out _);
+
+    public IReadOnlyList<ReconStatus> ReconStatuses(out ReconCapacity capacity)
     {
         long now = Clock.Tick;
-        bool hasBay = ReconLifts().Any();
-        bool hasTech = State.Staff.Any(s => s.Role == "recon_tech");
-        bool techAtWork = StaffOnShift("recon_tech").Any();
+        var lifts = ReconLifts().ToList();
+        var onShift = StaffOnShift("recon_tech").ToList();
+        capacity = new ReconCapacity(lifts.Count, lifts.Count(lift => !_carOnLift.ContainsKey(lift.Id)),
+            State.Staff.Count(s => s.Role == "recon_tech"), onShift.Count,
+            onShift.Count(s => FindPerson(s.PersonId)?.Staff?.Task == StaffTask.Idle));
         var result = new List<ReconStatus>();
         foreach (int carId in State.ReconQueue)
         {
             var worker = _people.Values.FirstOrDefault(p => p.Staff is { } m && m.CarId == carId
-                && m.Task is StaffTask.GoingToLift or StaffTask.Inspecting or StaffTask.Repairing or StaffTask.Detailing);
+                && (IsReconTask(m.Task) || IsReconTask(m.ResumeTask)));
             if (worker?.Staff is { } mind)
             {
+                string? techName = FindStaff(mind.StaffId)?.Name;
+                if (!IsReconTask(mind.Task))
+                {
+                    result.Add(new ReconStatus(carId, ReconStage.OnBreak, 0, techName, null, 0));
+                    continue;
+                }
+
                 double progress = mind.Task == StaffTask.GoingToLift || mind.TaskUntil <= mind.TaskStarted
                     ? 0
                     : Math.Clamp((now - mind.TaskStarted) / (double)(mind.TaskUntil - mind.TaskStarted), 0, 1);
@@ -423,20 +434,27 @@ public sealed partial class Simulation
                         ? Content.VehicleParts[(int)partId].Name
                         : Content.Defects.TryGet(repairId, out var def) ? def.Name : null;
                 }
-                result.Add(new ReconStatus(carId, (ReconStage)mind.Task, progress, FindStaff(mind.StaffId)?.Name, repair,
+                result.Add(new ReconStatus(carId, (ReconStage)mind.Task, progress, techName, repair,
                     mind.Task == StaffTask.Repairing ? mind.RepairsLeft.Count : 0));
                 continue;
             }
 
-            var waiting = !hasBay ? ReconStage.NoBay
-                : !hasTech ? ReconStage.NoTech
-                : !IsStoreOpen || !techAtWork ? ReconStage.AfterHours
+            var waiting = capacity.UsableLifts == 0 ? ReconStage.NoBay
+                : capacity.Mechanics == 0 ? ReconStage.NoTech
+                : !IsStoreOpen ? ReconStage.AfterHours
+                : capacity.OnShift == 0 ? ReconStage.NoTechOnShift
+                : FindCar(carId) is { } car && !CanTakeIntoShop(car) ? ReconStage.WaitingForCar
+                : capacity.FreeLifts == 0 ? ReconStage.WaitingForLift
+                : capacity.Idle == 0 ? ReconStage.WaitingForTech
                 : ReconStage.Waiting;
             result.Add(new ReconStatus(carId, waiting, 0, null, null, 0));
         }
 
         return result;
     }
+
+    private static bool IsReconTask(StaffTask? task) =>
+        task is StaffTask.GoingToLift or StaffTask.Inspecting or StaffTask.Repairing or StaffTask.Detailing;
 
     /// <summary>Brings a car back from recon to its stall, or the best free one, or off-site.</summary>
     internal void ReturnFromRecon(Car car)

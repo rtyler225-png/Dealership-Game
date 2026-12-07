@@ -5,6 +5,7 @@ using DealershipTycoon.Sim.Catalog;
 using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Content;
 using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.People;
 using DealershipTycoon.Sim.Vehicles;
 using Godot;
 
@@ -596,6 +597,13 @@ public partial class CarDetails : VBoxContainer
     /// The one thing worth doing with this car right now: a short tag for the Cars list ("Fix it up", "Ready") and
     /// a plain sentence for the details.
     /// </summary>
+    private static (string Tag, string Text, Color Color)? DescribeRepairWait(ReconStatus status)
+    {
+        if (ReconWindow.WaitExplanation(status.Stage) is not { } text) return null;
+        bool needsSetup = status.Stage is ReconStage.NoBay or ReconStage.NoTech;
+        return (ReconWindow.StepText(status), text, needsSetup ? UiTheme.Negative : UiTheme.Accent);
+    }
+
     public static (string Tag, string Text, Color Color) Advise(Simulation sim, ContentDatabase content, Car car)
     {
         switch (car.Status)
@@ -611,14 +619,8 @@ public partial class CarDetails : VBoxContainer
                 return ("Waiting for parts", $"In the repair shop, waiting {Days(car.WaitingForPartsUntilDay - sim.Today)} for parts.", UiTheme.Muted);
             case CarStatus.InRecon:
                 var status = sim.ReconStatuses().FirstOrDefault(s => s.CarId == car.Id);
-                return status?.Stage switch
-                {
-                    DealershipTycoon.Sim.People.ReconStage.AfterHours => ("Queued for repair", "Part way through repairs. Your mechanic picks it up again when the shop opens.", UiTheme.Accent),
-                    DealershipTycoon.Sim.People.ReconStage.NoBay => ("Needs repair bay", "Queued, but there is no working repair bay. Build a room with a lift and a toolbox.", UiTheme.Negative),
-                    DealershipTycoon.Sim.People.ReconStage.NoTech => ("Needs a mechanic", "Queued, but you need to hire a mechanic.", UiTheme.Negative),
-                    DealershipTycoon.Sim.People.ReconStage.Waiting => ("Queued for repair", "Part way through repairs, waiting for a free mechanic and repair bay.", UiTheme.Accent),
-                    _ => ("In the shop", "Your mechanic is inspecting, repairing or cleaning this car. Open Repairs to see progress.", UiTheme.Muted),
-                };
+                return status is not null && DescribeRepairWait(status) is { } wait ? wait
+                    : ("In the shop", "Your mechanic is inspecting, repairing or cleaning this car. Open Repairs to see progress.", UiTheme.Muted);
             case CarStatus.OnTestDrive:
                 return ("Test drive", "A customer is out test driving it.", UiTheme.Positive);
             case CarStatus.Moving:
@@ -643,13 +645,7 @@ public partial class CarDetails : VBoxContainer
 
         if (sim.ReconStatuses().FirstOrDefault(s => s.CarId == car.Id) is { } inLine)
         {
-            return inLine.Stage switch
-            {
-                DealershipTycoon.Sim.People.ReconStage.NoBay => ("Needs repair bay", "In line, but there is no working repair bay. Build a room with a lift and a toolbox.", UiTheme.Negative),
-                DealershipTycoon.Sim.People.ReconStage.NoTech => ("Needs a mechanic", "In line, but you need to hire a mechanic.", UiTheme.Negative),
-                DealershipTycoon.Sim.People.ReconStage.AfterHours => ("Queued for repair", "In line for the shop, so it's off sale. Your mechanic starts when it opens.", UiTheme.Accent),
-                _ => ("Queued for repair", "In line for the shop, so it's off sale until the repairs are done.", UiTheme.Accent),
-            };
+            return DescribeRepairWait(inLine) ?? ("Queued for repair", "In line for the shop. Open Repairs to see progress.", UiTheme.Accent);
         }
 
         if (car.Status == CarStatus.AwaitingStall)

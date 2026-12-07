@@ -35,6 +35,7 @@ public partial class ReconWindow : HudWindow
 
     private Label _progressSummary = null!;
     private Button _prioritize = null!, _pullOne = null!;
+    private Button _openStaff = null!, _openBuild = null!;
     private Control _queueActions = null!;
     private Tree _queue = null!;
     private ScrollContainer _detailScroll = null!;
@@ -94,7 +95,9 @@ public partial class ReconWindow : HudWindow
         _pullOne = Ui.Button("Take out of line", () => _session.Issue(new PullCarsFromRepairLineCommand([_selectedCar])),
             "Cancel the queued repair so the car can return to stock.");
         _queueActions = Ui.Row(8, _prioritize, _pullOne);
-        var details = Ui.Column(8, Ui.Callout(Ui.Column(6, _progressSummary, _queueActions), UiTheme.Accent), _plansBox);
+        _openStaff = Ui.Button("Open Staff", () => session.ShowWindow("staff"));
+        _openBuild = Ui.Button("Open Build mode", () => { session.SetMode(InteractionMode.Build); Close(); });
+        var details = Ui.Column(8, Ui.Callout(Ui.Column(6, _progressSummary, _openStaff, _openBuild, _queueActions), UiTheme.Accent), _plansBox);
         Body.AddChild(Ui.ListAndDetails(_queue, details, 515, 470, out _detailScroll));
         bool settings = OS.GetCmdlineUserArgs().Contains("--shop-settings");
         details.AddChild(Ui.Section("Shop tools and parts stock", settings, out var equipment));
@@ -156,10 +159,7 @@ public partial class ReconWindow : HudWindow
             _lastSim = sim; _queueKey = "__init__"; _plansSignature = "__init__";
             _selectedCar = _session.SelectedCarId;
         }
-        var statuses = sim.ReconStatuses();
-        int lifts = sim.World.Ground.Objects.Count(o => o.DefId == "vehicle_lift");
-        int techs = sim.Staff.Count(s => s.Role == "recon_tech");
-        int onShift = sim.StaffOnShift("recon_tech").Count();
+        var statuses = sim.ReconStatuses(out var capacity);
 
         {
             var tools = DealershipTycoon.Sim.Vehicles.DiagnosticEngine.CollectBayToolTags(sim);
@@ -174,7 +174,8 @@ public partial class ReconWindow : HudWindow
             .Concat(sim.Cars.Values.Where(c => c.ActiveReconPlan is not null).Select(c => c.Id))
             .Distinct().Select(sim.FindCar).OfType<Car>()
             .OrderByDescending(c => c.ActiveReconPlan?.AwaitingApproval == true).ToList();
-        _summary.Text = $"In the shop: {cars.Count(c => c.Status == CarStatus.InRecon)}. In line: {cars.Count(c => c.Status != CarStatus.InRecon && sim.State.ReconQueue.Contains(c.Id))}. Need your OK: {cars.Count(c => c.ActiveReconPlan?.AwaitingApproval == true)}. Mechanics on shift: {onShift}/{techs}. Lifts: {lifts}.";
+        _summary.Text = $"In the shop: {cars.Count(c => c.Status == CarStatus.InRecon)}. In line: {cars.Count(c => c.Status != CarStatus.InRecon && sim.State.ReconQueue.Contains(c.Id))}. Need your OK: {cars.Count(c => c.ActiveReconPlan?.AwaitingApproval == true)}. "
+            + $"Mechanics on shift: {capacity.OnShift}/{capacity.Mechanics}. Free lifts: {capacity.FreeLifts}/{capacity.UsableLifts}.";
         var awaiting = cars.Where(c => c.ActiveReconPlan?.AwaitingApproval == true).ToList();
         int inLine = cars.Count(sim.CanPullFromRepairLine);
         _pullAll.Visible = inLine >= 2;
@@ -215,12 +216,17 @@ public partial class ReconWindow : HudWindow
         var selectedStatus = statuses.FirstOrDefault(st => st.CarId == _selectedCar);
         var selectedCar = sim.FindCar(_selectedCar);
         int partsDays = (selectedCar?.WaitingForPartsUntilDay ?? 0) - sim.Today;
-        _progressSummary.Text = selectedCar?.ActiveReconPlan?.AwaitingApproval == true
+        bool awaitingApproval = selectedCar?.ActiveReconPlan?.AwaitingApproval == true;
+        ReconStage? stage = awaitingApproval || partsDays > 0 ? null : selectedStatus?.Stage;
+        _progressSummary.Text = awaitingApproval
             ? "This repair plan needs your approval. Review the bill and repair methods before continuing."
             : partsDays > 0 ? $"Parts are due in {partsDays} day{(partsDays == 1 ? "" : "s")}. Work resumes when they arrive."
             : selectedStatus is not null
-            ? $"{StepText(selectedStatus)}. Progress: {selectedStatus.Progress:P0}. Mechanic: {selectedStatus.TechName ?? "not assigned"}."
+            ? WaitExplanation(selectedStatus.Stage)
+                ?? $"{StepText(selectedStatus)}. Progress: {selectedStatus.Progress:P0}. Mechanic: {selectedStatus.TechName ?? "not assigned"}."
             : "Choose a car to review its repairs. Add cars through Fix it up in the Cars window.";
+        _openStaff.Visible = stage is ReconStage.NoTech or ReconStage.NoTechOnShift;
+        _openBuild.Visible = stage == ReconStage.NoBay;
         _queueActions.Visible = selectedCar is not null && sim.CanPullFromRepairLine(selectedCar);
         _prioritize.Visible = selectedCar is not null && sim.CanPrioritizeRepair(selectedCar);
         if (_session.Runner.Speed == DealershipTycoon.Sim.Core.GameSpeed.Paused)
@@ -382,22 +388,38 @@ public partial class ReconWindow : HudWindow
     {
         "Putting it on the lift" => "Going on the lift",
         "Waiting for opening time" => "Waiting to open",
-        "Waiting for a free lift" => "Waiting for a lift",
-        _ when step.StartsWith("No repair shop", StringComparison.Ordinal) => "No repair shop",
-        _ when step.StartsWith("No mechanic", StringComparison.Ordinal) => "No mechanic",
         _ when step.StartsWith("Fixing: ", StringComparison.Ordinal) => step["Fixing: ".Length..].Replace(" more)", ")"),
         _ => step,
     };
 
-    private static string StepText(ReconStatus status) => status.Stage switch
+    internal static string StepText(ReconStatus status) => status.Stage switch
     {
         ReconStage.GoingToLift => "Putting it on the lift",
         ReconStage.Inspecting => "Inspecting",
         ReconStage.Repairing => status.RepairsLeft > 1 ? $"Fixing: {status.Repair} (+{status.RepairsLeft - 1} more)" : $"Fixing: {status.Repair}",
         ReconStage.Detailing => "Cleaning",
         ReconStage.AfterHours => "Waiting for opening time",
-        ReconStage.NoBay => "No repair shop (needs a room with a lift and a toolbox)",
-        ReconStage.NoTech => "No mechanic: hire one (H)",
-        _ => "Waiting for a free lift",
+        ReconStage.NoBay => "No repair bay",
+        ReconStage.NoTech => "No mechanic",
+        ReconStage.NoTechOnShift => "No mechanic on shift",
+        ReconStage.WaitingForLift => "Waiting for a lift",
+        ReconStage.WaitingForTech => "Waiting for a mechanic",
+        ReconStage.WaitingForCar => "Car unavailable",
+        ReconStage.OnBreak => "Mechanic on break",
+        _ => "Ready for assignment",
+    };
+
+    internal static string? WaitExplanation(ReconStage stage) => stage switch
+    {
+        ReconStage.AfterHours => "The store is closed. The shop starts work again after opening.",
+        ReconStage.NoBay => "There is no working repair bay. Build a room with a lift and a toolbox.",
+        ReconStage.NoTech => "There is no mechanic on staff. Hire one to start work.",
+        ReconStage.NoTechOnShift => "The store is open. Work can start once a mechanic arrives.",
+        ReconStage.WaitingForLift => "All usable lifts are occupied or reserved. This car waits until one is free.",
+        ReconStage.WaitingForTech => "A lift is free. This car waits until a mechanic is ready to start.",
+        ReconStage.WaitingForCar => "Work can start once the car is parked and any sale or test drive is finished.",
+        ReconStage.OnBreak => "The mechanic will resume this repair after their break.",
+        ReconStage.Waiting => "The car is ready. A mechanic can take it when they reach it in the queue.",
+        _ => null,
     };
 }

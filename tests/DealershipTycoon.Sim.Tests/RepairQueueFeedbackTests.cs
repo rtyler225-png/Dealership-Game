@@ -11,6 +11,42 @@ namespace DealershipTycoon.Sim.Tests;
 public class RepairQueueFeedbackTests
 {
     [Fact]
+    public void A_queue_distinguishes_mechanic_availability_a_reserved_lift_and_a_break()
+    {
+        var sim = TestContent.NewGame(3);
+        DemoSetup.Build(sim);
+        sim.ProcessCommands();
+        var cars = sim.Cars.Values.Where(c => c.Status == CarStatus.OnStall).Take(2).ToArray();
+        foreach (var car in cars) Assert.True(new SendToReconCommand(car.Id, true).Execute(sim).Succeeded);
+
+        var beforeOpening = sim.ReconStatuses(out var capacity);
+        Assert.All(beforeOpening, status => Assert.Equal(ReconStage.AfterHours, status.Stage));
+        Assert.Equal(1, capacity.FreeLifts);
+        bool sawMechanicUnavailable = false;
+        for (int tick = 0; tick < SimTime.TicksPerDay && sim.CarOnLift.Count == 0; tick++)
+        {
+            sim.Tick();
+            var current = sim.ReconStatuses(out capacity);
+            sawMechanicUnavailable |= capacity.FreeLifts == 1 && current.Any(s => s.Stage == ReconStage.WaitingForTech);
+        }
+
+        Assert.True(sawMechanicUnavailable);
+        var assignment = Assert.Single(sim.CarOnLift);
+        Assert.Equal(cars[0].Id, assignment.Value);
+        var queued = sim.ReconStatuses(out capacity);
+        Assert.Equal(0, capacity.FreeLifts);
+        Assert.Equal(ReconStage.WaitingForLift, queued.Single(s => s.CarId == cars[1].Id).Stage);
+
+        var worker = Assert.Single(sim.People.Values, p => p.Staff is { Role: "recon_tech" }).Staff!;
+        worker.ResumeTask = worker.Task;
+        worker.Task = StaffTask.UsingNeed;
+        var paused = sim.ReconStatuses(out capacity);
+        Assert.Equal(ReconStage.OnBreak, paused.Single(s => s.CarId == cars[0].Id).Stage);
+        Assert.Equal(ReconStage.WaitingForLift, paused.Single(s => s.CarId == cars[1].Id).Stage);
+        Assert.Equal(0, capacity.FreeLifts);
+    }
+
+    [Fact]
     public void Queue_confirms_waiting_then_really_inspects_and_finishes_when_the_shop_opens()
     {
         var sim = TestContent.NewGame(3); DemoSetup.Build(sim); sim.ProcessCommands();

@@ -2037,3 +2037,10 @@ From a check of Build 129 while the owner was away.
 - **Desk → Sales floor** shows why shoppers left without buying today or over the last seven in-game days.
   The auction shortcuts follow the chosen period, so recurring gaps in stock are easier to act on.
 - Departure totals survive saving and loading. Earlier saves start counting from their next recorded departure.
+
+## Build 151 — Show what is holding up repairs
+
+- **Repairs** counts free lifts in working bays. The queue distinguishes a lift in use, a mechanic who is
+  unavailable, a car still tied up, and a repair paused for its mechanic's break.
+- **Cars** shows the same reason for a queued car. Repairs links to Build or Staff when the selected job
+  needs a working bay or a mechanic. Parts orders and spending approvals still show their own status.

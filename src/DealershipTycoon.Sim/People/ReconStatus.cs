@@ -8,10 +8,10 @@ public enum ReconStage
     Repairing = StaffTask.Repairing,
     Detailing = StaffTask.Detailing,
 
-    /// <summary>In line for a free lift or tech.</summary>
+    /// <summary>Ready to be assigned when the shop next checks the queue.</summary>
     Waiting = 100,
 
-    /// <summary>The store is closed or no tech is on shift; work picks up at opening.</summary>
+    /// <summary>The store is closed.</summary>
     AfterHours,
 
     /// <summary>The recon bay was taken apart.</summary>
@@ -19,7 +19,14 @@ public enum ReconStage
 
     /// <summary>The last recon tech left.</summary>
     NoTech,
+    NoTechOnShift,
+    WaitingForLift,
+    WaitingForTech,
+    WaitingForCar,
+    OnBreak,
 }
+
+public sealed record ReconCapacity(int UsableLifts, int FreeLifts, int Mechanics, int OnShift, int Idle);
 
 /// <param name="Progress">How far through the current step, 0 to 1.</param>
 /// <param name="Repair">The defect being fixed, while repairing.</param>
