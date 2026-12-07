@@ -81,11 +81,6 @@ public sealed class StaffMind
     /// <summary>The deal being negotiated (salesperson).</summary>
     public int DealId { get; internal set; }
 
-    /// <summary>Recon report counters for the current car.</summary>
-    public int DefectsFound { get; internal set; }
-
-    public int DefectsFixed { get; internal set; }
-
     /// <summary>A timed job (a repair, an inspection) put on hold for a break; they come back to it.</summary>
     public StaffTask? ResumeTask { get; internal set; }
 
@@ -112,8 +107,6 @@ public sealed class StaffMind
         LiftObjectId = 0;
         AgreedPrice = 0;
         DealId = 0;
-        DefectsFound = 0;
-        DefectsFixed = 0;
         ResumeTask = null;
         _repairsLeft.Clear();
     }

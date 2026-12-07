@@ -186,6 +186,10 @@ public sealed class Car
 
     public long ReconTicksLeft { get; internal set; }
 
+    // Legacy stock has no repair plan to retain these totals between assignments.
+    internal int ReconDefectsFound { get; set; }
+    internal int ReconDefectsFixed { get; set; }
+
     /// <summary>When true, the next recon visit runs a slower Deep Teardown push (~98% accuracy).</summary>
     public bool DeepTeardownRequested { get; internal set; }
 

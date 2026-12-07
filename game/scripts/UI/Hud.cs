@@ -640,7 +640,7 @@ public partial class Hud : Control, ISessionView
             DefectFoundOnTestDrive defect => ($"Test drive found a problem: {defect.DefectName.ToLowerInvariant()} ({Describe(defect.CarId)})", false),
             ReconQueued queued => ($"Queued {Describe(queued.CarId)} for {(queued.FullInspection ? "full inspection" : "inspection and repairs")}. "
                 + (_session?.Runner.Speed == GameSpeed.Paused ? "Time is paused: press Play to start work." : _session?.Sim.IsStoreOpen == false ? "Your mechanic starts when the store opens." : "Open Repairs to follow progress."), true),
-            ReconFinished recon => ($"{Describe(recon.CarId)} is fixed up: {recon.DefectsFound} problem{(recon.DefectsFound == 1 ? string.Empty : "s")} found, {recon.DefectsFixed} fixed{PriceRose(recon.OldPrice, recon.NewPrice)}", true),
+            ReconFinished recon => (ShopFinishedText(recon), true),
             CandidatesPosted => ("New job candidates this week (H)", null),
             AuctionWon won => ($"You bought {Describe(won.CarId)} for {Ui.Money(won.Price)}", true),
             AuctionLost { Price: 0 } => ("No bids: the car was pulled from the sale", null),
@@ -710,6 +710,7 @@ public partial class Hud : Control, ISessionView
             else _session.Notify("Those repairs no longer need approval.");
         }),
         CarNeedsStall waiting => OpenCar(waiting.CarId),
+        ReconFinished finished => OpenCar(finished.CarId),
         CarRepossessed repo => OpenCar(repo.CarId),
         CarAged aged => OpenCar(aged.CarId),
         ArrivalHeldOffSale held => OpenCar(held.CarId),
@@ -780,6 +781,14 @@ public partial class Hud : Control, ISessionView
         }
 
         return text;
+    }
+
+    private string ShopFinishedText(ReconFinished report)
+    {
+        string work = report.DefectsFixed == 0 ? "No repairs made" : $"{report.DefectsFixed} repair{(report.DefectsFixed == 1 ? "" : "s")} completed";
+        if (report.Cleaned) work += ". Car cleaned";
+        if (report.DefectsFound > 0) work += $". {report.DefectsFound} problem{(report.DefectsFound == 1 ? "" : "s")} noted";
+        return $"{Describe(report.CarId)} is back from the shop. {work}{PriceRose(report.OldPrice, report.NewPrice)}.";
     }
 
     private static string PriceRose(long old, long now) =>

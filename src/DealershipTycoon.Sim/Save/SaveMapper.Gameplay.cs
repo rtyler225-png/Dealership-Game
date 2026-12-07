@@ -184,6 +184,8 @@ public sealed record CarSave
     public long FloorplanOwed { get; init; }
     public long InterestPaid { get; init; }
     public long ReconSpent { get; init; }
+    public int ReconDefectsFound { get; init; }
+    public int ReconDefectsFixed { get; init; }
     public bool CurtailmentPaid { get; init; }
     public bool ReconInspected { get; init; }
 
@@ -591,6 +593,8 @@ internal static partial class SaveMapper
         FloorplanOwed = car.FloorplanOwed,
         InterestPaid = car.InterestPaid,
         ReconSpent = car.ReconSpent,
+        ReconDefectsFound = car.ReconDefectsFound,
+        ReconDefectsFixed = car.ReconDefectsFixed,
         CurtailmentPaid = car.CurtailmentPaid,
         ReconInspected = car.ReconInspected,
         Detailed = car.Detailed,
@@ -659,6 +663,8 @@ internal static partial class SaveMapper
             FloorplanOwed = save.FloorplanOwed,
             InterestPaid = save.InterestPaid,
             ReconSpent = save.ReconSpent,
+            ReconDefectsFound = save.ReconDefectsFound,
+            ReconDefectsFixed = save.ReconDefectsFixed,
             CurtailmentPaid = save.CurtailmentPaid,
             ReconInspected = save.ReconInspected,
             Detailed = save.Detailed,

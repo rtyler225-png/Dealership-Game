@@ -114,6 +114,9 @@ Build 146 adds Money → Comebacks, backed by the existing saved WorldHistory jo
 claims, fines, and suspensions record the public outcome when it happens. Notifications open the history.
 Pending faults stay hidden. The current goodwill rules and save version 26 still apply.
 
+Build 152 reports cleaning separately from repairs and keeps the completed repair count across shifts and saves.
+The completion notification opens that car. Save format 29 adds counters for older cars without modern repair plans.
+
 Build 151 gives Repairs and Cars the same repair wait reasons. Repairs counts free working lifts and links to
 Build or Staff when a queued job needs a bay or mechanic. Save format stays 28.
 

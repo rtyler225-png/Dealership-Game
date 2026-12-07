@@ -251,6 +251,8 @@ public sealed partial class Simulation
         car.ReconInspected = false;
         car.ReconStep = null;
         car.ReconTicksLeft = 0;
+        car.ReconDefectsFound = 0;
+        car.ReconDefectsFixed = 0;
         car.WaitingForPartsUntilDay = 0;
         car.ActiveReconPlan = null;
         // Off sale from now until it's repaired. It waits parked, in a repair space if there's one free.

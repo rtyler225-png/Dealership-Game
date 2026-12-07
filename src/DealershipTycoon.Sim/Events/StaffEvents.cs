@@ -17,7 +17,8 @@ public sealed record DealStarted(long Tick, int DealId, int CarId) : SimEvent(Ti
 /// <summary>A salesperson and customer couldn't agree.</summary>
 public sealed record DealFellThrough(long Tick, int CarId, string Reason) : SimEvent(Tick);
 
-public sealed record ReconFinished(long Tick, int CarId, int DefectsFound, int DefectsFixed, long Spent, long OldPrice = 0, long NewPrice = 0) : SimEvent(Tick);
+public sealed record ReconFinished(long Tick, int CarId, int DefectsFound, int DefectsFixed, long Spent, long OldPrice = 0, long NewPrice = 0,
+    bool Cleaned = false) : SimEvent(Tick);
 
 /// <summary>A staff member is struggling with a need the building can't meet (no restroom, no break room).</summary>
 public sealed record StaffNeedUnmet(long Tick, int StaffId, string Name, string What) : SimEvent(Tick);

@@ -4,6 +4,7 @@ using DealershipTycoon.Sim.Dev;
 using DealershipTycoon.Sim.Events;
 using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.People;
+using DealershipTycoon.Sim.Save;
 using DealershipTycoon.Sim.Vehicles;
 
 namespace DealershipTycoon.Sim.Tests;
@@ -95,6 +96,35 @@ public class RepairListTests
         Assert.Equal(PartFaultState.Healthy, radiator.FaultState);
         Assert.True(car.Condition > before);
         Assert.False(sim.CanPlanRepairs(car));
+    }
+
+    [Fact]
+    public void A_resumed_work_order_reports_repairs_completed_before_and_after_loading()
+    {
+        var (sim, car) = LookedAtCar();
+        Worn(car, PartId.Radiator, PartKnowledge.Verified);
+        Worn(car, PartId.Alternator, PartKnowledge.Verified);
+        Assert.True(new PlanRepairsCommand(car.Id).Execute(sim).Succeeded);
+        var plan = car.ActiveReconPlan!;
+        plan.DiagnosedCount = 2; // findings carried by an inspection plan before approval
+        Assert.True(new SetReconPartTierCommand(car.Id, PartId.Radiator, RepairTier.Oem).Execute(sim).Succeeded);
+        Assert.True(new SetReconPartTierCommand(car.Id, PartId.Alternator, RepairTier.Oem).Execute(sim).Succeeded);
+        Assert.True(new ApproveReconPlanCommand(car.Id).Execute(sim).Succeeded);
+        for (int tick = 0; tick < SimTime.TicksPerDay * 5 && !plan.Items.Any(item => item.Completed); tick++) sim.Tick();
+        Assert.Single(plan.Items, item => item.Completed);
+
+        var resumed = Simulation.FromSave(sim.Content, SaveSerializer.Deserialize(SaveSerializer.Serialize(sim.CreateSave())));
+        var events = new List<SimEvent>();
+        for (int tick = 0; tick < SimTime.TicksPerDay * 5 && !events.OfType<ReconFinished>().Any(); tick++)
+        {
+            resumed.Tick();
+            resumed.DrainEvents(events);
+        }
+
+        var finished = Assert.Single(events.OfType<ReconFinished>(), result => result.CarId == car.Id);
+        Assert.Equal(2, finished.DefectsFound);
+        Assert.Equal(2, finished.DefectsFixed);
+        Assert.True(finished.Cleaned);
     }
 
     [Fact]

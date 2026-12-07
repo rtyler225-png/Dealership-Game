@@ -2044,3 +2044,10 @@ From a check of Build 129 while the owner was away.
   unavailable, a car still tied up, and a repair paused for its mechanic's break.
 - **Cars** shows the same reason for a queued car. Repairs links to Build or Staff when the selected job
   needs a working bay or a mechanic. Parts orders and spending approvals still show their own status.
+
+## Build 152 — Report what the shop actually did
+
+- Shop completion distinguishes cleaning from repairs, keeps the count of completed repairs across work
+  assignments and reloads, and still shows any asking-price increase. Open the finished car from the notification.
+- The starter and Crossroads headless runs bought inspected stock, priced it, traded through the April price
+  guide update, reloaded with matching cash, stock and prices, then bought another car.

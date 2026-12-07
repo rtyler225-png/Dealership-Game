@@ -263,7 +263,6 @@ internal static class ReconWork
                         sim.State.Random,
                         sim.State.PartsMarket);
 
-                    mind.DefectsFound = plan.DiagnosedCount + plan.MisdiagnosedCount;
                     car.ReconInspected = true;
 
                     if (plan.AwaitingApproval)
@@ -298,7 +297,7 @@ internal static class ReconWork
                     }
                 }
 
-                mind.DefectsFound = found;
+                car.ReconDefectsFound = found;
                 car.ReconInspected = true;
                 foreach (var defect in car.Defects.Where(d => d.Known))
                 {
@@ -333,7 +332,6 @@ internal static class ReconWork
                             sim.Publish(new KnownIssueDiscovered(now, newQuirkId, quirk.Name));
                         }
 
-                        mind.DefectsFixed++;
                     }
                 }
                 else if (sim.Content.Defects.TryGet(id, out var def) && sim.CanAfford(def.RepairCost))
@@ -353,7 +351,7 @@ internal static class ReconWork
 
                     car.RecalculateCondition(sim.Content);
                     SymptomEngine.PruneResolvedSymptoms(sim.Content, car);
-                    mind.DefectsFixed++;
+                    car.ReconDefectsFixed++;
                 }
 
                 NextRepair(sim, staff, mind, car, now, skillTime);
@@ -366,7 +364,8 @@ internal static class ReconWork
                 }
 
                 var balance = sim.Content.Balance.Staff;
-                if (!car.Detailed && sim.CanAfford((long)balance.DetailCost))
+                bool cleaned = !car.Detailed && sim.CanAfford((long)balance.DetailCost);
+                if (cleaned)
                 {
                     sim.Pay(LedgerCategory.Recon, (long)balance.DetailCost, $"Cleaning: {sim.Describe(car)}");
                     car.ReconSpent += (long)balance.DetailCost;
@@ -382,11 +381,16 @@ internal static class ReconWork
                 if (check > car.ShopChecked) car.ShopChecked = check;
                 car.DeepTeardownRequested = false;
                 car.WaitingForPartsUntilDay = 0;
+                var completedPlan = car.ActiveReconPlan;
+                int foundProblems = completedPlan is null ? car.ReconDefectsFound : completedPlan.DiagnosedCount + completedPlan.MisdiagnosedCount;
+                int repairs = completedPlan?.Items.Count(item => item.Completed && item.Tier != RepairTier.Skip) ?? car.ReconDefectsFixed;
+                car.ReconDefectsFound = 0;
+                car.ReconDefectsFixed = 0;
                 car.ActiveReconPlan = null;
                 sim.ReleaseIfUpToStandard(car);
                 sim.ReturnFromRecon(car);
                 var price = sim.FollowRepairWithPrice(car);
-                sim.Publish(new ReconFinished(now, car.Id, mind.DefectsFound, mind.DefectsFixed, car.ReconSpent, price.Old, price.New));
+                sim.Publish(new ReconFinished(now, car.Id, foundProblems, repairs, car.ReconSpent, price.Old, price.New, cleaned));
                 sim.CompleteGoal(Goals.FixOne);
                 person.Think("Good as new", now + SimTime.TicksPerMinute * 10, true);
                 StaffSystem.BackToPost(sim, person, mind);
