@@ -17,6 +17,27 @@ public sealed partial class Simulation
 
     public Car? FindCar(int carId) => State.Cars.GetValueOrDefault(carId);
 
+    /// <summary>Prefer a sale that covers the cash gap with the best profit. Otherwise find the most cash.</summary>
+    public CashRecoverySale? FindCashRecoverySale(CashOutlook outlook)
+    {
+        if (State.Rules.Sandbox || State.Rules.Bankrupt || outlook.CashAfterBills >= 0) return null;
+        long shortfall = -outlook.CashAfterBills;
+        return Cars.Values
+            .Where(car => (car.Status is CarStatus.OnStall or CarStatus.AwaitingStall or CarStatus.InRecon)
+                && !IsBeingBought(car.Id))
+            .Select(car =>
+            {
+                long dealerPrice = Guide.Wholesale(car);
+                return new CashRecoverySale(car.Id, dealerPrice - car.FloorplanOwed, dealerPrice - car.TotalInvested);
+            })
+            .Where(sale => sale.CashAfterPayoff > 0)
+            .OrderByDescending(sale => sale.CashAfterPayoff >= shortfall)
+            .ThenByDescending(sale => sale.CashAfterPayoff >= shortfall ? sale.Profit : sale.CashAfterPayoff)
+            .ThenBy(sale => sale.CarId)
+            .Select(sale => (CashRecoverySale?)sale)
+            .FirstOrDefault();
+    }
+
     /// <summary>Looks up a car across store stock, weekly auction listings, and active trade-in negotiations.</summary>
     public Car? FindAnyCar(int carId) =>
         State.Cars.GetValueOrDefault(carId)

@@ -127,6 +127,7 @@ public partial class WindowManager : Control
             "recon" => "Back to repair plan",
             "catalog" => "Back to Wiki",
             "desk" => "Back to Desk",
+            "finances" => "Back to Money",
             _ => "Back to car",
         };
         // A reverse link to the same panel keeps the earlier trail instead of pointing the two panels at each other.

@@ -16,6 +16,10 @@ public partial class FinancesWindow : HudWindow
     private GameSession _session = null!;
     private Label _summary = null!;
     private Label _cashOutlook = null!;
+    private Label _cashRecovery = null!;
+    private Control _cashRecoveryCard = null!;
+    private Button _reviewCashSale = null!;
+    private int _cashRecoveryCarId;
     private Label _headline = null!;
     private Label _headlineDetail = null!;
     private GridContainer _flows = null!;
@@ -59,8 +63,12 @@ public partial class FinancesWindow : HudWindow
         _overview = new GridContainer { Columns = 3 }; _overview.AddThemeConstantOverride("h_separation", 28);
         _overview.AddThemeConstantOverride("v_separation", 4);
         _cashOutlook = Ui.Text("", 650, null, 14);
+        _cashRecovery = Ui.Text("", 620, null, 14);
+        _reviewCashSale = Ui.Button("Review car in Cars", () =>
+            CarActions.OpenInCars(_session, _cashRecoveryCarId, "finances"));
+        _cashRecoveryCard = Ui.Callout(Ui.Column(6, _cashRecovery, Ui.Row(0, _reviewCashSale)), UiTheme.Accent);
         _stock = Ui.Text("", 650, null, 14);
-        Page("Overview", _cashOutlook, Ui.Label("This month at a glance", UiTheme.Accent, 20), _overview, new HSeparator(), _stock,
+        Page("Overview", _cashOutlook, _cashRecoveryCard, Ui.Label("This month at a glance", UiTheme.Accent, 20), _overview, new HSeparator(), _stock,
             Ui.Text("Profit is counted when a car leaves the store. Construction and paying down the car loan move cash but not profit: see Cash in and out. A store loan counts in full on the day of the sale; what never arrives is written off.", 650, UiTheme.Muted, 13));
         _flows = new GridContainer { Columns = 3 }; _flows.AddThemeConstantOverride("h_separation", 24);
         Page("Cash in and out", Ui.Label("Cash in and out", UiTheme.Accent, 20), _flows);
@@ -240,6 +248,7 @@ public partial class FinancesWindow : HudWindow
             + $"Cash after those bills, with no new sales or purchases: {Ui.Money(outlook.CashAfterBills)}."
             + (sim.LoanPaymentsDueWithin(CashOutlook.Days) is > 0 and var due ? $"\nNot counted: {Ui.Money(due)} due from store loans, if everyone pays." : "");
         _cashOutlook.Modulate = outlook.CashAfterBills < 0 ? UiTheme.Negative : UiTheme.Muted;
+        RefreshCashRecovery(sim, outlook);
 
         int month = sim.Calendar.MonthIndexOf(sim.Today);
         if (ReferenceEquals(sim, _lastSim) && month == _shownMonth && ledger.Disposals.Count == _shownDisposals
@@ -327,6 +336,27 @@ public partial class FinancesWindow : HudWindow
                 var d = calendar.DateOf(e.DayIndex);
                 return $"{d.ShortMonthName} {d.DayOfMonth}  {Ui.SignedMoney(e.Amount),9}  {e.Memo}";
             }));
+    }
+
+    private void RefreshCashRecovery(DealershipTycoon.Sim.Simulation sim, CashOutlook outlook)
+    {
+        _cashRecoveryCard.Visible = !sim.State.Rules.Sandbox && !sim.State.Rules.Bankrupt && outlook.CashAfterBills < 0;
+        if (!_cashRecoveryCard.Visible) return;
+
+        var sale = sim.FindCashRecoverySale(outlook);
+        _cashRecoveryCarId = sale?.CarId ?? 0;
+        _reviewCashSale.Visible = sale is not null;
+        if (sale is not { } quote || sim.FindCar(quote.CarId) is not { } car)
+        {
+            _cashRecovery.Text = "No car available for a dealer sale would raise cash after paying its loan.";
+            return;
+        }
+
+        long remaining = outlook.CashAfterBills + quote.CashAfterPayoff;
+        _cashRecovery.Text = $"Dealer sale to consider · {sim.Describe(car)}\n"
+            + $"Cash today after paying off its car loan {Ui.SignedMoney(quote.CashAfterPayoff)} · Sale profit {Ui.SignedMoney(quote.Profit)}\n"
+            + (remaining >= 0 ? "This would cover the estimated cash gap."
+                : $"You'd still be short by about {Ui.Money(-remaining)} at the current bill estimate.");
     }
 
     /// <summary>This month against last month, plus what's tied up in stock.</summary>

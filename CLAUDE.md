@@ -99,6 +99,10 @@ current availability and the remaining car loan shown. The default-lot baseline 
 over 24 days, and all three Crossroads seeds gained equity over their first short month. The release gate is
 still the end-to-end single-store career in the full game plan.
 
+Build 143 adds a cash recovery suggestion to Money when the seven-day forecast is short. The quote separates
+cash freed after the floorplan from sale profit. The seeded starter and Crossroads regression crosses a market
+update, restores stock and the book from a serialized save, tests the quoted dealer sale, and trades again.
+
 Waiting for the owner: approval of [the living-industry design](docs/living-industry-design.md) (rivals and
 manufacturers with real books, charts, car history and VINs; nothing built), and a design for clearer staff stats
 and interviews that reveal what is hidden until you do one.

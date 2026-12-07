@@ -4,6 +4,7 @@ using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Events;
 using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.Save;
 using Xunit.Abstractions;
 
 namespace DealershipTycoon.Sim.Tests;
@@ -75,6 +76,59 @@ public class ScenarioEconomyBalanceReport(ITestOutputHelper output)
         Assert.True(sold >= careers * 4, "The starter lot should sell through its stock.");
         Assert.True(bought >= careers * 2, "The starter lot should be able to replenish.");
         Assert.True(ahead >= careers * 3 / 4, "Trading at guide on the starter lot should be viable.");
+    }
+
+    [Theory]
+    [InlineData(TestContent.Scenario, 4)]
+    [InlineData("crossroads_mid", 3)]
+    public void A_single_lot_can_raise_cash_and_trade_after_saving_through_a_market_update(string scenario, int seed)
+    {
+        var sim = PlayableScenarios.Create(TestContent.Database, scenario, (ulong)seed);
+        int stockTarget = sim.Cars.Values.Count(sim.IsForSale);
+        var before = new List<SimEvent>();
+        for (int day = 0; day <= sim.Calendar.DaysPerMonth; day++)
+        {
+            if (sim.Calendar.IsAuctionDay(sim.Today)) BuyAtGuide(sim, stockTarget);
+            TradeDay(sim, before);
+        }
+        Assert.Contains(before, e => e is CarSold);
+        var update = Assert.Single(before.OfType<MarketBookUpdated>());
+
+        string json = SaveSerializer.Serialize(sim.CreateSave());
+        var resumed = Simulation.FromSave(sim.Content, SaveSerializer.Deserialize(json));
+        Assert.Equal(sim.Clock.Tick, resumed.Clock.Tick);
+        Assert.Equal(sim.Ledger.Cash, resumed.Ledger.Cash);
+        Assert.Equal(sim.Ledger.FloorplanBalance, resumed.Ledger.FloorplanBalance);
+        Assert.Equal(sim.Cars.Keys.Order(), resumed.Cars.Keys.Order());
+        Assert.Equal(sim.Market.Segments.OrderBy(s => s.Key).Select(s => s.Value.PublishedBookIndex),
+            resumed.Market.Segments.OrderBy(s => s.Key).Select(s => s.Value.PublishedBookIndex));
+        Assert.Null(resumed.FindCashRecoverySale(resumed.GetCashOutlook()));
+
+        // Exercise the cash-short case with a deliberate opening expense, then choose a dealer sale that raises cash.
+        long bills = resumed.GetCashOutlook().Bills;
+        resumed.Pay(LedgerCategory.Other, resumed.Ledger.Cash - bills + 250, "Test cash squeeze");
+        var outlook = resumed.GetCashOutlook();
+        Assert.True(outlook.CashAfterBills < 0);
+        var candidate = resumed.FindCashRecoverySale(outlook);
+        Assert.NotNull(candidate);
+        long cashBefore = resumed.Ledger.Cash;
+        long expected = candidate.Value.CashAfterPayoff;
+        Assert.True(expected > 0);
+        var sale = InventoryTests.Run(resumed, new WholesaleCarCommand(candidate.Value.CarId));
+        Assert.Equal(candidate.Value.Profit, Assert.Single(sale.OfType<CarWholesaled>()).Profit);
+        Assert.Equal(cashBefore + expected, resumed.Ledger.Cash);
+
+        var after = new List<SimEvent>();
+        for (int day = 0; day <= resumed.Calendar.DaysPerMonth * 2; day++)
+        {
+            if (resumed.Calendar.IsAuctionDay(resumed.Today)) BuyAtGuide(resumed, stockTarget);
+            TradeDay(resumed, after);
+        }
+        Assert.Contains(after, e => e is AuctionWon);
+        Assert.Contains(after, e => e is CarSold);
+        Assert.False(resumed.State.Rules.Bankrupt);
+        output.WriteLine($"{scenario}, seed {seed}: resumed after {update.Month}/{update.Year}; dealer sale freed ${expected:N0}, "
+            + $"then won {after.OfType<AuctionWon>().Count()} cars and sold {after.OfType<CarSold>().Count()} at retail.");
     }
 
     [Fact]

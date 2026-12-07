@@ -255,7 +255,7 @@ public sealed partial class DeskWindow : HudWindow
             yield return new(new(WorkKind.Money, 1), "Negative cash", "Store cash", $"The store has {Ui.Money(sim.Ledger.Cash)} in cash. Open Money to review recent payments and loan balances.");
         else if (!sim.State.Rules.Sandbox && !sim.State.Rules.Bankrupt && sim.GetCashOutlook() is { CashAfterBills: < 0 } outlook)
             yield return new(new(WorkKind.Money, 1), "Bills ahead", "Store cash",
-                $"The next seven days of bills cost about {Ui.Money(outlook.Bills)}. Open Money to see what's due. Review slow stock and compare the cash a dealer sale would free up.");
+                $"The next seven days of bills cost about {Ui.Money(outlook.Bills)}. Open Money to see what's due and whether a dealer sale could free up enough cash.");
         if (sim.State.LicenceSuspendedUntilDay > sim.Today)
             yield return new(new(WorkKind.Money, 2), "Licence suspended", "Dealer licence", "Customer visits are suspended. Open Money to check the suspension and complaints.");
         foreach (var deal in sim.OpenDeals.Where(deal => deal.PlayerControlled))

@@ -1979,3 +1979,11 @@ From a check of Build 129 while the owner was away.
   stock, open the auction from the Desk and see how many lots are left and how much credit is available.
 - The existing single-lot balance checks passed. Eleven of twelve default lots gained equity over 24 game days,
   and all three Crossroads runs gained equity over the first short month.
+
+## Build 143 — Cash recovery in Money
+
+- When the seven-day bills forecast falls short, Money suggests a car to review for a dealer sale. It shows
+  the cash freed after the car loan, the profit or loss on the sale, and whether that would cover the gap.
+  A car already being bought, moving, on a test drive, or away from the lot is skipped.
+- Added a seeded single-lot check for the default lot and Crossroads. It trades through a market update,
+  saves and reloads, verifies a dealer sale during a cash squeeze, and returns to auction buying and retail selling.

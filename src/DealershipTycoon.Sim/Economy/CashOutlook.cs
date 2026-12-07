@@ -8,3 +8,6 @@ public readonly record struct CashOutlook(long Cash, long Wages, long Upkeep, lo
     public long Bills => Wages + Upkeep + Interest + LoanPaydowns;
     public long CashAfterBills => Cash - Bills;
 }
+
+/// <summary>A dealer sale that would put cash in the store after paying off the car loan.</summary>
+public readonly record struct CashRecoverySale(int CarId, long CashAfterPayoff, long Profit);
