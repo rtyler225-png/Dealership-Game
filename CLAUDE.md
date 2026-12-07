@@ -123,6 +123,10 @@ button and keeps Choose repairs accessible on arbitrable cars in Car details, cl
 unencumbered trade-in text in the Deal screen, completes Back-to return trails across Staff, Market, Factory,
 Money, and Deal links, and adds direct open buttons to actionable HUD notifications.
 
+Build 157 surfaces auction arbitration alerts and Return it to the auction actions directly in Repairs when
+inspecting an eligible auction buy, fixes Store loans deep-linking past active filters, due-today labels, and
+repossessed-car links back to Cars/Money, and filters CarLayer rendering and price tags by the viewed floor.
+
 Build 154 adds direct policy, market, and loan links with return trails across Cars, Repairs, Money, Policies,
 Factory & franchises, unlock intro cards, and loan notifications (UI only; no sim or save changes).
 

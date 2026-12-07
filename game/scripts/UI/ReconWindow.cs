@@ -153,6 +153,8 @@ public partial class ReconWindow : HudWindow
             options.Add(new("Move to front of repair line", () => _session.Issue(new PrioritizeRepairCommand(id))));
         if (car.ActiveReconPlan is { AwaitingApproval: true } plan)
             options.Add(new($"Approve repairs · {Ui.Money(plan.EstimatedTotalCost)}", () => _session.Issue(new ApproveReconPlanCommand(id))));
+        if (sim.ArbitrableDefect(car) is not null)
+            options.Add(new("Return to auction", () => _session.Issue(new FileArbitrationCommand(id))));
         if (sim.CanSkipRepairs(car))
             options.Add(new("Skip repairs and sell as it is", () => _session.Issue(new SkipRepairsOnCarsCommand([id]))));
         _session.ShowContextMenu(position, options);
@@ -257,7 +259,7 @@ public partial class ReconWindow : HudWindow
         string sig = string.Join(';', planCars.Select(c =>
         {
             var p = c.ActiveReconPlan!;
-            return $"{c.Id}:{sim.CanSkipRepairs(c)}:{p.AwaitingApproval}:{p.EstimatedTotalCost}:{sim.Guide.ProjectedGain(c, p)}:"
+            return $"{c.Id}:{sim.ArbitrableDefect(c)}:{sim.CanSkipRepairs(c)}:{p.AwaitingApproval}:{p.EstimatedTotalCost}:{sim.Guide.ProjectedGain(c, p)}:"
                    + string.Join(',', p.Items.Select(i => $"{(int)i.PartId}:{(int)i.Tier}:{i.Completed}"));
         }));
         if (sig == _plansSignature)
@@ -277,9 +279,22 @@ public partial class ReconWindow : HudWindow
         foreach (var car in planCars)
         {
             var plan = car.ActiveReconPlan!;
+            string? arbitrable = sim.ArbitrableDefect(car);
             var header = Ui.Column(6,
                 Ui.Text(sim.Describe(car), 470, UiTheme.Accent, 18),
                 Ui.Text($"Estimated repairs: {Ui.Money(plan.EstimatedTotalCost)}. Estimated increase in guide price: {Ui.Money(sim.Guide.ProjectedGain(car, plan))}.", 470, null, 14));
+            if (arbitrable is not null)
+            {
+                int arbId = car.Id;
+                string defectName = sim.Content.Defects.TryGet(arbitrable, out var def) ? def.Name : arbitrable;
+                var arbBtn = UiTheme.Primary(Ui.Button("Return it to the auction", () => _session.Issue(new FileArbitrationCommand(arbId)),
+                    $"The auction has to take it back and refund the {Ui.Money(car.PurchaseCost)} you bid. "
+                    + $"You pay a {Ui.Money(_session.Content.Balance.Auction.ArbitrationFee)} fee and don't get back the buyer's fee, "
+                    + $"interest or repairs. Open until day {car.ArbitrationUntilDay + 1}."));
+                header.AddChild(Ui.Callout(Ui.Column(6,
+                    Ui.Text($"The auction didn't mention its {defectName.ToLowerInvariant()}. You can still return it for a refund instead of paying for repairs.", 440, null, 13),
+                    Ui.Row(0, arbBtn)), UiTheme.Accent));
+            }
             var worn = plan.Items.Where(i => !i.Completed && !DiagnosticEngine.IsKnownBad(car.Part(i.PartId))).ToList();
             if (plan.AwaitingApproval)
             {
@@ -289,7 +304,8 @@ public partial class ReconWindow : HudWindow
                     header.AddChild(Ui.Text("Worn parts still work. Replacing them usually costs more than it adds to the price; it mostly helps a car you sell with a warranty.", 470, UiTheme.Muted, 13));
                 }
                 int id = car.Id;
-                header.AddChild(UiTheme.Primary(Ui.Button("Approve repairs", () => _session.Issue(new ApproveReconPlanCommand(id)))));
+                var approve = Ui.Button("Approve repairs", () => _session.Issue(new ApproveReconPlanCommand(id)));
+                header.AddChild(arbitrable is null ? UiTheme.Primary(approve) : approve);
             }
             else if (plan.DeepTeardown)
             {

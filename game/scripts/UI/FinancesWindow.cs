@@ -37,7 +37,9 @@ public partial class FinancesWindow : HudWindow
     private Label _loanDetail = null!;
     private Label _towLine = null!;
     private OptionButton _loanFilter = null!;
+    private Button _openRepoCar = null!;
     private int _selectedLoan;
+    private int _selectedLoanCarId;
     private Tree _loans = null!;
     private (int Count, int Day, long Owed, int Missed, int Filter)? _shownLoans;
     private Action _showLoanPage = () => { };
@@ -89,6 +91,11 @@ public partial class FinancesWindow : HudWindow
             if (_loans.GetSelected() is { } picked) { _selectedLoan = picked.GetMetadata(0).AsInt32(); ShowLoanDetail(_session.Sim); }
         };
         _loanDetail = Ui.Text("Pick a loan to see its details.", 640, null, 14);
+        _openRepoCar = Ui.Button("Open repossessed car in Cars", () =>
+        {
+            if (_selectedLoanCarId != 0) CarActions.OpenInCars(_session, _selectedLoanCarId, "finances");
+        });
+        _openRepoCar.Visible = false;
         _noLoans = Ui.Text("No store loans yet.", 650, UiTheme.Muted, 13);
         _towLine = Ui.Text("", 650, UiTheme.Muted, 13);
         _loanFilter = new OptionButton { FocusMode = FocusModeEnum.None };
@@ -99,7 +106,8 @@ public partial class FinancesWindow : HudWindow
             Ui.Row(8, _terms, Ui.Button("Change terms", () => _session.FollowLink("finances", "policies", () => _session.ShowPoliciesTab("Store loans")), "Open Store policies: who you lend to and how much down")),
             _whoQualifies,
             _towLine,
-            new HSeparator(), _loanSummary, Ui.Row(8, Ui.Label("Show:"), _loanFilter), _noLoans, _loans, Ui.Callout(_loanDetail, UiTheme.Accent));
+            new HSeparator(), _loanSummary, Ui.Row(8, Ui.Label("Show:"), _loanFilter), _noLoans, _loans,
+            Ui.Callout(Ui.Column(6, _loanDetail, Ui.Row(0, _openRepoCar)), UiTheme.Accent));
         Page("Store policies", Ui.Label("Store policies", UiTheme.Accent, 20),
             Ui.Text("Trade-ins, the Buyers Guide, store loan terms, new arrivals and default repairs now have their own window.", 650, null, 14),
             Ui.Button("Open Store policies", () => _session.FollowLink("finances", "policies", () => _session.ShowWindow("policies")), "Rules for the whole store (P)"));
@@ -131,7 +139,18 @@ public partial class FinancesWindow : HudWindow
     public override Action CaptureReturn(int? sourceRow)
     {
         string page = _activePage;
-        return () => _openPage(page);
+        int selectedLoan = _selectedLoan;
+        return () =>
+        {
+            _openPage(page);
+            if (page == "Store loans" && selectedLoan != 0)
+            {
+                _selectedLoan = selectedLoan;
+                _shownLoans = null;
+                RefreshLoans(_session.Sim);
+                Ui.RevealListRow(_loans, selectedLoan);
+            }
+        };
     }
 
     /// <summary>Opens the Store loans page, for a message about a loan.</summary>
@@ -139,6 +158,8 @@ public partial class FinancesWindow : HudWindow
     {
         _showLoanPage();
         if (loanId is not { } id) return;
+        if (_session.Sim.Loans.FirstOrDefault(l => l.Id == id) is { } target && !MatchesLoanFilter(target, _loanFilter.Selected))
+            _loanFilter.Select(0);
         _shownLoans = null;
         _selectedLoan = id;
         RefreshLoans(_session.Sim);
@@ -150,9 +171,21 @@ public partial class FinancesWindow : HudWindow
     private static bool Watching(StoreLoan loan) =>
         loan.Status == LoanStatus.Towing || loan.Status == LoanStatus.Open && loan.PaymentsMissed > 0;
 
-    private void ShowLoanDetail(DealershipTycoon.Sim.Simulation sim) =>
-        _loanDetail.Text = sim.Loans.FirstOrDefault(l => l.Id == _selectedLoan) is { } loan
-            ? LoanDetails.Describe(sim, loan) : "Pick a loan to see its details.";
+    private static bool MatchesLoanFilter(StoreLoan loan, int filter) => filter switch
+    {
+        1 => Watching(loan),
+        2 => loan.Status == LoanStatus.Open,
+        3 => loan.Status is LoanStatus.PaidOff or LoanStatus.Repossessed or LoanStatus.Lost,
+        _ => true,
+    };
+
+    private void ShowLoanDetail(DealershipTycoon.Sim.Simulation sim)
+    {
+        var loan = sim.Loans.FirstOrDefault(l => l.Id == _selectedLoan);
+        _loanDetail.Text = loan is not null ? LoanDetails.Describe(sim, loan) : "Pick a loan to see its details.";
+        _selectedLoanCarId = loan is { Status: LoanStatus.Repossessed } && sim.FindCar(loan.CarId) is not null ? loan.CarId : 0;
+        _openRepoCar.Visible = _selectedLoanCarId != 0;
+    }
 
     private void RefreshLoans(DealershipTycoon.Sim.Simulation sim)
     {
@@ -184,13 +217,7 @@ public partial class FinancesWindow : HudWindow
         _loans.Clear();
         var root = _loans.CreateItem();
         // Open loans first, the late ones at the top, then finished ones, newest first.
-        var shown = all.Where(l => _loanFilter.Selected switch
-        {
-            1 => Watching(l),
-            2 => l.Status == LoanStatus.Open,
-            3 => l.Status is LoanStatus.PaidOff or LoanStatus.Repossessed or LoanStatus.Lost,
-            _ => true,
-        });
+        var shown = all.Where(l => MatchesLoanFilter(l, _loanFilter.Selected));
         foreach (var loan in shown.OrderBy(l => l.Status is LoanStatus.Open or LoanStatus.Towing ? 0 : 1).ThenByDescending(l => l.Status == LoanStatus.Towing)
                      .ThenByDescending(l => l.PaymentsMissed).ThenByDescending(l => l.Id))
         {
@@ -207,7 +234,7 @@ public partial class FinancesWindow : HudWindow
             item.SetText(3, $"{loan.PaymentsMade} of {loan.PaymentsDue}");
             item.SetText(4, Ui.Money(loan.Owed));
             int days = loan.NextDueDay - sim.Today;
-            item.SetText(5, !isOpen ? "—" : days <= 1 ? "Tomorrow" : $"{days} days");
+            item.SetText(5, !isOpen ? "—" : days <= 0 ? "Today" : days == 1 ? "Tomorrow" : $"{days} days");
             item.SetMetadata(5, isOpen ? days : int.MaxValue);
             item.SetTooltipText(5, isOpen ? $"{Ui.Money(loan.NextPayment)} due" : "");
             item.SetText(6, loan.Status switch

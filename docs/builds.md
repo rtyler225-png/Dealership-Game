@@ -2096,3 +2096,12 @@ From a check of Build 129 while the owner was away.
   details links now attach full return trails, and actionable toasts (store loans, paid-off loans, queued repairs,
   parts arrivals/waits, specialist returns, job candidates, auction lists, staff alerts, monthly results, parts
   shortages, price guide updates, and industry notices) offer one-click shortcuts to the relevant screen.
+
+## Build 157 — Repairs arbitration alert, Store loans fixes, and multi-floor car filter
+
+- **Repairs:** When a car in Repairs is still eligible for auction arbitration, its repair plan header highlights
+  **Return it to the auction** above repair approval and the queue context menu offers **Return to auction**.
+- **Money → Store loans:** Loans due on the current day now show **Today** instead of **Tomorrow**; deep links
+  from toasts or Desk automatically reset an excluding loan filter to **All loans**; repossessed loans still
+  in stock offer **Open repossessed car in Cars** with a **Back to Money** trail restoring the selected loan.
+- **Lot rendering:** `CarLayer` filters cars, price/status pills, and driving-away sold vehicles by the active floor.

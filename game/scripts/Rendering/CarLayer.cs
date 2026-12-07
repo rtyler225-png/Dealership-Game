@@ -158,7 +158,8 @@ public partial class CarLayer : Node2D, ISessionView
         foreach (var car in sim.Cars.Values)
         {
             // Cars waiting off-site, out on a test drive, at a sublet shop or at the auction aren't on the map.
-            if (car.Status is CarStatus.AwaitingStall or CarStatus.OnTestDrive or CarStatus.Sublet or CarStatus.Consigned)
+            if (car.Status is CarStatus.AwaitingStall or CarStatus.OnTestDrive or CarStatus.Sublet or CarStatus.Consigned
+                || CarFloor(sim, car) != _session.CurrentFloor)
             {
                 continue;
             }
@@ -169,7 +170,7 @@ public partial class CarLayer : Node2D, ISessionView
         // Sold cars driving off the lot are no longer in stock.
         foreach (var vehicle in sim.Vehicles)
         {
-            if (sim.FindCar(vehicle.CarId) is null)
+            if (sim.FindCar(vehicle.CarId) is null && (sim.World.FindStall(vehicle.TargetStallId)?.Level ?? 0) == _session.CurrentFloor)
             {
                 DrawCarVisual(vehicle.Visual.ModelId, vehicle.Visual.PaintId, vehicle.Position, vehicle.Heading, content, selected: false);
             }
@@ -181,7 +182,7 @@ public partial class CarLayer : Node2D, ISessionView
             var font = ThemeDB.FallbackFont;
             foreach (var car in sim.Cars.Values)
             {
-                if (car.Status != CarStatus.OnStall)
+                if (car.Status != CarStatus.OnStall || CarFloor(sim, car) != _session.CurrentFloor)
                 {
                     continue;
                 }
@@ -204,6 +205,12 @@ public partial class CarLayer : Node2D, ISessionView
         if (_session.ParkingMoveCars.Count > 0) DrawParkingPreview();
         else DrawDragPreview();
     }
+
+    private static int CarFloor(DealershipTycoon.Sim.Simulation sim, Car car) =>
+        car.Status == CarStatus.InRecon ? 0
+        : sim.Vehicles.FirstOrDefault(v => v.CarId == car.Id) is { } vehicle
+            ? sim.World.FindStall(vehicle.TargetStallId)?.Level ?? sim.World.FindStall(car.StallId)?.Level ?? 0
+        : sim.World.FindStall(car.StallId)?.Level ?? 0;
 
     private void DrawParkingPreview()
     {
