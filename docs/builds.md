@@ -1987,3 +1987,10 @@ From a check of Build 129 while the owner was away.
   A car already being bought, moving, on a test drive, or away from the lot is skipped.
 - Added a seeded single-lot check for the default lot and Crossroads. It trades through a market update,
   saves and reloads, verifies a dealer sale during a cash squeeze, and returns to auction buying and retail selling.
+
+## Build 144 — Prioritize the repair line
+
+- The Repairs window shows waiting cars in shop queue order. Select an unstarted car and choose **Move to front**
+  to put it ahead of the other unstarted jobs. Mechanics keep their assignments, and the queue order survives a save.
+- **Take out of line** is visible for the selected waiting car. Cars on a parts wait show the remaining wait
+  in the detail card.

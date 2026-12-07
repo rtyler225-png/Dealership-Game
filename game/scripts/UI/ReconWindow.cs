@@ -34,10 +34,13 @@ public partial class ReconWindow : HudWindow
     private string _plansSignature = "__init__";
 
     private Label _progressSummary = null!;
+    private Button _prioritize = null!, _pullOne = null!;
+    private Control _queueActions = null!;
     private Tree _queue = null!;
     private ScrollContainer _detailScroll = null!;
     private readonly Dictionary<int, TreeItem> _queueItems = [];
     private int _selectedCar;
+    private bool _rebuildingQueue;
     private string _queueKey = "";
     private DealershipTycoon.Sim.Simulation? _lastSim;
 
@@ -65,7 +68,15 @@ public partial class ReconWindow : HudWindow
         _queue = Ui.List(["Car", "Status", "Repair bill"], [270, 168, 112], new Vector2(560, 430));
         _queue.ItemSelected += () =>
         {
-            if (_queue.GetSelected() is { } item) { _selectedCar = (int)item.GetMetadata(0); _plansSignature = "__init__"; RefreshPlans(); }
+            if (_rebuildingQueue) return;
+            if (_queue.GetSelected() is { } item)
+            {
+                int id = (int)item.GetMetadata(0);
+                if (_selectedCar == id) return;
+                _selectedCar = id;
+                _plansSignature = "__init__";
+                Refresh();
+            }
         };
         Ui.OnRowContextClick(_queue, OpenQueueMenu);
         Ui.OnRowDoubleClick(_queue, id => CarActions.OpenInCars(_session, id.AsInt32(), "recon", id.AsInt32()));
@@ -78,7 +89,12 @@ public partial class ReconWindow : HudWindow
         _plansBox = Ui.Column(8);
         _plansBox.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _progressSummary = Ui.Text("", 470, null, 14);
-        var details = Ui.Column(8, Ui.Callout(_progressSummary, UiTheme.Accent), _plansBox);
+        _prioritize = Ui.Button("Move to front", () => _session.Issue(new PrioritizeRepairCommand(_selectedCar)),
+            "Make this the next unstarted job. Mechanics keep working on cars already assigned.");
+        _pullOne = Ui.Button("Take out of line", () => _session.Issue(new PullCarsFromRepairLineCommand([_selectedCar])),
+            "Cancel the queued repair so the car can return to stock.");
+        _queueActions = Ui.Row(8, _prioritize, _pullOne);
+        var details = Ui.Column(8, Ui.Callout(Ui.Column(6, _progressSummary, _queueActions), UiTheme.Accent), _plansBox);
         Body.AddChild(Ui.ListAndDetails(_queue, details, 515, 470, out _detailScroll));
         bool settings = OS.GetCmdlineUserArgs().Contains("--shop-settings");
         details.AddChild(Ui.Section("Shop tools and parts stock", settings, out var equipment));
@@ -123,6 +139,8 @@ public partial class ReconWindow : HudWindow
         };
         if (sim.CanPullFromRepairLine(car))
             options.Add(new("Take out of repair line", () => _session.Issue(new PullCarsFromRepairLineCommand([id]))));
+        if (sim.CanPrioritizeRepair(car))
+            options.Add(new("Move to front of repair line", () => _session.Issue(new PrioritizeRepairCommand(id))));
         if (car.ActiveReconPlan is { AwaitingApproval: true } plan)
             options.Add(new($"Approve repairs · {Ui.Money(plan.EstimatedTotalCost)}", () => _session.Issue(new ApproveReconPlanCommand(id))));
         if (sim.CanSkipRepairs(car))
@@ -152,8 +170,10 @@ public partial class ReconWindow : HudWindow
             _toolsSummary.Text = $"{equipLine}\nParts in stock: {sim.PartsMarket.TotalStockUnits}/{partsCap}";
         }
 
-        var cars = sim.Cars.Values.Where(c => c.ActiveReconPlan is not null || statuses.Any(st => st.CarId == c.Id))
-            .OrderByDescending(c => c.ActiveReconPlan?.AwaitingApproval == true).ThenBy(c => c.Id).ToList();
+        var cars = statuses.Select(status => status.CarId)
+            .Concat(sim.Cars.Values.Where(c => c.ActiveReconPlan is not null).Select(c => c.Id))
+            .Distinct().Select(sim.FindCar).OfType<Car>()
+            .OrderByDescending(c => c.ActiveReconPlan?.AwaitingApproval == true).ToList();
         _summary.Text = $"In the shop: {cars.Count(c => c.Status == CarStatus.InRecon)}. In line: {cars.Count(c => c.Status != CarStatus.InRecon && sim.State.ReconQueue.Contains(c.Id))}. Need your OK: {cars.Count(c => c.ActiveReconPlan?.AwaitingApproval == true)}. Mechanics on shift: {onShift}/{techs}. Lifts: {lifts}.";
         var awaiting = cars.Where(c => c.ActiveReconPlan?.AwaitingApproval == true).ToList();
         int inLine = cars.Count(sim.CanPullFromRepairLine);
@@ -168,6 +188,7 @@ public partial class ReconWindow : HudWindow
         if (queueKey != _queueKey)
         {
             var position = _queueKey == "__init__" ? default : Ui.CaptureListPosition(_queue);
+            _rebuildingQueue = true;
             _queueKey = queueKey; _queue.Clear(); _queueItems.Clear(); var root = _queue.CreateItem();
             if (cars.All(c => c.Id != _selectedCar)) _selectedCar = cars.FirstOrDefault(c => c.Id == _session.SelectedCarId)?.Id ?? cars.FirstOrDefault()?.Id ?? 0;
             foreach (var car in cars)
@@ -175,6 +196,7 @@ public partial class ReconWindow : HudWindow
                 var item = _queue.CreateItem(root); item.SetMetadata(0, car.Id); _queueItems[car.Id] = item;
                 if (car.Id == _selectedCar) item.Select(0);
             }
+            _rebuildingQueue = false;
             Ui.RestoreListPosition(_queue, position);
             _plansSignature = "__init__";
         }
@@ -182,6 +204,7 @@ public partial class ReconWindow : HudWindow
         {
             var item = _queueItems[car.Id];
             string step = car.ActiveReconPlan?.AwaitingApproval == true ? "Needs your OK"
+                : car.WaitingForPartsUntilDay > sim.Today ? "Waiting for parts"
                 : statuses.FirstOrDefault(st => st.CarId == car.Id) is { } status ? StepText(status) : "Plan ready";
             item.SetText(0, Ui.ShortCarName(sim.Describe(car), car.Year, car.IsFactoryNew)); item.SetTooltipText(0, sim.Describe(car));
             item.SetText(1, ShortStep(step)); item.SetTooltipText(1, step);
@@ -190,11 +213,16 @@ public partial class ReconWindow : HudWindow
         }
 
         var selectedStatus = statuses.FirstOrDefault(st => st.CarId == _selectedCar);
-        _progressSummary.Text = sim.FindCar(_selectedCar)?.ActiveReconPlan?.AwaitingApproval == true
+        var selectedCar = sim.FindCar(_selectedCar);
+        int partsDays = (selectedCar?.WaitingForPartsUntilDay ?? 0) - sim.Today;
+        _progressSummary.Text = selectedCar?.ActiveReconPlan?.AwaitingApproval == true
             ? "This repair plan needs your approval. Review the bill and repair methods before continuing."
+            : partsDays > 0 ? $"Parts are due in {partsDays} day{(partsDays == 1 ? "" : "s")}. Work resumes when they arrive."
             : selectedStatus is not null
             ? $"{StepText(selectedStatus)}. Progress: {selectedStatus.Progress:P0}. Mechanic: {selectedStatus.TechName ?? "not assigned"}."
             : "Choose a car to review its repairs. Add cars through Fix it up in the Cars window.";
+        _queueActions.Visible = selectedCar is not null && sim.CanPullFromRepairLine(selectedCar);
+        _prioritize.Visible = selectedCar is not null && sim.CanPrioritizeRepair(selectedCar);
         if (_session.Runner.Speed == DealershipTycoon.Sim.Core.GameSpeed.Paused)
             _progressSummary.Text += " Time is paused: press Play to advance work.";
         RefreshPlans();

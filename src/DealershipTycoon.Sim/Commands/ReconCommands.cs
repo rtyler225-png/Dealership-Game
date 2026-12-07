@@ -8,6 +8,12 @@ public sealed record SendToReconCommand(int CarId, bool DeepTeardown = false) : 
     public CommandResult Execute(Simulation sim) => sim.QueueRecon(CarId, DeepTeardown);
 }
 
+/// <summary>Moves an unstarted job to the front of the waiting line.</summary>
+public sealed record PrioritizeRepairCommand(int CarId) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim) => sim.PrioritizeRepair(CarId);
+}
+
 /// <summary>
 /// Puts together a repair plan from what the shop already found on this car, without inspecting it again. It waits
 /// for the owner's OK like a big estimate does.

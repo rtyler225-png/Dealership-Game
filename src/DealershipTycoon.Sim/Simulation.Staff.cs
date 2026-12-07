@@ -113,6 +113,26 @@ public sealed partial class Simulation
         && State.ReconQueue.Contains(car.Id) && !CarOnLift.Values.Contains(car.Id)
         && car.ActiveReconPlan is null && car.ReconStep is null;
 
+    private int FirstWaitingRepairIndex() => State.MutableReconQueue.FindIndex(id =>
+        FindCar(id) is { } car && CanPullFromRepairLine(car));
+
+    public bool CanPrioritizeRepair(Car car) => CanPullFromRepairLine(car)
+        && State.ReconQueue[FirstWaitingRepairIndex()] != car.Id;
+
+    internal CommandResult PrioritizeRepair(int carId)
+    {
+        if (FindCar(carId) is not { } car || !CanPullFromRepairLine(car))
+            return CommandResult.Fail("Only a car still waiting its turn can move to the front.");
+
+        int first = FirstWaitingRepairIndex();
+        if (State.ReconQueue[first] != carId)
+        {
+            State.MutableReconQueue.Remove(carId);
+            State.MutableReconQueue.Insert(first, carId);
+        }
+        return CommandResult.Ok;
+    }
+
     internal CommandResult PullFromRepairLine(int carId)
     {
         if (FindCar(carId) is not { } car)

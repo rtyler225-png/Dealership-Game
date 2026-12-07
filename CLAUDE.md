@@ -103,6 +103,10 @@ Build 143 adds a cash recovery suggestion to Money when the seven-day forecast i
 cash freed after the floorplan from sale profit. The seeded starter and Crossroads regression crosses a market
 update, restores stock and the book from a serialized save, tests the quoted dealer sale, and trades again.
 
+Build 144 lets the owner order unstarted work in Repairs with Move to front. The shop consumes the existing
+saved queue in order, and prioritizing a car preserves assigned lifts. The Repairs list follows that queue,
+shows when ordered parts are due, and exposes Take out of line on individual waiting cars.
+
 Waiting for the owner: approval of [the living-industry design](docs/living-industry-design.md) (rivals and
 manufacturers with real books, charts, car history and VINs; nothing built), and a design for clearer staff stats
 and interviews that reveal what is hidden until you do one.

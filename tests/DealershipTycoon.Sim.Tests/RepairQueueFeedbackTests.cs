@@ -90,4 +90,28 @@ public class RepairQueueFeedbackTests
         Assert.Equal(cars.Select(c => c.Id), loaded.State.ReconQueue);
         Assert.All(cars, c => Assert.Equal(CarStatus.OnStall, loaded.FindCar(c.Id)!.Status));
     }
+
+    [Fact]
+    public void Priority_survives_a_reload_and_does_not_displace_assigned_work()
+    {
+        var sim = TestContent.NewGame(3);
+        DemoSetup.Build(sim);
+        sim.ProcessCommands();
+        var cars = sim.Cars.Values.Where(c => c.Status == CarStatus.OnStall).Take(4).ToArray();
+        Assert.Equal(4, cars.Length);
+        foreach (var car in cars) Assert.True(new SendToReconCommand(car.Id, true).Execute(sim).Succeeded);
+        Assert.False(sim.CanPrioritizeRepair(cars[0]));
+        Assert.True(sim.CanPrioritizeRepair(cars[2]));
+        Assert.True(new PrioritizeRepairCommand(cars[2].Id).Execute(sim).Succeeded);
+
+        var loaded = Simulation.FromSave(sim.Content, SaveSerializer.Deserialize(SaveSerializer.Serialize(sim.CreateSave())));
+        Assert.Equal(new[] { cars[2].Id, cars[0].Id, cars[1].Id, cars[3].Id }, loaded.State.ReconQueue);
+        for (int tick = 0; tick < SimTime.TicksPerDay && loaded.CarOnLift.Count == 0; tick++) loaded.Tick();
+        var assignment = Assert.Single(loaded.CarOnLift);
+        Assert.Equal(cars[2].Id, assignment.Value);
+        Assert.False(new PrioritizeRepairCommand(cars[2].Id).Execute(loaded).Succeeded);
+        Assert.True(new PrioritizeRepairCommand(cars[3].Id).Execute(loaded).Succeeded);
+        Assert.Equal(assignment, Assert.Single(loaded.CarOnLift));
+        Assert.Equal(new[] { cars[2].Id, cars[3].Id, cars[0].Id, cars[1].Id }, loaded.State.ReconQueue);
+    }
 }
