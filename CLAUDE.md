@@ -114,6 +114,9 @@ Build 146 adds Money → Comebacks, backed by the existing saved WorldHistory jo
 claims, fines, and suspensions record the public outcome when it happens. Notifications open the history.
 Pending faults stay hidden. The current goodwill rules and save version 26 still apply.
 
+Build 148 keeps the high bid binding while the auction is live. Finish the live sale before saving or
+making dealership changes while you lead. Let the sale finish settles existing bids immediately.
+
 Build 147 shows loan and cash fee quotes on the Auction screen. A car bought at auction includes its
 buyer fee in invested cost, preserves hammer price for loan and arbitration, and records the arbitration fee
 in the return result. Save format 27 stores new per-car fees. Older records keep their saved purchase costs.

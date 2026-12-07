@@ -1,5 +1,7 @@
 using DealershipTycoon.Sim.Commands;
+using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Events;
+using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.Save;
 
@@ -178,6 +180,43 @@ public class AuctionTests
 
         var won = InventoryTests.Run(sim, new PlaceBidCommand(lot.Id, 2000));
         Assert.Equal(2000, Assert.Single(won.OfType<AuctionWon>()).Price);
+    }
+
+    [Fact]
+    public void A_live_high_bid_keeps_its_parking_credit_and_cash_until_the_sale_finishes()
+    {
+        var sim = TestContent.NewGame();
+        InventoryTests.AddStalls(sim, 1);
+        var original = sim.State.Auction.Lots[0];
+        var lot = new AuctionLot(original.Id, original.CarId, original.Grade, [], openingBid: 2000);
+        sim.State.Auction.MutableLots[0] = lot;
+        var other = sim.State.Auction.Lots[1];
+        long cash = sim.Ledger.Cash;
+
+        InventoryTests.Run(sim, new StartAuctionCommand(lot.Id));
+        Assert.Throws<InvalidOperationException>(() => sim.CreateSave());
+        Assert.Empty(InventoryTests.Run(sim, new AuctionBidCommand()).OfType<CommandRejected>());
+        Assert.True(sim.LiveAuction!.PlayerLeads);
+
+        var demolition = InventoryTests.Run(sim, new DemolishAtCommand(0, new TileCoord(10, 29)));
+        var competing = InventoryTests.Run(sim, new PlaceBidCommand(other.Id, other.RivalTopBid + 500));
+        Assert.Contains("high bid", Assert.Single(demolition.OfType<CommandRejected>()).Reason);
+        Assert.Contains("high bid", Assert.Single(competing.OfType<CommandRejected>()).Reason);
+        Assert.Equal(1, sim.ParkingRoom);
+        Assert.Equal(LotStatus.Open, other.Status);
+        Assert.Equal(cash, sim.Ledger.Cash);
+        Assert.Equal(0, sim.Ledger.FloorplanBalance);
+
+        var result = InventoryTests.Run(sim, new AuctionPassCommand());
+        Assert.Equal(2000, Assert.Single(result.OfType<AuctionWon>()).Price);
+        Assert.Equal(LotStatus.Won, lot.Status);
+        Assert.Equal(cash - sim.BuyerFeeFor(2000), sim.Ledger.Cash);
+        Assert.Equal(2000, sim.Ledger.FloorplanBalance);
+        Assert.Equal(0, sim.ParkingRoom);
+
+        var loaded = Simulation.FromSave(TestContent.Database, sim.CreateSave());
+        Assert.NotNull(loaded.FindCar(lot.CarId));
+        Assert.Equal(LotStatus.Won, loaded.FindLot(lot.Id)!.Status);
     }
 
     [Fact]

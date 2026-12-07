@@ -561,15 +561,15 @@ public partial class AuctionWindow : HudWindow
             return;
         }
 
-        // Rolled up, or Ctrl held (Ctrl+X closes every window): the auction's keys stand down.
-        if (!Visible || Minimized || @event is not InputEventKey { Pressed: true, Echo: false, CtrlPressed: false } key)
+        // Other windows can be used while the auction runs. Bid shortcuts belong to the front window.
+        if (!Visible || Minimized || !IsFrontmost()
+            || @event is not InputEventKey { Pressed: true, Echo: false, CtrlPressed: false } key)
         {
             return;
         }
 
         var run = _session.Sim.LiveAuction;
         bool running = run is { Finished: false };
-        if (!running && !IsFrontmost()) return;
         switch (key.PhysicalKeycode)
         {
             case Key.Space or Key.Enter or Key.KpEnter when running:
@@ -845,6 +845,9 @@ public partial class AuctionWindow : HudWindow
         _bidButton.Visible = _jumpButton.Visible = !run.Finished;
         _dropButton.Visible = !run.Finished;
         _dropButton.Disabled = run.PlayerOut;
+        _dropButton.Text = run.PlayerLeads ? "Let the sale finish" : "Drop out";
+        _dropButton.TooltipText = run.PlayerLeads ? "Your bid still stands. Let the other dealers answer now. Shortcut: X"
+            : "Stop bidding on this car and let the room settle it. Shortcut: X";
         _doneButton.Visible = run.Finished;
         _openWonCar.Visible = run.Finished && lot is { Status: LotStatus.Won } && sim.FindCar(lot.CarId) is not null;
         _limit.Text = "";
@@ -853,6 +856,7 @@ public partial class AuctionWindow : HudWindow
             long retail = sim.Guide.Retail(car);
             _limit.Text = run.PlayerLeads
                 ? $"If you win: {PurchaseCostText(sim, run.Price)}. {GuideMarginText(sim, run.Price, retail)}"
+                    + "\nYour bid stands if you leave. Finish the sale before making changes elsewhere."
                 : $"Next bid: {PurchaseCostText(sim, next)}. {GuideMarginText(sim, next, retail)}\n"
                     + $"Jump bid: {PurchaseCostText(sim, jump)}. {GuideMarginText(sim, jump, retail)}"
                     + (bidBlock is null ? "" : $"\n{bidBlock}");

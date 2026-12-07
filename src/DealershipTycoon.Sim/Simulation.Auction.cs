@@ -17,6 +17,8 @@ public sealed partial class Simulation
     /// <summary>The lot on the block right now (or the last one, until the next starts).</summary>
     public AuctionRun? LiveAuction { get; private set; }
 
+    public string? LiveAuctionBlock => LiveAuction is { Finished: false } ? "Finish the live auction first." : null;
+
     public AuctionLot? FindLot(int lotId) => State.Auction.Lots.FirstOrDefault(l => l.Id == lotId);
 
     /// <summary>Whether a public bid price fits the store's parking, credit and cash. No rival limits are used.</summary>
@@ -176,7 +178,7 @@ public sealed partial class Simulation
         return CommandResult.Ok;
     }
 
-    /// <summary>The player drops out; the room settles it among themselves right away.</summary>
+    /// <summary>The room settles the sale right away. The player's existing bid still stands.</summary>
     internal void AuctionPass()
     {
         if (LiveAuction is not { Finished: false } run)
@@ -187,7 +189,7 @@ public sealed partial class Simulation
         if (!run.PlayerOut)
         {
             run.PlayerOut = true;
-            run.MutableLog.Add("You drop out.");
+            run.MutableLog.Add(run.PlayerLeads ? "You stop bidding. Your bid stands." : "You drop out.");
         }
 
         for (int i = 0; i < 2000 && !run.Finished; i++)

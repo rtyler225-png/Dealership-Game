@@ -2015,3 +2015,11 @@ From a check of Build 129 while the owner was away.
 - Buyer fees on new auction purchases count toward the car's invested cost and its profit when sold.
   Arbitration refunds the hammer price. The return result includes both fees in the recorded loss.
 - Save format 27 records new buyer fees per car. Earlier saves retain their recorded purchase costs and payments.
+
+## Build 148 — Keep live auction commitments
+
+- While your bid is highest, you can browse the dealership. Changes elsewhere wait until the room outbids
+  you or the sale finishes. Your cash fee, credit and parking stay available for the purchase.
+- **Let the sale finish** settles the auction without submitting another bid. Your high bid stands if you
+  close the auction window. Bid shortcuts only apply when the auction window is in front.
+- Save and quicksave are available once the live sale settles. The existing save format records the result.

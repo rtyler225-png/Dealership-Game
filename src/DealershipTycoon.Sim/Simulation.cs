@@ -190,7 +190,11 @@ public sealed partial class Simulation : ITickable
     public static Simulation FromSave(ContentDatabase content, SaveData save) =>
         new(content, SaveMapper.ToState(content, save));
 
-    public SaveData CreateSave() => SaveMapper.FromState(State, Content);
+    public SaveData CreateSave()
+    {
+        if (LiveAuctionBlock is { } blocked) throw new InvalidOperationException(blocked);
+        return SaveMapper.FromState(State, Content);
+    }
 
     /// <summary>Applies queued commands now. The game calls this every frame so commands work while paused.</summary>
     public void ProcessCommands()
@@ -202,7 +206,11 @@ public sealed partial class Simulation : ITickable
 
         foreach (var command in Commands.TakeAll())
         {
-            var result = command.Execute(this);
+            // Until the hammer or a rival's bid, the high bid commits cash, credit and a place to park the car.
+            var result = LiveAuction is { Finished: false, PlayerLeads: true }
+                && command is not (AuctionBeatCommand or AuctionBidCommand or AuctionPassCommand)
+                ? CommandResult.Fail("Your high bid is still on the block. Finish bidding before making other changes.")
+                : command.Execute(this);
             Log.Write(Clock.Tick, SimLog.Categories.Command, result.Succeeded ? command.ToString()! : $"{command} REFUSED: {result.Error}");
             if (!result.Succeeded)
             {

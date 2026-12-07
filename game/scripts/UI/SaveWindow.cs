@@ -13,6 +13,7 @@ public partial class SaveWindow : HudWindow
     private Label _status = null!;
     private ConfirmationDialog _replace = null!;
     private string? _pending;
+    private string? _liveAuctionBlock;
     private IReadOnlyList<string> _names = [];
     private bool _needsList = true;
 
@@ -62,15 +63,21 @@ public partial class SaveWindow : HudWindow
     private void UpdateInput()
     {
         string name = _name.Text.Trim();
-        var error = SaveFiles.NameError(name);
+        _liveAuctionBlock = _session.Sim.LiveAuctionBlock;
+        var error = _liveAuctionBlock ?? SaveFiles.NameError(name);
         _save.Disabled = error is not null;
-        _status.Text = name.Length == 0 ? string.Empty : error ?? string.Empty;
+        _status.Text = _liveAuctionBlock ?? (name.Length == 0 ? string.Empty : error ?? string.Empty);
         _status.Modulate = UiTheme.Negative;
     }
 
     private void ConfirmOrWrite()
     {
         if (_replace.Visible) return;
+        if (_session.Sim.LiveAuctionBlock is not null)
+        {
+            UpdateInput();
+            return;
+        }
         string name = _name.Text.Trim();
         if (SaveFiles.NameError(name) is not null) return;
 
@@ -91,6 +98,11 @@ public partial class SaveWindow : HudWindow
         try
         {
             _session.Sim.ProcessCommands();
+            if (_session.Sim.LiveAuctionBlock is not null)
+            {
+                UpdateInput();
+                return;
+            }
             SaveFiles.Save(_session.Sim, name, overwrite);
             _status.Text = $"Saved as “{name}”.";
             _status.Modulate = UiTheme.Positive;
@@ -108,6 +120,7 @@ public partial class SaveWindow : HudWindow
 
     protected override void Refresh()
     {
+        if (_liveAuctionBlock != _session.Sim.LiveAuctionBlock) UpdateInput();
         // Poll only when opening the window or after a write, not on each HUD refresh.
         if (!_needsList) return;
         _needsList = false;

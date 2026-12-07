@@ -417,6 +417,11 @@ public partial class GameRoot : Node
         try
         {
             _session.Sim.ProcessCommands();
+            if (_session.Sim.LiveAuctionBlock is { } blocked)
+            {
+                _session.Notify(blocked);
+                return;
+            }
             SaveFiles.Save(_session.Sim, SaveFiles.QuickSaveName);
             _session.Notify("Game saved");
         }

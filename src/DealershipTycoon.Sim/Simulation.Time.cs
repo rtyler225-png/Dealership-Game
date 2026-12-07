@@ -4,10 +4,9 @@ namespace DealershipTycoon.Sim;
 
 public sealed partial class Simulation
 {
-    public string? NightSkipBlock => LiveAuction is { Finished: false } ? "Finish the live auction first."
-        : IsStoreOpen ? "Available after the store closes."
+    public string? NightSkipBlock => LiveAuctionBlock ?? (IsStoreOpen ? "Available after the store closes."
         : People.Count != 0 || Vehicles.Count != 0 ? "Wait for everyone to leave the lot."
-        : null;
+        : null);
 
     public long NextOpeningTick()
     {
