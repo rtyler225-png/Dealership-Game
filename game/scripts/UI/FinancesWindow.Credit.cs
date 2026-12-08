@@ -11,12 +11,12 @@ public partial class FinancesWindow
     private Label _creditScoreLabel = null!;
     private Label _creditFactors = null!;
     private Label _bankSummary = null!;
-    private OptionButton _loanPurpose = null!;
     private SpinBox _loanAmount = null!;
     private OptionButton _loanTerm = null!;
     private Label _loanQuote = null!;
     private Button _takeBankLoan = null!;
     private Tree _bankLoansTree = null!;
+    private ColumnChooser _bankLoanColumns = null!;
     private Label _noBankLoans = null!;
     private Label _bankLoanDetail = null!;
     private Button _prepayBankLoan = null!;
@@ -37,13 +37,7 @@ public partial class FinancesWindow
         page.AddChild(Ui.Label("Borrow from the bank", UiTheme.Accent, 16));
         page.AddChild(Ui.Text("Use fixed-term bank loans for lot construction, expansion, or working capital. Stronger business credit unlocks larger credit lines and lower APRs.", 650, UiTheme.Muted, 13));
 
-        _loanPurpose = new OptionButton { FocusMode = FocusModeEnum.None };
-        _loanPurpose.AddItem("Construction", (int)BankLoanPurpose.Construction);
-        _loanPurpose.AddItem("Expansion", (int)BankLoanPurpose.Expansion);
-        _loanPurpose.AddItem("Working capital", (int)BankLoanPurpose.WorkingCapital);
-        _loanPurpose.ItemSelected += _ => UpdateLoanQuote(_session.Sim);
-
-        _loanAmount = Ui.MoneyBox(BankLoans.MinLoanAmount, 500_000, 1_000, 10_000);
+        _loanAmount = Ui.MoneyBox(BankLoans.MinLoanAmount, 500_000, 10_000);
         _loanAmount.CustomMinimumSize = new Vector2(140, 0);
         _loanAmount.ValueChanged += _ => UpdateLoanQuote(_session.Sim);
 
@@ -56,19 +50,20 @@ public partial class FinancesWindow
         _takeBankLoan = UiTheme.Primary(Ui.Button("Take bank loan", () =>
         {
             if (_loanAmount.GetLineEdit().HasFocus()) _loanAmount.Apply();
-            var purpose = (BankLoanPurpose)_loanPurpose.GetSelectedId();
             int term = _loanTerm.GetSelectedId();
-            _session.Issue(new TakeBankLoanCommand(purpose, (long)_loanAmount.Value, term));
+            _session.Issue(new TakeBankLoanCommand(BankLoanPurpose.WorkingCapital, (long)_loanAmount.Value, term));
             _shownCreditSig = string.Empty;
         }));
-        page.AddChild(Ui.Row(8, Ui.Label("Purpose:"), _loanPurpose, Ui.Label("Amount:"), _loanAmount, Ui.Label("Term:"), _loanTerm));
+        page.AddChild(Ui.Row(8, Ui.Label("Amount"), _loanAmount, Ui.Label("Term"), _loanTerm));
         page.AddChild(_loanQuote);
         page.AddChild(Ui.Row(8, _takeBankLoan));
 
         page.AddChild(new HSeparator());
         page.AddChild(Ui.Label("Your bank loans", UiTheme.Accent, 16));
         _noBankLoans = Ui.Text("No bank loans taken.", 650, UiTheme.Muted, 13);
-        _bankLoansTree = Ui.List(["Purpose", "Balance", "APR", "Monthly", "Paid", "Status"], [135, 95, 72, 95, 72, 110], new Vector2(650, 130));
+        _bankLoansTree = Ui.DataList("bank-loans", ["Loan", "Balance", "APR", "Monthly", "Paid", "Status"],
+            [135, 95, 72, 95, 72, 110], new Vector2(650, 130),
+            () => { _shownCreditSig = ""; RefreshCredit(_session.Sim); }, out _bankLoanColumns);
         _bankLoansTree.ItemSelected += () =>
         {
             if (_bankLoansTree.GetSelected() is { } picked)
@@ -137,35 +132,35 @@ public partial class FinancesWindow
             var item = _bankLoansTree.CreateItem(root);
             item.SetMetadata(0, loan.Id);
             if (loan.Id == _selectedBankLoanId) item.Select(0);
-            item.SetText(0, BankLoans.PurposeLabel(loan.Purpose));
-            item.SetText(1, Ui.Money(loan.RemainingBalance));
-            item.SetText(2, $"{loan.Apr:P1}");
-            item.SetText(3, Ui.Money(loan.PaymentAmount));
-            item.SetText(4, $"{loan.PaymentsMade}/{loan.TermPayments}");
+            _bankLoanColumns.Set(item, 0, $"#{loan.Id}", sortValue: loan.Id);
+            _bankLoanColumns.Set(item, 1, Ui.Money(loan.RemainingBalance), sortValue: loan.RemainingBalance);
+            _bankLoanColumns.Set(item, 2, $"{loan.Apr:P1}", sortValue: loan.Apr);
+            _bankLoanColumns.Set(item, 3, Ui.Money(loan.PaymentAmount), sortValue: loan.PaymentAmount);
+            _bankLoanColumns.Set(item, 4, $"{loan.PaymentsMade}/{loan.TermPayments}", sortValue: loan.PaymentsMade);
             string status = loan.Status switch
             {
                 BankLoanStatus.PaidOff => "Paid off",
                 BankLoanStatus.Defaulted => "Defaulted",
                 _ => loan.PaymentsMissed > 0 ? $"Missed {loan.PaymentsMissed}" : "Active",
             };
-            item.SetText(5, status);
+            _bankLoanColumns.Set(item, 5, status);
             if (loan.Status == BankLoanStatus.Defaulted || loan.PaymentsMissed > 0 && loan.Status == BankLoanStatus.Active)
-                item.SetCustomColor(5, UiTheme.Negative);
+                _bankLoanColumns.Set(item, 5, status, UiTheme.Negative);
             else if (loan.Status == BankLoanStatus.PaidOff)
                 for (int col = 0; col < _bankLoansTree.Columns; col++) item.SetCustomColor(col, UiTheme.Muted);
         }
 
+        Ui.RestoreTableSelection(_bankLoansTree);
         ShowBankLoanDetail(sim);
         Ui.RestoreListPosition(_bankLoansTree, anchor);
     }
 
     private void UpdateLoanQuote(DealershipTycoon.Sim.Simulation sim)
     {
-        var purpose = (BankLoanPurpose)_loanPurpose.GetSelectedId();
         long max = BankLoans.MaxBorrowable(sim);
         long amount = (long)_loanAmount.Value;
         int term = _loanTerm.GetSelectedId();
-        double apr = BankLoans.BankLoanApr(sim.Ledger.CreditScore, BankLoans.EffectivePrimeRate(sim), purpose);
+        double apr = BankLoans.BankLoanApr(sim.Ledger.CreditScore, BankLoans.EffectivePrimeRate(sim), BankLoanPurpose.WorkingCapital);
         long monthly = BankLoans.AmortizedPayment(amount, apr, term);
         long totalInterest = Math.Max(0, monthly * term - amount);
 
@@ -205,7 +200,7 @@ public partial class FinancesWindow
 
         int dueIn = Math.Max(0, loan.NextDueDay - sim.Today);
         _bankLoanDetail.Text =
-            $"{BankLoans.PurposeLabel(loan.Purpose)} loan · Original {Ui.Money(loan.Principal)} at {loan.Apr:P1} APR\n"
+            $"Loan #{loan.Id} · Original {Ui.Money(loan.Principal)} at {loan.Apr:P1} APR\n"
             + (loan.Status == BankLoanStatus.Active
                 ? $"Remaining: {Ui.Money(loan.RemainingBalance)} · Payment {Ui.Money(loan.PaymentAmount)} due in {dueIn} day{(dueIn == 1 ? "" : "s")}"
                 : $"Status: {loan.Status} ({loan.PaymentsMade} of {loan.TermPayments} payments made)");

@@ -246,10 +246,10 @@ public partial class CarLayer : Node2D, ISessionView
             DrawSetTransform(Vector2.Zero, 0);
         }
 
-        DrawCarVisual(car.ModelId, car.PaintId, car.Position, car.Heading, content, selected);
+        DrawCarVisual(car.ModelId, car.PaintId, car.Position, car.Heading, content, selected, car.IsServiceVehicle);
     }
 
-    private void DrawCarVisual(string modelId, string paintId, WorldPos position, double heading, ContentDatabase content, bool selected)
+    private void DrawCarVisual(string modelId, string paintId, WorldPos position, double heading, ContentDatabase content, bool selected, bool isTowTruck = false)
     {
         var info = _session!.Sim.GetModelInfo(modelId);
         float ppm = WorldProjection.PixelsPerMeter;
@@ -257,7 +257,7 @@ public partial class CarLayer : Node2D, ISessionView
         float width = (float)info.WidthM * ppm;
         var center = _session.Projection.ToCanvas(position);
         var paint = _paint.GetValueOrDefault(paintId, Colors.Gray);
-        CarArt.Draw(this, center, (float)heading, length, width, paint, info.BodyType, selected);
+        CarArt.Draw(this, center, (float)heading, length, width, paint, info.BodyType, selected, isTowTruck);
     }
 
     private void DrawDragPreview()

@@ -11,6 +11,7 @@ public partial class StaffWindow : HudWindow
 {
     private GameSession _session = null!;
     private Tree _list = null!;
+    private ColumnChooser _columns = null!;
     private Label _summary = null!, _name = null!, _role = null!, _advice = null!, _needs = null!, _skill = null!, _subSkills = null!, _specialty = null!, _history = null!, _workRecord = null!;
     private VBoxContainer _traitBox = null!;
     private Button _interview = null!, _hire = null!, _actions = null!, _wiki = null!;
@@ -24,15 +25,14 @@ public partial class StaffWindow : HudWindow
     {
         _session = session;
         _candidates = OS.GetCmdlineUserArgs().Contains("--staff-candidates");
-        BuildFrame("Staff", new Vector2(980, 0));
+        BuildFrame("Staff", new Vector2(1000, 0));
         _summary = Ui.Text("", 940, UiTheme.Muted, 14);
         Body.AddChild(_summary);
         _mode = new OptionButton { FocusMode = FocusModeEnum.None };
         _mode.AddItem("Your employees"); _mode.AddItem("People you can hire"); _mode.Select(_candidates ? 1 : 0);
         _mode.ItemSelected += index => { _candidates = index == 1; _selected = 0; _roster = ""; Refresh(); };
-        _list = Ui.List(["Name", "Job", "Skill", "Daily pay", "Status"], [140, 100, 82, 78, 120], new Vector2(530, 430));
-        ListSorter.SortByValue(_list, 2);
-        ListSorter.SortByValue(_list, 3);
+        _list = Ui.DataList("staff", ["Name", "Job", "Skill", "Daily pay", "Status / notes"], [140, 100, 82, 78, 120],
+            new Vector2(530, 430), () => { _roster = ""; Refresh(); }, out _columns);
         _list.ItemSelected += () => { if (_list.GetSelected() is { } item) { _selected = (int)item.GetMetadata(0); RefreshDetails(); } };
         Ui.OnRowContextClick(_list, OpenStaffMenu);
         Ui.OnRowDoubleClick(_list, id => _session.LocateStaff(id.AsInt32()));
@@ -129,7 +129,6 @@ public partial class StaffWindow : HudWindow
         var sim = _session.Sim;
         _summary.Text = $"{sim.Staff.Count} employees. Daily pay on open days: {Ui.Money(sim.Staff.Sum(s => s.DailyWage))}. {sim.State.Candidates.Count} people available to hire.";
         var people = (_candidates ? sim.State.Candidates : sim.Staff).ToList();
-        _list.SetColumnTitle(4, _candidates ? "Notes" : "Status");
         string key = $"{_candidates}|" + string.Join(',', people.Select(s => $"{s.Id}:{(s.Interviewed ? 1 : 0)}:{s.SkillScore}"));
         if (key != _roster)
         {
@@ -140,26 +139,23 @@ public partial class StaffWindow : HudWindow
                 var item = _list.CreateItem(root); item.SetMetadata(0, person.Id); _items[person.Id] = item;
                 if (person.Id == _selected) item.Select(0);
             }
+            Ui.RestoreTableSelection(_list);
         }
         foreach (var person in people)
         {
             var item = _items[person.Id];
             bool exact = !_candidates || person.Interviewed;
-            item.SetText(0, person.Name); item.SetTooltipText(0, person.Name);
-            item.SetText(1, RoleName(person.Role));
-            int sortSkill = exact ? person.SkillScore : (person.ResumeEstimateLow + person.ResumeEstimateHigh) / 2;
-            item.SetText(2, exact ? $"{person.SkillScore} / 100" : $"~{person.ResumeEstimateLow}–{person.ResumeEstimateHigh}");
-            item.SetMetadata(2, sortSkill);
-            item.SetCustomColor(2, exact ? UiTheme.Rate(person.Skill) : UiTheme.Muted);
-            item.SetTooltipText(2, exact
+            _columns.Set(item, 0, person.Name, tip: person.Name);
+            _columns.Set(item, 1, RoleName(person.Role));
+            double sortSkill = exact ? person.SkillScore : (person.ResumeEstimateLow + person.ResumeEstimateHigh) / 2.0;
+            _columns.Set(item, 2, exact ? $"{person.SkillScore} / 100" : $"~{person.ResumeEstimateLow}–{person.ResumeEstimateHigh}",
+                exact ? UiTheme.Rate(person.Skill) : UiTheme.Muted, exact
                 ? "Overall skill from 1 to 100. Staff gain skill by completing work."
-                : "Estimated skill range from their resume. Interview to uncover exact 0–100 skills.");
-            item.SetText(3, Ui.Money(person.DailyWage));
-            item.SetMetadata(3, (double)person.DailyWage);
+                : "Estimated skill range from their resume. Interview to uncover exact 0–100 skills.", sortSkill);
+            _columns.Set(item, 3, Ui.Money(person.DailyWage), sortValue: person.DailyWage);
             string candNote = person.Role == "recon_tech" ? SpecialtyName(person) : TraitSummary(person, exact);
-            item.SetText(4, _candidates ? candNote : Doing(person));
-            item.SetTooltipText(4, _candidates ? TraitSummary(person, exact) : Doing(person));
-            item.SetCustomColor(4, _candidates ? TraitTone(person, exact) : UiTheme.TextPrimary);
+            _columns.Set(item, 4, _candidates ? candNote : Doing(person), _candidates ? TraitTone(person, exact) : UiTheme.TextPrimary,
+                _candidates ? TraitSummary(person, exact) : Doing(person));
         }
         RefreshDetails();
     }

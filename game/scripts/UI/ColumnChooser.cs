@@ -20,8 +20,9 @@ public sealed class ColumnChooser
     public static Action<Vector2, IReadOnlyList<ContextOption>>? OpenMenu { get; set; }
 
     private readonly Tree _tree;
-    private readonly string _key;
-    private readonly IReadOnlyList<Def> _defs;
+    private string _key;
+    private IReadOnlyList<Def> _defs;
+    private int _expandColumn;
     private readonly Action _changed;
     private readonly List<Def> _shown = [];
     private readonly HashSet<string> _chosen = [];
@@ -57,17 +58,70 @@ public sealed class ColumnChooser
         {
             if (button == (long)MouseButton.Right) chooser.OpenColumnMenu(tree.GetGlobalMousePosition());
         };
-        tree.TooltipText = "Drag a title to move its column, or drag its edge to resize. Right-click to choose columns. Shift-click titles to sort by several.";
+        tree.TooltipText = "Ctrl+A selects rows. Drag a header to move it, or drag its edge to resize. Right-click a header to choose columns.";
         return chooser;
     }
 
+    public static ColumnChooser Attach(Tree tree, string key, string[] titles, int[] widths, Action changed) =>
+        Attach(tree, key, Definitions(titles, widths), changed);
+
+    public void SetLayout(string key, string[] titles, int[] widths, int expandColumn = 0, int defaultColumns = int.MaxValue)
+    {
+        if (_key == key) return;
+        FinishDrag();
+        _key = key;
+        _defs = Definitions(titles, widths, defaultColumns);
+        _expandColumn = expandColumn;
+        _chosen.Clear();
+        _widths.Clear();
+        _order.Clear();
+        LoadChoice();
+        Apply();
+    }
+
+    private static Def[] Definitions(string[] titles, int[] widths, int defaultColumns = int.MaxValue) =>
+        titles.Select((title, index) => new Def(title, widths[index], Default: index < defaultColumns)).ToArray();
+
     /// <summary>Changes whenever the shown columns change (not when a sort arrow comes and goes).</summary>
     public string Signature => string.Join(',', _shown.Select(d => d.Title));
+
+    public int PreferredWidth => Ui.ListWidth(_shown.Select(d => _widths.GetValueOrDefault(d.Title, d.Width)));
 
     public bool Shown(string title) => _shown.Any(d => d.Title == title);
 
     /// <summary>The column's place in the list now, or -1 when it is hidden.</summary>
     public int Slot(string title) => _shown.FindIndex(d => d.Title == title);
+
+    public int Slot(int column) => Slot(_defs[column].Title);
+
+    public int LogicalColumn(int slot)
+    {
+        var def = _shown[slot];
+        for (int i = 0; i < _defs.Count; i++)
+            if (_defs[i] == def) return i;
+        throw new InvalidOperationException("Visible column is missing from the table layout.");
+    }
+
+    public void Set(TreeItem item, int column, string text, Color? color = null, string? tip = null, Variant? sortValue = null) =>
+        Set(item, _defs[column].Title, text, color, tip, sortValue);
+
+    public void Tooltip(TreeItem item, int column, string text)
+    {
+        int slot = Slot(column);
+        if (slot >= 0) item.SetTooltipText(slot, text);
+    }
+
+    public void SortValue(TreeItem item, int column, Variant value)
+    {
+        int slot = Slot(column);
+        if (slot >= 0) item.SetMeta($"sort_value_{slot}", value);
+    }
+
+    public void Wrap(TreeItem item, int column)
+    {
+        int slot = Slot(column);
+        if (slot >= 0) item.SetAutowrapMode(slot, TextServer.AutowrapMode.WordSmart);
+    }
 
     /// <summary>Fills one cell. Nothing happens when that column is hidden.</summary>
     public void Set(TreeItem item, string title, string text, Color? color = null, string? tip = null, Variant? sortValue = null)
@@ -97,7 +151,7 @@ public sealed class ColumnChooser
             var def = _shown[i];
             _tree.SetColumnTitle(i, def.Title);
             _tree.SetColumnClipContent(i, true);
-            _tree.SetColumnExpand(i, def == _defs[0] && !_widths.ContainsKey(def.Title));
+            _tree.SetColumnExpand(i, def == _defs[_expandColumn] && !_widths.ContainsKey(def.Title));
             _tree.SetColumnCustomMinimumWidth(i, _widths.GetValueOrDefault(def.Title, def.Width));
             _tree.SetColumnTitleAlignment(i, HorizontalAlignment.Left);
             string gesture = "Drag the title to move this column, or its edge to resize it.";
@@ -105,71 +159,7 @@ public sealed class ColumnChooser
             if (def.ByValue) ListSorter.SortByValue(_tree, i);
         }
 
-        // More columns than the list is wide: scroll sideways rather than squeeze the first column to nothing.
-        _tree.ScrollHorizontalEnabled = true;
         ListSorter.Restore(_tree, ListSorter.Capture(_tree));
-    }
-
-    /// <summary>Lets any multi-column list resize its columns by dragging header dividers (without reordering or saving).</summary>
-    public static void AttachResizeOnly(Tree tree)
-    {
-        int dragColumn = -1, startWidth = 0;
-        float startX = 0;
-        bool dragging = false;
-
-        void Finish()
-        {
-            dragColumn = -1;
-            if (!dragging) return;
-            dragging = false;
-            tree.MouseDefaultCursorShape = Control.CursorShape.Arrow;
-        }
-
-        tree.VisibilityChanged += () => { if (!tree.IsVisibleInTree()) Finish(); };
-        tree.GuiInput += input =>
-        {
-            if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left } click)
-            {
-                if (click.Pressed)
-                {
-                    int col = FindHeader(tree, click.Position, out bool edge);
-                    if (col < 0 || !edge) return;
-                    dragColumn = col;
-                    startX = click.Position.X;
-                    startWidth = tree.GetColumnWidth(col);
-                }
-                else
-                {
-                    if (dragging) tree.AcceptEvent();
-                    Finish();
-                }
-            }
-            else if (input is InputEventMouseMotion motion)
-            {
-                if (dragColumn < 0 || (motion.ButtonMask & MouseButtonMask.Left) == 0)
-                {
-                    FindHeader(tree, motion.Position, out bool edge);
-                    tree.MouseDefaultCursorShape = edge ? Control.CursorShape.Hsize : Control.CursorShape.Arrow;
-                    return;
-                }
-                float delta = (motion.Position.X - startX) * (tree.IsLayoutRtl() ? -1 : 1);
-                if (!dragging && Math.Abs(delta) < DragThreshold) return;
-                if (!dragging)
-                {
-                    if (tree.Columns > 0 && tree.IsColumnExpanding(0))
-                    {
-                        tree.SetColumnExpand(0, false);
-                        tree.SetColumnCustomMinimumWidth(0, tree.GetColumnWidth(0));
-                    }
-                    tree.ScrollHorizontalEnabled = true;
-                }
-                dragging = true;
-                int width = Math.Clamp(startWidth + Mathf.RoundToInt(delta), MinWidth, MaxWidth);
-                tree.SetColumnExpand(dragColumn, false);
-                tree.SetColumnCustomMinimumWidth(dragColumn, width);
-                tree.AcceptEvent();
-            }
-        };
     }
 
     private static float HeaderBottom(Tree tree) =>
@@ -265,8 +255,8 @@ public sealed class ColumnChooser
             if (!_dragging && _fromEdge)
             {
                 // Pin the stretching name column so it cannot absorb the resize of another column.
-                int stretch = Slot(_defs[0].Title);
-                if (_tree.IsColumnExpanding(stretch)) SetWidth(stretch, _tree.GetColumnWidth(stretch));
+                int stretch = Slot(_expandColumn);
+                if (stretch >= 0 && _tree.IsColumnExpanding(stretch)) SetWidth(stretch, _tree.GetColumnWidth(stretch));
             }
             _dragging = true;
             if (_fromEdge) SetWidth(_dragColumn, _startWidth + Mathf.RoundToInt(delta));
@@ -291,15 +281,11 @@ public sealed class ColumnChooser
     private void MoveColumn(int before)
     {
         if (before == _dragColumn || before == _dragColumn + 1) return;
-        var position = Ui.CaptureListPosition(_tree);
         string title = _shown[_dragColumn].Title;
         _order.Remove(title);
         if (before == _shown.Count) _order.Add(title);
         else _order.Insert(_order.IndexOf(_shown[before].Title), title);
-        SaveChoice();
-        Apply();
-        _changed();
-        Ui.RestoreListPosition(_tree, position);
+        RefreshLayout();
     }
 
     private void SetWidth(int column, int width)
@@ -331,9 +317,7 @@ public sealed class ColumnChooser
             options.Add(new ContextOption((on ? "✓  " : "      ") + def.Title, () =>
             {
                 if (!_chosen.Remove(def.Title)) _chosen.Add(def.Title);
-                SaveChoice();
-                Apply();
-                _changed();
+                RefreshLayout();
                 OpenColumnMenu(position); // stay open, so several columns can be changed in one go
             }));
         }
@@ -346,11 +330,18 @@ public sealed class ColumnChooser
             _order.Clear();
             _order.AddRange(_defs.Select(d => d.Title));
             _chosen.UnionWith(_defs.Skip(1).Where(d => d.Default).Select(d => d.Title));
-            SaveChoice();
-            Apply();
-            _changed();
+            RefreshLayout();
         }));
         OpenMenu(position, options);
+    }
+
+    private void RefreshLayout()
+    {
+        var position = Ui.CaptureListPosition(_tree);
+        SaveChoice();
+        Apply();
+        _changed();
+        Ui.RestoreListPosition(_tree, position);
     }
 
     private void LoadChoice()

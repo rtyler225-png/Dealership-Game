@@ -35,7 +35,17 @@ public partial class PeopleLayer : Node2D, ISessionView
 
         var options = new List<ContextOption>();
         if (person.Staff is { } staff)
+        {
             options.Add(new("View employee", () => session.ShowStaff(staff.StaffId)));
+            if (session.Sim.State.PeopleRegistry.ContainsKey(staff.StaffId))
+                options.Add(new("Open Wiki dossier", () => session.ShowWikiPage("person:" + staff.StaffId)));
+        }
+        if (person.Customer is { } customer)
+        {
+            options.Add(new("View on Sales floor", () => session.ShowSalesFloor(person.Id)));
+            if (session.Sim.State.PeopleRegistry.ContainsKey(customer.PersonProfileId))
+                options.Add(new($"Open Wiki dossier ({customer.Name})", () => session.ShowWikiPage("person:" + customer.PersonProfileId)));
+        }
         if (session.Sim.OpenDeals.FirstOrDefault(d => d.CustomerPersonId == person.Id || d.SalespersonPersonId == person.Id) is { } deal)
             options.Add(new(deal.PlayerControlled ? "Open deal" : "Take over deal", () => session.RequestDeal(deal.Id)));
         if (options.Count == 0) return;
@@ -70,6 +80,12 @@ public partial class PeopleLayer : Node2D, ISessionView
             DrawCircle(at + new Vector2(1.5f, 2f), radius, Shadow);
             DrawCircle(at, radius, color);
             DrawArc(at, radius, 0, MathF.Tau, 20, Colors.White, 1.8f);
+            if (person.Customer is { PersonProfileId: > 0 and var pid }
+                && sim.State.PeopleRegistry.TryGetValue(pid, out var profile)
+                && profile.OwnershipHistory.Count > 0)
+            {
+                DrawArc(at, radius + 3f, 0, MathF.Tau, 24, Colors.Gold, 1.8f);
+            }
 
             // A small nose dot shows which way they face.
             var facing = new Vector2(Mathf.Sin((float)person.Heading), -Mathf.Cos((float)person.Heading));

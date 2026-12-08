@@ -82,6 +82,7 @@ public static class SaveSerializer
                 // v9 -> v10: the durable world history defaults to empty. Existing catalog/ledger history is still available.
                 // v8 -> v9: rival records default to empty; old disposals have no model id.
                 // Versions between OldestSupportedVersion and CurrentVersion are migrated here, one step at a time.
+                // v34 -> v35: missing store APR keeps the old finance charge; old contracts retain their recorded payments.
                 // v7 -> v8: cars gained AuctionReserve, ArbitrationUntilDay and AnnouncedAtSale; their defaults
                 // (no reserve, not eligible, nothing announced) are right for v7 saves, so no rewrite is needed.
             }

@@ -60,7 +60,8 @@ public sealed record SoldCarSave(int CarId, string Description, int SoldDay, lon
 
 public sealed record LoanSave(int Id, string BuyerName, int CarId, string CarDescription, string Credit, int SoldDay,
     long DownPayment, long Financed, int PaymentsDue, long Invested, int PaymentsMade, int PaymentsMissed, bool Stopped,
-    int NextDueDay, long Collected, string Status, int PickupDay = 0, int BuyerCreditScore = 0, int BuyerPersonId = 0);
+    int NextDueDay, long Collected, string Status, int PickupDay = 0, int BuyerCreditScore = 0, int BuyerPersonId = 0,
+    long? SalePrice = null, double? Apr = null);
 
 public sealed record CarOwnershipRecordSave(int CarId, string CarDescription, string ModelId, int AcquiredDay, int? DisposedDay, string How, long Price);
 
@@ -267,7 +268,7 @@ internal static partial class SaveMapper
             c.Problems.Select(p => new HiddenProblemSave(p.Name, p.RepairCost, p.Chance, p.WarrantyOnly, p.Concealed)).ToList())).ToList(),
         Loans = state.Loans.Select(l => new LoanSave(l.Id, l.BuyerName, l.CarId, l.CarDescription, l.Credit.ToString(), l.SoldDay,
             l.DownPayment, l.Financed, l.PaymentsDue, l.Invested, l.PaymentsMade, l.PaymentsMissed, l.Stopped,
-            l.NextDueDay, l.Collected, l.Status.ToString(), l.PickupDay, l.BuyerCreditScore, l.BuyerPersonId)).ToList(),
+            l.NextDueDay, l.Collected, l.Status.ToString(), l.PickupDay, l.BuyerCreditScore, l.BuyerPersonId, l.SalePrice, l.Apr)).ToList(),
         BankLoans = state.BankLoans.Select(l => new BankLoanSave(l.Id, l.Purpose.ToString(), l.Principal, l.Apr, l.TermPayments,
             l.PaymentAmount, l.RemainingBalance, l.PaymentsMade, l.PaymentsMissed, l.OriginatedDay, l.NextDueDay, l.Status.ToString())).ToList(),
         PeopleRegistry = state.PeopleRegistry.Values.OrderBy(p => p.Id)
@@ -372,6 +373,8 @@ internal static partial class SaveMapper
                 BuyerCreditScore = l.BuyerCreditScore >= Ledger.MinCreditScore ? l.BuyerCreditScore : Systems.StoreLoans.DefaultScoreFor(credit),
                 SoldDay = l.SoldDay,
                 DownPayment = l.DownPayment,
+                SalePrice = l.SalePrice,
+                Apr = l.Apr,
                 Financed = l.Financed,
                 PaymentsDue = l.PaymentsDue,
                 Invested = l.Invested,

@@ -107,7 +107,7 @@ public partial class CarDetails : VBoxContainer
         AddChild(_name);
         _subtitle = Ui.Text(string.Empty, Width, UiTheme.Muted, 14);
         AddChild(_subtitle);
-        _picture = new CarSideView { CustomMinimumSize = new Vector2(Width - 20, 84) };
+        _picture = new CarSideView { CustomMinimumSize = new Vector2(showName ? 0 : Width - 20, 84) };
         Ui.OnDoubleClick(_picture, _ => _session.LocateCar(CarId));
         AddChild(_picture);
         _lotStatus = Ui.Text(string.Empty, Width, UiTheme.Negative, 13);
@@ -155,7 +155,7 @@ public partial class CarDetails : VBoxContainer
         AddChild(new HSeparator());
 
         // ---- Price and profit. ----
-        _sticker = Ui.MoneyBox(100, 1_000_000, 100, 100);
+        _sticker = Ui.MoneyBox(100, 1_000_000, 100);
         _sticker.CustomMinimumSize = new Vector2(150, 0);
         _sticker.GetLineEdit().AddThemeFontSizeOverride("font_size", 20);
         _sticker.GetLineEdit().TooltipText = "Type a price and press Enter";
@@ -226,7 +226,9 @@ public partial class CarDetails : VBoxContainer
         _orphanBadge = Ui.Explain(Ui.Label("Maker went out of business: parts are scarce", UiTheme.Accent, 13),
             "Cars from defunct makers are worth less, and parts take longer to find.");
         details.AddChild(_orphanBadge);
-        details.AddChild(Ui.Facts(out _facts, "Suits", "Mileage", "Condition", "Days on lot", "Where"));
+        details.AddChild(Ui.Facts(out _facts, "Suits", "Mileage", "Condition", "History", "Days on lot", "Where"));
+        details.AddChild(Ui.Button("View car & history in Wiki",
+            () => _session.FollowLink(_source, "catalog", () => _session.ShowWikiPage("car:" + CarId), CarId)));
     }
 
     private void BuildHealth(VBoxContainer health)
@@ -363,7 +365,7 @@ public partial class CarDetails : VBoxContainer
         string kindPrefix = car.IsServiceVehicle ? "Service tow truck (not for sale). " : car.IsFactoryNew ? "Factory-new. " : "Used car. ";
         _subtitle.Text = kindPrefix + $"{paint} {body.ToLowerInvariant()}  ·  {Ui.Miles(car.DisplayedMileage)}  ·  {ConditionWord(car.Condition)} shape  ·  "
                          + (days == 1 ? "1 day on the lot" : $"{days} days on the lot");
-        _picture.Show(model.BodyType, p is not null ? Color.FromHtml(p.Hex) : Colors.Gray);
+        _picture.Show(model.BodyType, p is not null ? Color.FromHtml(p.Hex) : Colors.Gray, car.IsServiceVehicle);
 
         var statusNotes = new List<string>();
         if (car.BatteryFlat)
@@ -607,6 +609,10 @@ public partial class CarDetails : VBoxContainer
         _facts["Suits"].Text = content.Segments.TryGet(segId, out var segDef) ? $"{segDef.Name} buyers" : segId;
         _facts["Mileage"].Text = milesText;
         _facts["Condition"].Text = $"{car.Condition}/100  ({ConditionWord(car.Condition)})";
+        _facts["History"].Text = car.IsServiceVehicle ? "Service tow truck"
+            : car.IsFactoryNew ? "Factory-new (0 prior owners)"
+            : car.TitleHistory.Count > 0 ? $"{car.TitleHistory.Count} prior owner{(car.TitleHistory.Count == 1 ? "" : "s")} · last {car.TitleHistory[^1].OwnerName}"
+            : "No prior history recorded";
         _facts["Days on lot"].Text = days == 1 ? "1 day" : $"{days} days";
         _facts["Days on lot"].Modulate = aged ? UiTheme.Negative : Colors.White;
         _facts["Where"].Text = WhereText(sim, car);

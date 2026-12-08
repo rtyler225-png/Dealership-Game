@@ -10,6 +10,9 @@ public partial class WikiWindow : HudWindow
     private const int PageSize = 100;
     private GameSession _session = null!;
     private Tree _table = null!;
+    private ColumnChooser _columns = null!;
+    private MultiPick<string> _picks = null!;
+    private IReadOnlyList<WikiRow> _matchingRows = [];
     private RichTextLabel _articleTitle = null!, _page = null!;
     private ScrollContainer _articleScroll = null!;
     private Control _sidebar = null!, _comparisonFilters = null!, _yearFilter = null!, _figure = null!, _carPreview = null!;
@@ -35,7 +38,7 @@ public partial class WikiWindow : HudWindow
     public void Bind(GameSession session)
     {
         _session = session;
-        BuildFrame("World Wiki", new Vector2(1120, 620));
+        BuildFrame("World Wiki", new Vector2(1200, 620));
         _back = Ui.Button("Back", Back);
         _databaseToggle = Ui.Button("Show database", () =>
         {
@@ -53,12 +56,9 @@ public partial class WikiWindow : HudWindow
         Body.AddChild(Ui.Row(8, _back, Ui.Button("Home", () => Navigate("home")), _databaseToggle,
             _wikiSearch, Ui.Button("Search", SearchWiki)));
 
-        var columns = Ui.Row(10);
-        columns.SizeFlagsVertical = SizeFlags.ExpandFill;
-        Body.AddChild(columns);
         _sidebar = BuildDatabase();
-        columns.AddChild(_sidebar);
-        columns.AddChild(BuildArticle());
+        var article = BuildArticle();
+        Body.AddChild(Ui.SplitPanes(_sidebar, article, fixedPane: _sidebar, preferredWidth: 700));
         SetDatabaseVisible(false);
 
         session.WikiPageRequested += address => { session.ShowWindow("catalog"); Navigate(address); };
@@ -99,8 +99,8 @@ public partial class WikiWindow : HudWindow
         _production = new OptionButton { FocusMode = FocusModeEnum.None, FitToLongestItem = false, CustomMinimumSize = new Vector2(124, 0) };
         foreach (string label in new[] { "All production", "Current", "Historical" }) _production.AddItem(label);
         _maker.ItemSelected += _ => FilterChanged(); _body.ItemSelected += _ => FilterChanged(); _production.ItemSelected += _ => FilterChanged();
-        _from = new SpinBox { MinValue = 1900, MaxValue = 9999, Value = 1900, SelectAllOnFocus = true, CustomMinimumSize = new Vector2(90, 0) };
-        _to = new SpinBox { MinValue = 1900, MaxValue = 9999, Value = _session.Sim.Clock.CurrentDate.Year, SelectAllOnFocus = true, CustomMinimumSize = new Vector2(90, 0) };
+        _from = new NumberBox { MinValue = 1900, MaxValue = 9999, Value = 1900, SelectAllOnFocus = true, CustomMinimumSize = new Vector2(90, 0) };
+        _to = new NumberBox { MinValue = 1900, MaxValue = 9999, Value = _session.Sim.Clock.CurrentDate.Year, SelectAllOnFocus = true, CustomMinimumSize = new Vector2(90, 0) };
         _from.ValueChanged += _ => FilterChanged();
         _to.ValueChanged += value => { if (!_restoring) _latestYear = (int)value == _year; FilterChanged(); };
         _comparisonFilters = Ui.Row(6, _maker, _body, _production);
@@ -108,10 +108,15 @@ public partial class WikiWindow : HudWindow
         _yearFilter = Ui.Row(6, Ui.Label("Years", UiTheme.Muted), _from, Ui.Label("to", UiTheme.Muted), _to);
         content.AddChild(Ui.Row(8, _yearFilter, Ui.Button("Clear filters", ResetFilters)));
         _table = Ui.List(WikiDatabase.Columns(_category), Widths(_category), new Vector2(0, 140), sortable: false);
-        _table.ScrollHorizontalEnabled = true;
-        _table.ColumnTitleClicked += (col, _) =>
+        _columns = ColumnChooser.Attach(_table, $"wiki-{_category}", WikiDatabase.Columns(_category), Widths(_category),
+            () => { _signature = ""; Refresh(); });
+        _picks = new MultiPick<string>(_table, row => row.GetMetadata(0).AsString(), _ => true,
+            () => _matchingRows.Select(row => row.Address));
+        _table.ColumnTitleClicked += (col, button) =>
         {
-            int column = (int)col; _descending = column == _sort ? !_descending : false; _sort = column;
+            if (button != (long)MouseButton.Left) return;
+            int column = _columns.LogicalColumn((int)col);
+            _descending = column == _sort && !_descending; _sort = column;
             _pageIndex = 0; _signature = ""; Refresh();
         };
         _table.ItemSelected += () => { if (!_building && _table.GetSelected() is { } item) Navigate(item.GetMetadata(0).AsString()); };
@@ -137,12 +142,12 @@ public partial class WikiWindow : HudWindow
 
     private Control BuildArticle()
     {
-        var article = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        var article = new PanelContainer { CustomMinimumSize = new Vector2(260, 0) };
         var background = UiTheme.Box(Color.FromHtml("#151B23"), 0, 0);
         background.BorderColor = UiTheme.PanelBorder;
         background.SetBorderWidthAll(1);
         article.AddThemeStyleboxOverride("panel", background);
-        _articleScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        _articleScroll = new ScrollContainer();
         article.AddChild(_articleScroll);
 
         var margin = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -243,7 +248,12 @@ public partial class WikiWindow : HudWindow
         var state = Capture();
         return () => Restore(state);
     }
-    private void FilterChanged() { if (_restoring) return; _pageIndex = 0; _signature = ""; Refresh(); }
+    private void FilterChanged()
+    {
+        if (_restoring) return;
+        _picks.Set([]);
+        _pageIndex = 0; _signature = ""; Refresh();
+    }
     private void ResetFilters()
     {
         _restoring = true; _search.Text = ""; _maker.Select(0); _body.Select(0); _production.Select(0);
@@ -280,6 +290,7 @@ public partial class WikiWindow : HudWindow
 
     private void Restore(ViewState state)
     {
+        _picks.Set([]);
         _restoring = true; _address = state.Address; _category = state.Category; _categoryPicker.Select((int)_category);
         _wikiSearch.Text = state.WikiSearch;
         SetDatabaseVisible(state.DatabaseVisible);
@@ -308,6 +319,7 @@ public partial class WikiWindow : HudWindow
         if (_session?.Sim is not { } sim || _table is null) return;
         if (!ReferenceEquals(sim, _lastSim))
         {
+            _picks.Set([]);
             _lastSim = sim; _history.Clear(); _address = "home"; _signature = ""; _makersKey = "";
             _illustration = null;
             _figure.Hide();
@@ -332,9 +344,15 @@ public partial class WikiWindow : HudWindow
         _production.Visible = WikiDatabase.HasProduction(_category);
         _comparisonFilters.Visible = _maker.Visible || _body.Visible || _production.Visible;
         _yearFilter.Visible = WikiDatabase.HasYears(_category);
+        var headings = WikiDatabase.Columns(_category);
+        bool worldLog = _category == WikiCategory.WorldLog;
+        _columns.SetLayout($"wiki-{_category}", headings, Widths(_category),
+            expandColumn: worldLog ? 1 : 0, defaultColumns: worldLog ? 3 : headings.Length);
+        if (_columns.Slot(_sort) < 0) { _sort = 0; _descending = worldLog; }
         var query = new WikiQuery(_category, _search.Text, Metadata(_maker), Metadata(_body), (WikiProduction)_production.Selected,
             (int)_from.Value, (int)_to.Value, _sort, _descending);
         var rows = new WikiDatabase(sim).Query(query);
+        _matchingRows = rows;
         int pages = Math.Max(1, (rows.Count + PageSize - 1) / PageSize); _pageIndex = Math.Clamp(_pageIndex, 0, pages - 1);
         var shown = rows.Skip(_pageIndex * PageSize).Take(PageSize).ToList();
         string signature = $"{_category}|{_sort}|{_descending}|{_pageIndex}|" + string.Join('|', shown.Select(r => r.Address + string.Join('~', r.Cells)));
@@ -343,23 +361,20 @@ public partial class WikiWindow : HudWindow
             var position = _signature.Length > 0 ? Ui.CaptureListPosition(_table) : default;
             _signature = signature;
             _building = true; _table.Clear(); _items.Clear(); var root = _table.CreateItem();
-            var headings = WikiDatabase.Columns(_category);
-            int[] widths = Widths(_category);
-            // The log's headlines already name the car and its maker, so they get the room instead.
-            _table.Columns = widths.Length;
-            for (int col = 0; col < widths.Length; col++)
+            for (int slot = 0; slot < _table.Columns; slot++)
             {
-                _table.SetColumnTitle(col, headings[col] + (col == _sort ? (_descending ? " ▼" : " ▲") : ""));
-                _table.SetColumnCustomMinimumWidth(col, widths[col]); _table.SetColumnExpand(col, col == (_category == WikiCategory.WorldLog ? 1 : 0));
-                _table.SetColumnClipContent(col, true); _table.SetColumnTitleAlignment(col, HorizontalAlignment.Left);
+                int column = _columns.LogicalColumn(slot);
+                _table.SetColumnTitle(slot, headings[column] + (column == _sort ? (_descending ? " ▼" : " ▲") : ""));
             }
             foreach (var row in shown)
             {
                 var item = _table.CreateItem(root); item.SetMetadata(0, row.Address); _items[row.Address] = item;
-                for (int col = 0; col < widths.Length; col++) { item.SetText(col, row.Cells[col]); item.SetTooltipText(col, row.Cells[col]); }
+                for (int col = 0; col < headings.Length; col++)
+                    _columns.Set(item, col, row.Cells[col], tip: row.Cells[col]);
                 if (row.Address == _address) item.Select(0);
             }
             _building = false;
+            _picks.RestoreRows();
             Ui.RestoreListPosition(_table, position);
         }
         _results.Text = $"{rows.Count:N0} results. Page {_pageIndex + 1} of {pages}. Live as of {sim.Clock.CurrentDate.FormatMonthYear()}, day {sim.Clock.CurrentDate.DayOfMonth}.";
@@ -385,7 +400,7 @@ public partial class WikiWindow : HudWindow
         WikiCategory.Markets => [262, 82, 76, 66, 78, 64],
         WikiCategory.Notices => [276, 96, 56, 48, 68, 74],
         WikiCategory.Findings => [226, 96, 92, 64, 80, 64],
-        _ => [100, 380, 140],
+        _ => [100, 380, 140, 150, 110, 130],
     };
     private void RefreshPage(bool keepScroll)
     {

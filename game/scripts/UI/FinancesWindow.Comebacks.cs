@@ -7,15 +7,22 @@ namespace DealershipTycoon.Game.UI;
 public partial class FinancesWindow
 {
     private Tree _comebackHistory = null!;
+    private ColumnChooser _comebackColumns = null!;
     private Label _comebackDetail = null!, _noComebacks = null!;
     private Action _showComebackPage = () => { };
     private Simulation? _comebackSim;
     private int _indexedHistory;
+    private int _selectedComeback = -1;
 
     private Control BuildComebackHistory()
     {
-        _comebackHistory = Ui.List(["Date", "Incident"], [126, 480], new Vector2(650, 236), sortable: false);
-        _comebackHistory.ItemSelected += () => ShowComebackDetail();
+        _comebackHistory = Ui.DataList("comebacks", ["Date", "Incident"], [126, 480], new Vector2(650, 236),
+            () => { _indexedHistory = 0; RefreshComebacks(_session.Sim); }, out _comebackColumns);
+        _comebackHistory.ItemSelected += () =>
+        {
+            _selectedComeback = _comebackHistory.GetSelected()?.GetMetadata(0).AsInt32() ?? -1;
+            ShowComebackDetail();
+        };
         _noComebacks = Ui.Text("New warranty claims, goodwill decisions and state complaints appear here.", 650, UiTheme.Muted, 14);
         _comebackDetail = Ui.Text("", 625, null, 14);
         var policies = Ui.Button("Review store policies", () =>
@@ -29,7 +36,7 @@ public partial class FinancesWindow
     {
         _showComebackPage();
         RefreshComebacks(_session.Sim);
-        if (_comebackHistory.GetRoot()?.GetFirstChild() is { } latest)
+        if (_comebackHistory.GetRoot()?.GetChildren().MaxBy(row => row.GetMetadata(0).AsInt32()) is { } latest)
         {
             latest.Select(0);
             Ui.RevealListRow(_comebackHistory, latest.GetMetadata(0));
@@ -43,26 +50,27 @@ public partial class FinancesWindow
         {
             _comebackSim = sim;
             _indexedHistory = 0;
+            _selectedComeback = -1;
             _comebackHistory.Clear();
-            _comebackHistory.CreateItem();
         }
 
         var history = sim.State.WorldHistory;
-        var root = _comebackHistory.GetRoot();
+        var root = _comebackHistory.GetRoot() ?? _comebackHistory.CreateItem();
         for (; _indexedHistory < history.Count; _indexedHistory++)
         {
             var entry = history[_indexedHistory];
             if (entry.Category != Comebacks.HistoryCategory) continue;
             var item = _comebackHistory.CreateItem(root, 0);
             item.SetMetadata(0, _indexedHistory);
-            item.SetText(0, LoanDetails.DayText(sim, entry.Day));
-            item.SetText(1, entry.Headline);
-            item.SetTooltipText(1, entry.Headline);
+            _comebackColumns.Set(item, 0, LoanDetails.DayText(sim, entry.Day), sortValue: entry.Day);
+            _comebackColumns.Set(item, 1, entry.Headline, tip: entry.Headline);
+            if (_indexedHistory == _selectedComeback) item.Select(0);
         }
         bool hasIncidents = root.GetFirstChild() is not null;
         _noComebacks.Visible = !hasIncidents;
         _comebackHistory.Visible = hasIncidents;
         if (hasIncidents && _comebackHistory.GetSelected() is null) root.GetFirstChild().Select(0);
+        Ui.RestoreTableSelection(_comebackHistory);
         ShowComebackDetail();
     }
 

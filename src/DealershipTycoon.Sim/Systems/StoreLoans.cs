@@ -7,7 +7,7 @@ using DealershipTycoon.Sim.Vehicles;
 namespace DealershipTycoon.Sim.Systems;
 
 /// <summary>The price and payments of a store loan on one asking price.</summary>
-public readonly record struct LoanTerms(long Price, long DownPayment, long Financed, int Payments)
+public readonly record struct LoanTerms(long Price, long DownPayment, long Financed, int Payments, double Apr)
 {
     public long Payment => Financed / Payments;
 
@@ -32,7 +32,10 @@ public static class StoreLoans
     public const int DaysBetweenPayments = 4;
     public const int MissesBeforeRepossession = 2;
     public const double PriceMarkup = 0.10;
-    public const double FinanceCharge = 0.08;
+    private const double LegacyFinanceCharge = 0.08;
+    // The per-payment rate that yields the old 8% total charge over six equal payments.
+    private const double LegacyPeriodicRate = 0.022442198951833;
+    public const double MaxApr = 1;
     /// <summary>What a tow company charges to fetch a car. It reaches the lot <see cref="HiredTowDays"/> days later.</summary>
     public const long RepossessionFee = 300;
 
@@ -84,13 +87,34 @@ public static class StoreLoans
     /// <summary>How likely a buyer who stops paying does so after 0, 1, 2... payments.</summary>
     private static readonly double[] StopTiming = [0.55, 0.25, 0.10, 0.05, 0.03, 0.02];
 
-    public static LoanTerms TermsFor(long askingPrice, int downPercent)
+    public static double LegacyApr(int daysPerMonth) => LegacyPeriodicRate * PaymentsPerYear(daysPerMonth);
+
+    private static double PaymentsPerYear(int daysPerMonth) => 12.0 * daysPerMonth / DaysBetweenPayments;
+
+    public static bool ValidApr(double apr) => double.IsFinite(apr) && apr >= 0 && apr <= MaxApr;
+
+    public static double CurrentApr(Simulation sim) => sim.State.Rules.StoreLoanApr ?? LegacyApr(sim.Calendar.DaysPerMonth);
+
+    public static LoanTerms Quote(Simulation sim, long askingPrice) =>
+        TermsFor(askingPrice, sim.State.Rules.MinDownPercent, sim.State.Rules.StoreLoanApr, sim.Calendar.DaysPerMonth);
+
+    public static LoanTerms TermsFor(long askingPrice, int downPercent, double? apr = null,
+        int daysPerMonth = Core.SimCalendar.DefaultDaysPerMonth)
     {
         long price = MarketGuide.RoundTo(askingPrice * (1 + PriceMarkup), 5);
         long down = downPercent <= 0 ? 0 : MarketGuide.RoundTo(price * (downPercent / 100.0), 5);
-        long financed = (long)Math.Round((price - down) * (1 + FinanceCharge));
-        return new LoanTerms(price, down, financed, Payments);
+        double periodicRate = apr.GetValueOrDefault() / PaymentsPerYear(daysPerMonth);
+        // Sum the present values of equal payments without dividing by the rate, so 0% works too.
+        double multiplier = apr is null ? 1 + LegacyFinanceCharge
+            : Payments / Enumerable.Range(1, Payments).Sum(payment => Math.Pow(1 + periodicRate, -payment));
+        long financed = (long)Math.Round((price - down) * multiplier);
+        return new LoanTerms(price, down, financed, Payments, apr ?? LegacyApr(daysPerMonth));
     }
+
+    /// <summary>Compare the new contract cost with what the same sticker price cost under the original terms.</summary>
+    internal static double EffectiveAskingPrice(Simulation sim, long askingPrice, LoanTerms quote) =>
+        sim.State.Rules.StoreLoanApr is null ? askingPrice
+            : askingPrice * (quote.Total / (double)Math.Max(1, TermsFor(askingPrice, sim.State.Rules.MinDownPercent).Total));
 
     /// <summary>The chance a buyer stops paying before the loan is done. Money down and credit score keep people paying.</summary>
     internal static double StopChance(CreditGrade credit, double downShare, int? creditScore = null)
@@ -129,14 +153,17 @@ public static class StoreLoans
     /// Why the store won't write this loan, in the words the owner sees, or null if it will. Cash only matters once
     /// there's a car: the bank is paid for it the day it leaves.
     /// </summary>
-    internal static string? WhyNot(Simulation sim, CustomerMind mind, Car? car = null)
+    internal static string? WhyNot(Simulation sim, CustomerMind mind, Car? car = null, LoanTerms? agreed = null)
     {
         var rules = sim.State.Rules;
-        if (!rules.LendingEnabled) return "No store loans on offer";
-        if (mind.Credit > rules.WeakestCredit) return "Turned down for credit";
-        if (mind.CanPutDown < rules.MinDownPercent) return "Couldn't make the down payment";
+        if (agreed is null)
+        {
+            if (!rules.LendingEnabled) return "No store loans on offer";
+            if (mind.Credit > rules.WeakestCredit) return "Turned down for credit";
+            if (mind.CanPutDown < rules.MinDownPercent) return "Couldn't make the down payment";
+        }
         if (car is not null && !rules.Sandbox
-            && sim.Ledger.Cash + TermsFor(car.StickerPrice, rules.MinDownPercent).CashAfterPayoff(car.FloorplanOwed) < 0)
+            && sim.Ledger.Cash + (agreed ?? Quote(sim, car.StickerPrice)).CashAfterPayoff(car.FloorplanOwed) < 0)
         {
             return "Not enough cash to lend";
         }
@@ -194,7 +221,8 @@ public static class StoreLoans
     }
 
     /// <summary>The price the loan was written at: the down payment plus what was borrowed before the charge.</summary>
-    private static long PriceOf(StoreLoan loan) => loan.DownPayment + (long)Math.Round(loan.Financed / (1 + FinanceCharge));
+    private static long PriceOf(StoreLoan loan) =>
+        loan.SalePrice ?? loan.DownPayment + (long)Math.Round(loan.Financed / (1 + LegacyFinanceCharge));
 
     /// <summary>Sends for the car. With a working tow truck it's back today; otherwise a tow company takes a couple of days.</summary>
     private static void Repossess(Simulation sim, StoreLoan loan)

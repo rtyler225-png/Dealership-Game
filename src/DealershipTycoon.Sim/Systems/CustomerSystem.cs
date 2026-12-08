@@ -135,7 +135,7 @@ internal sealed class CustomerSystem : ISimSystem
         var profileSeed = PeopleDirectory.CreateCustomerSeed(sim, budget, borrower?.CreditScore ?? primeCreditScore, loanBuyer);
         if (profileSeed.IsReturning)
         {
-            long incomeBudget = MarketGuide.RoundTo(Math.Clamp(profileSeed.AnnualIncome * (0.20 + rng.NextDouble() * 0.18), 900, 45_000), 100);
+            long incomeBudget = MarketGuide.RoundTo(Math.Clamp(profileSeed.AnnualIncome * 0.28, 900, 45_000), 100);
             budget = MarketGuide.RoundTo((budget + incomeBudget) / 2, 100);
         }
 

@@ -49,6 +49,10 @@ public sealed class StoreLoan
 
     public required long DownPayment { get; init; }
 
+    public long? SalePrice { get; init; }
+
+    public double? Apr { get; init; }
+
     /// <summary>Everything still to come after the down payment, the finance charge included.</summary>
     public required long Financed { get; init; }
 

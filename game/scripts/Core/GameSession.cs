@@ -322,6 +322,10 @@ public sealed partial class GameSession
     public event Action? StaffCandidatesRequested;
     public void ShowStaffCandidates() => StaffCandidatesRequested?.Invoke();
 
+    /// <summary>Opens Dealership Desk on the Sales floor tab, optionally highlighting one customer.</summary>
+    public event Action<int>? SalesFloorRequested;
+    public void ShowSalesFloor(int personId = 0) => SalesFloorRequested?.Invoke(personId);
+
     /// <summary>Asks the auction window to show only cars matching these words.</summary>
     public event Action<string>? AuctionSearchRequested;
     public void SearchAuction(string words) => AuctionSearchRequested?.Invoke(words);

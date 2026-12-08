@@ -58,6 +58,11 @@ public sealed partial class DeskWindow : HudWindow
         BuildHistoryPage();
         BuildSalesPage();
         _pages.TabChanged += _ => Refresh();
+        session.SalesFloorRequested += personId =>
+        {
+            ShowSalesFloor(personId);
+            session.ShowWindow("desk");
+        };
         session.SimulationReplaced += () =>
         {
             _work = [];

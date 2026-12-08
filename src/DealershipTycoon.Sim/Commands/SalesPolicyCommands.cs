@@ -112,3 +112,13 @@ public sealed record SetLendingPolicyCommand(bool Enabled, CreditGrade WeakestCr
         return CommandResult.Ok;
     }
 }
+
+public sealed record SetStoreLoanAprCommand(double Apr) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        if (!StoreLoans.ValidApr(Apr)) return CommandResult.Fail($"Choose an APR between 0% and {StoreLoans.MaxApr:P0}.");
+        sim.State.Rules.StoreLoanApr = Apr;
+        return CommandResult.Ok;
+    }
+}

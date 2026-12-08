@@ -51,6 +51,65 @@ public class StoreLoanTests
     }
 
     [Fact]
+    public void Apr_reprices_new_quotes_and_existing_contract_keeps_its_agreed_rate_after_save()
+    {
+        var sim = Lender();
+        var car = AddUsedCar(sim);
+        InventoryTests.Run(sim, new SetStoreLoanAprCommand(0.24));
+        var agreed = StoreLoans.Quote(sim, car.StickerPrice);
+        double rate = 0.24 * StoreLoans.DaysBetweenPayments / (12 * sim.Calendar.DaysPerMonth);
+        long principal = agreed.Price - agreed.DownPayment;
+        Assert.Equal((long)Math.Round(principal * StoreLoans.Payments * rate / (1 - Math.Pow(1 + rate, -StoreLoans.Payments))), agreed.Financed);
+        Assert.True(StoreLoans.EffectiveAskingPrice(sim, car.StickerPrice, agreed) < car.StickerPrice);
+
+        var buyer = Borrower(sim, CreditGrade.Shaky);
+        buyer.Customer!.AgreedLoan = agreed;
+        InventoryTests.Run(sim, new SetStoreLoanAprCommand(0));
+        Assert.Equal(principal, StoreLoans.Quote(sim, car.StickerPrice).Financed);
+        var loan = sim.CompleteLoanSale(buyer, car, 0);
+
+        var restored = Simulation.FromSave(TestContent.Database, SaveSerializer.Deserialize(SaveSerializer.Serialize(sim.CreateSave())));
+        Assert.Equal(0d, restored.State.Rules.StoreLoanApr);
+        var savedLoan = Assert.Single(restored.Loans);
+        Assert.Equal((agreed.Price, agreed.Financed, agreed.Apr), (savedLoan.SalePrice!.Value, savedLoan.Financed, savedLoan.Apr!.Value));
+        Assert.Equal(agreed.Total, sim.Ledger.Disposals[^1].Price);
+        Assert.Equal(agreed.Payment, loan.NextPayment);
+    }
+
+    [Theory]
+    [InlineData(-0.001)]
+    [InlineData(1.001)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public void Store_loan_apr_rejects_invalid_values(double apr)
+    {
+        var sim = Lender();
+        Assert.False(new SetStoreLoanAprCommand(apr).Execute(sim).Succeeded);
+        Assert.Null(sim.State.Rules.StoreLoanApr);
+    }
+
+    [Fact]
+    public void Version_34_store_loans_keep_their_original_payments()
+    {
+        var sim = Lender();
+        var loan = SellOne(sim, out _);
+        var save = sim.CreateSave();
+        var legacy = save with
+        {
+            Version = 34,
+            Extra = save.Extra with
+            {
+                Loans = save.Extra.Loans.Select(entry => entry with { SalePrice = null, Apr = null }).ToArray(),
+            },
+        };
+
+        var loaded = Simulation.FromSave(TestContent.Database, SaveSerializer.Deserialize(SaveSerializer.Serialize(legacy)));
+        Assert.Null(loaded.State.Rules.StoreLoanApr);
+        Assert.Equal(StoreLoans.TermsFor(3_250, 20).Financed, StoreLoans.Quote(loaded, 3_250).Financed);
+        Assert.Equal(loan.NextPayment, Assert.Single(loaded.Loans).NextPayment);
+    }
+
+    [Fact]
     public void The_share_of_shoppers_who_qualify_matches_the_shoppers_who_walk_in()
     {
         var rng = TestContent.NewGame(seed: 3).State.Random;

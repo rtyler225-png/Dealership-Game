@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using Godot;
 
 namespace DealershipTycoon.Game.UI;
@@ -120,7 +121,7 @@ public static class Ui
     /// The list half of a list + details screen: a few plain columns, whole-row selection. <paramref name="widths"/>
     /// gives each column's minimum width; the first column stretches.
     /// </summary>
-    public static Tree List(string[] columns, int[] widths, Vector2 minSize, bool sortable = true, bool resizable = true)
+    public static Tree List(string[] columns, int[] widths, Vector2 minSize, bool sortable = true)
     {
         var tree = new Tree
         {
@@ -128,11 +129,11 @@ public static class Ui
             ColumnTitlesVisible = true,
             HideRoot = true,
             SelectMode = Tree.SelectModeEnum.Row,
-            CustomMinimumSize = minSize,
+            CustomMinimumSize = minSize with { X = minSize.X == 0 ? 0 : Math.Max(minSize.X, ListWidth(widths)) },
             SizeFlagsVertical = Control.SizeFlags.ExpandFill,
             FocusMode = Control.FocusModeEnum.Click,
             AllowSearch = false, // type-to-find would swallow the game's letter and number keys
-            ScrollHorizontalEnabled = false,
+            ScrollHorizontalEnabled = true,
         };
         for (int i = 0; i < columns.Length; i++)
         {
@@ -148,13 +149,29 @@ public static class Ui
             ListSorter.Attach(tree);
         }
 
-        if (resizable && columns.Length > 1)
-        {
-            ColumnChooser.AttachResizeOnly(tree);
-        }
-
         return tree;
     }
+
+    private static readonly ConditionalWeakTable<Tree, MultiPick<string>> TableSelections = new();
+
+    public static Tree DataList(string key, string[] titles, int[] widths, Vector2 minSize, Action columnsChanged,
+        out ColumnChooser columns)
+    {
+        var tree = List(titles, widths, minSize);
+        columns = ColumnChooser.Attach(tree, key, titles, widths, columnsChanged);
+        TableSelections.Add(tree, new MultiPick<string>(tree, row => row.GetMetadata(0).ToString(), _ => true));
+        return tree;
+    }
+
+    public static void RestoreTableSelection(Tree tree, bool clear = false)
+    {
+        if (!TableSelections.TryGetValue(tree, out var selection)) return;
+        if (clear) selection.Set([]);
+        else selection.RestoreRows();
+    }
+
+    // Room for the tree's frame, row indentation, and vertical scrollbar.
+    public static int ListWidth(IEnumerable<int> widths) => widths.Sum() + 32;
 
     /// <summary>
     /// The car's name as a list shows it, short enough for a column: "'81 Maker Model", or "New Maker Model" for a
@@ -184,11 +201,15 @@ public static class Ui
 
     private static void OnRowContextClick(Tree tree, Variant.Type keyType, Action<Variant, Vector2> open)
     {
-        OnContextClick(tree, position =>
+        tree.GuiInput += input =>
         {
-            if (tree.GetItemAtPosition(position) is { } row && row.GetMetadata(0) is { } id && id.VariantType == keyType)
-                open(id, tree.GetGlobalTransformWithCanvas() * position);
-        });
+            if (input is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right } click
+                || tree.GetItemAtPosition(click.Position) is not { } row) return;
+            var id = row.GetMetadata(0);
+            if (id.VariantType != keyType) return;
+            tree.AcceptEvent();
+            open(id, tree.GetGlobalTransformWithCanvas() * click.Position);
+        };
     }
 
     public static void OnContextClick(Control control, Action<Vector2> open)
@@ -224,25 +245,51 @@ public static class Ui
     }
 
     /// <summary>
-    /// The shape every list screen uses: the list on the left, the picked item's details on the right (scrolling if
-    /// they run long), with a hairline between them.
+    /// Places the list next to a scrollable details pane with a draggable divider.
     /// </summary>
-    public static HBoxContainer ListAndDetails(Control list, Control details, float detailsWidth, float height) =>
+    public static HSplitContainer ListAndDetails(Control list, Control details, float detailsWidth, float height) =>
         ListAndDetails(list, details, detailsWidth, height, out _);
 
-    public static HBoxContainer ListAndDetails(Control list, Control details, float detailsWidth, float height, out ScrollContainer scroll)
+    public static HSplitContainer ListAndDetails(Control list, Control details, float detailsWidth, float height,
+        out ScrollContainer scroll, float? minimumDetailsWidth = null)
     {
+        float minimum = minimumDetailsWidth ?? Mathf.Round(detailsWidth * 0.72f);
         scroll = new ScrollContainer
         {
-            CustomMinimumSize = new Vector2(detailsWidth, height),
-            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            CustomMinimumSize = new Vector2(minimum, height),
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Auto,
         };
         details.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        AllowDetailsToWrap(details, minimum);
         scroll.AddChild(details);
-        list.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        var row = Row(12, list, new VSeparator(), scroll);
-        row.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
-        return row;
+        return SplitPanes(list, scroll, fixedPane: scroll, detailsWidth);
+    }
+
+    private static void AllowDetailsToWrap(Control control, float paneMinimum)
+    {
+        if (control is Label { AutowrapMode: not TextServer.AutowrapMode.Off } label
+            && label.CustomMinimumSize.X > paneMinimum / 2)
+        {
+            label.CustomMinimumSize = label.CustomMinimumSize with { X = paneMinimum / 2 };
+        }
+        foreach (var child in control.GetChildren().OfType<Control>())
+            AllowDetailsToWrap(child, paneMinimum);
+    }
+
+    /// <summary>A two-pane layout whose divider stops at the panes' minimum sizes.</summary>
+    public static HSplitContainer SplitPanes(Control left, Control right, Control fixedPane, float preferredWidth)
+    {
+        left.SizeFlagsHorizontal = left == fixedPane ? Control.SizeFlags.Fill : Control.SizeFlags.ExpandFill;
+        right.SizeFlagsHorizontal = right == fixedPane ? Control.SizeFlags.Fill : Control.SizeFlags.ExpandFill;
+        var split = new HSplitContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        split.AddThemeConstantOverride("separation", 10);
+        split.AddThemeConstantOverride("autohide", 0);
+        split.AddChild(left);
+        split.AddChild(right);
+        split.SplitOffsets = [Mathf.RoundToInt(left == fixedPane ? preferredWidth : -preferredWidth)];
+        foreach (var dragArea in split.GetDragAreaControls())
+            dragArea.TooltipText = "Drag to resize the panels";
+        return split;
     }
 
     public static void RestoreListScroll(Tree tree, float scroll) => Callable.From(() =>
@@ -349,14 +396,12 @@ public static class Ui
     }
 
     /// <summary>A spin box for dollar amounts that doesn't steal the game's keyboard shortcuts more than needed.</summary>
-    public static SpinBox MoneyBox(double min, double max, double step, double value)
+    public static SpinBox MoneyBox(double min, double max, double value)
     {
-        var box = new SpinBox
+        var box = new NumberBox
         {
             MinValue = min,
             MaxValue = max,
-            Step = 1,
-            CustomArrowStep = step,
             Value = value,
             Prefix = "$",
             CustomMinimumSize = new Vector2(120, 0),
@@ -364,6 +409,32 @@ public static class Ui
         };
         return box;
     }
+}
+
+/// <summary>A numeric field with consistent pointer and keyboard increments.</summary>
+public partial class NumberBox : SpinBox
+{
+    public NumberBox()
+    {
+        Step = 1;
+        CustomArrowStep = 1;
+        CustomArrowRound = false;
+        GuiInput += input =>
+        {
+            if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } click)
+                CustomArrowStep = Increment(click.ShiftPressed);
+        };
+        GetLineEdit().GuiInput += input =>
+        {
+            if (!Editable || input is not InputEventKey
+                { Pressed: true, CtrlPressed: false, AltPressed: false, MetaPressed: false, Keycode: Key.Up or Key.Down } key) return;
+            double step = Increment(key.ShiftPressed);
+            Value += key.Keycode == Key.Up ? step : -step;
+            GetLineEdit().AcceptEvent();
+        };
+    }
+
+    private static double Increment(bool shift) => shift ? 5 : 1;
 }
 
 /// <summary>
@@ -404,6 +475,8 @@ public abstract partial class HudWindow : PanelContainer
     public event Action? Focused;
 
     internal Func<bool> IsFrontmost { get; set; } = () => true;
+
+    protected virtual float ExtraOpeningWidth => 0;
 
     protected void BuildFrame(string title, Vector2 minSize)
     {
@@ -635,6 +708,12 @@ public abstract partial class HudWindow : PanelContainer
         if (!Minimized)
         {
             Refresh();
+            float extraWidth = ExtraOpeningWidth;
+            if (_preferredSize is null && extraWidth > 0)
+            {
+                float desiredWidth = Math.Max(Size.X, _defaultMinimum.X + extraWidth);
+                Size = Size with { X = Math.Min(desiredWidth, GetViewportRect().Size.X - 20) };
+            }
         }
     }
 

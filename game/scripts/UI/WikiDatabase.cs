@@ -71,9 +71,12 @@ public sealed class WikiDatabase(Simulation sim)
         if (HasYears(query.Category)) rows = rows.Where(r => r.FirstYear <= query.ToYear && r.LastYear >= query.FromYear);
         var words = query.Search.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         rows = rows.Where(r => words.All(w => (string.Join(" ", r.Cells) + " " + r.Body + " " + r.SearchText).Contains(w, StringComparison.OrdinalIgnoreCase)));
-        int col = Math.Clamp(query.SortColumn, 0, 5);
+        int col = Math.Clamp(query.SortColumn, 0, Columns(query.Category).Length - 1);
         var comparer = Comparer<WikiRow>.Create((a, b) =>
         {
+            bool missingA = string.IsNullOrWhiteSpace(a.Cells[col]);
+            bool missingB = string.IsNullOrWhiteSpace(b.Cells[col]);
+            if (missingA != missingB) return missingA ? 1 : -1;
             int result = a.Numbers[col] is double an && b.Numbers[col] is double bn ? an.CompareTo(bn)
                 : StringComparer.OrdinalIgnoreCase.Compare(a.Cells[col], b.Cells[col]);
             if (query.Descending) result = -result;

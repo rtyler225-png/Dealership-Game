@@ -51,9 +51,14 @@ internal static class LoanDetails
         {
             $"{loan.BuyerName} · {loan.Credit} credit ({loan.BuyerCreditScore})",
             loan.CarDescription,
-            $"Sold {DayText(sim, loan.SoldDay)} for {Ui.Money(contract)}: {Ui.Money(loan.DownPayment)} down, then {loan.PaymentsDue} payments of about {Ui.Money(each)}",
+            $"Sold {DayText(sim, loan.SoldDay)}. Contract total {Ui.Money(contract)}: {Ui.Money(loan.DownPayment)} down, then {loan.PaymentsDue} payments of about {Ui.Money(each)}",
             $"Paid so far: {loan.PaymentsMade} of {loan.PaymentsDue} payments, {Ui.Money(loan.Collected)} collected",
         };
+        if (loan.SalePrice is long price && loan.Apr is double apr)
+        {
+            long principal = price - loan.DownPayment;
+            lines.Insert(3, $"Sale price {Ui.Money(price)} · Borrowed {Ui.Money(principal)} at {apr:P1} APR · Interest {Ui.Money(loan.Financed - principal)}");
+        }
         switch (loan.Status)
         {
             case LoanStatus.Open:

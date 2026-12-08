@@ -38,6 +38,7 @@ public partial class ReconWindow : HudWindow
     private Button _openStaff = null!, _openBuild = null!, _openParts = null!;
     private Control _queueActions = null!;
     private Tree _queue = null!;
+    private ColumnChooser _queueColumns = null!;
     private ScrollContainer _detailScroll = null!;
     private readonly Dictionary<int, TreeItem> _queueItems = [];
     private int _selectedCar;
@@ -53,7 +54,7 @@ public partial class ReconWindow : HudWindow
         {
             if (name == "recon") { _selectedCar = session.SelectedCarId; _queueKey = "__init__"; _plansSignature = "__init__"; }
         };
-        BuildFrame("Repairs", new Vector2(1020, 0));
+        BuildFrame("Repairs", new Vector2(1140, 0));
         _summary = Ui.Text("", 740, UiTheme.Muted, 14);
         _summary.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _approveAll = UiTheme.Primary(Ui.Button("", () =>
@@ -67,7 +68,8 @@ public partial class ReconWindow : HudWindow
         _pullAll = Ui.Button("", () => _session.Issue(new PullCarsFromRepairLineCommand(
             _session.Sim.Cars.Values.Where(_session.Sim.CanPullFromRepairLine).Select(c => c.Id).ToList())));
         Body.AddChild(Ui.Row(10, _summary, _pullAll, _approveAll));
-        _queue = Ui.List(["Car", "Status", "Repair bill"], [270, 168, 112], new Vector2(560, 430));
+        _queue = Ui.DataList("repairs", ["Car", "Status", "Repair bill"], [270, 168, 112],
+            new Vector2(560, 430), () => { _queueKey = "__init__"; Refresh(); }, out _queueColumns);
         _queue.ItemSelected += () =>
         {
             if (_rebuildingQueue) return;
@@ -208,6 +210,7 @@ public partial class ReconWindow : HudWindow
                 if (car.Id == _selectedCar) item.Select(0);
             }
             _rebuildingQueue = false;
+            Ui.RestoreTableSelection(_queue);
             Ui.RestoreListPosition(_queue, position);
             _plansSignature = "__init__";
         }
@@ -217,11 +220,10 @@ public partial class ReconWindow : HudWindow
             string step = car.ActiveReconPlan?.AwaitingApproval == true ? "Needs your OK"
                 : car.WaitingForPartsUntilDay > sim.Today ? "Waiting for parts"
                 : statuses.FirstOrDefault(st => st.CarId == car.Id) is { } status ? StepText(status) : "Plan ready";
-            item.SetText(0, Ui.ShortCarName(sim.Describe(car), car.Year, car.IsFactoryNew));
-            item.SetAutowrapMode(0, TextServer.AutowrapMode.WordSmart);
-            item.SetTooltipText(0, sim.Describe(car));
-            item.SetText(1, ShortStep(step)); item.SetTooltipText(1, step);
-            item.SetText(2, car.ActiveReconPlan is { } plan ? Ui.Money(plan.EstimatedTotalCost)
+            _queueColumns.Set(item, 0, Ui.ShortCarName(sim.Describe(car), car.Year, car.IsFactoryNew), tip: sim.Describe(car));
+            _queueColumns.Wrap(item, 0);
+            _queueColumns.Set(item, 1, ShortStep(step), tip: step);
+            _queueColumns.Set(item, 2, car.ActiveReconPlan is { } plan ? Ui.Money(plan.EstimatedTotalCost)
                 : car.Status == CarStatus.InRecon ? "Inspecting" : "Not known yet");
         }
 

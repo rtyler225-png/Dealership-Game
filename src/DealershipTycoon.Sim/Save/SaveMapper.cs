@@ -69,7 +69,7 @@ internal static partial class SaveMapper
                 state.Rules.LendingEnabled, state.Rules.WeakestCredit.ToString(), state.Rules.MinDownPercent, state.Rules.OwnsTowTruck,
                 state.Rules.TradeInOfferPercent, state.Rules.TradeInMinCondition,
                 state.Rules.TradeInMaxMiles, state.Rules.RefuseUpsideDownTradeIns,
-                state.Rules.FranchiseMakerId, state.Rules.FranchiseEndsDay),
+                state.Rules.FranchiseMakerId, state.Rules.FranchiseEndsDay, state.Rules.StoreLoanApr),
             NextId = state.NextId,
             Extra = SaveExtra(state, content),
         };
@@ -175,6 +175,7 @@ internal static partial class SaveMapper
             state.Rules.LendingEnabled = save.Rules.LendingEnabled;
             state.Rules.WeakestCredit = Enum.TryParse<CreditGrade>(save.Rules.WeakestCredit, out var weakest) ? weakest : CreditGrade.Fair;
             state.Rules.MinDownPercent = Math.Clamp(save.Rules.MinDownPercent, Systems.StoreLoans.MinDownPercent, Systems.StoreLoans.MaxDownPercent);
+            state.Rules.StoreLoanApr = save.Rules.StoreLoanApr is { } apr && Systems.StoreLoans.ValidApr(apr) ? apr : null;
             state.Rules.OwnsTowTruck = save.Rules.OwnsTowTruck;
             state.Rules.TradeInOfferPercent = Math.Clamp(save.Rules.TradeInOfferPercent, Simulation.MinTradeInOfferPercent, Simulation.MaxTradeInOfferPercent);
             state.Rules.TradeInMinCondition = Math.Clamp(save.Rules.TradeInMinCondition, 0, 100);

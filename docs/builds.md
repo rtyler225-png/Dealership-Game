@@ -2132,3 +2132,21 @@ From a check of Build 129 while the owner was away.
 - **Persistent People Directory (`PeopleRegistry`):** Staff, hiring applicants, rival dealer owners, and transacting/returning customers carry persistent `PersonProfile` dossiers (`BirthYear` / `Age`, `Occupation`, `Hometown`, `AnnualIncome`, `CreditScore`, `OwnershipHistory`, `RivalDealerId`), saved in `SaveData.CurrentVersion = 34` with clean v33 legacy backfill.
 - **Bidirectional Car Title History (`Car.TitleHistory`):** Used cars record prior owners (`CarTitleEntry`), retail buyers, store-loan borrowers, trade-in sellers, and repossessions, linking directly between `person:<id>` and `car:<id>` Wiki pages.
 - **Returning Shoppers & UI Cross-Links:** ~20% of walk-ins draw from past local buyers in `PeopleRegistry`; added **People directory** (`WikiCategory.People`), `person:<id>` dossiers, buyer demographics on `DealWindow`, and **View in Wiki** buttons in `StaffWindow` and **Money → Store loans** (preserving hidden skills/traits on un-interviewed applicants).
+
+## Build 162 — Full-suite release-gate stabilization
+
+- **Staff & sales polish:** Raised the porter walk-speed lower multiplier bound to `0.80` in `StaffSystem.WalkSpeed` so tired/low-morale porters still outpace browsing customers, and added a `+0.25` close-chance boost on deep owner markdowns (`price <= effectiveMax * 0.6`) in `SalesWork.Negotiate`.
+- **Cash outlook test stability:** Enclosed the outdoor test stall in `InventoryTests.Cash_outlook_matches_a_week_of_bills_with_a_closed_day_and_a_loan_paydown` so overnight theft cannot skew deterministic 7-day bill verification (`509/509` Sim tests passing).
+
+## Build 163 — Returning buyer continuity, credit coherence, and cash-rescue bank loan flow
+
+- **Returning buyer memory & trade-in continuity:** Excluded defaulted/repossessed borrowers from the returning buyer pool (`PeopleDirectory.CreateCustomerSeed`), blended returning buyer budgets with stored annual income, boosted loyalty mood and patience (+15m), matched returning trade-ins to their previously purchased model (`CarFactory` `preferredModelId`), and closed prior ownership records (`"Traded in toward next car"`) when traded back in.
+- **Applicant privacy & cash-recovery links:** Decoupled staff/applicant Wiki credit scores from hidden un-interviewed `SkillScore` (`PeopleDirectory.EnsureStaffProfile`), wired `GameSession.ShowCredit()` into cash-negative toasts and Desk money alerts (including missed bank-loan payment alerts and remaining borrowing headroom), and added **Open Credit & bank loans** to Money's cash-recovery callout.
+
+## Build 164 — Store-loan APR policy, table layout polish, tow truck art, lot inspection, and Car → Wiki links (Save v35)
+
+- **Configurable Store-loan APR (`Save v35`):** `SetStoreLoanAprCommand` (`0–100%` APR) lets players set their own Buy Here Pay Here rate in **Policies → Store loans**, storing `SalePrice` and `Apr` per loan contract (`SaveData.CurrentVersion = 35` with v34 legacy migration) and surfacing APR/interest breakdown in `LoanDetails`.
+- **Responsive tables & number inputs:** Upgraded `ColumnChooser`, `Ui.List`, `MultiPick`, and table views across Cars, Auction, Repairs, Staff, Money, Market, and Wiki with `SetLayout` widths, wrap support, and `NumberBox` inputs.
+- **Tow truck visuals:** Added dedicated flatbed rails, A-frame wrecker boom, rear warning bumper, and amber cab lightbar to top-down lot rendering (`CarArt` / `CarLayer`) and side-view cards (`CarSideView` / `CarDetails`).
+- **Lot people & Sales floor dossiers:** Marked returning buyers on the lot with a subtle gold ring (`PeopleLayer`), added right-click shortcuts on staff and customers (**Open Wiki dossier**, **View on Sales floor** via `GameSession.ShowSalesFloor`), and surfaced customer age/occupation/hometown/income/credit/returning status + **View buyer in Wiki** in **Desk → Sales floor**.
+- **Car history shortcuts:** Added the **History** summary line and **View car & history in Wiki** (`car:<id>`) directly in `CarDetails` and the car right-click context menu (`CarActions`).

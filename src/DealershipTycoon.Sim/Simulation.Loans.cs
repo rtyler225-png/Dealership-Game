@@ -49,7 +49,7 @@ public sealed partial class Simulation
     internal StoreLoan CompleteLoanSale(Person buyer, Car car, int salespersonStaffId)
     {
         var mind = buyer.Customer!;
-        var terms = StoreLoans.TermsFor(car.StickerPrice, State.Rules.MinDownPercent);
+        var terms = mind.AgreedLoan ?? StoreLoans.Quote(this, car.StickerPrice);
         ReleaseCarFromWork(car);
         string description = Describe(car);
         int buyerPersonId = Systems.PeopleDirectory.RecordCustomerSale(this, buyer, car, terms.Total, isStoreLoan: true);
@@ -65,6 +65,8 @@ public sealed partial class Simulation
             BuyerCreditScore = mind.Credit is { } g && mind.CreditScore >= 660 ? StoreLoans.DefaultScoreFor(g) : mind.CreditScore,
             SoldDay = Today,
             DownPayment = terms.DownPayment,
+            SalePrice = terms.Price,
+            Apr = terms.Apr,
             Financed = terms.Financed,
             PaymentsDue = terms.Payments,
             Invested = car.TotalInvested,

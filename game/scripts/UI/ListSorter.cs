@@ -13,7 +13,7 @@ public partial class ListSorter : Node
 {
     private const string Up = " ▲", Down = " ▼";
 
-    private static readonly Regex Number = new(@"^[+-]?\d+(\.\d+)?\s*(%|x)?$", RegexOptions.Compiled);
+    private static readonly Regex Number = new(@"^[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:\s*(?:%|x|mi))?$", RegexOptions.Compiled);
     private static readonly Regex Marker = new(@"( ▲| ▼)\d?$", RegexOptions.Compiled);
 
     /// <summary>Each row's place in the list's own order.</summary>
@@ -184,20 +184,21 @@ public partial class ListSorter : Node
     private (int Kind, double Value, string Text) Key(TreeItem row, int column)
     {
         string key = $"sort_value_{column}";
-        if (_tree.HasMeta(key))
+        if (row.HasMeta(key) || _tree.HasMeta(key))
         {
             var data = row.HasMeta(key) ? row.GetMeta(key) : row.GetMetadata(column);
             if (data.VariantType is Variant.Type.Int or Variant.Type.Float) return (0, data.AsDouble(), string.Empty);
         }
 
-        string text = row.GetText(column).Replace("$", string.Empty).Replace(",", string.Empty).Trim();
+        string text = row.GetText(column).Trim();
         if (text is "" or "-" or "—")
         {
             return (2, 0, string.Empty);
         }
 
-        return Number.IsMatch(text)
-            ? (0, double.Parse(text.TrimEnd('%', 'x', ' '), System.Globalization.CultureInfo.InvariantCulture), text)
+        string number = text.Replace("$", string.Empty).Replace('−', '-');
+        return Number.IsMatch(number)
+            ? (0, double.Parse(number.Replace(",", string.Empty).TrimEnd('%', 'x', 'm', 'i', ' '), System.Globalization.CultureInfo.InvariantCulture), string.Empty)
             : (1, 0, text);
     }
 

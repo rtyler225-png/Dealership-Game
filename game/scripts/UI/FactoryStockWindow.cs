@@ -11,6 +11,7 @@ public partial class FactoryStockWindow : HudWindow
 {
     private GameSession _session = null!;
     private Tree _list = null!;
+    private ColumnChooser _columns = null!;
     private Label _summary = null!, _title = null!, _advice = null!, _orderStatus = null!;
     private Dictionary<string, Label> _facts = null!;
     private Button _order = null!, _clear = null!, _sign = null!;
@@ -36,9 +37,9 @@ public partial class FactoryStockWindow : HudWindow
         _franchiseRow = Ui.Row(8, Ui.Label("Manufacturer"), _makers, _sign);
         Body.AddChild(_franchiseRow);
 
-        _count = new SpinBox
+        _count = new NumberBox
         {
-            MinValue = 0, MaxValue = OrderNewCarsCommand.MaxCount, Step = 1, SelectAllOnFocus = true,
+            MinValue = 0, MaxValue = OrderNewCarsCommand.MaxCount, SelectAllOnFocus = true,
             UpdateOnTextChanged = true,
             CustomMinimumSize = new Vector2(90, 0),
         };
@@ -49,7 +50,8 @@ public partial class FactoryStockWindow : HudWindow
         _orderControls = Ui.Column(6, Ui.Row(8, Ui.Label("Quantity for selected trim"), _count, _order, _clear), _orderStatus);
         Body.AddChild(_orderControls);
 
-        _list = Ui.List(["Model", "Suits", "Sticker", "Unit cost", "Qty"], [222, 115, 80, 92, 42], new Vector2(620, 350));
+        _list = Ui.DataList("factory", ["Model", "Suits", "Sticker", "Unit cost", "Qty"], [222, 115, 80, 92, 42],
+            new Vector2(620, 350), () => { _key = ""; Refresh(); }, out _columns);
         _list.ItemSelected += () =>
         {
             if (_list.GetSelected() is { } item) SelectTrim(item.GetMetadata(0).AsString());
@@ -119,15 +121,15 @@ public partial class FactoryStockWindow : HudWindow
                 string maker = sim.State.Catalog.FindManufacturer(spec.ManufacturerId)?.Name ?? spec.ManufacturerId;
                 var item = _list.CreateItem(root); item.SetMetadata(0, spec.Id); _items[spec.Id] = item;
                 string name = $"{maker} {model?.Name ?? spec.ModelId} {spec.TrimName}".Trim();
-                item.SetText(0, name);
-                item.SetAutowrapMode(0, TextServer.AutowrapMode.WordSmart);
-                item.SetTooltipText(0, name);
-                item.SetText(1, BuyerName(spec.MarketSegmentId));
-                item.SetText(2, Ui.Money(spec.Msrp));
+                _columns.Set(item, 0, name, tip: name);
+                _columns.Wrap(item, 0);
+                _columns.Set(item, 1, BuyerName(spec.MarketSegmentId));
+                _columns.Set(item, 2, Ui.Money(spec.Msrp), sortValue: spec.Msrp);
                 long invoice = canOrder ? OrderNewCarCommand.InvoiceFor(sim, spec) : OrderNewCarCommand.FranchiseInvoice(spec);
-                item.SetText(3, Ui.Money(invoice + OrderNewCarCommand.DeliveryFee));
+                _columns.Set(item, 3, Ui.Money(invoice + OrderNewCarCommand.DeliveryFee), sortValue: invoice + OrderNewCarCommand.DeliveryFee);
                 if (spec.Id == _selected) item.Select(0);
             }
+            Ui.RestoreTableSelection(_list);
             SyncCount();
         }
         RefreshDetails();
@@ -212,7 +214,7 @@ public partial class FactoryStockWindow : HudWindow
         var quote = PlaceFactoryOrderCommand.Quote(sim, _units);
         _displayedInvoice = quote.Invoice;
         foreach (var (id, item) in _items)
-            item.SetText(4, _units.TryGetValue(id, out int quantity) ? quantity.ToString() : "");
+            _columns.Set(item, 4, _units.TryGetValue(id, out int quantity) ? quantity.ToString() : "");
 
         _order.Text = quote.Cars == 0 ? "Place factory order" : $"Order {quote.Cars} car{(quote.Cars == 1 ? "" : "s")}";
         _orderStatus.Text = _pending ? "Placing order…"

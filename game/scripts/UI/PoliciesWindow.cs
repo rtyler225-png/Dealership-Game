@@ -39,6 +39,7 @@ public partial class PoliciesWindow : HudWindow
     private CheckBox _lending = null!;
     private OptionButton _weakest = null!;
     private SpinBox _minDown = null!;
+    private SpinBox _storeApr = null!;
     private Label _whoQualifies = null!;
     private Label _loanTerms = null!;
     private OptionButton _loanExampleCar = null!;
@@ -97,8 +98,8 @@ public partial class PoliciesWindow : HudWindow
         _defaultGuide.AddItem("As Is", (int)BuyersGuide.AsIs);
         _defaultGuide.AddItem("30-day warranty", (int)BuyersGuide.Warranty30);
         _defaultGuide.ItemSelected += _ => IssueSalesPolicy();
-        _goodwill = Ui.MoneyBox(0, 5_000, 50, Comebacks.DefaultGoodwillLimit);
-        _goodwill.ValueChanged += _ => IssueSalesPolicy();
+        _goodwill = Ui.MoneyBox(0, 5_000, Comebacks.DefaultGoodwillLimit);
+        _goodwill.ValueChanged += _ => IssueSalesPolicy(applyPending: false);
         selling.AddChild(Ui.Label("Buyers Guide", UiTheme.Accent, 16));
         selling.AddChild(Ui.Row(8, Ui.Label("Cars you buy from now on are sold:"), _defaultGuide));
         selling.AddChild(Ui.Text("Change single cars in Cars. A warranty sells for a bit more; you pay for what breaks in the first month.", 620, UiTheme.Muted, 13));
@@ -115,13 +116,13 @@ public partial class PoliciesWindow : HudWindow
         trades.AddChild(Ui.Text("About a third of buyers bring a car to trade. With this off, nobody can trade a car in.", 620, UiTheme.Muted, 13));
         _tradeBox = Ui.Column(8);
         trades.AddChild(_tradeBox);
-        _offer = new SpinBox { MinValue = Simulation.MinTradeInOfferPercent, MaxValue = Simulation.MaxTradeInOfferPercent, Step = 1, CustomArrowStep = 5, Suffix = "%", CustomMinimumSize = new Vector2(100, 0), SelectAllOnFocus = true };
+        _offer = new NumberBox { MinValue = Simulation.MinTradeInOfferPercent, MaxValue = Simulation.MaxTradeInOfferPercent, Suffix = "%", CustomMinimumSize = new Vector2(100, 0), SelectAllOnFocus = true };
         _minCondition = new OptionButton { FocusMode = FocusModeEnum.None };
         foreach (var (min, label) in Standards) _minCondition.AddItem(min == 0 ? "Anything" : $"{label} ({min}+)", min);
         _maxMiles = new OptionButton { FocusMode = FocusModeEnum.None };
         foreach (int miles in MileLimits) _maxMiles.AddItem(miles == 0 ? "Any mileage" : $"Up to {Ui.Miles(miles)}", miles);
         _refuseUpsideDown = new CheckBox { Text = "Turn down cars that still owe more than they are worth", FocusMode = FocusModeEnum.None };
-        _offer.ValueChanged += _ => IssueTradeTerms();
+        _offer.ValueChanged += _ => IssueTradeTerms(applyPending: false);
         _minCondition.ItemSelected += _ => IssueTradeTerms();
         _maxMiles.ItemSelected += _ => IssueTradeTerms();
         _refuseUpsideDown.Toggled += _ => IssueTradeTerms();
@@ -145,18 +146,26 @@ public partial class PoliciesWindow : HudWindow
         _weakest = new OptionButton { FocusMode = FocusModeEnum.None };
         foreach (var grade in Enum.GetValues<CreditGrade>()) _weakest.AddItem(grade.ToString(), (int)grade);
         _weakest.ItemSelected += _ => IssueLendingPolicy();
-        _minDown = new SpinBox
+        _minDown = new NumberBox
         {
-            MinValue = StoreLoans.MinDownPercent, MaxValue = StoreLoans.MaxDownPercent, Step = 1, CustomArrowStep = 5,
+            MinValue = StoreLoans.MinDownPercent, MaxValue = StoreLoans.MaxDownPercent,
             Value = StoreLoans.DefaultDownPercent, Suffix = "%", CustomMinimumSize = new Vector2(100, 0), SelectAllOnFocus = true,
         };
-        _minDown.ValueChanged += _ => IssueLendingPolicy();
+        _minDown.ValueChanged += _ => IssueLendingPolicy(applyPending: false);
+        _storeApr = new NumberBox
+        {
+            MinValue = 0, MaxValue = StoreLoans.MaxApr * 100, Step = 0.1,
+            Suffix = "%", CustomMinimumSize = new Vector2(100, 0), SelectAllOnFocus = true,
+            TooltipText = "Annual percentage rate for new in-house loans. Borrowers consider the resulting payment.",
+        };
+        _storeApr.ValueChanged += percent => _session.Issue(new SetStoreLoanAprCommand(percent / 100));
         _whoQualifies = Ui.Text("", 620, null, 14);
         _loanTerms = Ui.Text("", 620, UiTheme.Muted, 13);
         loansBody.AddChild(Ui.Text("Sell to buyers the banks turn down and collect the money yourself. While you offer loans, extra shoppers come who need one.", 620, null, 14));
         loansBody.AddChild(_lending);
         loansBody.AddChild(Ui.Row(8, Ui.Label("Weakest credit you'll lend to:"), _weakest));
         loansBody.AddChild(Ui.Row(8, Ui.Label("Smallest down payment:"), _minDown));
+        loansBody.AddChild(Ui.Row(8, Ui.Label("In-house APR"), _storeApr));
         loansBody.AddChild(_whoQualifies);
         loansBody.AddChild(_loanTerms);
         var examples = Ui.Section("Compare cash and a store loan", true, out var exampleBody,
@@ -233,7 +242,7 @@ public partial class PoliciesWindow : HudWindow
 
     private void CommitInputs()
     {
-        foreach (var box in new[] { _offer, _goodwill, _minDown })
+        foreach (var box in new[] { _offer, _goodwill, _minDown, _storeApr })
         {
             if (!box.GetLineEdit().HasFocus()) continue;
             box.Apply();
@@ -241,25 +250,25 @@ public partial class PoliciesWindow : HudWindow
         }
     }
 
-    private void IssueTradeTerms()
+    private void IssueTradeTerms(bool applyPending = true)
     {
         if (_applying) return;
-        ApplyIfFocused(_offer);
+        if (applyPending) ApplyIfFocused(_offer);
         _session.Issue(new SetTradeInTermsCommand((int)_offer.Value,
             _minCondition.GetSelectedId(), _maxMiles.GetSelectedId(), _refuseUpsideDown.ButtonPressed));
     }
 
-    private void IssueSalesPolicy()
+    private void IssueSalesPolicy(bool applyPending = true)
     {
         if (_applying) return;
-        ApplyIfFocused(_goodwill);
+        if (applyPending) ApplyIfFocused(_goodwill);
         _session.Issue(new SetSalesPolicyCommand((BuyersGuide)_defaultGuide.GetSelectedId(), (long)_goodwill.Value));
     }
 
-    private void IssueLendingPolicy()
+    private void IssueLendingPolicy(bool applyPending = true)
     {
         if (_applying) return;
-        ApplyIfFocused(_minDown);
+        if (applyPending) ApplyIfFocused(_minDown);
         _session.Issue(new SetLendingPolicyCommand(_lending.ButtonPressed, (CreditGrade)_weakest.GetSelectedId(), (int)_minDown.Value));
     }
 
@@ -293,7 +302,9 @@ public partial class PoliciesWindow : HudWindow
         }
 
         _whoQualifies.Text = WhoQualifies(StoreLoans.ShareWhoQualify(rules.WeakestCredit, rules.MinDownPercent));
-        _loanTerms.Text = LoanTermsText();
+        double apr = StoreLoans.CurrentApr(sim);
+        if (!_storeApr.GetLineEdit().HasFocus()) _storeApr.SetValueNoSignal(apr * 100);
+        _loanTerms.Text = LoanTermsText(apr);
         RefreshLoanExample(sim);
         var truck = sim.FindTowTruck();
         bool hasTruck = truck is not null || rules.OwnsTowTruck;
@@ -345,14 +356,14 @@ public partial class PoliciesWindow : HudWindow
         }
 
         var rules = sim.State.Rules;
-        var terms = StoreLoans.TermsFor(car.StickerPrice, rules.MinDownPercent);
+        var terms = StoreLoans.Quote(sim, car.StickerPrice);
         long cash = terms.CashAfterPayoff(car.FloorplanOwed);
         long retailCash = car.StickerPrice - car.FloorplanOwed;
         _loanFacts["Car loan payoff"].Text = Ui.Money(car.FloorplanOwed);
         _loanFacts["Cash sale at asking price"].Text = $"{Ui.SignedMoney(retailCash)} after payoff";
         _loanFacts["Store loan cash today"].Text = $"{Ui.SignedMoney(cash)} after payoff ({Ui.Money(terms.DownPayment)} down)";
         _loanFacts["Store loan cash today"].Modulate = cash < 0 ? UiTheme.Negative : UiTheme.TextPrimary;
-        _loanFacts["Store loan payments later"].Text = $"{Ui.Money(terms.Financed)} over {terms.Payments} payments, {StoreLoans.DaysBetweenPayments} days apart";
+        _loanFacts["Store loan payments later"].Text = $"{terms.Payments} payments of about {Ui.Money(terms.Payment)} at {terms.Apr:P1} APR ({Ui.Money(terms.Financed)} total)";
         _loanFacts["Store loan total if paid"].Text = $"{Ui.SignedMoney(terms.Total - car.FloorplanOwed)} after payoff";
         long cashShortfall = rules.Sandbox ? 0 : Math.Max(0, -cash - sim.Ledger.Cash);
         _loanExampleNote.Text = $"At these terms, about {terms.StopChanceFor(rules.WeakestCredit):P0} of {rules.WeakestCredit}-credit borrowers stop paying before the loan is paid off."
@@ -360,9 +371,8 @@ public partial class PoliciesWindow : HudWindow
         _loanExampleNote.Modulate = cashShortfall > 0 ? UiTheme.Negative : UiTheme.Muted;
     }
 
-    /// <summary>The loan rules in one paragraph; the Store loans page in Money shows the same words.</summary>
-    internal static string LoanTermsText() =>
-        $"The price is your asking price plus {StoreLoans.PriceMarkup:P0}, plus {StoreLoans.FinanceCharge:P0} on the money borrowed, "
+    internal static string LoanTermsText(double apr) =>
+        $"The sale price is your asking price plus {StoreLoans.PriceMarkup:P0}. The buyer repays the amount borrowed at {apr:P1} APR "
         + $"in {StoreLoans.Payments} payments {StoreLoans.DaysBetweenPayments} days apart. The bank is paid for the car the day it leaves. "
         + "Weaker credit stops paying more often; more money down keeps people paying. With nothing down the buyer has nothing to lose by walking away. "
         + $"Miss {StoreLoans.MissesBeforeRepossession} payments and the car is repossessed, if it can be found: a tow company charges {Ui.Money(StoreLoans.RepossessionFee)}, your own truck about {Ui.Money(StoreLoans.OwnTruckFee)}.";

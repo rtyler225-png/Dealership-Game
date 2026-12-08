@@ -29,6 +29,9 @@ public static class CarActions
         var options = new List<ContextOption>();
         if (showDetailsLink) options.Add(new("Open in Cars", () => OpenInCars(session, clickedId)));
         if (!group || showDetailsLink) options.Add(new("Show on lot", () => session.LocateCar(clickedId)));
+        if (!group)
+            options.Add(new("View car & title history in Wiki", () =>
+                session.FollowLink(source, "catalog", () => session.ShowWikiPage("car:" + clickedId), clickedId)));
         if ((!group || showDetailsLink) && sim.State.Catalog.FindSpec(clicked.ModelYearSpecId) is { } spec)
             options.Add(new("View factory specs in Wiki", () =>
                 session.FollowLink(source, "catalog", () => session.ShowWikiPage("spec:" + spec.Id), clickedId)));

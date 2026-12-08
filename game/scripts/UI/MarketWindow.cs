@@ -13,6 +13,11 @@ public partial class MarketWindow : HudWindow
 {
     private GameSession _session = null!;
     private Tree _list = null!;
+    private ColumnChooser _columns = null!;
+    private static readonly string[] PriceColumns = ["Buyers", "Guide change", "Dealers pay", "Shoppers"];
+    private static readonly int[] PriceWidths = [163, 122, 108, 82];
+    private static readonly string[] PartColumns = ["Part type", "Order wait", "In stock", "To buy"];
+    private static readonly int[] PartWidths = [155, 100, 80, 72];
     private Label _summary = null!, _title = null!, _advice = null!, _description = null!, _macro = null!;
     private Button _carsTab = null!, _partsTab = null!, _rowActions = null!;
     private SpinBox _orderUnits = null!;
@@ -33,14 +38,13 @@ public partial class MarketWindow : HudWindow
         _session = session;
         session.SimEventRaised += OnOrderEvent;
         _parts = OS.GetCmdlineUserArgs().Contains("--parts-tab");
-        BuildFrame("Market", new Vector2(1090, 0));
+        BuildFrame("Market", new Vector2(1110, 0));
         _summary = Ui.Text("", 970, UiTheme.Muted, 14); Body.AddChild(_summary);
         _carsTab = Ui.Button("Car prices", () => Switch(false));
         _partsTab = Ui.Button("Parts and stock", () => Switch(true));
         Body.AddChild(Ui.Row(8, _carsTab, _partsTab));
-        _list = Ui.List(["Buyers", "Guide change", "Dealers pay"], [285, 122, 112], new Vector2(535, 430));
-        ListSorter.SortByValue(_list, 1);
-        ListSorter.SortByValue(_list, 3);
+        _list = Ui.DataList("market-prices", PriceColumns, PriceWidths, new Vector2(551, 430),
+            () => { _key = ""; Refresh(); }, out _columns);
         Ui.OnTextRowContextClick(_list, OpenRowMenu);
         _list.ItemSelected += () =>
         {
@@ -53,7 +57,7 @@ public partial class MarketWindow : HudWindow
         _advice = Ui.Text("", 450, null, 14);
         _description = Ui.Text("", 480, UiTheme.Muted, 14);
         _rowActions = Ui.ActionsButton(position => OpenRowMenu(_selected, position));
-        _orderUnits = new SpinBox { MinValue = 0, MaxValue = 10, Step = 1, SelectAllOnFocus = true, UpdateOnTextChanged = true };
+        _orderUnits = new NumberBox { MinValue = 0, MaxValue = 10, SelectAllOnFocus = true, UpdateOnTextChanged = true };
         _orderUnits.ValueChanged += SetOrderQuantity;
         _orderQuantity = Ui.Row(8, Ui.Label("Units to order"), _orderUnits);
         _orderStatus = Ui.Text("", 420, UiTheme.Muted, 13);
@@ -155,26 +159,16 @@ public partial class MarketWindow : HudWindow
         string key = $"{_parts}|" + string.Join(',', ids);
         if (key != _key)
         {
+            _columns.SetLayout(_parts ? "market-parts" : "market-prices", _parts ? PartColumns : PriceColumns, _parts ? PartWidths : PriceWidths);
             _key = key; _list.Clear(); _items.Clear();
-            _list.Columns = 4;
-            _list.SetColumnCustomMinimumWidth(0, _parts ? 155 : 163);
-            _list.SetColumnCustomMinimumWidth(1, _parts ? 100 : 122);
-            _list.SetColumnCustomMinimumWidth(2, _parts ? 80 : 108);
-            _list.SetColumnTitle(3, _parts ? "To buy" : "Shoppers");
-            _list.SetColumnCustomMinimumWidth(3, _parts ? 72 : 82);
-            _list.SetColumnClipContent(3, true);
-            _list.SetColumnExpand(3, false);
-            _list.SetColumnTitleAlignment(3, HorizontalAlignment.Left);
             var root = _list.CreateItem();
-            _list.SetColumnTitle(0, _parts ? "Part type" : "Buyers");
-            _list.SetColumnTitle(1, _parts ? "Order wait" : "Guide change");
-            _list.SetColumnTitle(2, _parts ? "In stock" : "Dealers pay");
             if (!ids.Contains(_selected)) _selected = ids.FirstOrDefault() ?? "";
             foreach (string id in ids)
             {
                 var item = _list.CreateItem(root); item.SetMetadata(0, id); _items[id] = item;
                 if (id == _selected) item.Select(0);
             }
+            Ui.RestoreTableSelection(_list);
             SyncOrderQuantity();
         }
         foreach (string id in ids)
@@ -184,19 +178,21 @@ public partial class MarketWindow : HudWindow
             {
                 var def = _session.Content.PartCategories.Get(id); var state = sim.PartsMarket.FindCategory(id);
                 int days = state?.LeadDays ?? def.BaseLeadDays;
-                item.SetText(0, def.Name); item.SetTooltipText(0, def.Name);
-                item.SetText(1, days == 0 ? "Same day" : $"{days} day{(days == 1 ? "" : "s")}"); item.SetMetadata(1, days); item.SetText(2, sim.PartsMarket.StockCount(id).ToString());
+                _columns.Set(item, 0, def.Name, tip: def.Name);
+                _columns.Set(item, 1, days == 0 ? "Same day" : $"{days} day{(days == 1 ? "" : "s")}", sortValue: days);
+                _columns.Set(item, 2, sim.PartsMarket.StockCount(id).ToString());
             }
             else
             {
                 var def = _session.Content.Segments.Get(id); var state = sim.Market.FindSegment(id);
                 double book = state?.PublishedBookIndex ?? 1, previous = state?.PreviousBookIndex ?? 1;
-                item.SetText(0, def.Name); item.SetTooltipText(0, def.Name);
-                item.SetText(1, $"{(book / Math.Max(.01, previous) - 1):+0.0%;-0.0%;0.0%}");
-                item.SetText(2, $"{state?.WholesaleIndex ?? 1:0.00}x");
+                _columns.Set(item, 0, def.Name, tip: def.Name);
+                double change = book / Math.Max(.01, previous) - 1;
+                double wholesale = state?.WholesaleIndex ?? 1;
+                _columns.Set(item, 1, $"{change:+0.0%;-0.0%;0.0%}", sortValue: change);
+                _columns.Set(item, 2, $"{wholesale:0.00}x", sortValue: wholesale);
                 double share = Demographics.ShareOfShoppers(_session.Content, sim.Market, id);
-                item.SetText(3, $"{share:P0}"); item.SetMetadata(3, share);
-                item.SetTooltipText(3, $"About {share:P0} of today's shoppers are after a {def.Car}.");
+                _columns.Set(item, 3, $"{share:P0}", tip: $"About {share:P0} of today's shoppers are after a {def.Car}.", sortValue: share);
             }
         }
         if (_parts) RefreshOrder();
@@ -247,7 +243,7 @@ public partial class MarketWindow : HudWindow
         var quote = OrderPartsStockCommand.Quote(_session.Sim, _order);
         _displayedOrderCost = quote.Cost;
         foreach (var (id, item) in _items)
-            item.SetText(3, _order.TryGetValue(id, out int units) ? units.ToString() : "");
+            _columns.Set(item, 3, _order.TryGetValue(id, out int units) ? units.ToString() : "");
 
         _buyOrder.Text = quote.Units == 0 ? "Buy order" : $"Buy {quote.Units} for {Ui.Money(quote.Cost)}";
         _orderStatus.Text = _orderPending ? "Placing order…" : quote.BlockedReason ?? $"{quote.FreeSpaces - quote.Units} storage spaces free after purchase.";

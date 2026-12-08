@@ -102,6 +102,7 @@ public sealed class CustomerMind
     public int TargetCarId { get; internal set; }
 
     public long TargetMaxPay { get; internal set; }
+    internal Systems.LoanTerms? AgreedLoan { get; set; }
 
     public int SalespersonId { get; internal set; }
     public bool GreetedBySalesperson { get; internal set; }

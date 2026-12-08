@@ -20,6 +20,7 @@ public partial class AuctionWindow : HudWindow
 {
     private const double BeatSeconds = 0.25;
     private const float Width = 380;
+    private const int DefaultTableWidth = 600;
     private static readonly ColumnChooser.Def[] Columns =
     [
         new("Car", 200, Wrap: true),
@@ -32,6 +33,7 @@ public partial class AuctionWindow : HudWindow
         new("Body", 90, false, "Body style."),
     ];
     private ColumnChooser _columns = null!;
+    protected override float ExtraOpeningWidth => Math.Max(0, _columns.PreferredWidth - DefaultTableWidth);
 
     // Bulk bidding: the picked lots (Shift/Ctrl-click) and the panel that leaves a max bid on each.
     private MultiPick _pick = null!;
@@ -103,7 +105,7 @@ public partial class AuctionWindow : HudWindow
     public void Bind(GameSession session)
     {
         _session = session;
-        BuildFrame("Auction", new Vector2(1020, 0));
+        BuildFrame("Auction", new Vector2(1040, 0));
         Closed += OnClosed;
 
         _info = Ui.Label(string.Empty, UiTheme.Muted);
@@ -112,7 +114,7 @@ public partial class AuctionWindow : HudWindow
         _consigned.MouseFilter = MouseFilterEnum.Pass;
         Body.AddChild(_consigned);
 
-        _tree = Ui.List(["Car"], [200], new Vector2(600, 300), resizable: false);
+        _tree = Ui.List(["Car"], [200], new Vector2(DefaultTableWidth, 300));
         _columns = ColumnChooser.Attach(_tree, "auction", Columns, () => { _signature = string.Empty; Refresh(); });
         _pick = new MultiPick(_tree, id => FindLot(id) is { Status: LotStatus.Open });
         Ui.OnRowContextClick(_tree, OpenLotMenu);
@@ -236,7 +238,7 @@ public partial class AuctionWindow : HudWindow
         });
         _bulkTitle = Ui.Label(string.Empty, UiTheme.Accent, 14);
         _bulkTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _bulkPct = new SpinBox { MinValue = 30, MaxValue = 200, Step = 1, CustomArrowStep = 5, Value = PlaceBidsCommand.DefaultPctOfDealerPrice * 100, Suffix = "%", SelectAllOnFocus = true, CustomMinimumSize = new Vector2(90, 0) };
+        _bulkPct = new NumberBox { MinValue = 30, MaxValue = 200, Value = PlaceBidsCommand.DefaultPctOfDealerPrice * 100, Suffix = "%", SelectAllOnFocus = true, CustomMinimumSize = new Vector2(90, 0) };
         _bulkPct.ValueChanged += _ => Refresh();
         _bulkTotal = Ui.Text(string.Empty, 500, UiTheme.Muted, 13);
         _bulkBid = UiTheme.Primary(Ui.Button(string.Empty, () =>
@@ -317,7 +319,7 @@ public partial class AuctionWindow : HudWindow
     {
         _lotTitle = Ui.Label(string.Empty, UiTheme.Accent, 18);
         _lotSub = Ui.Text(string.Empty, Width, UiTheme.Muted, 14);
-        _picture = new CarSideView { CustomMinimumSize = new Vector2(Width - 20, 84) };
+        _picture = new CarSideView { CustomMinimumSize = new Vector2(0, 84) };
         Ui.OnDoubleClick(_picture, _ => { if (FindLot(_selectedLotId) is { } lot) _session.LocateCar(lot.CarId); });
         var facts = Ui.Facts(out _lotFacts, "Suits", "Dealers usually pay", "Guide price", "Bidding opens at");
         _problems = Ui.Text(string.Empty, Width, null, 13);
@@ -335,7 +337,7 @@ public partial class AuctionWindow : HudWindow
             button.CustomMinimumSize = new Vector2(0, 36);
         }
 
-        _absentee = Ui.MoneyBox(100, 50_000, 25, 1000);
+        _absentee = Ui.MoneyBox(100, 50_000, 1000);
         _absenteeQuote = Ui.Text("", Width - 10, UiTheme.Muted, 13);
         _absentee.UpdateOnTextChanged = true;
         _absentee.ValueChanged += _ => RefreshMaxBidQuote();

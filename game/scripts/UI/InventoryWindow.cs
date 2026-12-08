@@ -28,6 +28,7 @@ public partial class InventoryWindow : HudWindow
         new("Buyers", 90, false, "The kind of shopper it suits."),
         new("Body", 90, false, "Body style."),
     ];
+    private static readonly int DefaultTableWidth = Ui.ListWidth(Columns.Where(d => d.Default).Select(d => d.Width));
 
     private static readonly string[] Filters = ["All stock", "Needs attention", "On sale", "In the shop", "Waiting for parking", "Away from the lot", "Long time in stock", "Off sale", "Service vehicles"];
     private enum StockFilter { All, Attention, Display, Shop, Parking, Away, Aging, OffSale, Service }
@@ -44,6 +45,7 @@ public partial class InventoryWindow : HudWindow
     private SpinBox _markup = null!;
     private Label _arrivalsNote = null!;
     private ColumnChooser _columns = null!;
+    protected override float ExtraOpeningWidth => Math.Max(0, _columns.PreferredWidth - DefaultTableWidth);
     private bool _suppressSelect;
     private string _signature = string.Empty;
     private HashSet<int> _visibleIds = [];
@@ -62,7 +64,7 @@ public partial class InventoryWindow : HudWindow
     public void Bind(GameSession session)
     {
         _session = session;
-        BuildFrame("Your cars", new Vector2(1010, 0));
+        BuildFrame("Your cars", new Vector2(1020, 0));
 
         _summary = Ui.Label(string.Empty, UiTheme.Muted);
         var factory = Ui.Button("Factory & franchises", () => _session.FollowLink("inventory", "factory", () => _session.ShowWindow("factory")));
@@ -82,7 +84,7 @@ public partial class InventoryWindow : HudWindow
         _filter.Select((int)StockFilter.All);
         _filter.ItemSelected += _ => ApplyFilters();
 
-        _tree = Ui.List(["Car"], [200], new Vector2(590, 300), resizable: false);
+        _tree = Ui.List(["Car"], [200], new Vector2(DefaultTableWidth, 300));
         _columns = ColumnChooser.Attach(_tree, "cars", Columns, () => { _signature = string.Empty; Refresh(); });
         _tree.ItemSelected += OnItemSelected;
         _pick = new MultiPick(_tree, id => _session.Sim.FindCar(id) is not null);
@@ -100,7 +102,7 @@ public partial class InventoryWindow : HudWindow
                 "Pick the cars your mechanic hasn't been over yet"),
             SmallGhost("None", () => PickWhere(_ => false), "Clear the picked cars"));
 
-        _markup = new SpinBox { MinValue = -20, MaxValue = 50, Step = 1, Value = 8, Suffix = "%", SelectAllOnFocus = true, CustomMinimumSize = new Vector2(90, 0) };
+        _markup = new NumberBox { MinValue = -20, MaxValue = 50, Value = 8, Suffix = "%", SelectAllOnFocus = true, CustomMinimumSize = new Vector2(90, 0) };
         var pricing = Ui.Section("Price all your cars at once", false, out var pricingBody,
             "Set every asking price to the guide price plus a markup");
         _fleetPricing = pricing;
@@ -194,7 +196,7 @@ public partial class InventoryWindow : HudWindow
         var clear = SmallGhost("Clear", () => PickWhere(_ => false), "Clear the picked cars");
 
         _bulkFix = UiTheme.Primary(Ui.Button(string.Empty, () => IssueBulk(ids => new SendCarsToReconCommand(ids))));
-        _bulkMarkup = new SpinBox { MinValue = -20, MaxValue = 50, Step = 1, Value = 8, Suffix = "%", SelectAllOnFocus = true, CustomMinimumSize = new Vector2(90, 0) };
+        _bulkMarkup = new NumberBox { MinValue = -20, MaxValue = 50, Value = 8, Suffix = "%", SelectAllOnFocus = true, CustomMinimumSize = new Vector2(90, 0) };
         var bulkPrice = Ui.Button("Set prices", () => { _bulkMarkup.Apply(); IssueBulk(ids => new PriceCarsAtGuideCommand(ids, _bulkMarkup.Value / 100.0)); },
             "Set the picked cars' asking prices to the guide price plus this much. Around +8% leaves room for haggling.");
 

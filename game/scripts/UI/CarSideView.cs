@@ -19,6 +19,7 @@ public partial class CarSideView : Control
 
     private string _body = "sedan";
     private Color _paint = Colors.Crimson;
+    private bool _isTowTruck;
 
     public CarSideView()
     {
@@ -28,15 +29,16 @@ public partial class CarSideView : Control
         TooltipText = "Double-click to see it on the lot";
     }
 
-    public void Show(string bodyType, Color paint)
+    public void Show(string bodyType, Color paint, bool isTowTruck = false)
     {
-        if (bodyType == _body && paint == _paint)
+        if (bodyType == _body && paint == _paint && isTowTruck == _isTowTruck)
         {
             return;
         }
 
         _body = bodyType;
         _paint = paint;
+        _isTowTruck = isTowTruck;
         QueueRedraw();
     }
 
@@ -62,6 +64,16 @@ public partial class CarSideView : Control
                 DrawColoredPolygon([At(0.44f, 22), At(0.47f, 41), At(0.72f, 41), At(0.78f, 22)], _paint);
                 DrawColoredPolygon([At(0.49f, 25), At(0.51f, 37), At(0.70f, 37), At(0.75f, 25)], Glass);
                 DrawLine(At(0.02f, 23), At(0.42f, 23), trim, 2f); // bed rail
+                if (_isTowTruck)
+                {
+                    var steel = new Color(0.76f, 0.80f, 0.85f);
+                    var amber = new Color(1f, 0.68f, 0.08f);
+                    // Wrecker boom over bed + drop sling + amber cab warning bar.
+                    DrawLine(At(0.34f, 22), At(0.03f, 44), steel, 3.2f);
+                    DrawLine(At(0.22f, 22), At(0.14f, 36), steel, 2.2f);
+                    DrawLine(At(0.03f, 44), At(0.03f, 26), amber, 2f);
+                    DrawRect(new Rect2(At(0.54f, 45), new Vector2(span * 0.12f, 4)), amber);
+                }
                 break;
             case "hatchback":
                 DrawRect(new Rect2(left, baseY - 19, span, 19), _paint);

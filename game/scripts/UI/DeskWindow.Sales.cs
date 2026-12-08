@@ -9,10 +9,11 @@ public sealed partial class DeskWindow
     private sealed record Visitor(int Id, string LookingFor, string Stage, string Salesperson, int StaffId, int CarId, int DealId);
 
     private Tree _visitors = null!;
+    private ColumnChooser _visitorColumns = null!;
     private Label _visitorSubject = null!, _visitorDetail = null!, _salesEmpty = null!, _departures = null!;
     private OptionButton _departurePeriod = null!;
-    private Control _visitorCard = null!;
-    private Button _findSalesperson = null!, _openVisitorDeal = null!;
+    private ScrollContainer _visitorCard = null!;
+    private Button _findSalesperson = null!, _openVisitorDeal = null!, _openVisitorWiki = null!;
     private Visitor[] _shownVisitors = [];
     private int _visitorId;
     private HBoxContainer _finds = null!;
@@ -20,7 +21,8 @@ public sealed partial class DeskWindow
 
     private void BuildSalesPage()
     {
-        _visitors = Ui.List(["Shopping for", "Progress", "Salesperson"], [145, 145, 163], new Vector2(490, 300));
+        _visitors = Ui.DataList("desk-sales", ["Shopping for", "Progress", "Salesperson"], [145, 145, 163],
+            new Vector2(490, 300), RefreshSales, out _visitorColumns);
         _visitors.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _visitors.ItemSelected += () =>
         {
@@ -35,6 +37,10 @@ public sealed partial class DeskWindow
             var options = new List<Core.ContextOption> { new("Find customer", () => _session.LocatePerson(id)) };
             if (visitor.StaffId != 0) options.Add(new("Find salesperson", () => _session.LocateStaff(visitor.StaffId)));
             if (visitor.DealId != 0) options.Add(new("Open deal", () => OpenVisitorDeal(visitor.DealId)));
+            if (_session.Sim.FindPerson(id)?.Customer is { } customer
+                && _session.Sim.State.PeopleRegistry.ContainsKey(customer.PersonProfileId))
+                options.Add(new("View buyer in Wiki", () => _session.FollowLink("desk", "catalog",
+                    () => _session.ShowWikiPage("person:" + customer.PersonProfileId))));
             _session.ShowContextMenu(at, options);
         });
 
@@ -48,14 +54,18 @@ public sealed partial class DeskWindow
         {
             if (SelectedVisitor() is { DealId: not 0 } visitor) OpenVisitorDeal(visitor.DealId);
         }));
-        _visitorCard = Ui.Callout(Ui.Column(8, _visitorSubject, _visitorDetail, _openVisitorDeal,
-            Ui.Button("Find customer", () => _session.LocatePerson(_visitorId)), _findSalesperson), UiTheme.Accent);
-        _visitorCard.SizeFlagsVertical = SizeFlags.ShrinkBegin;
+        _openVisitorWiki = Ui.Button("View buyer in Wiki", () =>
+        {
+            if (_session.Sim.FindPerson(_visitorId)?.Customer is { } cm
+                && _session.Sim.State.PeopleRegistry.ContainsKey(cm.PersonProfileId))
+                _session.FollowLink("desk", "catalog", () => _session.ShowWikiPage("person:" + cm.PersonProfileId));
+        });
+        var card = Ui.Callout(Ui.Column(8, _visitorSubject, _visitorDetail, _openVisitorDeal,
+            Ui.Button("Find customer", () => _session.LocatePerson(_visitorId)), _findSalesperson, _openVisitorWiki), UiTheme.Accent);
 
         _salesEmpty = Ui.Text("No active shoppers on the lot.", 450, UiTheme.Muted, 15);
         _salesEmpty.CustomMinimumSize = new Vector2(450, 200);
-        var row = Ui.Row(12, _visitors, _visitorCard);
-        row.SizeFlagsVertical = SizeFlags.ExpandFill;
+        var row = Ui.ListAndDetails(_visitors, card, 265, 0, out _visitorCard);
         _departurePeriod = new OptionButton { FocusMode = FocusModeEnum.None };
         _departurePeriod.AddItem("Today");
         _departurePeriod.AddItem($"Last {Simulation.ShopperHistoryDays} days");
@@ -107,6 +117,15 @@ public sealed partial class DeskWindow
         }
     }
 
+    private void ShowSalesFloor(int personId)
+    {
+        _shownVisitors = [];
+        if (personId != 0) _visitorId = personId;
+        _pages.CurrentTab = 2;
+        Refresh();
+        if (personId != 0) Ui.RevealListRow(_visitors, personId);
+    }
+
     private void ResetSalesPage()
     {
         _departurePeriod.Select(0);
@@ -130,7 +149,7 @@ public sealed partial class DeskWindow
         TreeItem? selected = null;
         foreach (var visitor in visitors)
         {
-            var item = AddRow(_visitors, root, visitor.LookingFor, visitor.Stage, visitor.Salesperson);
+            var item = AddRow(_visitors, _visitorColumns, root, visitor.LookingFor, visitor.Stage, visitor.Salesperson);
             item.SetMetadata(0, visitor.Id);
             if (visitor.Id == _visitorId) selected = item;
         }
@@ -140,6 +159,7 @@ public sealed partial class DeskWindow
         _rebuilding = false;
         _visitors.Visible = visitors.Length > 0;
         _salesEmpty.Visible = visitors.Length == 0;
+        Ui.RestoreTableSelection(_visitors);
         Ui.RestoreListPosition(_visitors, anchor);
         RefreshVisitorDetail();
     }
@@ -179,11 +199,24 @@ public sealed partial class DeskWindow
         _visitorCard.Visible = visitor is not null;
         if (visitor is null) return;
         var sim = _session.Sim;
+        var cm = sim.FindPerson(visitor.Id)?.Customer;
+        string bioLine = string.Empty;
+        bool hasWiki = false;
+        if (cm is not null)
+        {
+            int age = Math.Max(18, sim.Clock.CurrentDate.Year - cm.BirthYear);
+            hasWiki = sim.State.PeopleRegistry.TryGetValue(cm.PersonProfileId, out var profile);
+            string returning = profile is { OwnershipHistory.Count: > 0 } ? " · Returning buyer" : string.Empty;
+            bioLine = $"\n{cm.Name}, age {age} · {cm.Occupation} ({cm.Hometown}) · {Ui.Money(cm.AnnualIncome)}/yr · Credit {cm.CreditScore}{returning}";
+        }
         _visitorSubject.Text = visitor.LookingFor;
-        _visitorDetail.Text = visitor.Stage + (sim.FindCar(visitor.CarId) is { } car ? $"\n{sim.Describe(car)}" : string.Empty)
-            + (sim.FindPerson(visitor.Id)?.Customer?.Credit is { } credit ? $"\nNeeds a store loan · {credit} credit" : string.Empty);
+        _visitorDetail.Text = visitor.Stage
+            + (sim.FindCar(visitor.CarId) is { } car ? $"\n{sim.Describe(car)}" : string.Empty)
+            + (cm?.Credit is { } credit ? $"\nNeeds a store loan · {credit} credit" : string.Empty)
+            + bioLine;
         _findSalesperson.Visible = visitor.StaffId != 0;
         _openVisitorDeal.Visible = visitor.DealId != 0;
+        _openVisitorWiki.Visible = hasWiki;
     }
 
     private void OpenVisitorDeal(int id)
