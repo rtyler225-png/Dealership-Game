@@ -102,7 +102,7 @@ public partial class InventoryWindow : HudWindow
                 "Pick the cars your mechanic hasn't been over yet"),
             SmallGhost("None", () => PickWhere(_ => false), "Clear the picked cars"));
 
-        _markup = new NumberBox { MinValue = -20, MaxValue = 50, Value = 8, Suffix = "%", SelectAllOnFocus = true, CustomMinimumSize = new Vector2(90, 0) };
+        _markup = new NumberBox { MinValue = -99, MaxValue = 10_000, AllowGreater = true, Value = 8, Suffix = "%", SelectAllOnFocus = true, CustomMinimumSize = new Vector2(96, 0) };
         var pricing = Ui.Section("Price all your cars at once", false, out var pricingBody,
             "Set every asking price to the guide price plus a markup");
         _fleetPricing = pricing;
@@ -196,7 +196,7 @@ public partial class InventoryWindow : HudWindow
         var clear = SmallGhost("Clear", () => PickWhere(_ => false), "Clear the picked cars");
 
         _bulkFix = UiTheme.Primary(Ui.Button(string.Empty, () => IssueBulk(ids => new SendCarsToReconCommand(ids))));
-        _bulkMarkup = new NumberBox { MinValue = -20, MaxValue = 50, Value = 8, Suffix = "%", SelectAllOnFocus = true, CustomMinimumSize = new Vector2(90, 0) };
+        _bulkMarkup = new NumberBox { MinValue = -99, MaxValue = 10_000, AllowGreater = true, Value = 8, Suffix = "%", SelectAllOnFocus = true, CustomMinimumSize = new Vector2(96, 0) };
         var bulkPrice = Ui.Button("Set prices", () => { _bulkMarkup.Apply(); IssueBulk(ids => new PriceCarsAtGuideCommand(ids, _bulkMarkup.Value / 100.0)); },
             "Set the picked cars' asking prices to the guide price plus this much. Around +8% leaves room for haggling.");
 

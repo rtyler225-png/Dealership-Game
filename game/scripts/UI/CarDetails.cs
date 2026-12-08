@@ -156,7 +156,7 @@ public partial class CarDetails : VBoxContainer
         AddChild(new HSeparator());
 
         // ---- Price and profit. ----
-        _sticker = Ui.MoneyBox(100, 1_000_000, 100);
+        _sticker = Ui.MoneyBox(1, 1_000_000_000, 100);
         _sticker.CustomMinimumSize = new Vector2(150, 0);
         _sticker.GetLineEdit().AddThemeFontSizeOverride("font_size", 20);
         _sticker.GetLineEdit().TooltipText = "Type a price and press Enter";

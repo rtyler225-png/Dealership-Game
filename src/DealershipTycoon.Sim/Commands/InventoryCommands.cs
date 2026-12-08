@@ -25,9 +25,9 @@ public sealed record PlaceBidCommand(int LotId, long MaxBid) : ISimCommand
             return CommandResult.Fail("That car is on the block right now.");
         }
 
-        if (MaxBid < 100)
+        if (MaxBid < 1 || MaxBid > 1_000_000_000)
         {
-            return CommandResult.Fail("Bids start at $100.");
+            return CommandResult.Fail("Bids must be between $1 and $1,000,000,000.");
         }
 
         if (sim.GameOverBlock() is { } gameOver)
@@ -92,9 +92,9 @@ public sealed record SetStickerPriceCommand(int CarId, long Price) : ISimCommand
             return CommandResult.Fail("It's away at the auction.");
         }
 
-        if (Price < 100 || Price > 1_000_000)
+        if (Price < 1 || Price > 1_000_000_000)
         {
-            return CommandResult.Fail("Prices must be between $100 and $1,000,000.");
+            return CommandResult.Fail("Prices must be between $1 and $1,000,000,000.");
         }
 
         sim.SetSticker(car, Price);
@@ -107,9 +107,9 @@ public sealed record PriceAllAtGuideCommand(double Markup) : ISimCommand
 {
     public CommandResult Execute(Simulation sim)
     {
-        if (Markup < -0.5 || Markup > 2)
+        if (!double.IsFinite(Markup) || Markup < -0.99 || Markup > 100.0)
         {
-            return CommandResult.Fail("Pick a markup between -50% and +200%.");
+            return CommandResult.Fail("Pick a markup between -99% and +10,000%.");
         }
 
         foreach (var car in sim.State.Cars.Values.Where(c => !c.IsServiceVehicle && c.Status != CarStatus.Consigned))

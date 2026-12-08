@@ -240,7 +240,7 @@ public partial class AuctionWindow : HudWindow
         });
         _bulkTitle = Ui.Label(string.Empty, UiTheme.Accent, 14);
         _bulkTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _bulkPct = new NumberBox { MinValue = 30, MaxValue = 200, Value = PlaceBidsCommand.DefaultPctOfDealerPrice * 100, Suffix = "%", SelectAllOnFocus = true, CustomMinimumSize = new Vector2(90, 0) };
+        _bulkPct = new NumberBox { MinValue = 1, MaxValue = 10_000, AllowGreater = true, Value = PlaceBidsCommand.DefaultPctOfDealerPrice * 100, Suffix = "%", SelectAllOnFocus = true, CustomMinimumSize = new Vector2(96, 0) };
         _bulkPct.ValueChanged += _ => Refresh();
         _bulkTotal = Ui.Text(string.Empty, 500, UiTheme.Muted, 13);
         _bulkBid = UiTheme.Primary(Ui.Button(string.Empty, () =>
@@ -346,7 +346,7 @@ public partial class AuctionWindow : HudWindow
             button.CustomMinimumSize = new Vector2(0, 36);
         }
 
-        _absentee = Ui.MoneyBox(100, 50_000, 1000);
+        _absentee = Ui.MoneyBox(1, 1_000_000_000, 1000);
         _absenteeQuote = Ui.Text("", Width - 10, UiTheme.Muted, 13);
         _absentee.UpdateOnTextChanged = true;
         _absentee.ValueChanged += _ => RefreshMaxBidQuote();

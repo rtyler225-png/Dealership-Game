@@ -98,7 +98,7 @@ public partial class PoliciesWindow : HudWindow
         _defaultGuide.AddItem("As Is", (int)BuyersGuide.AsIs);
         _defaultGuide.AddItem("30-day warranty", (int)BuyersGuide.Warranty30);
         _defaultGuide.ItemSelected += _ => IssueSalesPolicy();
-        _goodwill = Ui.MoneyBox(0, 5_000, Comebacks.DefaultGoodwillLimit);
+        _goodwill = Ui.MoneyBox(0, 1_000_000, Comebacks.DefaultGoodwillLimit);
         _goodwill.ValueChanged += _ => IssueSalesPolicy(applyPending: false);
         selling.AddChild(Ui.Label("Buyers Guide", UiTheme.Accent, 16));
         selling.AddChild(Ui.Row(8, Ui.Label("Cars you buy from now on are sold:"), _defaultGuide));
@@ -116,7 +116,7 @@ public partial class PoliciesWindow : HudWindow
         trades.AddChild(Ui.Text("About a third of buyers bring a car to trade. With this off, nobody can trade a car in.", 620, UiTheme.Muted, 13));
         _tradeBox = Ui.Column(8);
         trades.AddChild(_tradeBox);
-        _offer = new NumberBox { MinValue = Simulation.MinTradeInOfferPercent, MaxValue = Simulation.MaxTradeInOfferPercent, Suffix = "%", CustomMinimumSize = new Vector2(100, 0), SelectAllOnFocus = true };
+        _offer = new NumberBox { MinValue = Simulation.MinTradeInOfferPercent, MaxValue = Simulation.MaxTradeInOfferPercent, AllowGreater = true, Suffix = "%", CustomMinimumSize = new Vector2(100, 0), SelectAllOnFocus = true };
         _minCondition = new OptionButton { FocusMode = FocusModeEnum.None };
         foreach (var (min, label) in Standards) _minCondition.AddItem(min == 0 ? "Anything" : $"{label} ({min}+)", min);
         _maxMiles = new OptionButton { FocusMode = FocusModeEnum.None };
@@ -154,9 +154,9 @@ public partial class PoliciesWindow : HudWindow
         _minDown.ValueChanged += _ => IssueLendingPolicy(applyPending: false);
         _storeApr = new NumberBox
         {
-            MinValue = 0, MaxValue = StoreLoans.MaxApr * 100, Step = 0.1,
-            Suffix = "%", CustomMinimumSize = new Vector2(100, 0), SelectAllOnFocus = true,
-            TooltipText = "Annual percentage rate for new in-house loans. Borrowers consider the resulting payment.",
+            MinValue = 0, MaxValue = StoreLoans.MaxApr * 100, Step = 0.1, AllowGreater = true,
+            Suffix = "%", CustomMinimumSize = new Vector2(115, 0), SelectAllOnFocus = true,
+            TooltipText = "Annual percentage rate for new in-house loans (uncapped). Extreme rates drive most buyers away, though a few desperate shoppers will still sign.",
         };
         _storeApr.ValueChanged += percent => _session.Issue(new SetStoreLoanAprCommand(percent / 100));
         _whoQualifies = Ui.Text("", 620, null, 14);
@@ -367,8 +367,11 @@ public partial class PoliciesWindow : HudWindow
         _loanFacts["Store loan total if paid"].Text = $"{Ui.SignedMoney(terms.Total - car.FloorplanOwed)} after payoff";
         long cashShortfall = rules.Sandbox ? 0 : Math.Max(0, -cash - sim.Ledger.Cash);
         _loanExampleNote.Text = $"At these terms, about {terms.StopChanceFor(rules.WeakestCredit):P0} of {rules.WeakestCredit}-credit borrowers stop paying before the loan is paid off."
+            + (terms.Apr > StoreLoans.PredatoryAprThreshold
+                ? $"\nPredatory rate: most shoppers walk out, while ~{StoreLoans.PredatoryAcceptChance(rules.WeakestCredit, StoreLoans.DefaultScoreFor(rules.WeakestCredit), terms.Apr):P1} of {rules.WeakestCredit}-credit buyers still bite."
+                : "")
             + (cashShortfall > 0 ? $"\nYou need {Ui.Money(cashShortfall)} more cash to write this loan today." : "");
-        _loanExampleNote.Modulate = cashShortfall > 0 ? UiTheme.Negative : UiTheme.Muted;
+        _loanExampleNote.Modulate = cashShortfall > 0 ? UiTheme.Negative : terms.Apr > StoreLoans.PredatoryAprThreshold ? UiTheme.Accent : UiTheme.Muted;
     }
 
     internal static string LoanTermsText(double apr) =>

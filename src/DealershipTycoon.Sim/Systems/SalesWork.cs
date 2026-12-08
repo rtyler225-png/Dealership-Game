@@ -387,8 +387,10 @@ internal static class SalesWork
     {
         if (StoreLoans.WhyNot(sim, cm, car) is { } refused) return (false, 0, refused);
         var terms = StoreLoans.Quote(sim, car.StickerPrice);
-        if (StoreLoans.EffectiveAskingPrice(sim, car.StickerPrice, terms) > cm.TargetMaxPay * 1.06)
-            return (false, 0, sim.State.Rules.StoreLoanApr is null ? "Not worth it after the test drive" : "Store loan payments too high");
+        if (StoreLoans.EffectiveAskingPrice(sim, car.StickerPrice, terms) > cm.TargetMaxPay * 1.06
+            && !StoreLoans.IsSuckerForPredatoryLoan(sim, cm, car, sim.Guide.BuyerValue(car)))
+            return (false, 0, sim.State.Rules.StoreLoanApr is >= 1.0 ? "Predatory store loan APR"
+                : sim.State.Rules.StoreLoanApr is null ? "Not worth it after the test drive" : "Store loan payments too high");
         cm.AgreedLoan = terms;
         return (true, terms.Total, string.Empty);
     }

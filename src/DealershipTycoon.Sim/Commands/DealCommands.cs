@@ -28,7 +28,7 @@ public sealed record CounterOfferCommand(int DealId, long Price) : ISimCommand
             return CommandResult.Fail("You're not negotiating that deal.");
         }
 
-        if (Price < 100)
+        if (Price < 1 || Price > 1_000_000_000)
         {
             return CommandResult.Fail("That's not a price.");
         }
@@ -111,10 +111,9 @@ public sealed record SetTradeAllowanceCommand(int DealId, long Allowance) : ISim
             return CommandResult.Fail("You're not negotiating a trade-in on that deal.");
         }
 
-        long cap = Math.Max(deal.CustomerTradeNumber, deal.TradeInAcv) * 2;
-        if (Allowance < 0 || Allowance > cap)
+        if (Allowance < 0 || Allowance > 1_000_000_000)
         {
-            return CommandResult.Fail($"The allowance has to be between $0 and ${cap:N0}.");
+            return CommandResult.Fail("The allowance must be between $0 and $1,000,000,000.");
         }
 
         sim.SetTradeAllowance(deal, Allowance);

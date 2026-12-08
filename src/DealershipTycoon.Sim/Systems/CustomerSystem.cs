@@ -451,14 +451,25 @@ internal sealed class CustomerSystem : ISimSystem
         }
 
         bool customLoan = mind.Credit is not null && sim.State.Rules.StoreLoanApr is not null;
+        double? customApr = customLoan ? sim.State.Rules.StoreLoanApr : null;
         double cost = customLoan
             ? StoreLoans.EffectiveAskingPrice(sim, car.StickerPrice, StoreLoans.Quote(sim, car.StickerPrice))
             : car.StickerPrice;
+        bool suckerSigned = false;
         if (cost > mind.Budget * 1.1)
         {
-            mind.Rejection = customLoan ? "Store loan payments too high" : "Over their budget";
-            person.Think(customLoan ? "Those payments are too high" : "Too pricey for me", now + ThoughtTicks, false);
-            return;
+            if (customLoan && StoreLoans.IsSuckerForPredatoryLoan(sim, mind, car, guide))
+            {
+                suckerSigned = true;
+            }
+            else
+            {
+                bool predatory = customApr >= 1.0;
+                if (predatory) sim.ChangeReputation(-0.002);
+                mind.Rejection = predatory ? "Predatory store loan APR" : customLoan ? "Store loan payments too high" : "Over their budget";
+                person.Think(predatory ? "That APR is criminal!" : customLoan ? "Those payments are too high" : "Too pricey for me", now + ThoughtTicks, false);
+                return;
+            }
         }
 
         if (car.Condition < 30 && rng.Chance(0.6))
@@ -469,17 +480,26 @@ internal sealed class CustomerSystem : ISimSystem
         }
 
         // A little over what they think it's worth is fine (there's haggling); much more and they move on.
-        if (cost > maxPay * 1.06)
+        if (cost > maxPay * 1.06 && !suckerSigned)
         {
-            mind.Rejection = customLoan ? "Store loan payments too high" : "Asking price too high";
-            person.Think(customLoan ? "Those payments are too high" : $"Not worth {FormatMoney(car.StickerPrice)}", now + ThoughtTicks, false);
-            return;
+            if (customLoan && StoreLoans.IsSuckerForPredatoryLoan(sim, mind, car, guide))
+            {
+                suckerSigned = true;
+            }
+            else
+            {
+                bool predatory = customApr >= 1.0;
+                if (predatory) sim.ChangeReputation(-0.002);
+                mind.Rejection = predatory ? "Predatory store loan APR" : customLoan ? "Store loan payments too high" : "Asking price too high";
+                person.Think(predatory ? "That APR is criminal!" : customLoan ? "Those payments are too high" : $"Not worth {FormatMoney(car.StickerPrice)}", now + ThoughtTicks, false);
+                return;
+            }
         }
 
         string body = content.BodyTypes.TryGet(modelInfo.BodyType, out var b) ? b.Name.ToLowerInvariant() : "car";
         double score = (maxPay - cost) / Math.Max(1, guide) + appeal;
         mind.MutableShortlist.Add(new ShortlistEntry(car.Id, Math.Min(maxPay, (long)(mind.Budget * 1.1)), score));
-        person.Think(car.StickerPrice <= maxPay * 0.95 ? $"Love that {paint} {body}!" : $"That {modelInfo.Name} looks nice", now + ThoughtTicks, true);
+        person.Think(suckerSigned ? "I can drive it home today?!" : car.StickerPrice <= maxPay * 0.95 ? $"Love that {paint} {body}!" : $"That {modelInfo.Name} looks nice", now + ThoughtTicks, true);
     }
 
     private static void Decide(Simulation sim, Person person, CustomerMind mind)
@@ -544,11 +564,13 @@ internal sealed class CustomerSystem : ISimSystem
 
         LoanTerms? quote = mind.Credit is not null ? StoreLoans.Quote(sim, car.StickerPrice) : null;
         double effectivePrice = quote is { } offer ? StoreLoans.EffectiveAskingPrice(sim, car.StickerPrice, offer) : car.StickerPrice;
-        if (effectivePrice > choice.MaxPay)
+        if (effectivePrice > choice.MaxPay && !StoreLoans.IsSuckerForPredatoryLoan(sim, mind, car, sim.Guide.BuyerValue(car)))
         {
             person.Think("Wish they'd come down a bit", now + ThoughtTicks, false);
-            Leave(sim, person, mind, quote is not null && sim.State.Rules.StoreLoanApr is not null
-                ? "Store loan payments too high" : "Asking price too high");
+            Leave(sim, person, mind, quote is not null && sim.State.Rules.StoreLoanApr is >= 1.0
+                ? "Predatory store loan APR"
+                : quote is not null && sim.State.Rules.StoreLoanApr is not null
+                    ? "Store loan payments too high" : "Asking price too high");
             return;
         }
 

@@ -53,7 +53,7 @@ public partial class FinancesWindow
         _loanPurpose.AddItem("Working capital", (int)BankLoanPurpose.WorkingCapital);
         _loanPurpose.ItemSelected += _ => UpdateLoanQuote(_session.Sim);
 
-        _loanAmount = Ui.MoneyBox(BankLoans.MinLoanAmount, 500_000, 10_000);
+        _loanAmount = Ui.MoneyBox(BankLoans.MinLoanAmount, 500_000, 10_000, allowGreater: false);
         _loanAmount.CustomMinimumSize = new Vector2(140, 0);
         _loanAmount.ValueChanged += _ => UpdateLoanQuote(_session.Sim);
 

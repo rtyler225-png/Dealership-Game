@@ -98,12 +98,14 @@ public class TradeInTermsTests
     }
 
     [Theory]
-    [InlineData(59)]
-    [InlineData(111)]
+    [InlineData(-1)]
+    [InlineData(10_001)]
     public void Impossible_terms_are_refused(int percent)
     {
         var sim = TestContent.NewGame(3);
         Assert.False(new SetTradeInTermsCommand(percent, 0, 0, false).Execute(sim).Succeeded);
+        Assert.True(new SetTradeInTermsCommand(0, 0, 0, false).Execute(sim).Succeeded);
+        Assert.True(new SetTradeInTermsCommand(250, 0, 0, false).Execute(sim).Succeeded);
     }
 
     [Fact]

@@ -78,7 +78,7 @@ public class StoreLoanTests
 
     [Theory]
     [InlineData(-0.001)]
-    [InlineData(1.001)]
+    [InlineData(StoreLoans.MaxApr + 1)]
     [InlineData(double.NaN)]
     [InlineData(double.PositiveInfinity)]
     public void Store_loan_apr_rejects_invalid_values(double apr)
@@ -86,6 +86,38 @@ public class StoreLoanTests
         var sim = Lender();
         Assert.False(new SetStoreLoanAprCommand(apr).Execute(sim).Succeeded);
         Assert.Null(sim.State.Rules.StoreLoanApr);
+    }
+
+    [Fact]
+    public void Predatory_store_loan_apr_is_allowed_turns_away_most_buyers_but_some_suckers_bite_with_higher_default_risk()
+    {
+        var sim = Lender(weakest: CreditGrade.Bad, down: 10);
+        var car = AddUsedCar(sim);
+        Assert.True(new SetStoreLoanAprCommand(5.0).Execute(sim).Succeeded); // 500% APR
+
+        var terms = StoreLoans.Quote(sim, car.StickerPrice);
+        Assert.Equal(5.0, terms.Apr);
+        Assert.True(terms.Financed > terms.Price - terms.DownPayment);
+
+        // Most buyers walk away at 500% APR, while a small pool of naive/desperate shoppers still fall for it.
+        int accepted = 0;
+        for (int i = 0; i < 400; i++)
+        {
+            var shopper = CustomerSystem.Spawn(sim, loanBuyer: true)!;
+            CustomerSystem.Evaluate(sim, shopper, shopper.Customer!, car);
+            if (shopper.Customer!.Shortlist.Any(s => s.CarId == car.Id))
+            {
+                accepted++;
+            }
+        }
+
+        Assert.InRange(accepted, 1, 180);
+
+        // Default risk increases significantly vs legacy rates, and insane APRs round-trip cleanly.
+        Assert.True(terms.StopChanceFor(CreditGrade.Bad) > StoreLoans.StopChance(CreditGrade.Bad, 0.1));
+        Assert.True(new SetStoreLoanAprCommand(50.0).Execute(sim).Succeeded); // 5,000% APR
+        var restored = Simulation.FromSave(TestContent.Database, SaveSerializer.Deserialize(SaveSerializer.Serialize(sim.CreateSave())));
+        Assert.Equal(50.0, restored.State.Rules.StoreLoanApr);
     }
 
     [Fact]
@@ -116,15 +148,16 @@ public class StoreLoanTests
         var shoppers = Enumerable.Range(0, 100_000).Select(_ => StoreLoans.DrawBuyer(rng)).ToList();
         foreach (var weakest in Enum.GetValues<CreditGrade>())
         {
-            foreach (int down in new[] { StoreLoans.MinDownPercent, 15, 20, 25, 35, StoreLoans.MaxDownPercent })
+            foreach (int down in new[] { StoreLoans.MinDownPercent, 15, 20, 25, 35, StoreLoans.MaxShopperDownPercent })
             {
                 double seen = shoppers.Count(s => s.Credit <= weakest && s.CanPutDown >= down) / (double)shoppers.Count;
                 Assert.InRange(StoreLoans.ShareWhoQualify(weakest, down), seen - 0.01, seen + 0.01);
             }
         }
 
-        // Every down payment the owner can ask for finds someone.
-        Assert.True(StoreLoans.ShareWhoQualify(CreditGrade.Fair, StoreLoans.MaxDownPercent) > 0);
+        // Shoppers can cover up to 40% down; higher player-demanded percentages qualify nobody.
+        Assert.True(StoreLoans.ShareWhoQualify(CreditGrade.Fair, StoreLoans.MaxShopperDownPercent) > 0);
+        Assert.Equal(0, StoreLoans.ShareWhoQualify(CreditGrade.Bad, 55));
     }
 
     [Theory]
@@ -159,7 +192,7 @@ public class StoreLoanTests
         {
             var sim = TestContent.NewGame(seed);
             sim.State.Rules.MinSaleCondition = 0;
-            InventoryTests.Run(sim, new SetLendingPolicyCommand(true, CreditGrade.Fair, StoreLoans.MaxDownPercent));
+            InventoryTests.Run(sim, new SetLendingPolicyCommand(true, CreditGrade.Fair, StoreLoans.MaxShopperDownPercent));
             var loan = SellOne(sim, out var car);
             var events = Days(sim, 24);
             if (loan.Status != LoanStatus.PaidOff) continue;
@@ -324,13 +357,15 @@ public class StoreLoanTests
 
     [Theory]
     [InlineData(-1)]
-    [InlineData(41)]
+    [InlineData(101)]
     public void The_down_payment_has_limits(int percent)
     {
         var sim = Lender();
 
         Assert.False(new SetLendingPolicyCommand(true, CreditGrade.Fair, percent).Execute(sim).Succeeded);
         Assert.Equal(20, sim.State.Rules.MinDownPercent);
+        Assert.True(new SetLendingPolicyCommand(true, CreditGrade.Fair, 75).Execute(sim).Succeeded);
+        Assert.Equal(75, sim.State.Rules.MinDownPercent);
     }
 
     [Fact]

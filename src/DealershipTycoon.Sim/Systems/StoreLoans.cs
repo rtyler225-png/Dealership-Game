@@ -18,7 +18,7 @@ public readonly record struct LoanTerms(long Price, long DownPayment, long Finan
 
     /// <summary>Chance for a borrower of this credit grade to stop paying during the loan.</summary>
     public double StopChanceFor(CreditGrade credit) =>
-        StoreLoans.StopChance(credit, DownPayment / (double)Math.Max(1, Price));
+        StoreLoans.StopChance(credit, DownPayment / (double)Math.Max(1, Price), apr: Apr);
 }
 
 /// <summary>
@@ -35,7 +35,8 @@ public static class StoreLoans
     private const double LegacyFinanceCharge = 0.08;
     // The per-payment rate that yields the old 8% total charge over six equal payments.
     private const double LegacyPeriodicRate = 0.022442198951833;
-    public const double MaxApr = 1;
+    public const double MaxApr = 100_000;
+    public const double PredatoryAprThreshold = 0.60;
     /// <summary>What a tow company charges to fetch a car. It reaches the lot <see cref="HiredTowDays"/> days later.</summary>
     public const long RepossessionFee = 300;
 
@@ -57,8 +58,10 @@ public static class StoreLoans
 
     /// <summary>Nothing down is allowed: the buyer drives off for free and the store carries the whole price.</summary>
     public const int MinDownPercent = 0;
-    /// <summary>No loan shopper has more than this, so asking for more would turn everyone away.</summary>
-    public const int MaxDownPercent = 40;
+    /// <summary>The highest down payment any loan shopper naturally brings.</summary>
+    public const int MaxShopperDownPercent = 40;
+    /// <summary>No artificial cap on demanded down payment (0–100%); asking over 40% turns shoppers away.</summary>
+    public const int MaxDownPercent = 100;
     public const int DefaultDownPercent = 20;
 
     /// <summary>Loan buyers walk in on top of everyone else, at this share of the usual rate.</summary>
@@ -105,9 +108,13 @@ public static class StoreLoans
         long down = downPercent <= 0 ? 0 : MarketGuide.RoundTo(price * (downPercent / 100.0), 5);
         double periodicRate = apr.GetValueOrDefault() / PaymentsPerYear(daysPerMonth);
         // Sum the present values of equal payments without dividing by the rate, so 0% works too.
-        double multiplier = apr is null ? 1 + LegacyFinanceCharge
-            : Payments / Enumerable.Range(1, Payments).Sum(payment => Math.Pow(1 + periodicRate, -payment));
-        long financed = (long)Math.Round((price - down) * multiplier);
+        double pvSum = Enumerable.Range(1, Payments).Sum(payment => Math.Pow(1 + periodicRate, -payment));
+        double multiplier = apr is null ? 1 + LegacyFinanceCharge : Payments / Math.Max(1e-9, pvSum);
+        long principal = Math.Max(0, price - down);
+        double rawFinanced = principal * multiplier;
+        long financed = !double.IsFinite(rawFinanced) || rawFinanced >= 1_000_000_000_000d
+            ? 1_000_000_000_000L
+            : (long)Math.Round(rawFinanced);
         return new LoanTerms(price, down, financed, Payments, apr ?? LegacyApr(daysPerMonth));
     }
 
@@ -116,14 +123,63 @@ public static class StoreLoans
         sim.State.Rules.StoreLoanApr is null ? askingPrice
             : askingPrice * (quote.Total / (double)Math.Max(1, TermsFor(askingPrice, sim.State.Rules.MinDownPercent).Total));
 
-    /// <summary>The chance a buyer stops paying before the loan is done. Money down and credit score keep people paying.</summary>
-    internal static double StopChance(CreditGrade credit, double downShare, int? creditScore = null)
+    /// <summary>
+    /// Probability that a loan shopper ignores predatory financing math (&gt; 60% APR) and signs anyway.
+    /// Most buyers reject extreme APRs, while financially desperate or naive shoppers still occasionally bite.
+    /// </summary>
+    public static double PredatoryAcceptChance(CreditGrade credit, int creditScore, double apr)
+    {
+        if (!double.IsFinite(apr) || apr <= PredatoryAprThreshold) return 0;
+
+        double baseSucker = credit switch
+        {
+            CreditGrade.Bad => 0.22,
+            CreditGrade.Shaky => 0.11,
+            _ => 0.035,
+        };
+        double floor = credit switch
+        {
+            CreditGrade.Bad => 0.018,
+            CreditGrade.Shaky => 0.008,
+            _ => 0.0025,
+        };
+        double scoreMod = creditScore < 480 ? 1.25 : creditScore > 620 ? 0.70 : 1.0;
+        double decay = 1.0 / (1.0 + Math.Log10(Math.Max(1.0, apr / PredatoryAprThreshold)) * 1.45);
+        return Math.Clamp(Math.Max(floor, baseSucker * decay * scoreMod), 0, 0.35);
+    }
+
+    internal static bool IsSuckerForPredatoryLoan(Simulation sim, CustomerMind mind, Car car, long guide)
+    {
+        if (mind.Credit is not { } credit || sim.State.Rules.StoreLoanApr is not { } apr || apr <= PredatoryAprThreshold)
+        {
+            return false;
+        }
+
+        if (car.StickerPrice > mind.Budget * 1.35 || car.StickerPrice > Math.Max(1, guide) * 1.45)
+        {
+            return false;
+        }
+
+        double chance = PredatoryAcceptChance(credit, mind.CreditScore, apr);
+        ulong hash = VinGenerator.StableHash($"{mind.PersonProfileId}|{car.Id}|{sim.Today}|sucker");
+        return (hash / (double)ulong.MaxValue) < chance;
+    }
+
+    /// <summary>The chance a buyer stops paying before the loan is done. Money down, credit score, and predatory APRs drive defaults.</summary>
+    internal static double StopChance(CreditGrade credit, double downShare, int? creditScore = null, double? apr = null)
     {
         double usual = credit switch { CreditGrade.Fair => 0.15, CreditGrade.Shaky => 0.40, _ => 0.70 };
         double scoreFactor = creditScore is { } score
             ? Math.Clamp(1.0 + (DefaultScoreFor(credit) - score) / 220.0, 0.75, 1.25)
             : 1.0;
-        return usual * Math.Clamp(1.35 - 2 * downShare, 0.4, 1.3) * scoreFactor;
+        double baseChance = usual * Math.Clamp(1.35 - 2 * downShare, 0.4, 1.3) * scoreFactor;
+        if (apr is { } rate && rate > PredatoryAprThreshold)
+        {
+            double extra = Math.Min(0.45, Math.Log10(1.0 + (rate - PredatoryAprThreshold) * 2.5) * 0.28);
+            return Math.Clamp(baseChance + extra, 0, 0.95);
+        }
+
+        return baseChance;
     }
 
     public static int DefaultScoreFor(CreditGrade grade) => grade switch
@@ -185,7 +241,7 @@ public static class StoreLoans
         {
             if (!loan.Stopped)
             {
-                double p = StopChance(loan.Credit, loan.DownPayment / (double)Math.Max(1, PriceOf(loan)), loan.BuyerCreditScore);
+                double p = StopChance(loan.Credit, loan.DownPayment / (double)Math.Max(1, PriceOf(loan)), loan.BuyerCreditScore, loan.Apr);
                 double earlier = StopTiming.Take(loan.PaymentsMade).Sum();
                 double now = StopTiming[Math.Min(loan.PaymentsMade, StopTiming.Length - 1)];
                 loan.Stopped = rng.Chance(p * now / Math.Max(0.01, 1 - p * earlier));

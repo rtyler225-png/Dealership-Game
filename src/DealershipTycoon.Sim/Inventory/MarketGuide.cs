@@ -494,6 +494,6 @@ public sealed class MarketGuide
     public static long StickerFor(long guide, double markup)
     {
         long target = (long)Math.Round(guide * (1 + markup) / 100.0) * 100;
-        return Math.Max(195, target - 5);
+        return markup < -0.5 ? Math.Max(1, target - 5) : Math.Max(195, target - 5);
     }
 }

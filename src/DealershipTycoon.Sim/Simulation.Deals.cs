@@ -14,8 +14,8 @@ public sealed partial class Simulation
     private readonly Dictionary<int, Car> _tradeInCars = [];
 
     public const int DefaultTradeInOfferPercent = 95;
-    public const int MinTradeInOfferPercent = 60;
-    public const int MaxTradeInOfferPercent = 110;
+    public const int MinTradeInOfferPercent = 0;
+    public const int MaxTradeInOfferPercent = 10_000;
 
     public IReadOnlyCollection<Deal> OpenDeals => _deals.Values.Where(d => d.Status == DealStatus.Open).ToList();
 

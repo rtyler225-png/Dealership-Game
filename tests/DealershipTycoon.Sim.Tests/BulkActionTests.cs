@@ -157,7 +157,8 @@ public class BulkActionTests
         Assert.Equal(MarketGuide.StickerFor(sim.Guide.Retail(cars[0]), 0.08), cars[0].StickerPrice);
         Assert.True(cars[1].StickerPrice > 1);
         Assert.Equal(1, cars[2].StickerPrice);
-        Assert.False(new PriceCarsAtGuideCommand([cars[0].Id], 5).Execute(sim).Succeeded);
+        Assert.True(new PriceCarsAtGuideCommand([cars[0].Id], 5).Execute(sim).Succeeded);
+        Assert.False(new PriceCarsAtGuideCommand([cars[0].Id], 200).Execute(sim).Succeeded);
     }
 
     [Fact]
@@ -233,7 +234,8 @@ public class BulkActionTests
         Assert.Equal(1_100, PlaceBidsCommand.MaxBidFor(1_000, 1.1));
         Assert.Equal(1_025, PlaceBidsCommand.MaxBidFor(1_030, 1.0));
         Assert.Equal(100, PlaceBidsCommand.MaxBidFor(50, 1.0));
-        Assert.False(new PlaceBidsCommand([1], 5).Execute(TestContent.NewGame()).Succeeded);
+        Assert.True(new PlaceBidsCommand([1], 5).Execute(TestContent.NewGame()).Succeeded);
+        Assert.False(new PlaceBidsCommand([1], 200).Execute(TestContent.NewGame()).Succeeded);
     }
 
     [Fact]

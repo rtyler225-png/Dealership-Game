@@ -396,12 +396,13 @@ public static class Ui
     }
 
     /// <summary>A spin box for dollar amounts that doesn't steal the game's keyboard shortcuts more than needed.</summary>
-    public static SpinBox MoneyBox(double min, double max, double value)
+    public static SpinBox MoneyBox(double min, double max, double value, bool allowGreater = true)
     {
         var box = new NumberBox
         {
             MinValue = min,
             MaxValue = max,
+            AllowGreater = allowGreater,
             Value = value,
             Prefix = "$",
             CustomMinimumSize = new Vector2(120, 0),

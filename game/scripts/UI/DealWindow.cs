@@ -115,7 +115,7 @@ public partial class DealWindow : HudWindow
         _tradeNumbers.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _tradeNumbers.CustomMinimumSize = new Vector2(460, 0);
         _tradeBox.AddChild(_tradeNumbers);
-        _allowance = Ui.MoneyBox(0, 100_000, 1000);
+        _allowance = Ui.MoneyBox(0, 1_000_000_000, 1000);
         _allowance.TooltipText = "What you give them for their car, taken off the price";
         _allowance.GetLineEdit().TextSubmitted += _ => SubmitAllowance();
         _setAllowance = Ui.Button("Offer this", SubmitAllowance,
@@ -138,7 +138,7 @@ public partial class DealWindow : HudWindow
         side.AddChild(_tradeBox);
 
         negotiation.AddChild(new HSeparator());
-        _counter = Ui.MoneyBox(100, 100_000, 1000);
+        _counter = Ui.MoneyBox(1, 1_000_000_000, 1000);
         _counter.GetLineEdit().TextSubmitted += _ => SubmitCounter();
         _counterButton = UiTheme.Primary(Ui.Button("Ask this price", SubmitCounter));
         _acceptButton = Ui.Button("Accept offer", () => _session.Issue(new AcceptOfferCommand(_dealId)));

@@ -129,9 +129,9 @@ public sealed record PriceCarsAtGuideCommand(IReadOnlyList<int> CarIds, double M
 {
     public CommandResult Execute(Simulation sim)
     {
-        if (Markup < -0.5 || Markup > 2)
+        if (!double.IsFinite(Markup) || Markup < -0.99 || Markup > 100.0)
         {
-            return CommandResult.Fail("Pick a markup between -50% and +200%.");
+            return CommandResult.Fail("Pick a markup between -99% and +10,000%.");
         }
 
         return BulkAction.Run(sim, BulkAction.PriceAtGuide, CarIds, id =>
@@ -183,9 +183,9 @@ public sealed record PlaceBidsCommand(IReadOnlyList<int> LotIds, double PctOfDea
 
     public CommandResult Execute(Simulation sim)
     {
-        if (PctOfDealerPrice is < 0.3 or > 2)
+        if (!double.IsFinite(PctOfDealerPrice) || PctOfDealerPrice < 0.01 || PctOfDealerPrice > 100.0)
         {
-            return CommandResult.Fail("Pick a max bid between 30% and 200% of what dealers usually pay.");
+            return CommandResult.Fail("Pick a max bid between 1% and 10,000% of what dealers usually pay.");
         }
 
         return BulkAction.Run(sim, BulkAction.Bid, LotIds, id => sim.FindLot(id) is { } lot && sim.FindAnyCar(lot.CarId) is { } car
