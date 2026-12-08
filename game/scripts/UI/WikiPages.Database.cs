@@ -81,11 +81,16 @@ public sealed partial class WikiPages
         var b = new StringBuilder(Title(sim.Describe(c)));
         var m = Catalog.FindModel(c.ModelId);
         if (m is not null) b.AppendLine(ModelLink(m) + " | " + MakerLink(m.ManufacturerId));
-        b.AppendLine($"Individual car #{c.Id}");
+        string vinLine = string.IsNullOrEmpty(c.Vin)
+            ? $"Vehicle record {c.Id}"
+            : $"VIN {Escape(c.Vin)} ({DealershipTycoon.Sim.Inventory.VinGenerator.FormatLabel(c.Vin, c.Year)})";
+        b.AppendLine(vinLine);
         List<string[]> details =
         [
+            ["VIN", string.IsNullOrEmpty(c.Vin) ? "—" : Escape(c.Vin)],
             ["Model year", c.Year.ToString()],
             ["Odometer", Miles(c.DisplayedMileage)],
+            ["Title status", Escape(c.TitleBrand)],
             ["Location", Escape(new WikiDatabase(sim).VehicleLocation(c))],
             ["Guide price", Money(sim.Guide.Retail(c))],
         ];
@@ -115,16 +120,26 @@ public sealed partial class WikiPages
         }
         else
         {
-            b.Append(Table(["Owner", "Role / background", "Years", "Event", "Amount"],
-                c.TitleHistory.Select(t => new[]
+            b.Append(Table(["Owner", "Background", "Years", "Miles driven", "End odo", "Event & incidents", "Amount"],
+                c.TitleHistory.Select(t =>
                 {
-                    t.PersonId > 0 && sim.State.PeopleRegistry.ContainsKey(t.PersonId)
-                        ? Link("person:" + t.PersonId, t.OwnerName)
-                        : Escape(t.OwnerName),
-                    Escape(t.RoleNote),
-                    t.ToYear is { } to ? $"{t.FromYear}–{to}" : $"{t.FromYear}–present",
-                    Escape(t.Event),
-                    t.Price > 0 ? Money(t.Price) : "—",
+                    string incident = !string.IsNullOrEmpty(t.IncidentSummary) ? Escape(t.IncidentSummary) : Escape(t.Event);
+                    string badge = t.TitleStatus != "Clean" ? $"[color=#E8A33D]{Escape(t.TitleStatus)}[/color] — " : "";
+                    string eventCell = !string.IsNullOrEmpty(t.IncidentSummary) && t.Event != "Original buyer" && t.Event != "Prior private owner"
+                        ? $"{Escape(t.Event)}: {badge}{incident}"
+                        : $"{badge}{incident}";
+                    return new[]
+                    {
+                        t.PersonId > 0 && sim.State.PeopleRegistry.ContainsKey(t.PersonId)
+                            ? Link("person:" + t.PersonId, t.OwnerName)
+                            : Escape(t.OwnerName),
+                        Escape(t.RoleNote),
+                        t.ToYear is { } to ? $"{t.FromYear}–{to}" : $"{t.FromYear}–present",
+                        t.MilesDriven > 0 ? "+" + Miles(t.MilesDriven) : "—",
+                        t.OdometerAtEnd > 0 ? Miles(t.OdometerAtEnd) : "—",
+                        eventCell,
+                        t.Price > 0 ? Money(t.Price) : "—",
+                    };
                 })));
         }
 

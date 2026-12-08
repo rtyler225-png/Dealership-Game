@@ -87,6 +87,7 @@ public partial class CarDetails : VBoxContainer
     private Label _specs = null!;
     private Label _orphanBadge = null!;
     private Dictionary<string, Label> _facts = null!;
+    private Label _historyNotes = null!;
 
     /// <summary>The car shown. Its buttons act on this car.</summary>
     public int CarId { get; set; }
@@ -226,7 +227,9 @@ public partial class CarDetails : VBoxContainer
         _orphanBadge = Ui.Explain(Ui.Label("Maker went out of business: parts are scarce", UiTheme.Accent, 13),
             "Cars from defunct makers are worth less, and parts take longer to find.");
         details.AddChild(_orphanBadge);
-        details.AddChild(Ui.Facts(out _facts, "Suits", "Mileage", "Condition", "History", "Days on lot", "Where"));
+        details.AddChild(Ui.Facts(out _facts, "VIN", "Suits", "Mileage", "Condition", "History", "Days on lot", "Where"));
+        _historyNotes = Ui.Text(string.Empty, Width - 10, UiTheme.Muted, 12);
+        details.AddChild(_historyNotes);
         details.AddChild(Ui.Button("View car & history in Wiki",
             () => _session.FollowLink(_source, "catalog", () => _session.ShowWikiPage("car:" + CarId), CarId)));
     }
@@ -606,13 +609,29 @@ public partial class CarDetails : VBoxContainer
         }
 
         string segId = sim.Guide.SegmentIdFor(car);
+        _facts["VIN"].Text = string.IsNullOrEmpty(car.Vin) ? "—" : car.Vin;
         _facts["Suits"].Text = content.Segments.TryGet(segId, out var segDef) ? $"{segDef.Name} buyers" : segId;
         _facts["Mileage"].Text = milesText;
         _facts["Condition"].Text = $"{car.Condition}/100  ({ConditionWord(car.Condition)})";
         _facts["History"].Text = car.IsServiceVehicle ? "Service tow truck"
-            : car.IsFactoryNew ? "Factory-new (0 prior owners)"
-            : car.TitleHistory.Count > 0 ? $"{car.TitleHistory.Count} prior owner{(car.TitleHistory.Count == 1 ? "" : "s")} · last {car.TitleHistory[^1].OwnerName}"
-            : "No prior history recorded";
+            : car.IsFactoryNew ? "Factory-new · Clean title"
+            : car.TitleHistory.Count > 0
+                ? $"{car.TitleHistory.Count} prior owner{(car.TitleHistory.Count == 1 ? "" : "s")} · {car.TitleBrand} · last {car.TitleHistory[^1].OwnerName}"
+                : car.TitleBrand;
+        _facts["History"].Modulate = car.TitleBrand is "Rebuilt" or "Flood history"
+            ? UiTheme.Negative
+            : car.TitleBrand != "Clean" ? UiTheme.Accent : Colors.White;
+        _historyNotes.Visible = car.TitleHistory.Count > 0;
+        if (_historyNotes.Visible)
+        {
+            _historyNotes.Text = string.Join("\n", car.TitleHistory.TakeLast(4).Select(t =>
+            {
+                string years = t.ToYear is { } to ? $"{t.FromYear}–{to}" : $"{t.FromYear}–now";
+                string milesPart = t.MilesDriven > 0 ? $" · +{Ui.Miles(t.MilesDriven)}" : "";
+                string detail = !string.IsNullOrEmpty(t.IncidentSummary) ? t.IncidentSummary : t.Event;
+                return $"{years} · {t.OwnerName}{milesPart} · {detail}";
+            }));
+        }
         _facts["Days on lot"].Text = days == 1 ? "1 day" : $"{days} days";
         _facts["Days on lot"].Modulate = aged ? UiTheme.Negative : Colors.White;
         _facts["Where"].Text = WhereText(sim, car);

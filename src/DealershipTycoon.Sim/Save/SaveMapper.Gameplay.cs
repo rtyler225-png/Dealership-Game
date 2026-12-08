@@ -91,7 +91,8 @@ public sealed record PersonProfileSave(int Id, string Name, string Role, int Bir
     string Occupation, string Hometown, int CreditScore, string RivalDealerId,
     IReadOnlyList<CarOwnershipRecordSave> OwnershipHistory);
 
-public sealed record CarTitleEntrySave(int PersonId, string OwnerName, string RoleNote, int FromYear, int? ToYear, string Event, long Price);
+public sealed record CarTitleEntrySave(int PersonId, string OwnerName, string RoleNote, int FromYear, int? ToYear, string Event, long Price,
+    int MilesDriven = 0, int OdometerAtEnd = 0, string IncidentSummary = "", string TitleStatus = "Clean");
 
 public sealed record BankLoanSave(int Id, string Purpose, long Principal, double Apr, int TermPayments, long PaymentAmount,
     long RemainingBalance, int PaymentsMade, int PaymentsMissed, int OriginatedDay, int NextDueDay, string Status);
@@ -210,6 +211,8 @@ public sealed record CarSave
     /// <summary>Tells buyers about known problems (v15+; older saves load true).</summary>
     public bool DiscloseProblems { get; init; } = true;
     public required int Id { get; init; }
+    public string Vin { get; init; } = string.Empty;
+    public string TitleBrand { get; init; } = "Clean";
     public required string ModelId { get; init; }
     public string ModelYearSpecId { get; init; } = string.Empty;
     public required int Year { get; init; }
@@ -724,6 +727,8 @@ internal static partial class SaveMapper
         BuyersGuide = car.BuyersGuide.ToString(),
         DiscloseProblems = car.DiscloseProblems,
         Id = car.Id,
+        Vin = car.Vin,
+        TitleBrand = car.TitleBrand,
         ModelId = car.ModelId,
         ModelYearSpecId = car.ModelYearSpecId,
         Year = car.Year,
@@ -745,7 +750,8 @@ internal static partial class SaveMapper
             p.PatchedDay,
             p.CheckedHealth)).ToList(),
         OwnerHistory = car.OwnerHistory.Select(o => o.ToString()).ToList(),
-        TitleHistory = car.TitleHistory.Select(t => new CarTitleEntrySave(t.PersonId, t.OwnerName, t.RoleNote, t.FromYear, t.ToYear, t.Event, t.Price)).ToList(),
+        TitleHistory = car.TitleHistory.Select(t => new CarTitleEntrySave(t.PersonId, t.OwnerName, t.RoleNote, t.FromYear, t.ToYear, t.Event, t.Price,
+            t.MilesDriven, t.OdometerAtEnd, t.IncidentSummary, t.TitleStatus)).ToList(),
         ObservedSymptoms = car.ObservedSymptoms.ToList(),
         ActiveQuirkIds = car.ActiveQuirkIds.ToList(),
         BatteryFlat = car.BatteryFlat,
@@ -821,6 +827,8 @@ internal static partial class SaveMapper
             BuyersGuide = Enum.TryParse<BuyersGuide>(save.BuyersGuide, out var buyersGuide) ? buyersGuide : BuyersGuide.AsIs,
             DiscloseProblems = save.DiscloseProblems,
             ModelYearSpecId = save.ModelYearSpecId,
+            Vin = save.Vin,
+            TitleBrand = string.IsNullOrEmpty(save.TitleBrand) ? "Clean" : save.TitleBrand,
             BatteryFlat = save.BatteryFlat,
             LotPuddleType = save.LotPuddleType,
             DaysSinceStarted = save.DaysSinceStarted,
@@ -930,7 +938,10 @@ internal static partial class SaveMapper
 
         foreach (var title in save.TitleHistory)
         {
-            car.MutableTitleHistory.Add(new CarTitleEntry(title.PersonId, title.OwnerName, title.RoleNote, title.FromYear, title.ToYear, title.Event, title.Price));
+            car.MutableTitleHistory.Add(new CarTitleEntry(
+                title.PersonId, title.OwnerName, title.RoleNote, title.FromYear, title.ToYear, title.Event, title.Price,
+                title.MilesDriven, title.OdometerAtEnd, title.IncidentSummary,
+                string.IsNullOrEmpty(title.TitleStatus) ? "Clean" : title.TitleStatus));
         }
 
         foreach (string sym in save.ObservedSymptoms)

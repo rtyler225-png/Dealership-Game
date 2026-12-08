@@ -151,7 +151,7 @@ public sealed class WikiDatabase(Simulation sim)
                     string name = full.StartsWith($"{c.Year} ", StringComparison.Ordinal) ? full[(c.Year.ToString().Length + 1)..] : full;
                     int known = c.KnownDefects.Count();
                     yield return Row("car:" + c.Id, [name, c.Year.ToString(), c.DisplayedMileage.ToString("N0", Culture), where, Money(sim.Guide.Retail(c)), known > 0 ? known.ToString() : c.ReconInspected ? "None found" : "Not checked"],
-                        [null, c.Year, c.DisplayedMileage, null, sim.Guide.Retail(c), known], m?.ManufacturerId ?? "", m?.BodyType ?? "", c.Year, c.Year, terms: full);
+                        [null, c.Year, c.DisplayedMileage, null, sim.Guide.Retail(c), known], m?.ManufacturerId ?? "", m?.BodyType ?? "", c.Year, c.Year, terms: $"{full} {c.Vin} {c.TitleBrand}");
                 }
                 break;
             case WikiCategory.Staff:

@@ -190,6 +190,10 @@ internal static partial class SaveMapper
             {
                 Economy.DealershipAnalytics.BackfillLegacy(state);
             }
+            if (save.Version < 37)
+            {
+                Systems.PeopleDirectory.BackfillLegacyHistory(state, content);
+            }
 
             return state;
         }

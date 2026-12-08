@@ -122,6 +122,16 @@ public static class PeopleDirectory
 
     internal static void PopulateInitialTitleHistory(Simulation sim, Car car)
     {
+        if (string.IsNullOrEmpty(car.Vin))
+        {
+            var model = sim.State.Catalog.FindModel(car.ModelId);
+            var maker = model is not null ? sim.State.Catalog.FindManufacturer(model.ManufacturerId) : null;
+            var spec = !string.IsNullOrEmpty(car.ModelYearSpecId) ? sim.State.Catalog.FindSpec(car.ModelYearSpecId) : null;
+            var chassis = spec is not null ? sim.State.Catalog.FindChassis(spec.ChassisId) : null;
+            car.Vin = VinGenerator.Generate(car.Id, car.Year, car.ModelId, model?.BodyType ?? "sedan",
+                model?.ManufacturerId ?? "", maker?.NationId ?? "usa", chassis?.Drivetrain.ToString() ?? "", spec?.EngineId ?? "");
+        }
+
         if (car.IsFactoryNew || car.IsServiceVehicle || car.TitleHistory.Count > 0 || car.OwnerHistory.Count == 0)
         {
             return;
@@ -130,14 +140,19 @@ public static class PeopleDirectory
         int currentYear = sim.Clock.CurrentDate.Year;
         int owners = car.OwnerHistory.Count;
         int span = Math.Max(1, currentYear - car.Year);
+        int remainingMiles = Math.Max(0, car.ActualMileage);
+        int odo = 0;
         for (int i = 0; i < owners; i++)
         {
             int fromYear = car.Year + i * span / owners;
             int? toYear = i == owners - 1 ? currentYear : car.Year + (i + 1) * span / owners;
+            int miles = i == owners - 1 ? remainingMiles : car.ActualMileage / owners;
+            remainingMiles -= miles;
+            odo += miles;
             string roleNote = OwnerLabel(car.OwnerHistory[i]);
             string ownerName = SyntheticOwnerName(car.Id, i);
             car.MutableTitleHistory.Add(new CarTitleEntry(0, ownerName, roleNote, fromYear, toYear,
-                i == 0 ? "Original buyer" : "Prior private owner", 0));
+                i == 0 ? "Original buyer" : "Prior private owner", 0, miles, odo, "No accidents reported", "Clean"));
         }
     }
 
@@ -149,7 +164,10 @@ public static class PeopleDirectory
             car.Id, desc, car.ModelId, sim.Today, null, isStoreLoan ? "Store loan purchase" : "Retail purchase", price));
         car.MutableTitleHistory.Add(new CarTitleEntry(
             profile.Id, profile.Name, profile.Occupation, sim.Clock.CurrentDate.Year, null,
-            isStoreLoan ? "Bought on store loan" : "Bought retail", price));
+            isStoreLoan ? "Bought on store loan" : "Bought retail", price,
+            0, car.ActualMileage,
+            isStoreLoan ? "Purchased on dealership financing" : "Purchased from dealership",
+            car.TitleBrand));
         return profile.Id;
     }
 
@@ -179,13 +197,36 @@ public static class PeopleDirectory
                 tradeIn.Id, desc, tradeIn.ModelId, Math.Max(0, sim.Today - 365), sim.Today, "Traded in to store", allowance));
         }
 
-        tradeIn.MutableTitleHistory.Add(new CarTitleEntry(
-            profile.Id, profile.Name, "Trade-in seller", Math.Max(tradeIn.Year, sim.Clock.CurrentDate.Year - 3),
-            sim.Clock.CurrentDate.Year, "Traded in", allowance));
+        if (tradeIn.MutableTitleHistory.Count > 0 && tradeIn.MutableTitleHistory[^1].PersonId == 0)
+        {
+            var last = tradeIn.MutableTitleHistory[^1];
+            tradeIn.MutableTitleHistory[^1] = last with
+            {
+                PersonId = profile.Id,
+                OwnerName = profile.Name,
+                RoleNote = profile.Occupation,
+                ToYear = sim.Clock.CurrentDate.Year,
+                Event = "Traded in",
+                Price = allowance,
+                OdometerAtEnd = tradeIn.ActualMileage,
+            };
+        }
+        else
+        {
+            tradeIn.MutableTitleHistory.Add(new CarTitleEntry(
+                profile.Id, profile.Name, "Trade-in seller", Math.Max(tradeIn.Year, sim.Clock.CurrentDate.Year - 3),
+                sim.Clock.CurrentDate.Year, "Traded in", allowance,
+                0, tradeIn.ActualMileage, "Traded in toward another car", tradeIn.TitleBrand));
+        }
     }
 
-    internal static void RecordRepossession(Simulation sim, StoreLoan loan, Car car)
+    internal static void RecordRepossession(Simulation sim, StoreLoan loan, Car car, int milesDriven = 0, bool roughHandled = false)
     {
+        if (roughHandled && car.TitleBrand == "Clean")
+        {
+            car.TitleBrand = "Accident reported";
+        }
+
         if (loan.BuyerPersonId != 0 && sim.State.MutablePeopleRegistry.TryGetValue(loan.BuyerPersonId, out var profile))
         {
             int idx = profile.MutableOwnershipHistory.FindLastIndex(r => r.CarId == car.Id && r.DisposedDay is null);
@@ -195,9 +236,54 @@ public static class PeopleDirectory
                 profile.MutableOwnershipHistory[idx] = prior with { DisposedDay = sim.Today, How = "Repossessed" };
             }
 
+            string incident = roughHandled
+                ? "Recovered with severe collision / rough-handling damage"
+                : "Recovered after missed payments with neglect wear";
+            string status = roughHandled ? "Accident reported" : car.TitleBrand;
             car.MutableTitleHistory.Add(new CarTitleEntry(
                 profile.Id, profile.Name, "Defaulted borrower", Math.Max(car.Year, sim.Clock.CurrentDate.Year),
-                sim.Clock.CurrentDate.Year, "Repossessed by dealership", loan.DownPayment + loan.Collected));
+                sim.Clock.CurrentDate.Year, "Repossessed by dealership", loan.DownPayment + loan.Collected,
+                milesDriven, car.ActualMileage, incident, status));
+        }
+    }
+
+    internal static void BackfillLegacyHistory(SimState state, ContentDatabase content)
+    {
+        foreach (var car in state.Cars.Values.Concat(state.AuctionCars.Values).Concat(state.LoanCars.Values))
+        {
+            if (string.IsNullOrEmpty(car.Vin))
+            {
+                var model = state.Catalog.FindModel(car.ModelId);
+                var maker = model is not null ? state.Catalog.FindManufacturer(model.ManufacturerId) : null;
+                var spec = !string.IsNullOrEmpty(car.ModelYearSpecId) ? state.Catalog.FindSpec(car.ModelYearSpecId) : null;
+                var chassis = spec is not null ? state.Catalog.FindChassis(spec.ChassisId) : null;
+                string body = model?.BodyType ?? (content.CarModels.TryGet(car.ModelId, out var fixedM) ? fixedM.BodyType : "sedan");
+                string nation = maker?.NationId ?? "usa";
+                car.Vin = VinGenerator.Generate(car.Id, car.Year, car.ModelId, body, model?.ManufacturerId ?? "", nation,
+                    chassis?.Drivetrain.ToString() ?? "", spec?.EngineId ?? "");
+            }
+
+            if (car.MutableTitleHistory.Count > 0 && car.ActualMileage > 0
+                && car.MutableTitleHistory.All(t => t.MilesDriven == 0 && t.OdometerAtEnd == 0))
+            {
+                int count = car.MutableTitleHistory.Count;
+                int remaining = car.ActualMileage;
+                int odo = 0;
+                for (int i = 0; i < count; i++)
+                {
+                    int miles = i == count - 1 ? remaining : car.ActualMileage / count;
+                    remaining -= miles;
+                    odo += miles;
+                    var entry = car.MutableTitleHistory[i];
+                    car.MutableTitleHistory[i] = entry with
+                    {
+                        MilesDriven = miles,
+                        OdometerAtEnd = odo,
+                        IncidentSummary = string.IsNullOrEmpty(entry.IncidentSummary) ? "No accidents reported" : entry.IncidentSummary,
+                        TitleStatus = string.IsNullOrEmpty(entry.TitleStatus) ? "Clean" : entry.TitleStatus,
+                    };
+                }
+            }
         }
     }
 
@@ -277,7 +363,7 @@ public static class PeopleDirectory
         }
     }
 
-    private static string OwnerLabel(OwnerArchetype archetype) => archetype switch
+    internal static string OwnerLabel(OwnerArchetype archetype) => archetype switch
     {
         OwnerArchetype.MeticulousRetiree => "Meticulous retiree",
         OwnerArchetype.HighwaySalesman => "Highway commuter",
@@ -288,7 +374,7 @@ public static class PeopleDirectory
         _ => "Private owner",
     };
 
-    private static string SyntheticOwnerName(int carId, int index)
+    internal static string SyntheticOwnerName(int carId, int index)
     {
         string[] first = ["A.", "B.", "C.", "D.", "E.", "G.", "H.", "J.", "K.", "L.", "M.", "P.", "R.", "S.", "T."];
         string[] last = ["Miller", "Davis", "Clark", "Lewis", "Walker", "Hall", "Allen", "Young", "King", "Wright", "Scott", "Green", "Baker", "Adams"];

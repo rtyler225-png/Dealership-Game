@@ -58,7 +58,8 @@ public static class Glossary
         ["Bank loan"] = "A fixed-term loan for Construction, Expansion, or Working capital managed in Money → Credit & bank loans.",
         ["APR"] = "Annual Percentage Rate: the yearly interest rate charged on your car floorplan line, bank term loans, or store loans.",
         ["Tow truck"] = "A service truck on your lot driven by a porter for same-day repossessions; if disabled or missing, a hired truck charges $300.",
-        ["History"] = "Past private ownership and title events recorded for this vehicle, linked to each owner's Wiki dossier.",
+        ["History"] = "Past private ownership, miles driven per owner, accidents/damage, and title status recorded for this vehicle.",
+        ["VIN"] = "Vehicle Identification Number: a 17-character ISO 3779 code (13-character serial on pre-1981 classics) uniquely identifying the car's maker, body, year, and plant.",
         ["Interview"] = "Meet a job applicant before hiring to uncover their exact 0–100 skills and any hidden trait.",
     };
 

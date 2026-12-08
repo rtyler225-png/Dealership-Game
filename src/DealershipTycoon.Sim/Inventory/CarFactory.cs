@@ -26,7 +26,11 @@ public static class CarFactory
         int year = currentYear - age;
 
         double milesPerYear = Math.Max(4000, Normal(rng, content.Balance.Market.MilesPerYear, 3500));
-        int mileage = (int)Math.Round(Math.Max(1500, milesPerYear * Math.Max(0.4, age + rng.NextDouble() * 0.8 - 0.4)) / 100) * 100;
+        int mileage = (int)Math.Round(Math.Max(1500, milesPerYear * Math.Max(0.4, age + rng.NextDouble() * 0.8 - 0.4)));
+        if (mileage % 100 == 0)
+        {
+            mileage += 1 + (int)(VinGenerator.StableHash($"{id}|{year}|{model.Id}") % 97);
+        }
 
         int condition = (int)Math.Round(Math.Clamp(90 - age * 3.5 - mileage / 10_000.0 * 2 + Normal(rng, 0, 9), 12, 98));
 
@@ -44,7 +48,9 @@ public static class CarFactory
             defectIds.RemoveAt(pick);
         }
 
-        return new Car(id, model.Id, year, mileage, condition, paint.Id, defects);
+        var legacyCar = new Car(id, model.Id, year, mileage, condition, paint.Id, defects);
+        legacyCar.Vin = VinGenerator.Generate(id, year, model.Id, model.BodyType, model.BrandId, "usa");
+        return legacyCar;
     }
 
     /// <param name="demographic">Draw only a car for this kind of buyer, if the world has ever built one.</param>
@@ -83,14 +89,26 @@ public static class CarFactory
         });
 
         var model = catalog.FindModel(spec.ModelId)!;
+        var maker = catalog.FindManufacturer(model.ManufacturerId);
         var engine = catalog.FindEngine(spec.EngineId)!;
         var trans = catalog.FindTransmission(spec.TransmissionId)!;
         var chassis = catalog.FindChassis(spec.ChassisId)!;
         var paint = PickWeighted(rng, content.PaintColors.ToList(), p => p.Popularity);
 
+        string vin = VinGenerator.Generate(
+            id,
+            spec.Year,
+            model.Id,
+            model.BodyType,
+            model.ManufacturerId,
+            maker?.NationId ?? "usa",
+            chassis.Drivetrain.ToString(),
+            engine.Id);
+
         var car = new Car(id, model.Id, spec.Year, 0, 98, paint.Id, [])
         {
             ModelYearSpecId = spec.Id,
+            Vin = vin,
         };
 
         int age = Math.Max(1, currentYear - spec.Year);
@@ -104,6 +122,18 @@ public static class CarFactory
             car.MutableOwnerHistory.Add(picked.Archetype);
         }
 
+        var ownerMiles = new int[ownerCount];
+        var ownerCascades = new int[ownerCount];
+        var ownerStartYear = new int[ownerCount];
+        var ownerEndYear = new int[ownerCount];
+        var ownerRepairs = new List<string>[ownerCount];
+        for (int i = 0; i < ownerCount; i++)
+        {
+            ownerStartYear[i] = spec.Year + i * age / ownerCount;
+            ownerEndYear[i] = i == ownerCount - 1 ? currentYear : spec.Year + (i + 1) * age / ownerCount;
+            ownerRepairs[i] = [];
+        }
+
         var stress = EngineeringPhysics.ComputeStressMultipliers(content, spec, engine, trans, chassis);
         var activeQuirks = catalog.QuirksForSpec(spec)
             .Where(q => rng.Chance(q.IncidenceRate))
@@ -113,7 +143,6 @@ public static class CarFactory
             car.MutableActiveQuirkIds.Add(quirk.Id);
         }
 
-        var rules = content.EngineeringRules;
         int actualMiles = 0;
         int cascades = 0;
 
@@ -128,7 +157,9 @@ public static class CarFactory
 
             for (int c = 0; c < chunks; c++)
             {
-                actualMiles += (int)Math.Round(milesPerChunk);
+                int chunkMiles = (int)Math.Round(milesPerChunk);
+                actualMiles += chunkMiles;
+                ownerMiles[ownerIdx] += chunkMiles;
                 double chunkFactor = milesPerChunk / 10_000.0;
 
                 for (int p = 0; p < VehicleComponentCatalog.PartCount; p++)
@@ -161,17 +192,34 @@ public static class CarFactory
                     car.Part(partId).ApplyWear(wear);
                 }
 
-                cascades += CascadeEngine.ApplyPriorLifeCascades(content, car, engine, owner, chunkFactor, rng);
+                int stepCascades = CascadeEngine.ApplyPriorLifeCascades(content, car, engine, owner, chunkFactor, rng);
+                cascades += stepCascades;
+                ownerCascades[ownerIdx] += stepCascades;
 
                 // Preventive / necessary replacements by the owner.
-                ApplyOwnerMaintenance(content, car, owner, actualMiles, rng);
+                ApplyOwnerMaintenance(content, car, owner, actualMiles, rng, ownerRepairs[ownerIdx]);
             }
         }
 
-        car.ActualMileage = Math.Max(1500, (int)Math.Round(actualMiles / 100.0) * 100);
+        actualMiles = Math.Max(1500, actualMiles);
+        if (actualMiles % 100 == 0)
+        {
+            int nudge = 1 + (int)(VinGenerator.StableHash(vin + "|odo") % 97);
+            actualMiles += nudge;
+            ownerMiles[^1] += nudge;
+        }
+        int deltaFix = actualMiles - ownerMiles.Sum();
+        if (deltaFix != 0)
+        {
+            ownerMiles[^1] += deltaFix;
+        }
+
+        car.ActualMileage = actualMiles;
         car.PriorLifeCascadesCount = cascades;
         car.RecalculateCondition(content);
         SyncLegacyDefects(content, car);
+
+        BuildSyntheticTitleHistory(car, owners, ownerStartYear, ownerEndYear, ownerMiles, ownerCascades, ownerRepairs);
         return car;
     }
 
@@ -195,12 +243,18 @@ public static class CarFactory
             .First();
 
         var model = catalog.FindModel(spec.ModelId)!;
+        var maker = catalog.FindManufacturer(model.ManufacturerId);
+        var chassis = catalog.FindChassis(spec.ChassisId);
         var paint = PickWeighted(rng, content.PaintColors.ToList(), p => p.Popularity);
         int mileage = goodCondition ? rng.Range(55_000, 95_000) : rng.Range(125_000, 175_000);
+        if (mileage % 100 == 0) mileage += 1 + (int)(VinGenerator.StableHash($"{id}|{spec.Year}|{model.Id}") % 97);
         int baseHealth = goodCondition ? rng.Range(75, 89) : rng.Range(40, 56);
+        string vin = VinGenerator.Generate(id, spec.Year, model.Id, model.BodyType, model.ManufacturerId,
+            maker?.NationId ?? "usa", chassis?.Drivetrain.ToString() ?? "", spec.EngineId);
         var car = new Car(id, model.Id, spec.Year, mileage, baseHealth, paint.Id, [])
         {
             ModelYearSpecId = spec.Id,
+            Vin = vin,
             IsServiceVehicle = true,
             ServiceRole = "tow_truck",
             HeldOffSale = true,
@@ -230,6 +284,18 @@ public static class CarFactory
 
         car.RecalculateCondition(content);
         SyncLegacyDefects(content, car);
+        car.MutableTitleHistory.Add(new CarTitleEntry(
+            0,
+            "Metro Recovery Fleet",
+            "Commercial fleet",
+            spec.Year,
+            currentYear,
+            "Commercial wrecker service",
+            0,
+            car.ActualMileage,
+            car.ActualMileage,
+            goodCondition ? "Regular commercial fleet PMs; heavy towing wear" : "Heavy commercial recovery service; bumper & winch scratches",
+            "Clean"));
         return car;
     }
 
@@ -257,11 +323,147 @@ public static class CarFactory
     public static Car CreateNew(ContentDatabase content, WorldCatalog catalog, SimRandom rng, int id, ModelYearSpec spec)
     {
         var paints = content.PaintColors.ToList();
+        var model = catalog.FindModel(spec.ModelId);
+        var maker = model is not null ? catalog.FindManufacturer(model.ManufacturerId) : null;
+        var chassis = catalog.FindChassis(spec.ChassisId);
+        string vin = VinGenerator.Generate(id, spec.Year, spec.ModelId, model?.BodyType ?? "sedan",
+            spec.ManufacturerId, maker?.NationId ?? "usa", chassis?.Drivetrain.ToString() ?? "", spec.EngineId);
         var car = new Car(id, spec.ModelId, spec.Year, 0, 100, paints[rng.NextInt(paints.Count)].Id, [])
-        { ModelYearSpecId = spec.Id, IsFactoryNew = true, ReconInspected = true };
+        {
+            ModelYearSpecId = spec.Id,
+            Vin = vin,
+            TitleBrand = "Clean",
+            IsFactoryNew = true,
+            ReconInspected = true,
+        };
         foreach (var part in car.Parts) { part.ExactHealth = 100; part.Knowledge = PartKnowledge.Verified; }
         foreach (var quirk in catalog.QuirksForSpec(spec)) if (rng.Chance(quirk.IncidenceRate)) car.MutableActiveQuirkIds.Add(quirk.Id);
         return car;
+    }
+
+    private static void BuildSyntheticTitleHistory(
+        Car car,
+        IReadOnlyList<OwnerArchetypeDef> owners,
+        int[] startYears,
+        int[] endYears,
+        int[] ownerMiles,
+        int[] ownerCascades,
+        List<string>[] ownerRepairs)
+    {
+        int bodyHealth = car.Part(PartId.BodyPanelsPaint).Health;
+        int frameHealth = car.Part(PartId.FrameSubframe).Health;
+        int glassHealth = car.Part(PartId.GlassWindshield).Health;
+        int age = Math.Max(1, endYears[^1] - startYears[0]);
+
+        int incidentOwnerIdx = owners.Count - 1;
+        if (owners.Count > 1)
+        {
+            int worstIdx = 0;
+            double worstScore = -1;
+            for (int i = 0; i < owners.Count; i++)
+            {
+                double score = ownerMiles[i] / 10_000.0 + ownerCascades[i] * 2.5 + (owners[i].Archetype == OwnerArchetype.NeglectfulOwner ? 1.5 : 0);
+                if (score > worstScore) { worstScore = score; worstIdx = i; }
+            }
+            incidentOwnerIdx = worstIdx;
+        }
+
+        int odo = 0;
+        string highestBrand = "Clean";
+        for (int i = 0; i < owners.Count; i++)
+        {
+            odo += ownerMiles[i];
+            ulong h = VinGenerator.StableHash($"{car.Vin}|own|{i}");
+            var arch = owners[i].Archetype;
+            string titleStatus = "Clean";
+            var notes = new List<string>();
+
+            if (i == incidentOwnerIdx && frameHealth < 50 && age >= 4 && h % 5 == 0)
+            {
+                if ((h >> 4) % 4 == 0)
+                {
+                    titleStatus = "Flood history";
+                    notes.Add("Storm water intrusion claim — interior & wiring repaired");
+                }
+                else
+                {
+                    titleStatus = "Rebuilt";
+                    notes.Add("Major collision — frame straightened, rebuilt title");
+                }
+            }
+            else if (i == incidentOwnerIdx && (bodyHealth < 68 || frameHealth < 72))
+            {
+                titleStatus = "Accident reported";
+                string crash = (h % 3) switch
+                {
+                    0 => "Front-end collision — radiator support & bumper replaced",
+                    1 => "Side-impact collision — left fender & door panel repaired",
+                    _ => "Rear-end collision — trunk/tailgate & frame rail repaired",
+                };
+                notes.Add(crash);
+            }
+            else if (bodyHealth < 83 && (i == incidentOwnerIdx || h % 4 == 0))
+            {
+                string minor = arch switch
+                {
+                    OwnerArchetype.RustBeltStreetParker => "Winter road-salt exposure — lower panel surface rust",
+                    OwnerArchetype.WorkFleet => "Minor loading/hauling scrapes & bed/bumper wear",
+                    _ => (h % 3) switch
+                    {
+                        0 => "Minor parking-lot scrape — bumper cover scuffed",
+                        1 => "Minor fender bender — bumper & trim repaired",
+                        _ => "Light hail dents on hood & roof",
+                    },
+                };
+                notes.Add(minor);
+            }
+            else if (glassHealth < 70 && i == incidentOwnerIdx)
+            {
+                notes.Add("Windshield rock chip / glass replacement reported");
+            }
+            else
+            {
+                notes.Add("No accidents reported");
+            }
+
+            if (ownerRepairs[i].Count > 0)
+            {
+                string serviced = string.Join(", ", ownerRepairs[i].Distinct().Take(3));
+                notes.Add($"Serviced: {serviced}");
+            }
+
+            if (titleStatus != "Clean")
+            {
+                highestBrand = WorstBrand(highestBrand, titleStatus);
+            }
+
+            car.MutableTitleHistory.Add(new CarTitleEntry(
+                0,
+                Systems.PeopleDirectory.SyntheticOwnerName(car.Id, i),
+                Systems.PeopleDirectory.OwnerLabel(arch),
+                startYears[i],
+                endYears[i],
+                i == 0 ? "Original buyer" : "Prior private owner",
+                0,
+                ownerMiles[i],
+                odo,
+                string.Join(" · ", notes),
+                titleStatus));
+        }
+
+        car.TitleBrand = highestBrand;
+    }
+
+    private static string WorstBrand(string a, string b)
+    {
+        static int Rank(string s) => s switch
+        {
+            "Rebuilt" => 3,
+            "Flood history" => 2,
+            "Accident reported" => 1,
+            _ => 0,
+        };
+        return Rank(b) > Rank(a) ? b : a;
     }
 
     private static void ApplyOwnerMaintenance(
@@ -269,7 +471,8 @@ public static class CarFactory
         Car car,
         OwnerArchetypeDef owner,
         int actualMiles,
-        SimRandom rng)
+        SimRandom rng,
+        List<string>? replacedLog = null)
     {
         for (int p = 0; p < VehicleComponentCatalog.PartCount; p++)
         {
@@ -316,6 +519,7 @@ public static class CarFactory
             int restored = tier == PartQualityTier.Oem ? 96 : 86;
             state.ReplaceWith(tier, restored, actualMiles, curesQuirk: false);
             state.Knowledge = PartKnowledge.Unknown; // the dealership still has to inspect the used car later!
+            replacedLog?.Add(partDef.Name.ToLowerInvariant());
         }
     }
 

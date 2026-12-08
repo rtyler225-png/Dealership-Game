@@ -131,7 +131,7 @@ public class AnalyticsTests
         }
 
         var v36Save = sim.CreateSave() with { SavedAtUtc = DateTime.UnixEpoch };
-        Assert.Equal(36, v36Save.Version);
+        Assert.Equal(SaveData.CurrentVersion, v36Save.Version);
         Assert.NotEmpty(v36Save.Extra.DailyHistory);
 
         // Simulate loading a v35 save that had no persisted DailyHistory.

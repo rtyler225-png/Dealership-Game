@@ -52,7 +52,18 @@ public sealed class CarDefect
 }
 
 /// <summary>One recorded entry on a vehicle's title / ownership timeline.</summary>
-public sealed record CarTitleEntry(int PersonId, string OwnerName, string RoleNote, int FromYear, int? ToYear, string Event, long Price);
+public sealed record CarTitleEntry(
+    int PersonId,
+    string OwnerName,
+    string RoleNote,
+    int FromYear,
+    int? ToYear,
+    string Event,
+    long Price,
+    int MilesDriven = 0,
+    int OdometerAtEnd = 0,
+    string IncidentSummary = "",
+    string TitleStatus = "Clean");
 
 /// <summary>A car the store owns (or one listed at auction, before it's bought).</summary>
 public sealed class Car
@@ -77,6 +88,12 @@ public sealed class Car
     }
 
     public int Id { get; }
+
+    public string Vin { get; internal set; } = string.Empty;
+
+    public string TitleBrand { get; internal set; } = "Clean";
+
+    public bool HasReportedIncidents => TitleBrand != "Clean" || _titleHistory.Any(t => t.TitleStatus != "Clean");
 
     public string ModelId { get; }
 

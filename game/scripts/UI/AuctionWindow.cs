@@ -56,6 +56,7 @@ public partial class AuctionWindow : HudWindow
     private Label _lotSub = null!;
     private CarSideView _picture = null!;
     private Dictionary<string, Label> _lotFacts = null!;
+    private Label _lotHistory = null!;
     private Label _problems = null!;
     private PanelContainer _callout = null!;
     private StyleBoxFlat _calloutStyle = null!;
@@ -328,7 +329,8 @@ public partial class AuctionWindow : HudWindow
         _lotSub = Ui.Text(string.Empty, Width, UiTheme.Muted, 14);
         _picture = new CarSideView { CustomMinimumSize = new Vector2(0, 84) };
         Ui.OnDoubleClick(_picture, _ => { if (FindLot(_selectedLotId) is { } lot) _session.LocateCar(lot.CarId); });
-        var facts = Ui.Facts(out _lotFacts, "Suits", "Prior owners", "Dealers usually pay", "Guide price", "Est. spread", "Bidding opens at");
+        var facts = Ui.Facts(out _lotFacts, "VIN", "Suits", "Prior owners", "Dealers usually pay", "Guide price", "Est. spread", "Bidding opens at");
+        _lotHistory = Ui.Text(string.Empty, Width, UiTheme.Muted, 12);
         _problems = Ui.Text(string.Empty, Width, null, 13);
 
         _advice = Ui.Text(string.Empty, Width - 30, null, 14);
@@ -359,7 +361,7 @@ public partial class AuctionWindow : HudWindow
         _absenteeSection = Ui.Column(6, new HSeparator(), absenteeSection);
 
         _details = Ui.Column(6,
-            Ui.Row(8, _lotTitle, _lotWiki), _lotSub, _picture, facts,
+            Ui.Row(8, _lotTitle, _lotWiki), _lotSub, _picture, facts, _lotHistory,
             Ui.Label("Known problems", UiTheme.Muted, 13), _problems,
             _callout, _actions, _openCar, _absenteeSection);
     }
@@ -730,10 +732,23 @@ public partial class AuctionWindow : HudWindow
         long wholesale = sim.Guide.AuctionWholesale(car);
         long retail = sim.Guide.Retail(car);
         long spread = retail - wholesale - sim.BuyerFeeFor(wholesale);
-        int owners = Math.Max(1, car.OwnerHistory.Count);
+        int owners = Math.Max(1, car.TitleHistory.Count > 0 ? car.TitleHistory.Count : car.OwnerHistory.Count);
         string buyers = sim.Guide.SegmentIdFor(car);
+        _lotFacts["VIN"].Text = string.IsNullOrEmpty(car.Vin) ? "—" : car.Vin;
         _lotFacts["Suits"].Text = content.Segments.TryGet(buyers, out var demographic) ? $"{demographic.Name} buyers" : buyers;
-        _lotFacts["Prior owners"].Text = owners == 1 ? "1 prior owner" : $"{owners} prior owners";
+        _lotFacts["Prior owners"].Text = (owners == 1 ? "1 prior owner" : $"{owners} prior owners") + $" · {car.TitleBrand}";
+        _lotFacts["Prior owners"].Modulate = car.TitleBrand is "Rebuilt" or "Flood history"
+            ? UiTheme.Negative
+            : car.TitleBrand != "Clean" ? UiTheme.Accent : Colors.White;
+        _lotHistory.Visible = car.TitleHistory.Count > 0;
+        if (_lotHistory.Visible)
+        {
+            _lotHistory.Text = "Owner log: " + string.Join(" | ", car.TitleHistory.Select(t =>
+            {
+                string m = t.MilesDriven > 0 ? $"+{Ui.Miles(t.MilesDriven)}" : $"{t.FromYear}";
+                return $"{t.OwnerName} ({m}): {(string.IsNullOrEmpty(t.IncidentSummary) ? t.Event : t.IncidentSummary)}";
+            }));
+        }
         _lotFacts["Dealers usually pay"].Text = Ui.Money(wholesale);
         _lotFacts["Guide price"].Text = Ui.Money(retail);
         _lotFacts["Est. spread"].Text = $"{Ui.SignedMoney(spread)} (before repairs)";

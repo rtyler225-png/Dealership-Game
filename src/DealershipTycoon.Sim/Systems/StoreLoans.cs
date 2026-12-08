@@ -297,20 +297,22 @@ public static class StoreLoans
         }
 
         loan.Status = LoanStatus.Repossessed;
+        int milesBefore = car.ActualMileage;
         Wear(sim, car);
-        RoughHandling(sim, car, loan.Credit);
-        PeopleDirectory.RecordRepossession(sim, loan, car);
+        bool roughHandled = RoughHandling(sim, car, loan.Credit);
+        int repoMiles = Math.Max(0, car.ActualMileage - milesBefore);
+        PeopleDirectory.RecordRepossession(sim, loan, car, repoMiles, roughHandled);
         sim.TakeBack(car, loan, unpaid);
         sim.Publish(new CarRepossessed(sim.Clock.Tick, loan.Id, car.Id, loan.BuyerName, loan.CarDescription));
     }
 
     /// <summary>Now and then a car comes back wrecked or stripped, well past ordinary wear. The shop has to find out what.</summary>
-    private static void RoughHandling(Simulation sim, Car car, CreditGrade credit)
+    private static bool RoughHandling(Simulation sim, Car car, CreditGrade credit)
     {
         var rng = sim.State.Random;
         if (!rng.Chance(RoughHandlingChance(credit)))
         {
-            return;
+            return false;
         }
 
         PartId[] bodyAndRunning =
@@ -331,6 +333,7 @@ public static class StoreLoans
         if (rng.Chance(0.5)) car.Part(PartId.Tires).ApplyWear(100);
         if (rng.Chance(0.5)) car.Part(PartId.Battery).ApplyWear(100);
         car.RecalculateCondition(sim.Content);
+        return true;
     }
 
     /// <summary>What a car goes through with someone who has stopped paying for it.</summary>
