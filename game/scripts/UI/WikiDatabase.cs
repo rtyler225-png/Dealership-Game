@@ -12,7 +12,7 @@ namespace DealershipTycoon.Game.UI;
 public enum WikiCategory { Models, ModelYears, Makers, Engines, Transmissions, Chassis, Rivals, Vehicles, Staff, People, Parts, Markets, Notices, Findings, WorldLog }
 public enum WikiProduction { All, Current, Historical }
 public sealed record WikiQuery(WikiCategory Category, string Search = "", string MakerId = "", string Body = "",
-    WikiProduction Production = WikiProduction.All, int FromYear = 0, int ToYear = 9999, int SortColumn = 0, bool Descending = false);
+    WikiProduction Production = WikiProduction.All, int FromYear = 0, int ToYear = 9999, int SortColumn = 0, bool Descending = false, string RoleFilter = "");
 public sealed record WikiRow(string Address, IReadOnlyList<string> Cells, IReadOnlyList<double?> Numbers,
     string MakerId = "", string Body = "", int FirstYear = 0, int LastYear = 9999, bool Current = true, string SearchText = "");
 public sealed record WikiLogItem(string Id, int Day, string Category, string Headline, string Detail,
@@ -53,6 +53,7 @@ public sealed class WikiDatabase(Simulation sim)
     public static bool HasBody(WikiCategory c) => c is WikiCategory.Models or WikiCategory.ModelYears or WikiCategory.Chassis or WikiCategory.Vehicles;
     public static bool HasProduction(WikiCategory c) => c is WikiCategory.Models or WikiCategory.Makers or WikiCategory.Engines or WikiCategory.Transmissions or WikiCategory.Chassis;
     public static bool HasYears(WikiCategory c) => c is not (WikiCategory.Staff or WikiCategory.People or WikiCategory.Parts or WikiCategory.Markets);
+    public static bool HasPeopleRole(WikiCategory c) => c == WikiCategory.People;
     public bool IsCurrent(int lastYear, string makerId) => lastYear >= Year && !(Catalog.FindManufacturer(makerId)?.DefunctYear <= Year);
     private string Maker(string id) => Catalog.FindManufacturer(id)?.Name ?? "";
     private string ModelName(VehicleModel model) => Catalog.GenerationsOf(model).Count(m => m.FirstYear <= Year) > 1
@@ -67,6 +68,7 @@ public sealed class WikiDatabase(Simulation sim)
         IEnumerable<WikiRow> rows = Rows(query.Category, Math.Min(Year, query.ToYear));
         if (HasMaker(query.Category) && query.MakerId.Length > 0) rows = rows.Where(r => r.MakerId == query.MakerId);
         if (HasBody(query.Category) && query.Body.Length > 0) rows = rows.Where(r => r.Body == query.Body);
+        if (HasPeopleRole(query.Category) && query.RoleFilter.Length > 0) rows = rows.Where(r => r.Cells[1].Equals(query.RoleFilter, StringComparison.OrdinalIgnoreCase));
         if (HasProduction(query.Category) && query.Production != WikiProduction.All) rows = rows.Where(r => r.Current == (query.Production == WikiProduction.Current));
         if (HasYears(query.Category)) rows = rows.Where(r => r.FirstYear <= query.ToYear && r.LastYear >= query.FromYear);
         var words = query.Search.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);

@@ -1,7 +1,10 @@
 using System.Globalization;
 using DealershipTycoon.Game.Core;
 using DealershipTycoon.Sim.Core;
+using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Events;
+using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.Systems;
 using Godot;
 
 namespace DealershipTycoon.Game.UI;
@@ -55,6 +58,7 @@ public partial class Hud : Control, ISessionView
     private Button _cashWarning = null!;
     private Label _floorplanLabel = null!;
     private Label _repLabel = null!;
+    private Button _creditButton = null!;
     private Button _tickerButton = null!;
     private string _shownHeadline = string.Empty;
     private VBoxContainer _toasts = null!;
@@ -77,6 +81,9 @@ public partial class Hud : Control, ISessionView
     private long _shownMinute = -1;
     private long _shownCash = long.MinValue;
     private long _shownFloorplan = long.MinValue;
+    private long _shownFloorplanLimit = long.MinValue;
+    private int _shownCredit = -1;
+    private int _shownDeskAlerts = -1;
     private double _cashWarningRefresh;
 
     public override void _Ready()
@@ -287,8 +294,11 @@ public partial class Hud : Control, ISessionView
         panel.SetAnchorsAndOffsetsPreset(LayoutPreset.TopLeft, LayoutPresetMode.Minsize, Margin);
 
         _cashLabel = Ui.Label(string.Empty, UiTheme.TextPrimary, 22);
-        _cashWarning = UiTheme.Ghost(Ui.Button("", () => _session?.RequestWindow("finances"),
-            "Open Money to see cash and the next seven days of bills"));
+        _cashWarning = UiTheme.Ghost(Ui.Button("", () =>
+        {
+            if (_session?.Sim.Ledger.Cash < 0) _session.ShowCredit();
+            else _session?.RequestWindow("finances");
+        }, "Open Money to see cash, bank loan options and the next seven days of bills"));
         _cashWarning.Alignment = HorizontalAlignment.Left;
         _cashWarning.Modulate = UiTheme.Accent;
         _cashWarning.Hide();
@@ -296,13 +306,16 @@ public partial class Hud : Control, ISessionView
         Ui.Explain(_floorplanLabel, Glossary.Explain("Car loan")!);
         _repLabel = Ui.Label(string.Empty, UiTheme.Muted, 13);
         Ui.Explain(_repLabel, Glossary.Explain("Reputation")!);
+        _creditButton = UiTheme.Ghost(Ui.Button("", () => _session?.ShowCredit(),
+            "Business credit score (300–850). Scales your car loan limit, bank loan eligibility, and APR."));
+        _creditButton.AddThemeFontSizeOverride("font_size", 13);
         _tickerButton = UiTheme.Ghost(Ui.Button("Market steady", () => _session?.RequestWindow("market"), "What's happening in the car market (M)"));
         _tickerButton.Alignment = HorizontalAlignment.Left;
         _tickerButton.AddThemeFontSizeOverride("font_size", 12);
         _tickerButton.CustomMinimumSize = new Vector2(260, 0);
         _tickerButton.ClipText = true;
         _tickerButton.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        panel.AddChild(Ui.Column(0, _cashLabel, _cashWarning, _floorplanLabel, _repLabel, _tickerButton));
+        panel.AddChild(Ui.Column(0, _cashLabel, _cashWarning, _floorplanLabel, Ui.Row(10, _repLabel, _creditButton), _tickerButton));
     }
 
     /// <summary>Menu and help, top right.</summary>
@@ -445,6 +458,9 @@ public partial class Hud : Control, ISessionView
         _shownMinute = -1;
         _shownCash = long.MinValue;
         _shownFloorplan = long.MinValue;
+        _shownFloorplanLimit = long.MinValue;
+        _shownCredit = -1;
+        _shownDeskAlerts = -1;
         _cashWarningRefresh = 0;
         RefreshSpeed();
         RefreshFloor();
@@ -491,15 +507,48 @@ public partial class Hud : Control, ISessionView
             var outlook = sim.GetCashOutlook();
             bool bankrupt = sim.State.Rules.Bankrupt;
             _cashWarning.Visible = !sim.State.Rules.Sandbox
-                && (bankrupt || ledger.Cash >= 0 && outlook.CashAfterBills < 0);
+                && (bankrupt || ledger.Cash < 0 || outlook.CashAfterBills < 0);
             if (_cashWarning.Visible)
-                _cashWarning.Text = bankrupt ? "Bankrupt · no more customers" : $"Bills ahead · short {Ui.Money(-outlook.CashAfterBills)}";
+            {
+                if (bankrupt)
+                {
+                    _cashWarning.Text = "BANKRUPT — GAME OVER";
+                    _cashWarning.Modulate = UiTheme.Negative;
+                }
+                else if (ledger.Cash < 0)
+                {
+                    int daysLeft = Math.Max(1, sim.Content.Balance.Career.BankruptcyDaysNegativeCash - ledger.DaysNegativeCash);
+                    _cashWarning.Text = $"In the red · {daysLeft}d to bankruptcy";
+                    _cashWarning.Modulate = UiTheme.Negative;
+                }
+                else
+                {
+                    _cashWarning.Text = $"Bills ahead · short {Ui.Money(-outlook.CashAfterBills)}";
+                    _cashWarning.Modulate = UiTheme.Accent;
+                }
+            }
+
+            int urgent = CountUrgentDeskItems(sim);
+            if (urgent != _shownDeskAlerts && _screenTabs.TryGetValue("desk", out var deskTab))
+            {
+                _shownDeskAlerts = urgent;
+                deskTab.Text = urgent > 0 ? $"Dealership Desk ({urgent})" : "Dealership Desk";
+            }
         }
 
-        if (ledger.FloorplanBalance != _shownFloorplan)
+        if (ledger.FloorplanBalance != _shownFloorplan || ledger.FloorplanLimit != _shownFloorplanLimit)
         {
             _shownFloorplan = ledger.FloorplanBalance;
+            _shownFloorplanLimit = ledger.FloorplanLimit;
             _floorplanLabel.Text = $"Car loan {Ui.Money(ledger.FloorplanBalance)}  ·  can borrow {Ui.Money(Math.Max(0, ledger.FloorplanLimit - ledger.FloorplanBalance))} more";
+        }
+
+        if (ledger.CreditScore != _shownCredit)
+        {
+            _shownCredit = ledger.CreditScore;
+            double ratio = Math.Clamp((ledger.CreditScore - Ledger.MinCreditScore) / (double)(Ledger.MaxCreditScore - Ledger.MinCreditScore), 0, 1);
+            _creditButton.Text = $"Credit {ledger.CreditScore} · {BankLoans.CreditRating(ledger.CreditScore)}";
+            _creditButton.Modulate = UiTheme.Rate(ratio);
         }
 
         if (_bankruptModal is not null)
@@ -915,5 +964,26 @@ public partial class Hud : Control, ISessionView
         backdrop.AddChild(card);
         AddChild(backdrop);
         _bankruptModal = backdrop;
+    }
+
+    private static int CountUrgentDeskItems(DealershipTycoon.Sim.Simulation sim)
+    {
+        int count = sim.OpenDeals.Count(d => d.PlayerControlled);
+        if (sim.State.Rules.Bankrupt || sim.Ledger.Cash < 0) count++;
+        if (sim.State.LicenceSuspendedUntilDay > sim.Today) count++;
+        if (sim.State.BankLoans.Any(l => l.Status == BankLoanStatus.Active && l.PaymentsMissed > 0)) count++;
+        count += sim.Loans.Count(l => l.Status == LoanStatus.Towing || (l.Status == LoanStatus.Open && l.PaymentsMissed > 0));
+        foreach (var car in sim.Cars.Values)
+        {
+            if (car.IsServiceVehicle)
+            {
+                if (!sim.CanDispatchTowTruck(out _) && car.Status is CarStatus.OnStall or CarStatus.AwaitingStall) count++;
+                continue;
+            }
+            if (car.ActiveReconPlan is { AwaitingApproval: true }) count++;
+            if (sim.ArbitrableDefect(car) is not null) count++;
+            if (sim.IsForSale(car) && car.BatteryFlat) count++;
+        }
+        return count;
     }
 }

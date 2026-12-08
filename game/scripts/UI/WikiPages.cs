@@ -37,7 +37,7 @@ public sealed partial class WikiPages(Simulation sim)
     private static string Facts(params (string Label, string Value)[] facts) =>
         Table(["Specification", "Details"], facts.Select(f => new[] { f.Label, f.Value }));
 
-    internal sealed record VehicleIllustration(string ModelId, string? PaintId);
+    internal sealed record VehicleIllustration(string ModelId, string? PaintId, bool IsTowTruck = false);
 
     internal VehicleIllustration? Illustration(string address)
     {
@@ -47,7 +47,7 @@ public sealed partial class WikiPages(Simulation sim)
         {
             "model" when Catalog.FindModel(parts[1]) is { } model && model.FirstYear <= Year => new(model.Id, null),
             "spec" when Catalog.FindSpec(parts[1]) is { } spec && spec.Year <= Year => new(spec.ModelId, null),
-            "car" when PublicCar(parts[1]) is { } car => new(car.ModelId, car.PaintId),
+            "car" when PublicCar(parts[1]) is { } car => new(car.ModelId, car.PaintId, car.IsServiceVehicle),
             _ => null,
         };
     }

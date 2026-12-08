@@ -1,3 +1,4 @@
+using DealershipTycoon.Game.UI;
 using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Economy;
@@ -169,5 +170,25 @@ public class PeopleWikiTests
                 }
             }
         }
+    }
+
+    [Fact]
+    public void People_wiki_role_filter_and_tow_truck_illustration_work()
+    {
+        var sim = TestContent.NewGame(seed: 33);
+        InventoryTests.Run(sim, new HireCommand(sim.State.Candidates[0].Id), new BuyTowTruckCommand(false));
+
+        var db = new WikiDatabase(sim);
+        var employees = db.Query(new WikiQuery(WikiCategory.People, RoleFilter: "Employee"));
+        var applicants = db.Query(new WikiQuery(WikiCategory.People, RoleFilter: "Applicant"));
+        var rivals = db.Query(new WikiQuery(WikiCategory.People, RoleFilter: "Rival owner"));
+        Assert.Single(employees);
+        Assert.Equal(sim.State.Candidates.Count, applicants.Count);
+        Assert.Equal(sim.State.RivalDealers.Count, rivals.Count);
+
+        var truck = sim.FindTowTruck()!;
+        var fig = new WikiPages(sim).Illustration("car:" + truck.Id);
+        Assert.NotNull(fig);
+        Assert.True(fig!.IsTowTruck);
     }
 }

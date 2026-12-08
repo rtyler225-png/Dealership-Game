@@ -17,7 +17,7 @@ public partial class WikiWindow : HudWindow
     private ScrollContainer _articleScroll = null!;
     private Control _sidebar = null!, _comparisonFilters = null!, _yearFilter = null!, _figure = null!, _carPreview = null!;
     private Label _figureCaption = null!;
-    private OptionButton _categoryPicker = null!, _maker = null!, _body = null!, _production = null!;
+    private OptionButton _categoryPicker = null!, _maker = null!, _body = null!, _production = null!, _peopleRole = null!;
     private LineEdit _search = null!, _wikiSearch = null!;
     private SpinBox _from = null!, _to = null!;
     private Label _results = null!;
@@ -33,7 +33,7 @@ public partial class WikiWindow : HudWindow
     private sealed record ViewState(string Address, WikiCategory Category, string WikiSearch, bool DatabaseVisible,
         string Search, string Maker, string Body,
         int Production, int From, int To, int Sort, bool Descending, int Page, bool LatestYear,
-        string SelectedRow, float ListScroll, double ArticleScroll);
+        string SelectedRow, float ListScroll, double ArticleScroll, string PeopleRole = "");
 
     public void Bind(GameSession session)
     {
@@ -98,12 +98,18 @@ public partial class WikiWindow : HudWindow
         _body = new OptionButton { FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(118, 0), FitToLongestItem = false };
         _production = new OptionButton { FocusMode = FocusModeEnum.None, FitToLongestItem = false, CustomMinimumSize = new Vector2(124, 0) };
         foreach (string label in new[] { "All production", "Current", "Historical" }) _production.AddItem(label);
-        _maker.ItemSelected += _ => FilterChanged(); _body.ItemSelected += _ => FilterChanged(); _production.ItemSelected += _ => FilterChanged();
+        _peopleRole = new OptionButton { FocusMode = FocusModeEnum.None, FitToLongestItem = false, CustomMinimumSize = new Vector2(150, 0) };
+        foreach (var (label, roleKey) in new[] { ("All people", ""), ("Employees", "Employee"), ("Applicants", "Applicant"), ("Customers", "Customer"), ("Rival owners", "Rival owner") })
+        {
+            _peopleRole.AddItem(label);
+            _peopleRole.SetItemMetadata(_peopleRole.ItemCount - 1, roleKey);
+        }
+        _maker.ItemSelected += _ => FilterChanged(); _body.ItemSelected += _ => FilterChanged(); _production.ItemSelected += _ => FilterChanged(); _peopleRole.ItemSelected += _ => FilterChanged();
         _from = new NumberBox { MinValue = 1900, MaxValue = 9999, Value = 1900, SelectAllOnFocus = true, CustomMinimumSize = new Vector2(90, 0) };
         _to = new NumberBox { MinValue = 1900, MaxValue = 9999, Value = _session.Sim.Clock.CurrentDate.Year, SelectAllOnFocus = true, CustomMinimumSize = new Vector2(90, 0) };
         _from.ValueChanged += _ => FilterChanged();
         _to.ValueChanged += value => { if (!_restoring) _latestYear = (int)value == _year; FilterChanged(); };
-        _comparisonFilters = Ui.Row(6, _maker, _body, _production);
+        _comparisonFilters = Ui.Row(6, _maker, _body, _production, _peopleRole);
         content.AddChild(_comparisonFilters);
         _yearFilter = Ui.Row(6, Ui.Label("Years", UiTheme.Muted), _from, Ui.Label("to", UiTheme.Muted), _to);
         content.AddChild(Ui.Row(8, _yearFilter, Ui.Button("Clear filters", ResetFilters)));
@@ -210,7 +216,7 @@ public partial class WikiWindow : HudWindow
         var paint = image.PaintId is { } id && _session.Content.PaintColors.TryGet(id, out var color)
             ? Color.FromHtml(color.Hex) : Color.FromHtml("#8793A0");
         CarArt.Draw(_carPreview, size / 2, MathF.PI / 2, (float)info.LengthM * scale,
-            (float)info.WidthM * scale, paint, info.BodyType, selected: false);
+            (float)info.WidthM * scale, paint, info.BodyType, selected: false, isTowTruck: image.IsTowTruck);
     }
 
     private void SetDatabaseVisible(bool visible)
@@ -236,12 +242,16 @@ public partial class WikiWindow : HudWindow
                 Navigate(address);
                 CarActions.OpenInCars(_session, carId, "catalog");
             }));
+        if ((address.StartsWith("person:", StringComparison.Ordinal) && int.TryParse(address.AsSpan(7), out int personId)
+                || address.StartsWith("staff:", StringComparison.Ordinal) && int.TryParse(address.AsSpan(6), out personId))
+            && (_session.Sim.FindStaff(personId) is not null || _session.Sim.State.Candidates.Any(c => c.Id == personId)))
+            options.Add(new("Open in Staff", () => _session.FollowLink("catalog", "staff", () => _session.ShowStaff(personId))));
         _session.ShowContextMenu(position, options);
     }
     private ViewState Capture() => new(_address, _category, _wikiSearch.Text, _sidebar.Visible,
         _search.Text, Metadata(_maker), Metadata(_body), _production.Selected,
         (int)_from.Value, (int)_to.Value, _sort, _descending, _pageIndex, _latestYear,
-        _table.GetSelected()?.GetMetadata(0).AsString() ?? string.Empty, _table.GetScroll().Y, _articleScroll.GetVScrollBar().Value);
+        _table.GetSelected()?.GetMetadata(0).AsString() ?? string.Empty, _table.GetScroll().Y, _articleScroll.GetVScrollBar().Value, Metadata(_peopleRole));
 
     public override Action CaptureReturn(int? sourceRow)
     {
@@ -256,7 +266,7 @@ public partial class WikiWindow : HudWindow
     }
     private void ResetFilters()
     {
-        _restoring = true; _search.Text = ""; _maker.Select(0); _body.Select(0); _production.Select(0);
+        _restoring = true; _search.Text = ""; _maker.Select(0); _body.Select(0); _production.Select(0); _peopleRole.Select(0);
         _from.SetValueNoSignal(1900); _to.SetValueNoSignal(_year); _latestYear = true; _restoring = false; FilterChanged();
     }
     private void ChangeCategory(WikiCategory category)
@@ -294,7 +304,7 @@ public partial class WikiWindow : HudWindow
         _restoring = true; _address = state.Address; _category = state.Category; _categoryPicker.Select((int)_category);
         _wikiSearch.Text = state.WikiSearch;
         SetDatabaseVisible(state.DatabaseVisible);
-        _search.Text = state.Search; SelectMetadata(_maker, state.Maker); SelectMetadata(_body, state.Body); _production.Select(state.Production);
+        _search.Text = state.Search; SelectMetadata(_maker, state.Maker); SelectMetadata(_body, state.Body); _production.Select(state.Production); SelectMetadata(_peopleRole, state.PeopleRole);
         _from.SetValueNoSignal(state.From); _to.SetValueNoSignal(state.LatestYear ? _session.Sim.Clock.CurrentDate.Year : state.To);
         _latestYear = state.LatestYear;
         _sort = state.Sort; _descending = state.Descending; _pageIndex = state.Page; _signature = ""; _restoring = false;
@@ -342,7 +352,8 @@ public partial class WikiWindow : HudWindow
         _maker.Visible = WikiDatabase.HasMaker(_category);
         _body.Visible = WikiDatabase.HasBody(_category);
         _production.Visible = WikiDatabase.HasProduction(_category);
-        _comparisonFilters.Visible = _maker.Visible || _body.Visible || _production.Visible;
+        _peopleRole.Visible = WikiDatabase.HasPeopleRole(_category);
+        _comparisonFilters.Visible = _maker.Visible || _body.Visible || _production.Visible || _peopleRole.Visible;
         _yearFilter.Visible = WikiDatabase.HasYears(_category);
         var headings = WikiDatabase.Columns(_category);
         bool worldLog = _category == WikiCategory.WorldLog;
@@ -350,7 +361,7 @@ public partial class WikiWindow : HudWindow
             expandColumn: worldLog ? 1 : 0, defaultColumns: worldLog ? 3 : headings.Length);
         if (_columns.Slot(_sort) < 0) { _sort = 0; _descending = worldLog; }
         var query = new WikiQuery(_category, _search.Text, Metadata(_maker), Metadata(_body), (WikiProduction)_production.Selected,
-            (int)_from.Value, (int)_to.Value, _sort, _descending);
+            (int)_from.Value, (int)_to.Value, _sort, _descending, Metadata(_peopleRole));
         var rows = new WikiDatabase(sim).Query(query);
         _matchingRows = rows;
         int pages = Math.Max(1, (rows.Count + PageSize - 1) / PageSize); _pageIndex = Math.Clamp(_pageIndex, 0, pages - 1);

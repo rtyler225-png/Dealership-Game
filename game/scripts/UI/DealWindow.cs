@@ -32,8 +32,10 @@ public partial class DealWindow : HudWindow
     private Button _counterButton = null!;
     private Button _acceptButton = null!;
     private Button _dealActions = null!;
+    private Button _openBuyerWiki = null!;
+    private Control _guidanceCallout = null!;
     private int _dealId;
-    private Label _guidance = null!, _tradeHelp = null!, _buyerInfo = null!;
+    private Label _guidance = null!, _tradeHelp = null!, _buyerInfo = null!, _moodWord = null!;
 
     public void Bind(GameSession session)
     {
@@ -43,11 +45,20 @@ public partial class DealWindow : HudWindow
         var negotiation = Ui.Column(8);
         var side = Ui.Column(8);
         _guidance = Ui.Text("", 420, null, 14);
-        negotiation.AddChild(Ui.Callout(_guidance, UiTheme.Accent));
+        _guidanceCallout = Ui.Callout(_guidance, UiTheme.Accent);
+        negotiation.AddChild(_guidanceCallout);
 
         _reply = Ui.Label(string.Empty, Colors.White, 18);
-        _buyerInfo = Ui.Text(string.Empty, 450, UiTheme.Muted, 13);
-        negotiation.AddChild(_buyerInfo);
+        _buyerInfo = Ui.Text(string.Empty, 340, UiTheme.Muted, 13);
+        _buyerInfo.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _openBuyerWiki = Ui.Button("View buyer", () =>
+        {
+            if (CurrentDeal() is { } deal && _session.Sim.FindPerson(deal.CustomerPersonId)?.Customer is { } buyer
+                && _session.Sim.State.PeopleRegistry.ContainsKey(buyer.PersonProfileId))
+                _session.FollowLink("deal", "catalog", () => _session.ShowWikiPage("person:" + buyer.PersonProfileId));
+        }, "Open this buyer's People Wiki dossier");
+        _openBuyerWiki.Visible = false;
+        negotiation.AddChild(Ui.Row(8, _buyerInfo, _openBuyerWiki));
         _reply.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _reply.CustomMinimumSize = new Vector2(450, 0);
         _reply.MouseFilter = MouseFilterEnum.Pass;
@@ -63,7 +74,8 @@ public partial class DealWindow : HudWindow
         negotiation.AddChild(Ui.Row(16, Ui.Explain(Ui.Label("Their offer", UiTheme.Muted), "What the customer will pay right now. Counter higher and they may come up a bit, but push too hard and they leave."), _offer, _round));
 
         _mood = new ProgressBar { MinValue = 0, MaxValue = 1, Step = 0.01, ShowPercentage = false, CustomMinimumSize = new Vector2(200, 14) };
-        negotiation.AddChild(Ui.Row(10, Ui.Label("Customer mood", UiTheme.Muted), _mood));
+        _moodWord = Ui.Label(string.Empty, UiTheme.Muted, 13);
+        negotiation.AddChild(Ui.Row(10, Ui.Label("Customer mood", UiTheme.Muted), _mood, _moodWord));
         negotiation.AddChild(new HSeparator());
 
         side.AddChild(Ui.Section("Price details", false, out var priceDetails));
@@ -149,13 +161,18 @@ public partial class DealWindow : HudWindow
     {
         if (CurrentDeal() is not { } deal) return;
 
-        _session.ShowContextMenu(position,
-        [
+        var options = new List<ContextOption>
+        {
             new("Open car details", () => CarActions.OpenInCars(_session, deal.CarId, "deal")),
+            new("View car & history in Wiki", () => _session.FollowLink("deal", "catalog", () => _session.ShowWikiPage("car:" + deal.CarId))),
             new("Show customer on lot", () => _session.LocatePerson(deal.CustomerPersonId)),
-            new("Walk away…", () => _session.Issue(new WalkAwayCommand(deal.Id)),
-                Confirmation: "End negotiations with this customer?"),
-        ]);
+        };
+        if (_session.Sim.FindPerson(deal.CustomerPersonId)?.Customer is { } buyer
+            && _session.Sim.State.PeopleRegistry.ContainsKey(buyer.PersonProfileId))
+            options.Add(new("View buyer in Wiki", () => _session.FollowLink("deal", "catalog", () => _session.ShowWikiPage("person:" + buyer.PersonProfileId))));
+        options.Add(new("Walk away…", () => _session.Issue(new WalkAwayCommand(deal.Id)),
+            Confirmation: "End negotiations with this customer?"));
+        _session.ShowContextMenu(position, options);
     }
 
     private void SubmitCounter()
@@ -204,6 +221,8 @@ public partial class DealWindow : HudWindow
         {
             _reply.Text = "This deal is finished.";
             _guidance.Text = "The negotiation is over. You can close this window.";
+            _guidanceCallout.Visible = true;
+            _openBuyerWiki.Visible = false;
             SetButtons(false);
             return;
         }
@@ -218,10 +237,12 @@ public partial class DealWindow : HudWindow
                 : "";
             _buyerInfo.Visible = true;
             _buyerInfo.Text = $"{buyer.Name}, age {age} · {buyer.Occupation} ({buyer.Hometown}) · {Ui.Money(buyer.AnnualIncome)}/yr · Credit {buyer.CreditScore}{returningNote}";
+            _openBuyerWiki.Visible = sim.State.PeopleRegistry.ContainsKey(buyer.PersonProfileId);
         }
         else
         {
             _buyerInfo.Visible = false;
+            _openBuyerWiki.Visible = false;
         }
         _reply.Text = deal.Status switch
         {
@@ -237,7 +258,14 @@ public partial class DealWindow : HudWindow
             : "";
         _acceptButton.Text = $"Accept {Ui.Money(deal.CustomerOffer)}";
         _mood.Value = deal.Mood;
-        _mood.Modulate = deal.Mood < 0.3 ? UiTheme.Negative : deal.Mood < 0.55 ? UiTheme.Accent : UiTheme.Positive;
+        var moodColor = deal.Mood < 0.3 ? UiTheme.Negative : deal.Mood < 0.55 ? UiTheme.Accent : UiTheme.Positive;
+        _mood.Modulate = moodColor;
+        _moodWord.Text = deal.Mood >= 0.8 ? "Delighted"
+            : deal.Mood >= 0.6 ? "Pleased"
+            : deal.Mood >= 0.4 ? "Cautious"
+            : deal.Mood >= 0.25 ? "Impatient"
+            : "About to walk";
+        _moodWord.Modulate = moodColor;
 
         _cashEffect.Visible = car is not null && deal.Status != DealStatus.WalkedAway;
         if (car is not null)
@@ -274,6 +302,7 @@ public partial class DealWindow : HudWindow
         _tradeBox.Visible = trade is not null;
         if (trade is null && deal.Status == DealStatus.Open)
             _guidance.Text = string.IsNullOrEmpty(_guidance.Text) ? "No trade-in is included." : _guidance.Text + " No trade-in is included.";
+        _guidanceCallout.Visible = !string.IsNullOrEmpty(_guidance.Text);
         if (trade is not null)
         {
             var issues = trade.KnownDefects.Select(d => _session.Content.Defects.TryGet(d.DefectId, out var def) ? def.Name : d.DefectId).ToList();

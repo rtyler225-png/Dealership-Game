@@ -12,7 +12,10 @@ public partial class StaffWindow : HudWindow
     private GameSession _session = null!;
     private Tree _list = null!;
     private ColumnChooser _columns = null!;
-    private Label _summary = null!, _name = null!, _role = null!, _advice = null!, _needs = null!, _skill = null!, _subSkills = null!, _specialty = null!, _history = null!, _workRecord = null!;
+    private Label _summary = null!, _name = null!, _role = null!, _advice = null!, _skill = null!, _subSkills = null!, _xpLabel = null!, _specialty = null!, _history = null!, _workRecord = null!;
+    private ProgressBar _skillBar = null!, _energyBar = null!, _hungerBar = null!, _bladderBar = null!;
+    private Label _energyPct = null!, _hungerPct = null!, _bladderPct = null!;
+    private Control _needsBox = null!;
     private VBoxContainer _traitBox = null!;
     private Button _interview = null!, _hire = null!, _actions = null!, _wiki = null!;
     private OptionButton _mode = null!;
@@ -46,16 +49,37 @@ public partial class StaffWindow : HudWindow
         _hire = Ui.Button("Hire this person", () => _session.Issue(new HireCommand(_selected)));
         _wiki = Ui.Button("View in Wiki", () => _session.FollowLink("staff", "catalog", () => _session.ShowWikiPage("person:" + _selected), _selected));
         _actions = Ui.ActionsButton(position => OpenStaffMenu(_selected, position));
-        _needs = Ui.Text("", 370, null, 14);
         _skill = Ui.Label("", null, 16);
+        _skillBar = new ProgressBar { MinValue = 0, MaxValue = 100, ShowPercentage = false, CustomMinimumSize = new Vector2(220, 10), SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
+        _xpLabel = Ui.Text("", 370, UiTheme.Muted, 12);
         _subSkills = Ui.Text("", 370, null, 13);
         _specialty = Ui.Text("", 370, null, 14);
         _history = Ui.Text("", 370, null, 13);
         _traitBox = Ui.Column(4);
         _workRecord = Ui.Text("", 370, null, 13);
+        var needsGrid = new GridContainer { Columns = 3 };
+        needsGrid.AddThemeConstantOverride("h_separation", 8);
+        needsGrid.AddThemeConstantOverride("v_separation", 4);
+        (ProgressBar Bar, Label Pct) NeedRow(string caption)
+        {
+            var cap = Ui.Label(caption, UiTheme.Muted, 13);
+            cap.CustomMinimumSize = new Vector2(78, 0);
+            var bar = new ProgressBar { MinValue = 0, MaxValue = 100, ShowPercentage = false, CustomMinimumSize = new Vector2(180, 10), SizeFlagsVertical = SizeFlags.ShrinkCenter };
+            var pct = Ui.Label("100%", UiTheme.Muted, 13);
+            pct.CustomMinimumSize = new Vector2(44, 0);
+            pct.HorizontalAlignment = HorizontalAlignment.Right;
+            needsGrid.AddChild(cap);
+            needsGrid.AddChild(bar);
+            needsGrid.AddChild(pct);
+            return (bar, pct);
+        }
+        (_energyBar, _energyPct) = NeedRow("Energy");
+        (_hungerBar, _hungerPct) = NeedRow("Food");
+        (_bladderBar, _bladderPct) = NeedRow("Restroom");
+        _needsBox = needsGrid;
         // Skill, traits and history are always on show: a hiring choice is made from them.
-        var details = Ui.Column(8, Ui.Row(8, _name, _actions), _role, _skill, _subSkills, _specialty, UiTheme.Caption("Personality"), _traitBox,
-            Ui.Callout(_advice, UiTheme.Accent), Ui.Row(8, _interview, _hire, _wiki), UiTheme.Caption("Experience"), _history, _needs, _workRecord);
+        var details = Ui.Column(8, Ui.Row(8, _name, _actions), _role, _skill, _skillBar, _xpLabel, _subSkills, _specialty, UiTheme.Caption("Personality"), _traitBox,
+            Ui.Callout(_advice, UiTheme.Accent), Ui.Row(8, _interview, _hire, _wiki), UiTheme.Caption("Experience"), _history, _needsBox, _workRecord);
         Body.AddChild(Ui.ListAndDetails(Ui.Column(8, _mode, _list), details, 405, 470));
         Body.AddChild(Ui.Text("New people apply on auction days; a bigger lot and more cars sold bring more of them. Employees need a restroom and a break room to stay productive and grow more skilled as they work.", 940, UiTheme.Muted, 13));
     }
@@ -168,13 +192,14 @@ public partial class StaffWindow : HudWindow
         _hire.Visible = person is not null && _candidates;
         _wiki.Visible = person is not null && sim.State.PeopleRegistry.ContainsKey(person.Id);
         _actions.Visible = person is not null;
-        _needs.Visible = person is not null && !_candidates;
+        _needsBox.Visible = person is not null && !_candidates;
         _workRecord.Visible = person is not null && !_candidates;
         if (person is null)
         {
             _name.Text = _candidates ? "No candidates available" : "No employees yet";
             _role.Text = ""; _advice.Text = "Choose People you can hire to find help for your dealership.";
-            _skill.Text = ""; _subSkills.Text = ""; _specialty.Text = ""; _history.Text = "";
+            _skill.Text = ""; _skillBar.Visible = false; _xpLabel.Visible = false;
+            _subSkills.Text = ""; _specialty.Text = ""; _history.Text = "";
             FillTraits(null, showAll: true);
             return;
         }
@@ -185,9 +210,17 @@ public partial class StaffWindow : HudWindow
 
         if (exact)
         {
-            int stars = UiTheme.Stars(person.Skill);
-            _skill.Text = $"Skill  {UiTheme.Bar(stars)}  {person.SkillScore} / 100 · {SkillWord(person.SkillScore)}";
+            _skill.Text = $"Skill  {person.SkillScore} / 100 · {SkillWord(person.SkillScore)}";
             _skill.AddThemeColorOverride("font_color", UiTheme.Rate(person.Skill));
+            _skillBar.Visible = true;
+            _skillBar.Value = person.SkillScore;
+            _skillBar.Modulate = UiTheme.Rate(person.Skill);
+            _xpLabel.Visible = !_candidates;
+            if (!_candidates)
+            {
+                int pct = Math.Clamp((int)Math.Round(person.SkillProgress * 100), 0, 99);
+                _xpLabel.Text = person.SkillScore >= 100 ? "Mastered (100/100)" : $"Progress to next skill point: {pct}%";
+            }
             _subSkills.Text = SubSkillText(person);
             _subSkills.Modulate = UiTheme.TextPrimary;
         }
@@ -195,6 +228,8 @@ public partial class StaffWindow : HudWindow
         {
             _skill.Text = $"Estimated skill: {person.ResumeEstimateLow}–{person.ResumeEstimateHigh} / 100";
             _skill.AddThemeColorOverride("font_color", UiTheme.Muted);
+            _skillBar.Visible = false;
+            _xpLabel.Visible = false;
             _subSkills.Text = "Exact skills hidden until interviewed.";
             _subSkills.Modulate = UiTheme.Muted;
         }
@@ -211,8 +246,18 @@ public partial class StaffWindow : HudWindow
                 : $"Interview {person.Name.Split(' ')[0]} to check exact skills and hidden traits before hiring.")
             : needsHelp ? "Needs a break. Check that a restroom and a break room are built and reachable." : $"{Doing(person)}. {job}";
 
-        _needs.Text = $"Energy: {person.Energy:0}%\nFood: {person.Hunger:0}%\nRestroom comfort: {person.Bladder:0}%";
-        _needs.AddThemeColorOverride("font_color", UiTheme.Rate(person.LowestNeed / 100.0));
+        static void UpdateNeed(ProgressBar bar, Label pct, double val)
+        {
+            double clamped = Math.Clamp(val, 0, 100);
+            bar.Value = clamped;
+            var color = UiTheme.Rate(clamped / 100.0);
+            bar.Modulate = color;
+            pct.Text = $"{clamped:0}%";
+            pct.Modulate = color;
+        }
+        UpdateNeed(_energyBar, _energyPct, person.Energy);
+        UpdateNeed(_hungerBar, _hungerPct, person.Hunger);
+        UpdateNeed(_bladderBar, _bladderPct, person.Bladder);
 
         _workRecord.Text = person.Role switch
         {
