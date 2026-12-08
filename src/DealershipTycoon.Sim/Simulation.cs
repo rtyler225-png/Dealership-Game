@@ -123,6 +123,7 @@ public sealed partial class Simulation : ITickable
         AuctionSystem.PostList(sim);
         StaffPayroll.PostCandidates(sim);
         PeopleDirectory.EnsureRivalOwners(sim);
+        DealershipAnalytics.RecordSnapshot(sim);
         return sim;
     }
 

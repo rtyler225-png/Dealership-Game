@@ -74,6 +74,7 @@ internal sealed class DailySystem : ISimSystem
             + $"{sim.State.ReconQueue.Count} waiting for the shop, {sim.State.Staff.Count} staff, reputation {sim.State.Reputation:P0}, "
             + $"interest {interest:N0}, upkeep {upkeep:N0}, wages {wages:N0}.");
         CheckBankruptcy(sim);
+        DealershipAnalytics.FinalizePreviousDayAndRecordToday(sim);
     }
 
     private static long ChargeFloorplan(Simulation sim, out long curtailments)

@@ -51,7 +51,29 @@ public sealed record GameplaySave
     public IReadOnlyList<ReconPolicySave> ReconPolicies { get; init; } = [];
     public MarketSave? Market { get; init; }
     public PartsMarketSave? PartsMarket { get; init; }
+    public IReadOnlyList<DailySnapshotSave> DailyHistory { get; init; } = [];
 }
+
+public sealed record DailySnapshotSave(
+    int DayIndex,
+    long Cash,
+    long InventoryCost,
+    long InventoryRetailValue,
+    long FloorplanBalance,
+    long FloorplanLimit,
+    long BankLoanDebt,
+    long StoreLoansReceivable,
+    int CreditScore,
+    double Reputation,
+    int CarsInStock,
+    int StaffCount,
+    int RetailSoldToday,
+    int OtherDisposalsToday,
+    long RevenueToday,
+    long GrossCarProfitToday,
+    long OperatingCostsToday,
+    long NetProfitToday,
+    int WalkoutsToday);
 
 public sealed record HiddenProblemSave(string Name, long RepairCost, double Chance = Systems.Comebacks.HiddenChance, bool WarrantyOnly = false,
     bool Concealed = false);
@@ -339,12 +361,45 @@ internal static partial class SaveMapper
                 SoldTo = l.SoldTo,
             })
             .ToList(),
+        DailyHistory = state.DailyHistory
+            .OrderBy(s => s.DayIndex)
+            .Select(s => new DailySnapshotSave(
+                s.DayIndex, s.Cash, s.InventoryCost, s.InventoryRetailValue,
+                s.FloorplanBalance, s.FloorplanLimit, s.BankLoanDebt, s.StoreLoansReceivable,
+                s.CreditScore, s.Reputation, s.CarsInStock, s.StaffCount,
+                s.RetailSoldToday, s.OtherDisposalsToday, s.RevenueToday,
+                s.GrossCarProfitToday, s.OperatingCostsToday, s.NetProfitToday, s.WalkoutsToday))
+            .ToList(),
     };
 
     private static void LoadExtra(SimState state, ContentDatabase content, GameplaySave save)
     {
         state.MutableWorldHistory.AddRange(save.WorldHistory.Select(e => new WorldHistoryEntry(e.Day, e.Tick,
             e.Category, e.Headline, e.Detail, e.ModelId, e.ManufacturerId, e.RivalId)));
+        state.MutableDailyHistory.AddRange(save.DailyHistory
+            .OrderBy(s => s.DayIndex)
+            .Select(s => new DailySnapshot
+            {
+                DayIndex = s.DayIndex,
+                Cash = s.Cash,
+                InventoryCost = s.InventoryCost,
+                InventoryRetailValue = s.InventoryRetailValue,
+                FloorplanBalance = s.FloorplanBalance,
+                FloorplanLimit = s.FloorplanLimit,
+                BankLoanDebt = s.BankLoanDebt,
+                StoreLoansReceivable = s.StoreLoansReceivable,
+                CreditScore = s.CreditScore,
+                Reputation = s.Reputation,
+                CarsInStock = s.CarsInStock,
+                StaffCount = s.StaffCount,
+                RetailSoldToday = s.RetailSoldToday,
+                OtherDisposalsToday = s.OtherDisposalsToday,
+                RevenueToday = s.RevenueToday,
+                GrossCarProfitToday = s.GrossCarProfitToday,
+                OperatingCostsToday = s.OperatingCostsToday,
+                NetProfitToday = s.NetProfitToday,
+                WalkoutsToday = s.WalkoutsToday,
+            }));
         state.MutableShopperDepartures.AddRange(save.ShopperDepartures);
         foreach (string id in save.Unlocked ?? Systems.Unlocks.All)
         {

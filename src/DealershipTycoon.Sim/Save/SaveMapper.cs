@@ -186,6 +186,10 @@ internal static partial class SaveMapper
             {
                 Systems.PeopleDirectory.BackfillLegacy(state, content);
             }
+            if (save.Version < 36 && state.DailyHistory.Count == 0)
+            {
+                Economy.DealershipAnalytics.BackfillLegacy(state);
+            }
 
             return state;
         }

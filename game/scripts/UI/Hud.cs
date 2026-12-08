@@ -37,6 +37,7 @@ public partial class Hud : Control, ISessionView
         ("staff", "Staff", "H", "Hire and manage staff"),
         ("recon", "Repairs", "K", "Inspections, repairs and detailing"),
         ("finances", "Money", "F", "Are you making money? Profit, costs and loans"),
+        ("analytics", "Analytics", "Y", "Charts, spreadsheets, conversion funnel and staff ROI"),
         ("policies", "Policies", "P", "Rules for the whole store: trade-ins, loans, new arrivals and default repairs"),
         ("catalog", "Wiki", "C", "Explore makers, models, rival dealers and known problems"),
         ("market", "Market", "M", "Which kinds of cars are in demand, parts prices and the news"),
@@ -206,7 +207,7 @@ public partial class Hud : Control, ISessionView
     private void BuildDock()
     {
         var dock = new PanelContainer { MouseFilter = MouseFilterEnum.Stop };
-        var style = UiTheme.Box(UiTheme.PanelColor, 10, 8);
+        var style = UiTheme.Box(UiTheme.PanelColor, 6, 8);
         style.SetCornerRadiusAll(0);
         style.BorderColor = UiTheme.PanelBorder;
         style.BorderWidthTop = 1;
@@ -216,19 +217,19 @@ public partial class Hud : Control, ISessionView
         dock.OffsetTop = -DockHeight;
         dock.CustomMinimumSize = new Vector2(0, DockHeight);
 
-        var row = Ui.Row(6);
+        var row = Ui.Row(3);
         dock.AddChild(row);
 
         // Live / Build, like The Sims and Software Inc.
         var group = new ButtonGroup();
         _liveButton = UiTheme.Mode(new Button { Text = "LIVE", ButtonGroup = group, TooltipText = "Run the store (Tab switches)" });
         _buildButton = UiTheme.Mode(new Button { Text = "BUILD", ButtonGroup = group, TooltipText = "Build: floors, walls, rooms, parking spaces, furniture. The game pauses. (Tab switches)" });
-        _liveButton.CustomMinimumSize = new Vector2(96, 0);
-        _buildButton.CustomMinimumSize = new Vector2(96, 0);
+        _liveButton.CustomMinimumSize = new Vector2(72, 0);
+        _buildButton.CustomMinimumSize = new Vector2(72, 0);
         _liveButton.Pressed += () => _session?.SetMode(InteractionMode.Play);
         _buildButton.Pressed += () => _session?.SetMode(InteractionMode.Build);
         row.AddChild(Ui.Row(2, _liveButton, _buildButton));
-        row.AddChild(Spacer(14));
+        row.AddChild(Spacer(4));
 
         row.AddChild(ScreenTab("desk", "Dealership Desk", "See what needs attention and review recent trading days (O)"));
 
@@ -260,7 +261,7 @@ public partial class Hud : Control, ISessionView
         var clock = Ui.Column(-2, Ui.Row(8, _dateLabel, _floorLabel), Ui.Row(10, _timeLabel, _openLabel));
         clock.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         row.AddChild(clock);
-        row.AddChild(Spacer(10));
+        row.AddChild(Spacer(4));
 
         var speeds = Ui.Row(2);
         var speedGroup = new ButtonGroup();
@@ -275,7 +276,7 @@ public partial class Hud : Control, ISessionView
 
     private Button ScreenTab(string window, string text, string tooltip)
     {
-        var tab = UiTheme.Tab(new Button { Text = text, TooltipText = tooltip });
+        var tab = UiTheme.Tab(new Button { Text = text, TooltipText = tooltip }, padX: 6);
         tab.Pressed += () =>
         {
             tab.SetPressedNoSignal(_windows.IsOpen(window));
@@ -373,6 +374,10 @@ public partial class Hud : Control, ISessionView
         session.CreditRequested += () => { session.ShowWindow("finances"); finances.ShowCredit(); };
         yield return ("finances", finances);
 
+        var analytics = new AnalyticsWindow();
+        analytics.Bind(session);
+        yield return ("analytics", analytics);
+
         ColumnChooser.OpenMenu = session.ShowContextMenu;
         var policies = new PoliciesWindow();
         policies.Bind(session, () => finances.ShowLoans());
@@ -439,8 +444,8 @@ public partial class Hud : Control, ISessionView
 
     private void AddSpeedButton(HBoxContainer row, ButtonGroup group, GameSpeed speed, string text, string tooltip)
     {
-        var button = UiTheme.Tab(new Button { Text = text, TooltipText = tooltip, ButtonGroup = group });
-        button.CustomMinimumSize = new Vector2(36, 0);
+        var button = UiTheme.Tab(new Button { Text = text, TooltipText = tooltip, ButtonGroup = group }, padX: 6);
+        button.CustomMinimumSize = new Vector2(30, 0);
         button.Pressed += () => _session?.ChooseSpeed(speed); // in Build mode this also goes back to Live
         _speedButtons[speed] = button;
         row.AddChild(button);

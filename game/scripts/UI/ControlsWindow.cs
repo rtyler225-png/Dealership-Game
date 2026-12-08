@@ -42,7 +42,7 @@ public partial class ControlsWindow : HudWindow
         ]),
         ("Screens", [
             ("O", "Dealership Desk and recent trading"),
-            ("I  U  K  H  F  P  C  M", "Cars, Auction, Repairs, Staff, Money, Policies, Wiki, Market"),
+            ("I  U  K  H  F  Y  P  C  M", "Cars, Auction, Repairs, Staff, Money, Analytics, Policies, Wiki, Market"),
             ("Ctrl+F in Cars or Auction", "Search the list"),
             ("Ctrl+A in Cars or Auction", "Pick every row shown"),
             ("Esc", "Close the front window, or open the Menu"),

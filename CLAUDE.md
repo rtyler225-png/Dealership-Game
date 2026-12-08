@@ -218,8 +218,8 @@ months of restocking Regional. Build 76 fixes the orphaned deal when a salespers
   Active overnight systems still tick, including the 2 a.m. theft check.
 
 For the next playtest, use Crossroads Auto (`--scenario=crossroads_mid --window=desk --seed=3`) to check
-whether greetings, handoffs, and batch porter moves are easy to follow during a busy shift (as of Build 167 / Save v35,
-this also includes 0–100 interviewed staff skills & visual bars, owned tow trucks, HUD business credit & Construction/Expansion bank loans, FICO-style customer
+whether greetings, handoffs, and batch porter moves are easy to follow during a busy shift (as of Build 168 / Save v36,
+this also includes Software Inc–style **Analytics & Reports** [`Y`] with daily financial history, KPI sparklines, interactive multi-series charts, exportable monthly P&L / Cash Ledger TSV sheets, conversion funnel, segment ROI, and staff productivity tables, plus 0–100 interviewed staff skills & visual bars, owned tow trucks, HUD business credit & Construction/Expansion bank loans, FICO-style customer
 credit, configurable store-loan APR, true Game Over bankruptcy, interconnected `person:<id>` / `car:<id>` Wiki dossiers with role filters, and returning buyers). For a quick
 headless UI check with a negotiation already in progress, use `--demo --preview=deal --window=desk --seed=3`.
 The immediate priority is to polish the existing single-lot gameplay and UI. Use the

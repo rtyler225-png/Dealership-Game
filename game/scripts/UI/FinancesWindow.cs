@@ -77,7 +77,11 @@ public partial class FinancesWindow : HudWindow
         _openBankLoans = Ui.Button("Open Credit & bank loans", () => _showCreditPage());
         _cashRecoveryCard = Ui.Callout(Ui.Column(6, _cashRecovery, Ui.Row(8, _reviewCashSale, _openBankLoans)), UiTheme.Accent);
         _stock = Ui.Text("", 650, null, 14);
-        Page("Overview", _cashOutlook, _cashRecoveryCard, Ui.Label("This month at a glance", UiTheme.Accent, 20), _overview, new HSeparator(), _stock,
+        var openAnalyticsBtn = Ui.Button("Open Analytics & Charts (Y)", () =>
+            _session.FollowLink("finances", "analytics", () => _session.ShowWindow("analytics")));
+        Page("Overview", _cashOutlook, _cashRecoveryCard,
+            Ui.Row(12, Ui.Label("This month at a glance", UiTheme.Accent, 20), openAnalyticsBtn),
+            _overview, new HSeparator(), _stock,
             Ui.Text("Profit is counted when a car leaves the store. Construction and paying down the car loan move cash but not profit: see Cash in and out. A store loan counts in full on the day of the sale; what never arrives is written off.", 650, UiTheme.Muted, 13));
         _flows = new GridContainer { Columns = 3 }; _flows.AddThemeConstantOverride("h_separation", 24);
         Page("Cash in and out", Ui.Label("Cash in and out", UiTheme.Accent, 20), _flows);

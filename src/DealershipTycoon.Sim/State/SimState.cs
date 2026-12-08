@@ -120,6 +120,10 @@ public sealed class SimState
     public IReadOnlyList<ShopperDeparture> ShopperDepartures => _shopperDepartures;
     internal List<ShopperDeparture> MutableShopperDepartures => _shopperDepartures;
 
+    private readonly List<DailySnapshot> _dailyHistory = [];
+    public IReadOnlyList<DailySnapshot> DailyHistory => _dailyHistory;
+    internal List<DailySnapshot> MutableDailyHistory => _dailyHistory;
+
     public SimState(
         ContentDatabase content,
         string scenarioId,

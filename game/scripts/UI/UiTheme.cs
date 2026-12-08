@@ -139,11 +139,11 @@ public static class UiTheme
     }
 
     /// <summary>A tab: plain text, a faint tile on hover, an amber underline and white text while it's the open one.</summary>
-    public static T Tab<T>(T button) where T : Button
+    public static T Tab<T>(T button, int padX = 14) where T : Button
     {
-        var clear = new StyleBoxFlat { BgColor = Colors.Transparent, ContentMarginLeft = 14, ContentMarginRight = 14, ContentMarginTop = 8, ContentMarginBottom = 8 };
-        var hover = Box(Hover with { A = 0.6f }, 14, 8);
-        var active = Underlined(Hover with { A = 0.35f }, Accent, 14, 8);
+        var clear = new StyleBoxFlat { BgColor = Colors.Transparent, ContentMarginLeft = padX, ContentMarginRight = padX, ContentMarginTop = 8, ContentMarginBottom = 8 };
+        var hover = Box(Hover with { A = 0.6f }, padX, 8);
+        var active = Underlined(Hover with { A = 0.35f }, Accent, padX, 8);
         active.BorderWidthBottom = 3;
         button.AddThemeStyleboxOverride("normal", clear);
         button.AddThemeStyleboxOverride("hover", hover);

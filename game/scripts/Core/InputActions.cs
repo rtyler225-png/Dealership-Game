@@ -37,6 +37,7 @@ public static class InputActions
     public const string OpenStaff = "open_staff";
     public const string OpenRecon = "open_recon";
     public const string OpenFinances = "open_finances";
+    public const string OpenAnalytics = "open_analytics";
     public const string OpenPolicies = "open_policies";
     public const string OpenCatalog = "open_catalog";
     public const string OpenMarket = "open_market";
@@ -76,6 +77,7 @@ public static class InputActions
         AddKeys(OpenStaff, Key.H);
         AddKeys(OpenRecon, Key.K);
         AddKeys(OpenFinances, Key.F);
+        AddKeys(OpenAnalytics, Key.Y);
         AddKeys(OpenPolicies, Key.P);
         AddKeys(OpenCatalog, Key.C);
         AddKeys(OpenMarket, Key.M);
