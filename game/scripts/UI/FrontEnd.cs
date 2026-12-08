@@ -2,6 +2,7 @@ using DealershipTycoon.Game.Core;
 using DealershipTycoon.Sim.Content;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Save;
+using DealershipTycoon.Sim.Systems;
 using Godot;
 
 namespace DealershipTycoon.Game.UI;
@@ -9,6 +10,7 @@ namespace DealershipTycoon.Game.UI;
 /// <summary>Title screen. No simulation is created or advanced until a game is chosen.</summary>
 public partial class FrontEnd : Control
 {
+    internal static string? InitialPage { get; set; }
     private ContentDatabase _content = null!;
     private VBoxContainer _page = null!;
     private Label _status = null!;
@@ -47,8 +49,9 @@ public partial class FrontEnd : Control
         _status=Ui.Text("",940,UiTheme.Negative,14);
         center.AddChild(Ui.Column(12,title,subtitle,Ui.Spacer(12),Ui.Row(28,nav,panel),_status));
         ShowWelcome();
-        string? page=args.FirstOrDefault(a=>a.StartsWith("--menu-page="))?.Split('=',2)[1];
-        if(page=="scenarios")ShowScenarios();else if(page=="settings")ShowSettings();else if(page=="load")ShowLoad();else if(page=="new")ShowNewGame();
+        string? page = InitialPage ?? args.FirstOrDefault(a => a.StartsWith("--menu-page="))?.Split('=', 2)[1];
+        InitialPage = null;
+        if (page == "scenarios") ShowScenarios(); else if (page == "settings") ShowSettings(); else if (page == "load") ShowLoad(); else if (page == "new") ShowNewGame();
     }
     public override void _Draw()
     {
@@ -95,8 +98,9 @@ public partial class FrontEnd : Control
     private void ShowNewGame()
     {
         Clear("New Game",1);var scenario=_content.Scenarios.Get("used_lot_1985");
+        int startCredit = BankLoans.StartingCreditScore(scenario.Id);
         _page.AddChild(Ui.Text(scenario.Description,600,null,16));
-        _page.AddChild(Ui.Text("Starts with a small sales office, restroom and three used cars for sale (a commuter car, a family car and a work truck), bought on car loans. No employees yet.",600,UiTheme.Muted,14));
+        _page.AddChild(Ui.Text($"Cash: {Ui.Money(scenario.StartingCash)}. Car-loan limit: {Ui.Money(scenario.FloorplanCreditLimit)}. Business credit: {startCredit} ({BankLoans.CreditRating(startCredit)}).\nStarts with a small sales office, restroom and three used cars for sale (a commuter car, a family car and a work truck), bought on car loans. No employees yet.",600,UiTheme.Muted,14));
         var seed=SeedBox();_page.AddChild(UiTheme.Primary(Ui.Button("Start new game",()=>Start(scenario.Id,seed))));
     }
     private void ShowScenarios()
@@ -111,7 +115,8 @@ public partial class FrontEnd : Control
         void ShowSelected()
         {
             var s=scenarios[pick.Selected];description.Text=s.Description;
-            money.Text=$"Cash: {Ui.Money(s.StartingCash)}. Car-loan limit: {Ui.Money(s.FloorplanCreditLimit)}.\nExisting buildings and equipment are included. Starting cars carry normal car loans and running costs apply.";
+            int startCredit = BankLoans.StartingCreditScore(s.Id);
+            money.Text=$"Cash: {Ui.Money(s.StartingCash)}. Car-loan limit: {Ui.Money(s.FloorplanCreditLimit)}. Business credit: {startCredit} ({BankLoans.CreditRating(startCredit)}).\nExisting buildings and equipment are included. Starting cars carry normal car loans and running costs apply.";
             play.Text="Play "+s.Name;
         }
         pick.ItemSelected+=_=>ShowSelected();pick.Select(0);ShowSelected();_page.AddChild(play);
@@ -147,7 +152,7 @@ public partial class FrontEnd : Control
             throw new SaveLoadException("The saved game has an invalid date.");
         var calendar = new SimCalendar(start, save.Clock.DaysPerMonth);
         int day = (int)(save.Clock.Tick / SimTime.TicksPerDay);
-        return $"{scenario.Name}\n{calendar.DateOf(day).FormatCompact(calendar.DaysPerMonth)}\nCash: {Ui.Money(save.Ledger.Cash)}. Cars: {save.Extra.Cars.Count}.\nSaved {save.SavedAtUtc:yyyy-MM-dd HH:mm} UTC.";
+        return $"{scenario.Name}{(save.Rules.Bankrupt ? " · BANKRUPT" : "")}\n{calendar.DateOf(day).FormatCompact(calendar.DaysPerMonth)}\nCash: {Ui.Money(save.Ledger.Cash)}. Credit: {save.Ledger.CreditScore}. Cars: {save.Extra.Cars.Count}.\nSaved {save.SavedAtUtc:yyyy-MM-dd HH:mm} UTC.";
     }
 
     private string? LatestReadableSave()

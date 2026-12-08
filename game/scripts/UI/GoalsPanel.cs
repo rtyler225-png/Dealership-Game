@@ -24,7 +24,7 @@ public partial class GoalsPanel : PanelContainer
     private static (string Title, string Hint, string Button) Describe(string goalId) => goalId switch
     {
         Goals.BuyThree => ("Buy 3 cars", "Click Auction at the bottom, pick a car, then bid. Cheap, plain cars sell fastest.", "Open Auction"),
-        Goals.HireSalesperson => ("Hire a salesperson", "When sales are steady enough to cover daily pay, open Staff and compare candidates. Until then, you can sell cars yourself.", "Open Staff"),
+        Goals.HireSalesperson => ("Hire a salesperson", "When sales are steady enough to cover daily pay, open Staff, interview candidates to reveal their 0–100 skills and hidden traits, and hire one.", "Open Staff"),
         Goals.BreakRoom => ("Build a break room", "Staff need somewhere to eat. Click Build, then Rooms: drag out a Back Room and put a table and a coffee machine in it.", "Build it"),
         Goals.FixOne => ("Fix up a car", "Use Fix it up if you have a repair bay and mechanic. For a known problem, open the car and look under Specialists for an outside repair quote.", "Open Cars"),
         Goals.SellForProfit => ("Sell a car for a profit", "Let time run while the store is open. You can make the first sale yourself. Speed up with the arrows at the bottom right, and restock at the Auction.", "Start time"),

@@ -3,6 +3,7 @@ using DealershipTycoon.Game.Core;
 using DealershipTycoon.Sim.Building;
 using DealershipTycoon.Sim.Content;
 using DealershipTycoon.Sim.Grid;
+using DealershipTycoon.Sim.Systems;
 using Godot;
 
 namespace DealershipTycoon.Game.UI;
@@ -318,11 +319,20 @@ public partial class BuildCatalog : PanelContainer
         var selected = _cards.Select(c => c.Item).FirstOrDefault(i => i.Tool == _session.Tool);
         if ((_hovered ?? selected) is { } item)
         {
+            var sim = _session.Sim;
             _infoTitle.Text = item.Name;
             _infoMeta.Text = item.Tool.Kind == BuildToolKind.Land ? LandText(item) : CostText(item) + "  ·  " + item.Details;
             _infoMeta.Modulate = UiTheme.Muted;
             _infoMeta.Visible = true;
-            _infoBody.Text = item.Description;
+            long price = item.Tool.Kind == BuildToolKind.Land ? BuildRules.BuyLand(sim, SideOf(item)).Check.Cost : item.Cost;
+            string loanHint = string.Empty;
+            if (!sim.State.Rules.Sandbox && price > sim.Ledger.Cash)
+            {
+                long borrow = BankLoans.MaxBorrowable(sim);
+                if (borrow >= BankLoans.MinLoanAmount)
+                    loanHint = $"\nShort on cash? Up to {Ui.Money(borrow)} in Construction / Expansion bank loans is available in Money → Credit & bank loans.";
+            }
+            _infoBody.Text = item.Description + loanHint;
             return;
         }
 

@@ -54,6 +54,12 @@ public static class Glossary
         ["Grade"] = "The auction's quick 0 to 5 score for how the car looks and runs. It's a glance, not an inspection: "
                     + "a good grade can still hide problems.",
         ["Demand"] = "How keen buyers are on this type of car right now. Above 1.00, prices are up.",
+        ["Business credit"] = "A 300–850 credit score for your dealership. Paying loans on time raises your floorplan limit and lowers bank APRs.",
+        ["Bank loan"] = "A fixed-term loan for Construction, Expansion, or Working capital managed in Money → Credit & bank loans.",
+        ["APR"] = "Annual Percentage Rate: the yearly interest rate charged on your car floorplan line, bank term loans, or store loans.",
+        ["Tow truck"] = "A service truck on your lot driven by a porter for same-day repossessions; if disabled or missing, a hired truck charges $300.",
+        ["History"] = "Past private ownership and title events recorded for this vehicle, linked to each owner's Wiki dossier.",
+        ["Interview"] = "Meet a job applicant before hiring to uncover their exact 0–100 skills and any hidden trait.",
     };
 
     /// <summary>The explanation for a term, or null if there isn't one.</summary>

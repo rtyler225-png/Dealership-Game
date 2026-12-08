@@ -357,6 +357,10 @@ public partial class GameRoot : Node
             case GameAction.QuickLoad:
                 QuickLoad();
                 break;
+            case GameAction.LoadMenu:
+                UI.FrontEnd.InitialPage = "load";
+                GetTree().ChangeSceneToFile("res://scenes/FrontEnd.tscn");
+                break;
             case GameAction.NewGame:
             case GameAction.NewDemoGame:
                 StartNewGame(action == GameAction.NewDemoGame);
@@ -373,6 +377,11 @@ public partial class GameRoot : Node
     private void ConfirmMainMenu()
     {
         if (_session is null) return;
+        if (_session.Sim.State.Rules.Bankrupt)
+        {
+            GetTree().ChangeSceneToFile("res://scenes/FrontEnd.tscn");
+            return;
+        }
         var speed = _session.Runner.Speed; _session.SetSpeed(GameSpeed.Paused);
         var dialog = new ConfirmationDialog { Title = "Return to main menu", DialogText = "Unsaved progress will be lost. Save your game first if you want to keep it.", OkButtonText = "Return to main menu", Theme = UI.UiTheme.Create() };
         AddChild(dialog);

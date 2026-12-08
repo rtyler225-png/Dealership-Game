@@ -957,10 +957,11 @@ public partial class Hud : Control, ISessionView
         var desc = Ui.Text("Your dealership stayed insolvent past the bank's grace period. Creditors shut the lot down, payroll and sales have halted.", 460, null, 15);
         _bankruptStats = Ui.Text("", 460, UiTheme.Muted, 14);
 
-        var loadBtn = UiTheme.Primary(Ui.Button("Load a save", () => _session?.ShowWindow("save")));
+        var loadBtn = UiTheme.Primary(Ui.Button("Load a save", () => _session?.RequestAction(GameAction.LoadMenu)));
+        var quickBtn = Ui.Button("Quickload (F9)", () => _session?.RequestAction(GameAction.QuickLoad));
         var menuBtn = Ui.Button("Main menu", () => _session?.RequestAction(GameAction.MainMenu));
         var sandboxBtn = UiTheme.Ghost(Ui.Button("Continue in Sandbox", () => _session?.Issue(new DealershipTycoon.Sim.Commands.SetSandboxCommand(true))));
-        card.AddChild(Ui.Column(12, title, desc, _bankruptStats, new HSeparator(), Ui.Row(8, loadBtn, menuBtn, sandboxBtn)));
+        card.AddChild(Ui.Column(12, title, desc, _bankruptStats, new HSeparator(), Ui.Row(8, loadBtn, quickBtn, menuBtn, sandboxBtn)));
         backdrop.AddChild(card);
         AddChild(backdrop);
         _bankruptModal = backdrop;

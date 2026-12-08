@@ -27,6 +27,7 @@ public enum GameAction
 {
     QuickSave,
     QuickLoad,
+    LoadMenu,
     NewGame,
     NewDemoGame,
     MainMenu,
