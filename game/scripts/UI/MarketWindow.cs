@@ -4,6 +4,7 @@ using DealershipTycoon.Sim.Events;
 using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.Market;
 using DealershipTycoon.Sim.Parts;
+using DealershipTycoon.Sim.Systems;
 using Godot;
 
 namespace DealershipTycoon.Game.UI;
@@ -69,6 +70,7 @@ public partial class MarketWindow : HudWindow
             _orderQuantity);
         details.AddChild(Ui.Section("Economy and price guide", false, out var economy));
         _macro = Ui.Text("", 480, UiTheme.Muted, 13); economy.AddChild(_macro);
+        economy.AddChild(Ui.Button("Credit & bank loans", () => _session.FollowLink("market", "finances", () => _session.ShowCredit())));
         details.AddChild(Ui.Section("News", false, out _news));
         Body.AddChild(Ui.ListAndDetails(Ui.Column(8, _list, _orderPanel), details, 520, 470));
     }
@@ -197,8 +199,11 @@ public partial class MarketWindow : HudWindow
         }
         if (_parts) RefreshOrder();
         RefreshDetails();
+        double prime = BankLoans.EffectivePrimeRate(sim);
+        double floorApr = BankLoans.FloorplanApr(sim.Ledger.CreditScore, prime);
         _macro.Text = $"Typical budget of a shopper open to anything: {Ui.Money((long)Math.Round(sim.TypicalBuyerBudget))}.\n"
-            + $"Interest rate: {sim.Market.PrimeRate:P1}.\nGas prices: {sim.Market.GasPriceIndex:0.00} times normal.\n"
+            + $"Prime rate: {prime:P1} (your floorplan: {floorApr:P1} APR at {sim.Ledger.CreditScore} credit).\n"
+            + $"Gas prices: {sim.Market.GasPriceIndex:0.00} times normal.\n"
             + $"Buyer confidence: {sim.Market.ConsumerConfidence:0.00} times normal.\nImport taxes: {sim.Market.ImportTariffIndex:0.00} times normal.\n"
             + $"New guide in {sim.Calendar.DaysUntilNextBook(sim.Today)} days."
             + (sim.State.Rules.FreezeMarket ? " Market changes are frozen." : "");

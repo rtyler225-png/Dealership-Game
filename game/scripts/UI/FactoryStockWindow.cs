@@ -14,7 +14,7 @@ public partial class FactoryStockWindow : HudWindow
     private ColumnChooser _columns = null!;
     private Label _summary = null!, _title = null!, _advice = null!, _orderStatus = null!;
     private Dictionary<string, Label> _facts = null!;
-    private Button _order = null!, _clear = null!, _sign = null!;
+    private Button _order = null!, _clear = null!, _sign = null!, _specWiki = null!;
     private SpinBox _count = null!;
     private OptionButton _makers = null!;
     private Control _franchiseRow = null!, _orderControls = null!;
@@ -70,9 +70,14 @@ public partial class FactoryStockWindow : HudWindow
                 new("Open specs in Wiki", () => session.FollowLink("factory", "catalog", () => session.ShowWikiPage("spec:" + id))),
             ]);
         });
-        _title = Ui.Text("", 380, UiTheme.Accent, 20);
+        _title = Ui.Text("", 270, UiTheme.Accent, 20);
+        _title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _specWiki = Ui.Button("View specs in Wiki", () =>
+        {
+            if (_selected.Length > 0) _session.FollowLink("factory", "catalog", () => _session.ShowWikiPage("spec:" + _selected));
+        }, "Open this trim's factory specifications and history in the World Wiki");
         _advice = Ui.Text("", 360, null, 14);
-        var details = Ui.Column(8, _title, Ui.Callout(_advice, UiTheme.Accent),
+        var details = Ui.Column(8, Ui.Row(8, _title, _specWiki), Ui.Callout(_advice, UiTheme.Accent),
             Ui.Facts(out _facts, "Suits", "Body", "Engine", "Power", "Fuel economy", "Sticker price", "Factory invoice", "Delivery", "Profit at sticker", "On your lot now"));
         Body.AddChild(Ui.ListAndDetails(_list, details, 400, 390));
         session.SimEventRaised += OnSimEvent;
@@ -267,6 +272,7 @@ public partial class FactoryStockWindow : HudWindow
     {
         var sim = _session.Sim;
         var spec = _selected.Length > 0 ? sim.State.Catalog.FindSpec(_selected) : null;
+        _specWiki.Visible = spec is not null;
         if (spec is null)
         {
             _title.Text = "No factory stock available";

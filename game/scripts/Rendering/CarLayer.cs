@@ -187,9 +187,21 @@ public partial class CarLayer : Node2D, ISessionView
                     continue;
                 }
 
+                if (car.IsServiceVehicle)
+                {
+                    bool ready = sim.CanDispatchTowTruck(out _);
+                    var towColor = ready ? new Color(0.68f, 0.45f, 0.08f, 0.94f) : new Color(0.68f, 0.22f, 0.16f, 0.94f);
+                    WorldView.DrawPill(this, font, _session.Projection.ToCanvas(car.Position),
+                        ready ? "TOW · READY" : "TOW · DOWN", 11, towColor, Colors.White);
+                    continue;
+                }
+
                 if (!sim.IsForSale(car))
                 {
-                    WorldView.DrawPill(this, font, _session.Projection.ToCanvas(car.Position), "Off sale", 11, OffSaleTagColor, Colors.White);
+                    bool inQueue = sim.State.ReconQueue.Contains(car.Id);
+                    WorldView.DrawPill(this, font, _session.Projection.ToCanvas(car.Position),
+                        inQueue ? "Shop line" : "Off sale", 11,
+                        inQueue ? new Color(0.22f, 0.36f, 0.52f, 0.92f) : OffSaleTagColor, Colors.White);
                     continue;
                 }
 

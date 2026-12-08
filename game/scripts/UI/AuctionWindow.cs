@@ -63,6 +63,7 @@ public partial class AuctionWindow : HudWindow
     private HBoxContainer _actions = null!;
     private Button _inspectButton = null!;
     private Button _liveButton = null!;
+    private Button _lotWiki = null!;
     private Button _openCar = null!, _openWonCar = null!;
     private VBoxContainer _absenteeSection = null!;
     private SpinBox _absentee = null!;
@@ -318,10 +319,16 @@ public partial class AuctionWindow : HudWindow
     private void BuildDetails()
     {
         _lotTitle = Ui.Label(string.Empty, UiTheme.Accent, 18);
+        _lotTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _lotWiki = Ui.Button("Wiki", () =>
+        {
+            if (FindLot(_selectedLotId) is { } lot)
+                _session.FollowLink("auction", "catalog", () => _session.ShowWikiPage("car:" + lot.CarId), lot.Id);
+        }, "View this car's history & specs in the World Wiki");
         _lotSub = Ui.Text(string.Empty, Width, UiTheme.Muted, 14);
         _picture = new CarSideView { CustomMinimumSize = new Vector2(0, 84) };
         Ui.OnDoubleClick(_picture, _ => { if (FindLot(_selectedLotId) is { } lot) _session.LocateCar(lot.CarId); });
-        var facts = Ui.Facts(out _lotFacts, "Suits", "Dealers usually pay", "Guide price", "Bidding opens at");
+        var facts = Ui.Facts(out _lotFacts, "Suits", "Prior owners", "Dealers usually pay", "Guide price", "Est. spread", "Bidding opens at");
         _problems = Ui.Text(string.Empty, Width, null, 13);
 
         _advice = Ui.Text(string.Empty, Width - 30, null, 14);
@@ -352,7 +359,7 @@ public partial class AuctionWindow : HudWindow
         _absenteeSection = Ui.Column(6, new HSeparator(), absenteeSection);
 
         _details = Ui.Column(6,
-            _lotTitle, _lotSub, _picture, facts,
+            Ui.Row(8, _lotTitle, _lotWiki), _lotSub, _picture, facts,
             Ui.Label("Known problems", UiTheme.Muted, 13), _problems,
             _callout, _actions, _openCar, _absenteeSection);
     }
@@ -411,9 +418,20 @@ public partial class AuctionWindow : HudWindow
         if (sim.LiveAuction is { Finished: false } || FindLot(id) is not { } clicked) return;
 
         var options = new List<ContextOption> { new("View lot", () => SelectLot(id)) };
-        if (sim.FindAnyCar(clicked.CarId) is { } car && sim.State.Catalog.FindSpec(car.ModelYearSpecId) is { } spec)
-            options.Add(new("View factory specs in Wiki", () =>
-                _session.FollowLink("auction", "catalog", () => _session.ShowWikiPage("spec:" + spec.Id), id)));
+        if (sim.FindAnyCar(clicked.CarId) is { } car)
+        {
+            options.Add(new("View car in Wiki", () =>
+                _session.FollowLink("auction", "catalog", () => _session.ShowWikiPage("car:" + clicked.CarId), id)));
+            if (sim.State.Catalog.FindSpec(car.ModelYearSpecId) is { } spec)
+                options.Add(new("View factory specs in Wiki", () =>
+                    _session.FollowLink("auction", "catalog", () => _session.ShowWikiPage("spec:" + spec.Id), id)));
+        }
+        if (clicked.Status == LotStatus.Lost && !string.IsNullOrEmpty(clicked.SoldTo)
+            && sim.State.RivalDealers.FirstOrDefault(r => r.Name == clicked.SoldTo) is { } rival)
+        {
+            options.Add(new($"View {rival.Name} in Wiki", () =>
+                _session.FollowLink("auction", "catalog", () => _session.ShowWikiPage("rival:" + rival.Id), id)));
+        }
         if (clicked.Status == LotStatus.Won && sim.FindCar(clicked.CarId) is not null)
         {
             options.Add(new("Open bought car", () => OpenBoughtCar(id)));
@@ -711,11 +729,17 @@ public partial class AuctionWindow : HudWindow
 
         long wholesale = sim.Guide.AuctionWholesale(car);
         long retail = sim.Guide.Retail(car);
+        long spread = retail - wholesale - sim.BuyerFeeFor(wholesale);
+        int owners = Math.Max(1, car.OwnerHistory.Count);
         string buyers = sim.Guide.SegmentIdFor(car);
         _lotFacts["Suits"].Text = content.Segments.TryGet(buyers, out var demographic) ? $"{demographic.Name} buyers" : buyers;
+        _lotFacts["Prior owners"].Text = owners == 1 ? "1 prior owner" : $"{owners} prior owners";
         _lotFacts["Dealers usually pay"].Text = Ui.Money(wholesale);
         _lotFacts["Guide price"].Text = Ui.Money(retail);
+        _lotFacts["Est. spread"].Text = $"{Ui.SignedMoney(spread)} (before repairs)";
+        _lotFacts["Est. spread"].Modulate = spread >= 300 ? UiTheme.Positive : spread >= 0 ? UiTheme.Accent : UiTheme.Negative;
         _lotFacts["Bidding opens at"].Text = Ui.Money(lot.OpeningBid);
+        _lotWiki.Visible = true;
 
         var lines = car.KnownDefects
             .Select(d => content.Defects.TryGet(d.DefectId, out var def) ? $"• {def.Name} (about {Ui.Money(def.RepairCost)} to fix)" : $"• {d.DefectId}")

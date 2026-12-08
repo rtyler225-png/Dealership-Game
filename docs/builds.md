@@ -2162,3 +2162,9 @@ From a check of Build 129 while the owner was away.
 - **Bankruptcy Game Over modal:** Fixed **Load a save** in `Hud` to transition cleanly to **FrontEnd → Load Game** (`GameAction.LoadMenu`, `FrontEnd.InitialPage`), added direct **Quickload (F9)**, and let **Main menu** exit directly without a save confirmation dialog once bankrupt (`GameRoot.ConfirmMainMenu`).
 - **FrontEnd & Build hints:** Added starting business credit previews to `FrontEnd` New Game, Scenarios, and save-slot summaries (`Credit` and `BANKRUPT` flags); `BuildCatalog` now surfaces available Construction / Expansion bank loan capacity whenever an unaffordable build item or land expansion is hovered/selected.
 - **Glossary, Controls & Goals:** Added plain-English `Glossary` entries (`Business credit`, `Bank loan`, `APR`, `Tow truck`, `History`, `Interview`), documented lot person right-click shortcuts in `ControlsWindow`, and updated `GoalsPanel` hiring guidance to highlight interviewing.
+
+## Build 167 — Tow truck lot pills, Auction spread & rival links, Market APR, and Factory Wiki shortcut
+
+- **Lot status pills (`CarLayer`):** Service tow trucks render a distinct **TOW · READY** (amber) / **TOW · DOWN** (red) pill instead of generic `Off sale`, and cars queued for repairs show a distinct slate **Shop line** pill.
+- **Auction depth (`AuctionWindow`):** Added **Prior owners** and color-coded **Est. spread** (after buyer fees, before repairs) to every auction lot, a direct **Wiki** (`car:<id>`) button on the lot header, and right-click context shortcuts to view the car (`car:<id>`) or winning rival dealership (`rival:<id>`) in the World Wiki.
+- **Market & Factory links (`MarketWindow`, `FactoryStockWindow`):** Economy details now display both the macro prime rate and your credit-adjusted floorplan APR alongside a **Credit & bank loans** shortcut button; Factory orders adds a direct **View specs in Wiki** (`spec:<id>`) button beside the trim title.
