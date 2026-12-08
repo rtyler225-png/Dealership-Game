@@ -68,7 +68,6 @@ public static class PeopleDirectory
         if (state.MutablePeopleRegistry.TryGetValue(member.Id, out var existing))
         {
             existing.Role = roleTag;
-            existing.CreditScore = Math.Clamp(610 + member.SkillScore * 2, 520, 810);
             return;
         }
 
@@ -83,7 +82,8 @@ public static class PeopleDirectory
             AnnualIncome = annualIncome,
             Occupation = occupation,
             Hometown = Hometowns[hash % (uint)Hometowns.Length],
-            CreditScore = Math.Clamp(610 + member.SkillScore * 2, 520, 810),
+            // Independent of exact hidden skill so checking an un-interviewed resume in the Wiki cannot leak it.
+            CreditScore = Math.Clamp(640 + (int)((hash >> 6) % 130) + member.ExperienceYears * 2, 560, 815),
         };
     }
 
@@ -92,12 +92,14 @@ public static class PeopleDirectory
         var rng = sim.State.Random;
         int currentYear = sim.Clock.CurrentDate.Year;
 
-        // Roughly 1 in 5 walk-ins can be a returning local person already in the directory.
+        // Roughly 1 in 5 walk-ins can be a returning local person in good standing from the directory.
         if (rng.Chance(0.20))
         {
             var returningPool = sim.State.PeopleRegistry.Values
                 .Where(p => p.Role == PersonRoleTag.Customer
                     && (loanBuyer ? p.CreditScore < 660 : p.CreditScore >= 640)
+                    && !p.OwnershipHistory.Any(r => r.How == "Repossessed")
+                    && !sim.State.Loans.Any(l => l.BuyerPersonId == p.Id && l.Status == LoanStatus.Open && l.PaymentsMissed > 0)
                     && !sim.People.Values.Any(live => live.Customer?.PersonProfileId == p.Id))
                 .OrderBy(p => p.Id)
                 .ToList();
@@ -105,7 +107,7 @@ public static class PeopleDirectory
             {
                 var picked = returningPool[rng.NextInt(returningPool.Count)];
                 return new CustomerProfileSeed(picked.Id, picked.Name, picked.BirthYear, picked.AnnualIncome,
-                    picked.Occupation, picked.Hometown, picked.CreditScore);
+                    picked.Occupation, picked.Hometown, picked.CreditScore, IsReturning: true);
             }
         }
 
@@ -115,7 +117,7 @@ public static class PeopleDirectory
         double incomeScale = 3.2 + rng.NextDouble() * 3.8;
         long annualIncome = MarketGuide.RoundTo(Math.Clamp(budget * incomeScale, 11_000, 145_000), 500);
         return new CustomerProfileSeed(sim.State.NewId(), sim.RandomName(), currentYear - age, annualIncome,
-            occupation, hometown, creditScore);
+            occupation, hometown, creditScore, IsReturning: false);
     }
 
     internal static void PopulateInitialTitleHistory(Simulation sim, Car car)
@@ -160,8 +162,23 @@ public static class PeopleDirectory
 
         var profile = EnsureCustomerProfile(sim, seller);
         string desc = sim.Describe(tradeIn);
-        profile.MutableOwnershipHistory.Add(new CarOwnershipRecord(
-            tradeIn.Id, desc, tradeIn.ModelId, Math.Max(0, sim.Today - 365), sim.Today, "Traded in to store", allowance));
+        int activeIdx = profile.MutableOwnershipHistory.FindLastIndex(
+            r => r.DisposedDay is null && !string.IsNullOrEmpty(tradeIn.ModelId) && r.ModelId == tradeIn.ModelId);
+        if (activeIdx >= 0)
+        {
+            var prior = profile.MutableOwnershipHistory[activeIdx];
+            profile.MutableOwnershipHistory[activeIdx] = prior with
+            {
+                DisposedDay = sim.Today,
+                How = "Traded in toward next car",
+            };
+        }
+        else
+        {
+            profile.MutableOwnershipHistory.Add(new CarOwnershipRecord(
+                tradeIn.Id, desc, tradeIn.ModelId, Math.Max(0, sim.Today - 365), sim.Today, "Traded in to store", allowance));
+        }
+
         tradeIn.MutableTitleHistory.Add(new CarTitleEntry(
             profile.Id, profile.Name, "Trade-in seller", Math.Max(tradeIn.Year, sim.Clock.CurrentDate.Year - 3),
             sim.Clock.CurrentDate.Year, "Traded in", allowance));
@@ -300,5 +317,6 @@ public static class PeopleDirectory
         long AnnualIncome,
         string Occupation,
         string Hometown,
-        int CreditScore);
+        int CreditScore,
+        bool IsReturning);
 }

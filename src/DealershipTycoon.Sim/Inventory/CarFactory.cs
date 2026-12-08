@@ -48,8 +48,9 @@ public static class CarFactory
     }
 
     /// <param name="demographic">Draw only a car for this kind of buyer, if the world has ever built one.</param>
+    /// <param name="preferredModelId">When set (e.g. returning customer trade-in), draw this model when available.</param>
     public static Car Create(ContentDatabase content, WorldCatalog catalog, SimRandom rng, int id, int currentYear,
-        string? demographic = null)
+        string? demographic = null, string? preferredModelId = null)
     {
         var specs = catalog.SpecsUpTo(currentYear - 1, Math.Max(1970, currentYear - 10)).ToList();
         if (specs.Count == 0)
@@ -57,7 +58,13 @@ public static class CarFactory
             specs = catalog.SpecsUpTo(currentYear).ToList();
         }
 
-        if (demographic is not null)
+        if (preferredModelId is not null)
+        {
+            var matched = specs.Where(s => s.ModelId == preferredModelId).ToList();
+            if (matched.Count == 0) matched = catalog.SpecsUpTo(currentYear).Where(s => s.ModelId == preferredModelId).ToList();
+            if (matched.Count > 0) specs = matched;
+        }
+        else if (demographic is not null)
         {
             var suited = specs.Where(s => s.MarketSegmentId == demographic).ToList();
             if (suited.Count == 0) suited = catalog.SpecsUpTo(currentYear).Where(s => s.MarketSegmentId == demographic).ToList();

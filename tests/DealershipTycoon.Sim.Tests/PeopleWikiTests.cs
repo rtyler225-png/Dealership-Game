@@ -115,4 +115,59 @@ public class PeopleWikiTests
         Assert.All(loaded.State.Candidates, c => Assert.True(loaded.State.PeopleRegistry.ContainsKey(c.Id)));
         Assert.All(loaded.State.RivalDealers, d => Assert.Contains(loaded.State.PeopleRegistry.Values, p => p.RivalDealerId == d.Id));
     }
+
+    [Fact]
+    public void Candidate_wiki_credit_score_does_not_leak_exact_hidden_skill()
+    {
+        var sim = TestContent.NewGame(seed: 31);
+        var mismatch = sim.State.Candidates
+            .Count(c => sim.State.PeopleRegistry[c.Id].CreditScore != Math.Clamp(610 + c.SkillScore * 2, 520, 810));
+        Assert.True(mismatch > 0);
+    }
+
+    [Fact]
+    public void Repossessed_borrower_does_not_return_and_repeat_buyer_trade_in_closes_prior_ownership()
+    {
+        var sim = TestContent.NewGame(seed: 32);
+        sim.State.Rules.MinSaleCondition = 0;
+        InventoryTests.Run(sim, new SetLendingPolicyCommand(true, CreditGrade.Bad, 10));
+
+        // 1. Repossessed borrower should never appear in returning pool.
+        var badCar = StoreLoanTests.AddUsedCar(sim);
+        var badBuyer = CustomerSystem.Spawn(sim, loanBuyer: true)!;
+        int badId = badBuyer.Customer!.PersonProfileId;
+        var loan = sim.CompleteLoanSale(badBuyer, badCar, 0);
+        sim.State.Rules.OwnsTowTruck = true;
+        loan.Stopped = true;
+        StoreLoanTests.RunOut(sim, loan);
+        sim.RemovePerson(badBuyer);
+
+        // 2. Register a satisfied prior buyer with an active car on record, then call RecordTradeIn for that model.
+        var happyCar = StoreLoanTests.AddUsedCar(sim);
+        var happyBuyer = CustomerSystem.Spawn(sim, loanBuyer: false)!;
+        int happyId = happyBuyer.Customer!.PersonProfileId;
+        sim.CompleteSale(happyBuyer, happyCar, happyCar.StickerPrice, 0);
+        var happyBio = sim.State.PeopleRegistry[happyId];
+        Assert.Contains(happyBio.OwnershipHistory, r => r.CarId == happyCar.Id && r.DisposedDay is null);
+
+        var tradedCar = new Car(sim.State.NewId(), happyCar.ModelId, happyCar.Year, 55_000, 75, happyCar.PaintId, []);
+        PeopleDirectory.RecordTradeIn(sim, happyBuyer, tradedCar, 2_000);
+        var updatedRecord = Assert.Single(happyBio.OwnershipHistory, r => r.CarId == happyCar.Id);
+        Assert.NotNull(updatedRecord.DisposedDay);
+        Assert.Equal("Traded in toward next car", updatedRecord.How);
+
+        if (loan.Status == LoanStatus.Repossessed)
+        {
+            Assert.Contains(sim.State.PeopleRegistry[badId].OwnershipHistory, h => h.How == "Repossessed");
+            for (int i = 0; i < 20; i++)
+            {
+                var spawned = CustomerSystem.Spawn(sim, loanBuyer: true);
+                if (spawned?.Customer is { } m)
+                {
+                    Assert.NotEqual(badId, m.PersonProfileId);
+                    sim.RemovePerson(spawned);
+                }
+            }
+        }
+    }
 }

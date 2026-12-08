@@ -19,6 +19,7 @@ public partial class FinancesWindow : HudWindow
     private Label _cashRecovery = null!;
     private Control _cashRecoveryCard = null!;
     private Button _reviewCashSale = null!;
+    private Button _openBankLoans = null!;
     private int _cashRecoveryCarId;
     private Label _headline = null!;
     private Label _headlineDetail = null!;
@@ -44,6 +45,7 @@ public partial class FinancesWindow : HudWindow
     private int _selectedLoanBuyerId;
     private Tree _loans = null!;
     private (int Count, int Day, long Owed, int Missed, int Filter)? _shownLoans;
+    private ColumnChooser _loanColumns = null!;
     private Action _showLoanPage = () => { };
     private Action<string> _openPage = _ => { };
     private string _activePage = "Overview";
@@ -57,7 +59,7 @@ public partial class FinancesWindow : HudWindow
         _headlineDetail = Ui.Text("", 920, UiTheme.Muted, 14);
         _summary = Ui.Text("", 920, null, 14);
         Body.AddChild(Ui.Column(6, _headline, _headlineDetail, _summary));
-        var topics = Ui.List(["Look at"], [205], new Vector2(220, 400), sortable: false);
+        var topics = Ui.List(["Look at"], [150], new Vector2(170, 400), sortable: false);
         var root = topics.CreateItem();
         var details = Ui.Column(8);
         var pages = new Dictionary<string, Control>();
@@ -72,7 +74,8 @@ public partial class FinancesWindow : HudWindow
         _cashRecovery = Ui.Text("", 620, null, 14);
         _reviewCashSale = Ui.Button("Review car in Cars", () =>
             CarActions.OpenInCars(_session, _cashRecoveryCarId, "finances"));
-        _cashRecoveryCard = Ui.Callout(Ui.Column(6, _cashRecovery, Ui.Row(0, _reviewCashSale)), UiTheme.Accent);
+        _openBankLoans = Ui.Button("Open Credit & bank loans", () => _showCreditPage());
+        _cashRecoveryCard = Ui.Callout(Ui.Column(6, _cashRecovery, Ui.Row(8, _reviewCashSale, _openBankLoans)), UiTheme.Accent);
         _stock = Ui.Text("", 650, null, 14);
         Page("Overview", _cashOutlook, _cashRecoveryCard, Ui.Label("This month at a glance", UiTheme.Accent, 20), _overview, new HSeparator(), _stock,
             Ui.Text("Profit is counted when a car leaves the store. Construction and paying down the car loan move cash but not profit: see Cash in and out. A store loan counts in full on the day of the sale; what never arrives is written off.", 650, UiTheme.Muted, 13));
@@ -87,8 +90,9 @@ public partial class FinancesWindow : HudWindow
         _loanSummary = Ui.Text("", 650, null, 14);
         _whoQualifies = Ui.Text("", 650, null, 14);
         _terms = Ui.Text("", 480, null, 14);
-        _loans = Ui.List(["Buyer", "Car", "Credit", "Paid", "Owed", "Next", "Status"], [118, 150, 58, 48, 70, 70, 120], new Vector2(650, 150));
-        ListSorter.SortByValue(_loans, 5);
+        _loans = Ui.DataList("store-loans", ["Buyer", "Car", "Credit", "Paid", "Owed", "Next", "Status"],
+            [118, 150, 58, 48, 70, 70, 120], new Vector2(650, 150),
+            () => { _shownLoans = null; RefreshLoans(_session.Sim); }, out _loanColumns);
         _loans.ItemSelected += () =>
         {
             if (_loans.GetSelected() is { } picked) { _selectedLoan = picked.GetMetadata(0).AsInt32(); ShowLoanDetail(_session.Sim); }
@@ -203,7 +207,7 @@ public partial class FinancesWindow : HudWindow
     {
         var rules = sim.State.Rules;
         _terms.Text = rules.LendingEnabled
-            ? $"Offering loans to {rules.WeakestCredit} credit or better, from {rules.MinDownPercent}% down."
+            ? $"Offering loans to {rules.WeakestCredit} credit or better, from {rules.MinDownPercent}% down at {StoreLoans.CurrentApr(sim):P1} APR."
             : "You are not offering store loans.";
         _whoQualifies.Text = rules.LendingEnabled ? PoliciesWindow.WhoQualifies(StoreLoans.ShareWhoQualify(rules.WeakestCredit, rules.MinDownPercent)) : "Turn them on in Store policies.";
 
@@ -243,29 +247,27 @@ public partial class FinancesWindow : HudWindow
             if (loan.Id == _selectedLoan) item.Select(0);
             bool isOpen = loan.Status == LoanStatus.Open;
             bool towing = loan.Status == LoanStatus.Towing;
-            item.SetText(0, loan.BuyerName);
-            item.SetText(1, Ui.ShortCarName(loan.CarDescription));
-            item.SetAutowrapMode(1, TextServer.AutowrapMode.WordSmart);
-            item.SetTooltipText(1, loan.CarDescription);
-            item.SetText(2, $"{loan.Credit} ({loan.BuyerCreditScore})");
-            item.SetText(3, $"{loan.PaymentsMade} of {loan.PaymentsDue}");
-            item.SetText(4, Ui.Money(loan.Owed));
+            _loanColumns.Set(item, 0, loan.BuyerName);
+            _loanColumns.Set(item, 1, Ui.ShortCarName(loan.CarDescription), tip: loan.CarDescription);
+            _loanColumns.Wrap(item, 1);
+            _loanColumns.Set(item, 2, $"{loan.Credit} ({loan.BuyerCreditScore})", sortValue: loan.BuyerCreditScore);
+            _loanColumns.Set(item, 3, $"{loan.PaymentsMade} of {loan.PaymentsDue}", sortValue: loan.PaymentsMade);
+            _loanColumns.Set(item, 4, Ui.Money(loan.Owed), sortValue: loan.Owed);
             int days = loan.NextDueDay - sim.Today;
-            item.SetText(5, !isOpen ? "—" : days <= 0 ? "Today" : days == 1 ? "Tomorrow" : $"{days} days");
-            item.SetMetadata(5, isOpen ? days : int.MaxValue);
-            item.SetTooltipText(5, isOpen ? $"{Ui.Money(loan.NextPayment)} due" : "");
-            item.SetText(6, loan.Status switch
+            _loanColumns.Set(item, 5, !isOpen ? "—" : days <= 0 ? "Today" : days == 1 ? "Tomorrow" : $"{days} days",
+                tip: isOpen ? $"{Ui.Money(loan.NextPayment)} due" : "", sortValue: isOpen ? days : null);
+            _loanColumns.Set(item, 6, loan.Status switch
             {
                 LoanStatus.PaidOff => "Paid off",
                 LoanStatus.Repossessed => "Repossessed",
                 LoanStatus.Lost => "Car not found",
                 LoanStatus.Towing => "Being towed",
                 _ => loan.PaymentsMissed > 0 ? $"Missed {loan.PaymentsMissed}" : "Paying",
-            });
-            if (towing || isOpen && loan.PaymentsMissed > 0) item.SetCustomColor(6, UiTheme.Negative);
-            else if (!isOpen) for (int column = 0; column < _loans.Columns; column++) item.SetCustomColor(column, UiTheme.Muted);
+            }, towing || isOpen && loan.PaymentsMissed > 0 ? UiTheme.Negative : null);
+            if (!isOpen && !towing) for (int column = 0; column < _loans.Columns; column++) item.SetCustomColor(column, UiTheme.Muted);
         }
 
+        Ui.RestoreTableSelection(_loans);
         ShowLoanDetail(sim);
         _loans.Visible = all.Count > 0;
         _noLoans.Visible = all.Count == 0;
@@ -283,7 +285,7 @@ public partial class FinancesWindow : HudWindow
         RefreshComebacks(sim);
 
         string health = rules.Bankrupt
-            ? "  ·  BANKRUPT: no more customers"
+            ? "  ·  BANKRUPT — GAME OVER"
             : ledger.DaysNegativeCash > 0 ? $"  ·  {ledger.DaysNegativeCash} days in the red" : string.Empty;
         int complaints = DealershipTycoon.Sim.Systems.Comebacks.ComplaintsThisYear(sim);
         string legal = DealershipTycoon.Sim.Systems.Comebacks.Suspended(sim)
@@ -399,9 +401,15 @@ public partial class FinancesWindow : HudWindow
         var sale = sim.FindCashRecoverySale(outlook);
         _cashRecoveryCarId = sale?.CarId ?? 0;
         _reviewCashSale.Visible = sale is not null;
+        long borrowable = BankLoans.MaxBorrowable(sim);
+        _openBankLoans.Visible = !sim.State.Rules.Bankrupt;
+        string bankLine = borrowable >= BankLoans.MinLoanAmount
+            ? $"Bank loan option: up to {Ui.Money(borrowable)} available in Credit & bank loans."
+            : "Bank loan option: none available right now (credit limit reached, low credit score, or defaulted loan).";
+
         if (sale is not { } quote || sim.FindCar(quote.CarId) is not { } car)
         {
-            _cashRecovery.Text = "No car available for a dealer sale would raise cash after paying its loan.";
+            _cashRecovery.Text = $"No car available for a dealer sale would raise cash after paying its loan.\n{bankLine}";
             return;
         }
 
@@ -409,7 +417,8 @@ public partial class FinancesWindow : HudWindow
         _cashRecovery.Text = $"Dealer sale to consider · {sim.Describe(car)}\n"
             + $"Cash today after paying off its car loan {Ui.SignedMoney(quote.CashAfterPayoff)} · Sale profit {Ui.SignedMoney(quote.Profit)}\n"
             + (remaining >= 0 ? "This would cover the estimated cash gap."
-                : $"You'd still be short by about {Ui.Money(-remaining)} at the current bill estimate.");
+                : $"You'd still be short by about {Ui.Money(-remaining)} at the current bill estimate.")
+            + $"\n{bankLine}";
     }
 
     /// <summary>This month against last month, plus what's tied up in stock.</summary>

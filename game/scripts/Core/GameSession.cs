@@ -306,6 +306,10 @@ public sealed partial class GameSession
     public event Action? ComebacksRequested;
     public void ShowComebacks() => ComebacksRequested?.Invoke();
 
+    /// <summary>Opens Money directly on the Credit &amp; bank loans page.</summary>
+    public event Action? CreditRequested;
+    public void ShowCredit() => CreditRequested?.Invoke();
+
     /// <summary>Opens Store policies directly on the named tab ("Selling", "Trade-ins", "Store loans", "Buying", "Repairs").</summary>
     public event Action<string>? PoliciesTabRequested;
     public void ShowPoliciesTab(string tab) => PoliciesTabRequested?.Invoke(tab);

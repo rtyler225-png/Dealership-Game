@@ -32,16 +32,19 @@ public sealed partial class Simulation
         };
         long walkaway = (long)(mind.TargetMaxPay * (0.97 + 0.06 * mind.Mood) * style);
 
-        // About a third of buyers bring a trade. The salesperson's skill decides how much of what's wrong with it they spot.
+        // Buyers who already own a car from the lot often bring it back as their trade-in.
         int tradeInCarId = 0;
         long allowance = 0;
         long acv = 0;
         long customerNumber = 0;
         long payoff = 0;
-        if (rng.Chance(0.35))
+        var priorOwned = State.PeopleRegistry.GetValueOrDefault(mind.PersonProfileId)?
+            .OwnershipHistory.LastOrDefault(r => r.DisposedDay is null && !string.IsNullOrEmpty(r.ModelId)
+                && State.Catalog.FindModel(r.ModelId) is not null);
+        if (rng.Chance(priorOwned is not null ? 0.60 : 0.35))
         {
             int year = Clock.CurrentDate.Year;
-            var tradeIn = CarFactory.Create(Content, State.Catalog, rng, State.NewId(), year);
+            var tradeIn = CarFactory.Create(Content, State.Catalog, rng, State.NewId(), year, preferredModelId: priorOwned?.ModelId);
             tradeIn.IsTradeIn = true;
             tradeIn.Condition = Math.Max(10, tradeIn.Condition - 10);
             double spotChance = Math.Clamp(0.3 + 0.5 * (staff.NegotiationSkill / 100.0) + 0.4 * staff.Modifier(Content, TraitModifiers.HagglePower), 0.1, 0.95);

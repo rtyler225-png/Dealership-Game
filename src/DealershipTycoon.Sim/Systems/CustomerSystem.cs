@@ -133,6 +133,13 @@ internal sealed class CustomerSystem : ISimSystem
             * Math.Exp(CarFactory.Normal(rng, 0, balance.BudgetSpread)), 100);
         int primeCreditScore = Math.Clamp((int)Math.Round(725 + (budget / Math.Max(1.0, sim.TypicalBuyerBudget) - 1.0) * 35 + CarFactory.Normal(rng, 0, 40)), 640, 835);
         var profileSeed = PeopleDirectory.CreateCustomerSeed(sim, budget, borrower?.CreditScore ?? primeCreditScore, loanBuyer);
+        if (profileSeed.IsReturning)
+        {
+            long incomeBudget = MarketGuide.RoundTo(Math.Clamp(profileSeed.AnnualIncome * (0.20 + rng.NextDouble() * 0.18), 900, 45_000), 100);
+            budget = MarketGuide.RoundTo((budget + incomeBudget) / 2, 100);
+        }
+
+        double patienceBonus = profileSeed.IsReturning ? 15 : 0;
         var mind = new CustomerMind
         {
             Credit = borrower?.Credit,
@@ -146,15 +153,23 @@ internal sealed class CustomerSystem : ISimSystem
             CanPutDown = borrower?.CanPutDown ?? 0,
             Budget = budget,
             WantedDemographic = wanted,
-            PatienceMinutes = rng.Range(balance.MinPatienceMinutes, balance.MaxPatienceMinutes),
+            PatienceMinutes = rng.Range(balance.MinPatienceMinutes, balance.MaxPatienceMinutes) + patienceBonus,
             Haggle = (HaggleStyle)rng.NextInt(3),
             CarsToBrowse = rng.Range(balance.MinCarsToBrowse, balance.MaxCarsToBrowse + 1),
             JustLooking = rng.Chance(loanBuyer ? StoreLoans.JustLookingShare : balance.JustLookingShare),
             Entrance = door,
         };
+        if (profileSeed.IsReturning)
+        {
+            mind.Mood = Math.Min(1.0, mind.Mood + 0.12);
+        }
 
         var person = sim.AddPerson(PersonKind.Customer, door.Center);
         person.Customer = mind;
+        if (profileSeed.IsReturning && !loanBuyer)
+        {
+            person.Think("Back for another car!", sim.Clock.Tick + ThoughtTicks, true);
+        }
         sim.Publish(new CustomerArrived(sim.Clock.Tick, person.Id));
         // A loan buyer the store's terms rule out hears it at the door, before taking up anyone's time.
         if (loanBuyer && StoreLoans.WhyNot(sim, mind) is not null
@@ -259,7 +274,7 @@ internal sealed class CustomerSystem : ISimSystem
                             person.Think("I'll take it!", now + ThoughtTicks, true);
                             sim.CompleteSale(person, car, car.StickerPrice, 0);
                         }
-                        else if (StoreLoans.WhyNot(sim, mind, car) is { } refused)
+                        else if (StoreLoans.WhyNot(sim, mind, car, mind.AgreedLoan) is { } refused)
                         {
                             Leave(sim, person, mind, refused);
                         }
@@ -309,6 +324,7 @@ internal sealed class CustomerSystem : ISimSystem
 
     internal static void ReleaseFromSalesperson(Simulation sim, Person person, CustomerMind mind, bool retryPurchase)
     {
+        mind.AgreedLoan = null;
         mind.SalespersonId = 0;
         person.StopMoving();
         if (!sim.IsStoreOpen)
@@ -434,10 +450,14 @@ internal sealed class CustomerSystem : ISimSystem
             return;
         }
 
-        if (car.StickerPrice > mind.Budget * 1.1)
+        bool customLoan = mind.Credit is not null && sim.State.Rules.StoreLoanApr is not null;
+        double cost = customLoan
+            ? StoreLoans.EffectiveAskingPrice(sim, car.StickerPrice, StoreLoans.Quote(sim, car.StickerPrice))
+            : car.StickerPrice;
+        if (cost > mind.Budget * 1.1)
         {
-            mind.Rejection = "Over their budget";
-            person.Think("Too pricey for me", now + ThoughtTicks, false);
+            mind.Rejection = customLoan ? "Store loan payments too high" : "Over their budget";
+            person.Think(customLoan ? "Those payments are too high" : "Too pricey for me", now + ThoughtTicks, false);
             return;
         }
 
@@ -449,15 +469,15 @@ internal sealed class CustomerSystem : ISimSystem
         }
 
         // A little over what they think it's worth is fine (there's haggling); much more and they move on.
-        if (car.StickerPrice > maxPay * 1.06)
+        if (cost > maxPay * 1.06)
         {
-            mind.Rejection = "Asking price too high";
-            person.Think($"Not worth {FormatMoney(car.StickerPrice)}", now + ThoughtTicks, false);
+            mind.Rejection = customLoan ? "Store loan payments too high" : "Asking price too high";
+            person.Think(customLoan ? "Those payments are too high" : $"Not worth {FormatMoney(car.StickerPrice)}", now + ThoughtTicks, false);
             return;
         }
 
         string body = content.BodyTypes.TryGet(modelInfo.BodyType, out var b) ? b.Name.ToLowerInvariant() : "car";
-        double score = (maxPay - car.StickerPrice) / (double)Math.Max(1, guide) + appeal;
+        double score = (maxPay - cost) / Math.Max(1, guide) + appeal;
         mind.MutableShortlist.Add(new ShortlistEntry(car.Id, Math.Min(maxPay, (long)(mind.Budget * 1.1)), score));
         person.Think(car.StickerPrice <= maxPay * 0.95 ? $"Love that {paint} {body}!" : $"That {modelInfo.Name} looks nice", now + ThoughtTicks, true);
     }
@@ -522,13 +542,17 @@ internal sealed class CustomerSystem : ISimSystem
             return;
         }
 
-        if (car.StickerPrice > choice.MaxPay)
+        LoanTerms? quote = mind.Credit is not null ? StoreLoans.Quote(sim, car.StickerPrice) : null;
+        double effectivePrice = quote is { } offer ? StoreLoans.EffectiveAskingPrice(sim, car.StickerPrice, offer) : car.StickerPrice;
+        if (effectivePrice > choice.MaxPay)
         {
             person.Think("Wish they'd come down a bit", now + ThoughtTicks, false);
-            Leave(sim, person, mind, "Asking price too high");
+            Leave(sim, person, mind, quote is not null && sim.State.Rules.StoreLoanApr is not null
+                ? "Store loan payments too high" : "Asking price too high");
             return;
         }
 
+        mind.AgreedLoan = quote;
         mind.State = CustomerState.Signing;
         mind.StateUntil = now + SimTime.TicksPerMinute * 15;
         person.StopMoving();

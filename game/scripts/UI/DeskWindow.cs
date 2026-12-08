@@ -22,9 +22,10 @@ public sealed partial class DeskWindow : HudWindow
     private GameSession _session = null!;
     private TabContainer _pages = null!;
     private Tree _workList = null!, _days = null!, _transactions = null!;
+    private ColumnChooser _workColumns = null!, _dayColumns = null!, _transactionColumns = null!;
     private Label _floorMetric = null!, _retailMetric = null!, _shiftMetric = null!;
     private Label _subject = null!, _selectedWork = null!, _selectedDay = null!, _queueEmpty = null!;
-    private Control _workDetails = null!;
+    private ScrollContainer _workDetails = null!;
     private OptionButton _filter = null!;
     private Button _review = null!, _locate = null!, _jump = null!, _jumpAll = null!, _reprice = null!, _repriceAll = null!;
     private IReadOnlyList<Work> _work = [];
@@ -48,7 +49,7 @@ public sealed partial class DeskWindow : HudWindow
     public void Bind(GameSession session)
     {
         _session = session;
-        BuildFrame("Dealership Desk", new Vector2(790, 0));
+        BuildFrame("Dealership Desk", new Vector2(930, 0));
         Body.AddChild(Ui.Row(10, Metric("Customers on site", out _floorMetric), Metric("Retail sold today", out _retailMetric),
             Metric("Salespeople on shift", out _shiftMetric)));
         _pages = new TabContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
@@ -85,7 +86,8 @@ public sealed partial class DeskWindow : HudWindow
         _filter = new OptionButton { FocusMode = FocusModeEnum.None };
         foreach (var filter in Filters) _filter.AddItem(filter.Label);
         _filter.ItemSelected += _ => RefreshWork();
-        _workList = Ui.List(["Action needed", "Car, person or area"], [170, 290], new Vector2(490, 300));
+        _workList = Ui.DataList("desk-work", ["Action needed", "Car, person or area"], [170, 290],
+            new Vector2(490, 300), RefreshWork, out _workColumns);
         _workList.ItemSelected += () =>
         {
             if (_rebuilding) return;
@@ -134,11 +136,8 @@ public sealed partial class DeskWindow : HudWindow
         _repriceAll = Ui.Button(string.Empty, () =>
             Reprice(_work.Where(item => item.Key.Kind == WorkKind.Pricing).Select(item => item.Key.Id).ToArray()),
             "Set every overpriced car in the current queue results to the guide price plus your usual markup.");
-        _workDetails = Ui.Callout(Ui.Column(8, _subject, _selectedWork, _review, _locate, _jump, _reprice), UiTheme.Accent);
-        _workDetails.SizeFlagsVertical = SizeFlags.ShrinkBegin;
-        _workList.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        var workRow = Ui.Row(12, _workList, _workDetails);
-        workRow.SizeFlagsVertical = SizeFlags.ExpandFill;
+        var card = Ui.Callout(Ui.Column(8, _subject, _selectedWork, _review, _locate, _jump, _reprice), UiTheme.Accent);
+        var workRow = Ui.ListAndDetails(_workList, card, 265, 0, out _workDetails);
         _queueEmpty = Ui.Text(string.Empty, 450, UiTheme.Muted, 15);
         _queueEmpty.CustomMinimumSize = new Vector2(450, 200);
         var page = Ui.Column(8, Ui.Row(6, _filter, _jumpAll, _repriceAll), _queueEmpty, workRow);
@@ -148,8 +147,8 @@ public sealed partial class DeskWindow : HudWindow
 
     private void BuildHistoryPage()
     {
-        _days = Ui.List(["Day", "Retail", "Gross", "Cash change"], [110, 64, 72, 114], new Vector2(388, 262));
-        ListSorter.SortByValue(_days, 0);
+        _days = Ui.DataList("desk-days", ["Day", "Retail", "Gross", "Cash change"], [110, 64, 72, 114],
+            new Vector2(388, 262), () => { _historyKey = null; RefreshHistory(); }, out _dayColumns);
         _days.ItemSelected += () =>
         {
             if (_rebuilding || _days.GetSelected() is not { } item) return;
@@ -158,12 +157,11 @@ public sealed partial class DeskWindow : HudWindow
             RefreshDay(day);
         };
         _selectedDay = Ui.Text(string.Empty, 335, UiTheme.Muted, 14);
-        _transactions = Ui.List(["Car or payment", "Type", "Amount"], [190, 96, 82], new Vector2(462, 150));
+        _transactions = Ui.DataList("desk-transactions", ["Car or payment", "Type", "Amount"], [190, 96, 82],
+            new Vector2(400, 150), () => RefreshDay(_pastDay ?? _session.Sim.Today), out _transactionColumns);
         var money = Ui.Button("Open Money", () => Follow("finances", () => _session.ShowWindow("finances")));
         var historyDetail = Ui.Column(6, _selectedDay, _transactions, BuildTransactionCard());
-        historyDetail.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        var historyRow = Ui.Row(12, _days, new VSeparator(), historyDetail);
-        historyRow.SizeFlagsVertical = SizeFlags.ExpandFill;
+        var historyRow = Ui.ListAndDetails(_days, historyDetail, 475, 262, out _, minimumDetailsWidth: 416);
         var page = Ui.Column(8, Ui.Row(8, Ui.Text("Last seven days. Gross is retail sales less the cost of those cars.", 600, UiTheme.Muted, 14), money), historyRow);
         page.Name = "Trading history";
         _pages.AddChild(page);
@@ -230,16 +228,15 @@ public sealed partial class DeskWindow : HudWindow
             var row = _workList.CreateItem(root);
             string key = RowKey(item);
             row.SetMetadata(0, key);
-            row.SetText(0, item.Issue);
-            row.SetText(1, Ui.ShortCarName(item.Subject));
-            row.SetTooltipText(1, item.Subject);
-            if (item.Key.Kind is WorkKind.Money or WorkKind.Deal) row.SetCustomColor(0, UiTheme.Accent);
+            _workColumns.Set(row, 0, item.Issue, item.Key.Kind is WorkKind.Money or WorkKind.Deal ? UiTheme.Accent : null);
+            _workColumns.Set(row, 1, Ui.ShortCarName(item.Subject), tip: item.Subject);
             if (key == _selectedKey) selected = row;
         }
         selected ??= root.GetFirstChild();
         selected?.Select(0);
         _selectedKey = selected?.GetMetadata(0).AsString() ?? string.Empty;
         _rebuilding = false;
+        Ui.RestoreTableSelection(_workList);
         Ui.RestoreListPosition(_workList, anchor);
         RefreshWorkDetail();
     }
@@ -250,10 +247,28 @@ public sealed partial class DeskWindow : HudWindow
             yield return new(new(WorkKind.Money, 1), "Bankrupt", "Your dealership",
                 "The bank pulled the plug after too long with negative cash. No more customers will come, and you can't borrow for cars. Load an earlier save or start a new career. To keep playing this one, turn on Sandbox in Settings.");
         else if (sim.Ledger.Cash < 0)
-            yield return new(new(WorkKind.Money, 1), "Negative cash", "Store cash", $"The store has {Ui.Money(sim.Ledger.Cash)} in cash. Open Money to review recent payments and loan balances.");
+        {
+            long borrow = BankLoans.MaxBorrowable(sim);
+            int daysLeft = Math.Max(1, sim.Content.Balance.Career.BankruptcyDaysNegativeCash - sim.Ledger.DaysNegativeCash);
+            string bankHint = borrow >= BankLoans.MinLoanAmount
+                ? $"Bank borrowing room: {Ui.Money(borrow)}."
+                : "No bank loan room left — sell stock or go bankrupt (Game Over).";
+            yield return new(new(WorkKind.Money, 1), "Negative cash", "Store cash",
+                $"The store has {Ui.Money(sim.Ledger.Cash)} in cash ({daysLeft} day{(daysLeft == 1 ? "" : "s")} until Game Over). {bankHint} Open Money → Credit & bank loans.");
+        }
         else if (!sim.State.Rules.Sandbox && !sim.State.Rules.Bankrupt && sim.GetCashOutlook() is { CashAfterBills: < 0 } outlook)
+        {
+            long borrow = BankLoans.MaxBorrowable(sim);
+            string bankHint = borrow >= BankLoans.MinLoanAmount ? $" Up to {Ui.Money(borrow)} bank loan available." : "";
             yield return new(new(WorkKind.Money, 1), "Bills ahead", "Store cash",
-                $"The next seven days of bills cost about {Ui.Money(outlook.Bills)}. Open Money to see what's due and whether a dealer sale could free up enough cash.");
+                $"The next seven days of bills cost about {Ui.Money(outlook.Bills)}.{bankHint} Open Money to see what's due or free up cash.");
+        }
+        var missedBank = sim.State.BankLoans.Where(l => l.Status == BankLoanStatus.Active && l.PaymentsMissed > 0).ToList();
+        if (missedBank.Count > 0)
+        {
+            yield return new(new(WorkKind.Money, 4), "Bank loan behind", "Bank loans",
+                $"{missedBank.Count} bank loan{(missedBank.Count == 1 ? "" : "s")} missed a scheduled payment (3 misses causes default and locks credit). Open Credit & bank loans.");
+        }
         if (sim.State.LicenceSuspendedUntilDay > sim.Today)
             yield return new(new(WorkKind.Money, 2), "Licence suspended", "Dealer licence", "Customer visits are suspended. Open Money to check the suspension and complaints.");
         var overdue = sim.Loans.Where(l => l.Status == LoanStatus.Towing
@@ -433,7 +448,13 @@ public sealed partial class DeskWindow : HudWindow
                 if (loan is not null) Follow("finances", () => _session.ShowLoan(loan.Id));
                 else Follow("finances", () => _session.ShowWindow("finances"));
                 break;
-            case WorkKind.Money: Follow("finances", () => _session.ShowWindow("finances")); break;
+            case WorkKind.Money when id == 4:
+                Follow("finances", () => _session.ShowCredit());
+                break;
+            case WorkKind.Money:
+                if (_session.Sim.Ledger.Cash < 0) Follow("finances", () => _session.ShowCredit());
+                else Follow("finances", () => _session.ShowWindow("finances"));
+                break;
             case WorkKind.DisplayParking:
                 Close();
                 _session.SetTool(_session.Sim.ParkingSpaces == 0 ? new BuildTool(BuildToolKind.Stall)
@@ -509,12 +530,14 @@ public sealed partial class DeskWindow : HudWindow
         var root = _days.CreateItem();
         for (int day = sim.Today; day >= earliest; day--)
         {
-            var row = AddRow(_days, root, day == sim.Today ? "Today" : DayLabel(sim, day), sales[day].Count().ToString(),
+            var row = AddRow(_days, _dayColumns, root, day == sim.Today ? "Today" : DayLabel(sim, day), sales[day].Count().ToString(),
                 Ui.SignedMoney(sales[day].Sum(d => d.Profit)), Ui.SignedMoney(cash[day].Sum(e => e.Amount)));
             row.SetMetadata(0, day);
+            _dayColumns.SortValue(row, 0, day);
             if (day == selected) row.Select(0);
         }
         _rebuilding = false;
+        Ui.RestoreTableSelection(_days);
         RefreshDay(selected);
     }
 
@@ -526,7 +549,8 @@ public sealed partial class DeskWindow : HudWindow
         var payments = Recent(ledger.Entries, day, e => e.DayIndex).Where(e => e.DayIndex == day).Reverse().ToArray();
         string date = day == sim.Today ? $"Today · {DayLabel(sim, day)}" : DayLabel(sim, day);
         _selectedDay.Text = disposals.Length == 0 && payments.Length == 0 ? $"{date}\nNo trading or payments recorded." : date;
-        var anchor = _displayedDay == day ? Ui.CaptureListPosition(_transactions) : default;
+        bool sameDay = _displayedDay == day;
+        var anchor = sameDay ? Ui.CaptureListPosition(_transactions) : default;
         _displayedDay = day;
         _dayDisposals = disposals; _dayPayments = payments;
         _rebuildingTransactions = true;
@@ -544,12 +568,12 @@ public sealed partial class DeskWindow : HudWindow
                 DisposalKind.Stolen => "Theft",
                 _ => "Returned",
             };
-            var row = AddRow(_transactions, root, Ui.ShortCarName(car.Description), type, car.Kind == DisposalKind.Stolen ? "—"
+            var row = AddRow(_transactions, _transactionColumns, root, Ui.ShortCarName(car.Description), type, car.Kind == DisposalKind.Stolen ? "—"
                 : car.Kind == DisposalKind.WriteOff ? Ui.SignedMoney(car.Profit) : Ui.Money(car.Price));
             row.SetMetadata(0, $"car:{i}");
             row.SetMetadata(1, $"car|{car.Description}|{car.Kind}|{car.Price}");
-            row.SetTooltipText(0, car.Description);
-            row.SetTooltipText(2, car.Kind == DisposalKind.WriteOff
+            _transactionColumns.Tooltip(row, 0, car.Description);
+            _transactionColumns.Tooltip(row, 2, car.Kind == DisposalKind.WriteOff
                     ? $"Still owed {Ui.Money(car.Invested)} · "
                         + (car.Price > 0 ? $"Car taken back, worth {Ui.Money(car.Price)}" : "The car couldn't be found")
                 : car.OnStoreLoan ? $"Down payment and loan {Ui.Money(car.Price)} · Car cost {Ui.Money(car.Invested)} · Gross if all is paid {Ui.SignedMoney(car.Profit)}"
@@ -562,12 +586,13 @@ public sealed partial class DeskWindow : HudWindow
             var entry = payments[i];
             if (entry.Category is LedgerCategory.CarSales or LedgerCategory.Wholesale) continue;
             var (subject, kind) = ShortMemo(entry);
-            var row = AddRow(_transactions, root, subject, kind, Ui.SignedMoney(entry.Amount));
-            row.SetTooltipText(0, entry.Memo);
+            var row = AddRow(_transactions, _transactionColumns, root, subject, kind, Ui.SignedMoney(entry.Amount));
+            _transactionColumns.Tooltip(row, 0, entry.Memo);
             row.SetMetadata(0, $"payment:{i}");
             row.SetMetadata(1, $"payment|{entry.Memo}|{entry.Amount}");
         }
         _rebuildingTransactions = false;
+        Ui.RestoreTableSelection(_transactions, clear: !sameDay);
         Ui.RestoreListPosition(_transactions, anchor);
         RestoreTransactionSelection();
     }
@@ -613,13 +638,12 @@ public sealed partial class DeskWindow : HudWindow
         for (int i = list.Count - 1; i >= 0 && dayOf(list[i]) >= earliest; i--) yield return list[i];
     }
 
-    private static TreeItem AddRow(Tree tree, TreeItem root, params string[] values)
+    private static TreeItem AddRow(Tree tree, ColumnChooser columns, TreeItem root, params string[] values)
     {
         var row = tree.CreateItem(root);
         for (int i = 0; i < values.Length; i++)
         {
-            row.SetText(i, values[i]);
-            row.SetTooltipText(i, values[i]);
+            columns.Set(row, i, values[i], tip: values[i]);
         }
         return row;
     }

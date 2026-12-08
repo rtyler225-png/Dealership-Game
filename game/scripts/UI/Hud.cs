@@ -357,6 +357,7 @@ public partial class Hud : Control, ISessionView
         finances.Bind(session);
         session.LoanShowRequested += id => { session.ShowWindow("finances"); finances.ShowLoans(id); };
         session.ComebacksRequested += () => { session.ShowWindow("finances"); finances.ShowComebacks(); };
+        session.CreditRequested += () => { session.ShowWindow("finances"); finances.ShowCredit(); };
         yield return ("finances", finances);
 
         ColumnChooser.OpenMenu = session.ShowContextMenu;
@@ -749,7 +750,8 @@ public partial class Hud : Control, ISessionView
             _session!.ShowWindow("finances");
             _finances.ShowComebacks();
         }),
-        CashNegative or WentBankrupt => ("Open Money", () => _session!.ShowWindow("finances")),
+        CashNegative => ("Credit & loans", () => _session!.ShowCredit()),
+        WentBankrupt => ("Open Money", () => _session!.ShowWindow("finances")),
         LoanPaymentMissed missed => ("Open loan", () => _session!.ShowLoan(missed.LoanId)),
         LoanCarLost lost => ("Open loan", () => _session!.ShowLoan(lost.LoanId)),
         CarTowDispatched tow => ("Open loan", () => _session!.ShowLoan(tow.LoanId)),
