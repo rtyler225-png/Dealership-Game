@@ -24,7 +24,7 @@ public sealed partial class Simulation
 
     /// <summary>True for a car good enough to go straight on sale when it arrives. Service vehicles stay off sale.</summary>
     public bool MeetsSaleStandard(Car car) => !car.IsServiceVehicle && (car.IsFactoryNew || car.Condition >= State.Rules.MinSaleCondition
-        && !((car.IsTradeIn || State.Rules.HoldKnownProblems) && (car.KnownDefects.Any() || car.ObservedSymptoms.Count > 0)));
+        && !(State.Rules.HoldKnownProblems && (car.KnownDefects.Any() || car.ObservedSymptoms.Count > 0)));
 
     /// <summary>Holds a car that is coming into stock off sale if it's below the store's standard.</summary>
     internal void HoldIfBelowStandard(Car car)

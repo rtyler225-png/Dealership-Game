@@ -48,6 +48,34 @@ public class ShopperHelpTests
         Assert.Equal("showroom", sim.RoomsOn(0).RoomAt(TileCoord.FromWorld(shopper.Position))?.TypeId);
     }
 
+    [Fact]
+    public void Disqualified_loan_shoppers_are_not_greeted_by_salespeople()
+    {
+        var (sim, seller) = StoreWithSalesperson();
+        InventoryTests.Run(sim, new SetLendingPolicyCommand(true, Economy.CreditGrade.Fair, 20));
+        var disqualified = sim.AddPerson(PersonKind.Customer, new TileCoord(12, sim.World.LotBounds.Bottom).Center);
+        disqualified.Customer = new CustomerMind
+        {
+            Credit = Economy.CreditGrade.Bad,
+            CreditScore = 450,
+            CanPutDown = 10,
+            Budget = 12_000,
+            WantedDemographic = null,
+            PatienceMinutes = 40,
+            Haggle = HaggleStyle.Normal,
+            CarsToBrowse = 3,
+            Entrance = new TileCoord(12, sim.World.LotBounds.Bottom),
+            State = CustomerState.Arriving,
+            StateUntil = sim.Clock.Tick + 100,
+        };
+
+        sim.Tick();
+
+        var staffPerson = sim.FindPerson(seller.PersonId)!;
+        Assert.Equal(0, staffPerson.Staff!.CustomerId);
+        Assert.Equal(0, disqualified.Customer.SalespersonId);
+    }
+
     /// <summary>An open, stocked lot with a showroom and one salesperson standing idle in it.</summary>
     internal static (Simulation, StaffMember) StoreWithSalesperson()
     {

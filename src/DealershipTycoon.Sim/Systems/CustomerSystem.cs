@@ -46,7 +46,7 @@ internal sealed class CustomerSystem : ISimSystem
         int extraStock = Math.Max(0, onLot.Count - 24);
         double stock = onLot.Count == 0
             ? 0.2
-            : 0.4 + Math.Min(24, onLot.Count) / 20.0 + 1.4 * extraStock / (20 + extraStock);
+            : 0.4 + Math.Min(24, onLot.Count) / 20.0 + 0.65 * extraStock / (24 + extraStock);
         bool hasSign = sim.World.Ground.Objects.Any(o => o.DefId == "lot_sign");
         double sign = hasSign ? 1.3 : 1.0;
 
@@ -82,13 +82,21 @@ internal sealed class CustomerSystem : ISimSystem
             return;
         }
 
-        // Nobody new walks in during the last half hour.
-        if (sim.State.StoreHours.CloseMinute - sim.Clock.MinuteOfDay < 30)
+        // On a busy lot, taper and close walk-ins earlier so shoppers already being helped can finish before closing.
+        int minsLeft = sim.State.StoreHours.CloseMinute - sim.Clock.MinuteOfDay;
+        if (minsLeft < 30)
         {
             return;
         }
 
-        double perTick = ArrivalsPerHour(sim) / SimTime.TicksPerHour;
+        bool crowded = sim.CustomersOnLot >= 8;
+        if (crowded && minsLeft < 45)
+        {
+            return;
+        }
+
+        double closeTaper = crowded && minsLeft < 65 ? 0.5 : 1.0;
+        double perTick = ArrivalsPerHour(sim) * closeTaper / SimTime.TicksPerHour;
         if (sim.State.Random.Chance(perTick))
         {
             Spawn(sim);

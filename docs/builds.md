@@ -2261,3 +2261,18 @@ From a check of Build 129 while the owner was away.
 - **Controls (`ControlsWindow`):**
   - Updated `Ctrl+A in Cars, Auction or Factory` shortcut documentation.
 - **Verification:** Added `Bulk_factory_order_above_twenty_cars_succeeds_when_parking_and_credit_allow` in `FactoryOrderTests.cs`; `DealershipTycoon.csproj` built with 0 warnings/0 errors; full `DealershipTycoon.Sim.Tests` passed **544/544** (**535/535** unit/guardrail/balance tests + **9/9** `ScenarioEconomyBalanceReport` & `PerformanceSoakTests`, `0` failed, `0` skipped); headless Godot `probe_b175.gd` (`--scenario=crossroads_mid --seed=3`) verified `[All]` selection across 68 trims, bulk typing `'2'` (`136` cars), clearing, `Ctrl`-click 2-trim multi-selection, and direct digit typing (`1` → `12`) onto selected rows only (`PROBE_B175_PASS`, exit code `0`).
+
+## Build 176 — Trade-In Off-Sale Policy Fix, Immediate Policies Typing, Large-Lot Pacing & Auction Inspect Guardrail
+
+- **Fixed Trade-In Off-Sale Policy Override (`Simulation.OffSale`, `PoliciesWindow`, `InventoryWindow`, `TradeInTermsTests`):**
+  - Removed the hardcoded `car.IsTradeIn ||` bypass in `Simulation.MeetsSaleStandard` so **Buying → Known Problems** (`HoldKnownProblems`) governs trade-ins and auction buys uniformly: selecting `"Sell cars with known problems"` now puts incoming trade-ins straight on sale as long as they meet the condition floor.
+  - Updated misleading copy in `PoliciesWindow` (`Trade-ins` and `Buying` tabs) and `InventoryWindow` to match actual policy behavior.
+- **Immediate Policies Typing & Live Repair Rules (`PoliciesWindow`):**
+  - Added live `TextChanged` handlers (guarded against overwriting active focus) on Trade-in Offer %, As-Is Goodwill limit, Store-Loan Min Down %, and Store-Loan APR % so typing applies immediately without hitting Enter or clicking away and updates `"who qualifies"` / sample loan quotes in real time.
+  - Updated `RefreshRepairs` event handlers to read the current live `ReconPolicyRule` for the band instead of stale closure snapshots.
+- **Large-Lot Balance & Salesperson Dispatch (`SalesWork`, `CustomerSystem`):**
+  - Excluded disqualified store-loan shoppers (`StoreLoans.WhyNot != null`) from salesperson greeting queues and prioritized nearest shoppers by distance so salespeople on large lots stop making 100m wasted trips across the lot.
+  - Dampened the >24-car stock walk-in multiplier tail (`0.65 * extraStock / (24 + extraStock)`) and added a crowded-lot closing taper (`CustomersOnLot >= 8`: 50% arrivals at 45–65m left, cutoff at 45m) while keeping small lots (`used_lot_1985`) on the original 30-minute cutoff.
+- **Auction Cash-Drain Guardrail (`AuctionWindow`):**
+  - Added a `ConfirmationDialog` guard whenever bulk auction inspection (`_bulkInspect`) costs `$1,000` or more, plus explicit `"New cars arrive tonight at midnight."` expiry warning when `daysToAuction <= 1`.
+- **Verification:** Expanded `TradeInTermsTests.Accepted_trades_go_on_sale_only_when_they_pass_arrival_checks` and added `ShopperHelpTests.Disqualified_loan_shoppers_are_not_greeted_by_salespeople`; `DealershipTycoon.csproj` built with 0 warnings/0 errors; full `DealershipTycoon.Sim.Tests` passed **546/546** (**537/537** unit/guardrail/balance tests + **9/9** `ScenarioEconomyBalanceReport` & `PerformanceSoakTests`, `0` failed, `0` skipped); headless Godot `probe_b176.gd` (`--scenario=regional_late --seed=3`) verified live `PoliciesWindow` typing, updated trade-in copy, and the `$11,640` Auction bulk inspect `ConfirmationDialog` (`PROBE_B176_PASS`, exit code `0`).

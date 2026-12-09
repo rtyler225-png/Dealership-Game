@@ -42,14 +42,15 @@ public class TradeInTermsTests
     }
 
     [Theory]
-    [InlineData(75, false, true)]
-    [InlineData(49, false, false)]
-    [InlineData(75, true, false)]
-    public void Accepted_trades_go_on_sale_only_when_they_pass_arrival_checks(int condition, bool knownProblem, bool forSale)
+    [InlineData(75, false, false, true)]
+    [InlineData(49, false, false, false)]
+    [InlineData(75, true, false, true)]
+    [InlineData(75, true, true, false)]
+    public void Accepted_trades_go_on_sale_only_when_they_pass_arrival_checks(int condition, bool knownProblem, bool holdKnownProblems, bool forSale)
     {
         var (sim, deal) = RunUntilTradeInDeal(new SetTradeInTermsCommand(93, 0, 0, false));
         Assert.Equal(TradeInPlan.Keep, deal.TradeInPlan);
-        Assert.True(new SetArrivalStandardCommand(50, false).Execute(sim).Succeeded);
+        Assert.True(new SetArrivalStandardCommand(50, holdKnownProblems).Execute(sim).Succeeded);
         var trade = sim.FindAnyCar(deal.TradeInCarId)!;
         trade.Condition = condition;
         trade.MutableDefects.Clear();

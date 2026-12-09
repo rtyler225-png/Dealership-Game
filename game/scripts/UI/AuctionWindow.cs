@@ -234,9 +234,27 @@ public partial class AuctionWindow : HudWindow
     {
         _bulkInspect = Ui.Button(string.Empty, () =>
         {
-            _session.Issue(new InspectLotsCommand(PickedOpen().Where(l => !l.Inspected).Select(l => l.Id).ToList()));
-            _session.Sim.ProcessCommands();
-            Refresh();
+            var ids = PickedOpen().Where(l => !l.Inspected).Select(l => l.Id).ToList();
+            if (ids.Count == 0) return;
+            void RunInspect()
+            {
+                _session.Issue(new InspectLotsCommand(ids));
+                _session.Sim.ProcessCommands();
+                Refresh();
+            }
+            long cost = ids.Count * _session.Content.Balance.Auction.InspectionCost;
+            if (cost >= 1_000)
+            {
+                int daysLeft = _session.Sim.DaysUntilNextAuction();
+                string expiry = daysLeft <= 1 ? " This auction list resets tonight at midnight." : string.Empty;
+                _session.RequestConfirm(
+                    $"Inspect {ids.Count} cars for {Ui.Money(cost)} cash?{expiry}",
+                    RunInspect);
+            }
+            else
+            {
+                RunInspect();
+            }
         });
         _bulkTitle = Ui.Label(string.Empty, UiTheme.Accent, 14);
         _bulkTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -646,7 +664,7 @@ public partial class AuctionWindow : HudWindow
                      + (sim.ParkingRoom == 0 ? "No parking space left, so you can't bid. "
                          : $"Room to park {sim.ParkingRoom} more. ")
                      + $"You can spend {Ui.Money(sim.Ledger.FloorplanAvailable)} with your car loan. "
-                     + $"New cars in {daysToAuction} day{(daysToAuction == 1 ? string.Empty : "s")}.";
+                     + (daysToAuction <= 1 ? "New cars arrive tonight at midnight." : $"New cars in {daysToAuction} days.");
         _rules.Text = "You can only bid while you have a parking space for the car.\n"
                       + $"You pay an auction fee on every car you win: {Ui.Money(sim.BuyerFeeFor(500))} on a cheap car, "
                       + $"up to {Ui.Money(sim.BuyerFeeFor(50_000))} on an expensive one.\n"

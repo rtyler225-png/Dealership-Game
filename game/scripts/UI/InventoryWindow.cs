@@ -180,7 +180,7 @@ public partial class InventoryWindow : HudWindow
     {
         int min = sim.State.Rules.MinSaleCondition;
         string bar = min <= 0 ? "Every arrival goes on sale" : $"Arrivals below condition {min} are held off sale";
-        _arrivalsNote.Text = bar + (sim.State.Rules.HoldKnownProblems ? ", and so are cars with known problems." : ", along with trade-ins that have known problems.");
+        _arrivalsNote.Text = bar + (sim.State.Rules.HoldKnownProblems ? ", and so are cars with known problems." : ".");
     }
 
     private static Button SmallGhost(string text, Action onPressed, string tooltip)

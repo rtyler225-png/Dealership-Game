@@ -106,6 +106,13 @@ public partial class PoliciesWindow : HudWindow
         _defaultGuide.ItemSelected += _ => IssueSalesPolicy();
         _goodwill = Ui.MoneyBox(0, 1_000_000, Comebacks.DefaultGoodwillLimit);
         _goodwill.ValueChanged += _ => IssueSalesPolicy(applyPending: false);
+        _goodwill.GetLineEdit().TextChanged += text =>
+        {
+            if (_applying || !_goodwill.GetLineEdit().HasFocus()) return;
+            if (!long.TryParse(text.Trim(), out long amount) || amount < 0) return;
+            _session.Issue(new SetSalesPolicyCommand((BuyersGuide)_defaultGuide.GetSelectedId(), amount));
+            _session.Sim.ProcessCommands();
+        };
         selling.AddChild(Ui.Label("Buyers Guide", UiTheme.Accent, 16));
         selling.AddChild(Ui.Row(8, Ui.Label("Cars you buy from now on are sold:"), _defaultGuide));
         selling.AddChild(Ui.Text("Change single cars in Cars. A warranty sells for a bit more; you pay for what breaks in the first month.", 620, UiTheme.Muted, 13));
@@ -129,6 +136,16 @@ public partial class PoliciesWindow : HudWindow
         foreach (int miles in MileLimits) _maxMiles.AddItem(miles == 0 ? "Any mileage" : $"Up to {Ui.Miles(miles)}", miles);
         _refuseUpsideDown = new CheckBox { Text = "Turn down cars that still owe more than they are worth", FocusMode = FocusModeEnum.None };
         _offer.ValueChanged += _ => IssueTradeTerms(applyPending: false);
+        _offer.GetLineEdit().TextChanged += text =>
+        {
+            if (_applying || !_offer.GetLineEdit().HasFocus()) return;
+            if (!double.TryParse(text.Trim(), out double pct)) return;
+            int offer = (int)Math.Round(pct);
+            if (offer < Simulation.MinTradeInOfferPercent || offer > Simulation.MaxTradeInOfferPercent) return;
+            _session.Issue(new SetTradeInTermsCommand(offer,
+                _minCondition.GetSelectedId(), _maxMiles.GetSelectedId(), _refuseUpsideDown.ButtonPressed));
+            _session.Sim.ProcessCommands();
+        };
         _minCondition.ItemSelected += _ => IssueTradeTerms();
         _maxMiles.ItemSelected += _ => IssueTradeTerms();
         _refuseUpsideDown.Toggled += _ => IssueTradeTerms();
@@ -136,7 +153,7 @@ public partial class PoliciesWindow : HudWindow
         _tradeBox.AddChild(Ui.Row(8, Ui.Label("Offer"), _offer, Ui.Label("of the car's trade-in guide value")));
         _tradeBox.AddChild(Ui.Text("Customers think their car is worth about 10% more than the guide. A low offer widens the gap; a deal can still lose a buyer who thinks you're stingy. You can change the offer on any single deal.", 620, UiTheme.Muted, 13));
         _tradeBox.AddChild(new HSeparator());
-        _tradeBox.AddChild(Ui.Text("Accepted trades go on sale when they meet your arrival condition and have no known problems. Otherwise they're held off sale.", 620, UiTheme.Muted, 13));
+        _tradeBox.AddChild(Ui.Text("Accepted trades follow your Buying arrival standard (condition floor and known-problem rule). Cars below it are held off sale.", 620, UiTheme.Muted, 13));
         _tradeBox.AddChild(Ui.Row(8, Ui.Button("Review arrival standard", () => ShowTab("Buying"))));
         _tradeBox.AddChild(new HSeparator());
         _tradeBox.AddChild(Ui.Label("Cars you turn down", UiTheme.Accent, 16));
@@ -158,13 +175,38 @@ public partial class PoliciesWindow : HudWindow
             Value = StoreLoans.DefaultDownPercent, Suffix = "%", CustomMinimumSize = new Vector2(100, 0), SelectAllOnFocus = true,
         };
         _minDown.ValueChanged += _ => IssueLendingPolicy(applyPending: false);
+        _minDown.GetLineEdit().TextChanged += text =>
+        {
+            if (_applying || !_minDown.GetLineEdit().HasFocus()) return;
+            if (!double.TryParse(text.Trim(), out double pct)) return;
+            int down = (int)Math.Round(pct);
+            if (down < StoreLoans.MinDownPercent || down > StoreLoans.MaxDownPercent) return;
+            _session.Issue(new SetLendingPolicyCommand(_lending.ButtonPressed, (CreditGrade)_weakest.GetSelectedId(), down));
+            _session.Sim.ProcessCommands();
+            Refresh();
+        };
         _storeApr = new NumberBox
         {
             MinValue = 0, MaxValue = StoreLoans.MaxApr * 100, Step = 0.1, AllowGreater = true,
             Suffix = "%", CustomMinimumSize = new Vector2(115, 0), SelectAllOnFocus = true,
             TooltipText = "Annual percentage rate for new in-house loans (uncapped). Extreme rates drive most buyers away, though a few desperate shoppers will still sign.",
         };
-        _storeApr.ValueChanged += percent => _session.Issue(new SetStoreLoanAprCommand(percent / 100));
+        _storeApr.ValueChanged += percent =>
+        {
+            if (_applying) return;
+            _session.Issue(new SetStoreLoanAprCommand(percent / 100));
+            _session.Sim.ProcessCommands();
+            Refresh();
+        };
+        _storeApr.GetLineEdit().TextChanged += text =>
+        {
+            if (_applying || !_storeApr.GetLineEdit().HasFocus()) return;
+            if (!double.TryParse(text.Trim(), out double percent) || !double.IsFinite(percent) || percent < 0) return;
+            double apr = Math.Min(StoreLoans.MaxApr, percent / 100.0);
+            _session.Issue(new SetStoreLoanAprCommand(apr));
+            _session.Sim.ProcessCommands();
+            Refresh();
+        };
         _whoQualifies = Ui.Text("", 620, null, 14);
         _loanTerms = Ui.Text("", 620, UiTheme.Muted, 13);
         loansBody.AddChild(Ui.Text("Sell to buyers the banks turn down and collect the money yourself. While you offer loans, extra shoppers come who need one.", 620, null, 14));
@@ -217,8 +259,8 @@ public partial class PoliciesWindow : HudWindow
         _problems.ItemSelected += _ => SetStandard();
         arrivalsBody.AddChild(Ui.Label("New arrivals", UiTheme.Accent, 16));
         arrivalsBody.AddChild(Ui.Row(8, Ui.Label("Put on sale if"), _standard, _problems));
-        arrivalsBody.AddChild(Ui.Text("Cars below this are held off sale when they arrive. They go on sale by themselves once repairs "
-            + "bring them up to it, or put them on sale yourself. Trade-ins also stay off sale with known problems. Factory-new cars always go on sale.", 620, UiTheme.Muted, 13));
+        arrivalsBody.AddChild(Ui.Text("Cars below this are held off sale when they arrive (including trade-ins). They go on sale by themselves once repairs "
+            + "bring them up to it, or put them on sale yourself. Factory-new cars always go on sale.", 620, UiTheme.Muted, 13));
 
         // Default repairs.
         var repairs = Page("Repairs", "The repair approach and spending limits new repair plans start from");
@@ -441,13 +483,25 @@ public partial class PoliciesWindow : HudWindow
                 preset.AddItem(FormatPreset(value), (int)value);
                 if (value == rule.Preset) preset.Select(preset.ItemCount - 1);
             }
-            preset.ItemSelected += index => _session.Issue(new SetReconPolicyCommand(band, (ReconPreset)preset.GetItemId((int)index), rule.EnableAutoCutoff, rule.AutoCutoffMaxPctOfRetail));
+            preset.ItemSelected += index =>
+            {
+                var current = _session.Sim.State.ReconPolicies.Rules.First(r => r.Band == band);
+                _session.Issue(new SetReconPolicyCommand(band, (ReconPreset)preset.GetItemId((int)index), current.EnableAutoCutoff, current.AutoCutoffMaxPctOfRetail));
+            };
             var ask = new CheckBox { Text = "Ask before big bills", FocusMode = FocusModeEnum.None, ButtonPressed = rule.EnableAutoCutoff };
-            ask.Toggled += enabled => _session.Issue(new SetReconPolicyCommand(band, rule.Preset, enabled, rule.AutoCutoffMaxPctOfRetail));
+            ask.Toggled += enabled =>
+            {
+                var current = _session.Sim.State.ReconPolicies.Rules.First(r => r.Band == band);
+                _session.Issue(new SetReconPolicyCommand(band, current.Preset, enabled, current.AutoCutoffMaxPctOfRetail));
+            };
             var limit = new OptionButton { FocusMode = FocusModeEnum.None, Disabled = !rule.EnableAutoCutoff };
             var percentages = CutoffCycleOrder.Append(rule.AutoCutoffMaxPctOfRetail).Distinct().Order().ToArray();
             foreach (double value in percentages) { limit.AddItem($"Above {value:P0} of car price"); if (value == rule.AutoCutoffMaxPctOfRetail) limit.Select(limit.ItemCount - 1); }
-            limit.ItemSelected += index => _session.Issue(new SetReconPolicyCommand(band, rule.Preset, rule.EnableAutoCutoff, percentages[(int)index]));
+            limit.ItemSelected += index =>
+            {
+                var current = _session.Sim.State.ReconPolicies.Rules.First(r => r.Band == band);
+                _session.Issue(new SetReconPolicyCommand(band, current.Preset, current.EnableAutoCutoff, percentages[(int)index]));
+            };
             string name = band switch { ReconPolicyBand.Budget => "Budget cars (under $4,000)", ReconPolicyBand.Retail => "Mid-priced cars ($4,000 to $10,000)", _ => "Premium cars (over $10,000)" };
             _repairsBox.AddChild(Ui.Column(4, Ui.Label(name, null, 13), preset, ask, limit, new HSeparator()));
         }

@@ -21,8 +21,10 @@ internal static class SalesWork
         var waiting = sim.People.Values.Where(p => p.OnMap && p.Customer is
             { SalespersonId: 0, State: CustomerState.WaitingForHelp });
         var browsing = sim.People.Values.Where(p => p.OnMap && p.Customer is
-            { SalespersonId: 0, GreetedBySalesperson: false, State: CustomerState.Arriving or CustomerState.Browsing or CustomerState.Looking });
-        foreach (var customer in waiting.OrderBy(p => p.Customer!.WaitStarted).ThenBy(p => p.Id).Concat(browsing.OrderBy(p => p.Id)))
+            { SalespersonId: 0, GreetedBySalesperson: false, State: CustomerState.Arriving or CustomerState.Browsing or CustomerState.Looking }
+            && !(p.Customer.Credit is not null && StoreLoans.WhyNot(sim, p.Customer) is not null));
+        foreach (var customer in waiting.OrderBy(p => p.Customer!.WaitStarted).ThenBy(p => p.Id)
+            .Concat(browsing.OrderBy(p => p.Position.DistanceSquaredTo(person.Position)).ThenBy(p => p.Id)))
         {
             if (!WalkToTalk(sim, person, TileCoord.FromWorld(customer.Position))) continue;
             var cm = customer.Customer!;
