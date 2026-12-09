@@ -6,7 +6,7 @@ namespace DealershipTycoon.Game.UI;
 
 public sealed partial class DeskWindow
 {
-    private sealed record Visitor(int Id, string LookingFor, string Stage, string Salesperson, int StaffId, int CarId, int DealId);
+    private sealed record Visitor(int Id, string LookingFor, string District, string Stage, string Mood, string Salesperson, int StaffId, int CarId, int DealId);
 
     private Tree _visitors = null!;
     private ColumnChooser _visitorColumns = null!;
@@ -21,8 +21,8 @@ public sealed partial class DeskWindow
 
     private void BuildSalesPage()
     {
-        _visitors = Ui.DataList("desk-sales", ["Shopping for", "Progress", "Salesperson"], [145, 145, 163],
-            new Vector2(490, 300), RefreshSales, out _visitorColumns);
+        _visitors = Ui.DataList("desk-sales", ["Shopping for", "District", "Progress", "Mood", "Salesperson"], [120, 88, 125, 74, 118],
+            new Vector2(540, 300), RefreshSales, out _visitorColumns);
         _visitors.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _visitors.ItemSelected += () =>
         {
@@ -149,7 +149,7 @@ public sealed partial class DeskWindow
         TreeItem? selected = null;
         foreach (var visitor in visitors)
         {
-            var item = AddRow(_visitors, _visitorColumns, root, visitor.LookingFor, visitor.Stage, visitor.Salesperson);
+            var item = AddRow(_visitors, _visitorColumns, root, visitor.LookingFor, visitor.District, visitor.Stage, visitor.Mood, visitor.Salesperson);
             item.SetMetadata(0, visitor.Id);
             if (visitor.Id == _visitorId) selected = item;
         }
@@ -186,8 +186,10 @@ public sealed partial class DeskWindow
                 _ => "Browsing",
             },
         };
+        string district = !string.IsNullOrEmpty(customer.Hometown) ? customer.Hometown : "Crossroads";
+        string mood = customer.Mood >= 0.8 ? "Delighted" : customer.Mood >= 0.6 ? "Pleased" : customer.Mood >= 0.4 ? "Cautious" : "Impatient";
         int deal = seller is not null && sim.FindDeal(seller.DealId) is { Status: DealershipTycoon.Sim.Deals.DealStatus.Open } ? seller.DealId : 0;
-        return new(person.Id, sought, stage, seller is null ? "—" : sim.FindStaff(seller.StaffId)?.Name ?? "—",
+        return new(person.Id, sought, district, stage, mood, seller is null ? "—" : sim.FindStaff(seller.StaffId)?.Name ?? "—",
             seller?.StaffId ?? 0, customer.TargetCarId, deal);
     }
 

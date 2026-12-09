@@ -776,6 +776,8 @@ public sealed partial class AnalyticsWindow
             DisplayServer.ClipboardSet(CityAnalytics.DistrictsToTsv(_lastDistricts));
             _session.Notify("Copied city district economics table to clipboard.");
         });
+        var manageAdsBtn = UiTheme.Primary(Ui.Button("Manage Marketing Ads", () =>
+            _session.FollowLink("analytics", "policies", () => _session.ShowPoliciesTab("Marketing"))));
 
         _cityDistrictFilter = new OptionButton { CustomMinimumSize = new Vector2(150, 0) };
         _cityDistrictFilter.AddItem("All districts", 0);
@@ -813,7 +815,7 @@ public sealed partial class AnalyticsWindow
             _cityLineChart,
             Ui.Row(10, demoCol, fleetCol),
             Ui.Row(8, Ui.Label("Districts & Municipal Impact", UiTheme.Accent, 14),
-                new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill }, copyDistrictsBtn),
+                new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill }, manageAdsBtn, copyDistrictsBtn),
             _districtTree,
             Ui.Row(8, Ui.Label("Simulated City Residents (Cohort)", UiTheme.Accent, 14), _cityDistrictFilter, _cityStatusFilter,
                 new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill }, _openCitizenWikiBtn),

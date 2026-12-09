@@ -2222,3 +2222,16 @@ From a check of Build 129 while the owner was away.
   - `FinancesWindow` & `LoanDetails`: Surfaced outside buyout offers, borrower district tags, **Finished** filter support for `Sold` notes, and live **Grant grace (+4d)**, **Order repo now**, **Sell note ($X)**, and **Write off** buttons.
   - `DeskWindow`: Replaced the single generic `"Loans behind"` aggregate row with individual per-loan **`WorkKind.Loan`** alert rows under `All work` and `Money`, linking straight to `ShowLoan(loan.Id)`.
 - **Verification:** Added 6 tests in `StoreLoanAndDealPolishTests.cs`; `DealershipTycoon.csproj` built with 0 warnings/0 errors; `DealershipTycoon.Sim.Tests` passed **540/540** (**531/531** unit/guardrail/balance tests + **9/9** `ScenarioEconomyBalanceReport` & `PerformanceSoakTests`, `0` failed, `0` skipped); headless Godot `probe_b172.gd` verified both `--demo --preview=deal` and `--demo --preview=loans` cleanly (`exit code 0`).
+
+## Build 173 — Local Advertising & District Marketing Campaigns + Cross-Window City Integration (Save v40)
+
+- **Marketing & Advertising Campaigns (`CityModels`, `CitySystem`, `MarketingCommands`, Save v40):**
+  - Added four local advertising channels: **Highway Billboard** (`$85/day`, ongoing, `+15%` walk-ins), **Radio & Newspaper** (`$160/day`, ongoing, `+24%` walk-ins + city mood lift), **District Flyers** (`$95/day`, `7d`, `+10%` walk-ins + `2.5×` shopper weighting & targeted sentiment boost in the selected district), and **Weekend Blowout Sale** (`$240/day`, `3d`, `+38%` walk-ins + `+0.06` buyer arrival mood).
+  - Daily midnight ticks bill active campaigns to `LedgerCategory.Advertising`, retire expired fixed-duration campaigns, update district/resident sentiment, and include active ad spend in 7-day `CashOutlook` and `DealershipAnalytics` P&L, `ComputeDayFlows`, `BuildExpenseBreakdown` (`Advertising`), and `MonthlySpreadsheet`.
+  - Bumped `SaveData.CurrentVersion` to `40` with `MarketingCampaignSave` serialization and backwards-compatible `null` default for `< v40` saves.
+- **Cross-Window City & Marketing UX (`Hud`, `PoliciesWindow`, `AnalyticsWindow`, `MarketWindow`, `DeskWindow`):**
+  - `Hud` & `GameSession`: Added a live clickable **`City XX.Xk · XXX/hr road`** readout under Money opening `AnalyticsWindow` directly on Tab 5 (`City & Demographics`).
+  - `PoliciesWindow`: Added a **Marketing** tab to launch/cancel metro or district-targeted ad campaigns alongside live traffic/ad-lift telemetry, cross-linked from Analytics Tab 5 (`Manage Marketing Ads`).
+  - `MarketWindow`: Added a live city corridor & fleet-share line under Economy + a **City & Demographics** shortcut button.
+  - `DeskWindow`: Added a 4th top KPI card (**Road traffic / hr**) and enriched **Sales floor** (`DeskWindow.Sales.cs`) with **District** and **Mood** columns for every active shopper.
+- **Verification:** Added 3 tests in `MarketingCampaignTests.cs`; `DealershipTycoon.csproj` built with 0 warnings/0 errors; `DealershipTycoon.Sim.Tests` passed **543/543** (**534/534** unit/guardrail/balance tests + **9/9** `ScenarioEconomyBalanceReport` & `PerformanceSoakTests`, `0` failed, `0` skipped); headless Godot `probe_b173.gd` verified HUD City pill → Analytics Tab 5 → Policies Marketing campaign creation/rendering → Desk & Market integration (`exit code 0`).

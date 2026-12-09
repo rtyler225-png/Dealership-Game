@@ -60,8 +60,10 @@ public partial class Hud : Control, ISessionView
     private Label _floorplanLabel = null!;
     private Label _repLabel = null!;
     private Button _creditButton = null!;
+    private Button _cityButton = null!;
     private Button _tickerButton = null!;
     private string _shownHeadline = string.Empty;
+    private string _shownCityText = string.Empty;
     private VBoxContainer _toasts = null!;
     private Control _bankruptModal = null!;
     private Label _bankruptStats = null!;
@@ -310,13 +312,17 @@ public partial class Hud : Control, ISessionView
         _creditButton = UiTheme.Ghost(Ui.Button("", () => _session?.ShowCredit(),
             "Business credit score (300–850). Scales your car loan limit, bank loan eligibility, and APR."));
         _creditButton.AddThemeFontSizeOverride("font_size", 13);
+        _cityButton = UiTheme.Ghost(Ui.Button("", () => _session?.ShowAnalyticsTab(4),
+            "Live metro population, road traffic/hr, and local marketing campaigns (City & Demographics)."));
+        _cityButton.AddThemeFontSizeOverride("font_size", 12);
+        _cityButton.Alignment = HorizontalAlignment.Left;
         _tickerButton = UiTheme.Ghost(Ui.Button("Market steady", () => _session?.RequestWindow("market"), "What's happening in the car market (M)"));
         _tickerButton.Alignment = HorizontalAlignment.Left;
         _tickerButton.AddThemeFontSizeOverride("font_size", 12);
         _tickerButton.CustomMinimumSize = new Vector2(260, 0);
         _tickerButton.ClipText = true;
         _tickerButton.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        panel.AddChild(Ui.Column(0, _cashLabel, _cashWarning, _floorplanLabel, Ui.Row(10, _repLabel, _creditButton), _tickerButton));
+        panel.AddChild(Ui.Column(0, _cashLabel, _cashWarning, _floorplanLabel, Ui.Row(10, _repLabel, _creditButton), _cityButton, _tickerButton));
     }
 
     /// <summary>Menu and help, top right.</summary>
@@ -376,6 +382,7 @@ public partial class Hud : Control, ISessionView
 
         var analytics = new AnalyticsWindow();
         analytics.Bind(session);
+        session.AnalyticsTabRequested += tab => { session.ShowWindow("analytics"); analytics.ShowTab(tab); };
         yield return ("analytics", analytics);
 
         ColumnChooser.OpenMenu = session.ShowContextMenu;
@@ -572,6 +579,15 @@ public partial class Hud : Control, ISessionView
         }
 
         _repLabel.Text = $"Reputation {sim.State.Reputation * 100:0}";
+        int cityPop = sim.City.TotalPopulation;
+        double trafficHr = DealershipTycoon.Sim.City.CitySystem.CurrentRoadTrafficPerHour(sim);
+        int activeAds = sim.City.Campaigns.Count(c => c.Active);
+        string cityText = $"City {cityPop / 1000.0:0.0}k · {trafficHr:0}/hr road" + (activeAds > 0 ? $" · {activeAds} ad{(activeAds == 1 ? "" : "s")}" : "");
+        if (cityText != _shownCityText)
+        {
+            _shownCityText = cityText;
+            _cityButton.Text = cityText;
+        }
         string latestNews = sim.Market.News.Count > 0 ? sim.Market.News[0].Headline : "Market calm";
         string tickerText = $"News: {latestNews}";
         if (tickerText != _shownHeadline)

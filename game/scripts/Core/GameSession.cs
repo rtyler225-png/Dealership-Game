@@ -352,6 +352,9 @@ public sealed partial class GameSession
     public event Action<int>? StaffRequested;
     public void ShowStaff(int id) => StaffRequested?.Invoke(id);
 
+    public event Action<int>? AnalyticsTabRequested;
+    public void ShowAnalyticsTab(int tabIndex) => AnalyticsTabRequested?.Invoke(tabIndex);
+
     public event Action<int>? RepairsRequested;
     public void ShowRepairs(int carId) => RepairsRequested?.Invoke(carId);
 

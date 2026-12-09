@@ -1,5 +1,6 @@
 using DealershipTycoon.Game.Core;
 using DealershipTycoon.Sim;
+using DealershipTycoon.Sim.City;
 using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Deals;
 using DealershipTycoon.Sim.Economy;
@@ -55,6 +56,11 @@ public partial class PoliciesWindow : HudWindow
     private OptionButton _problems = null!;
     private VBoxContainer _repairsBox = null!;
     private string _repairsSignature = "__init__";
+    private Label _marketingSummary = null!;
+    private VBoxContainer _activeCampaignsBox = null!;
+    private OptionButton _flyerDistrict = null!;
+    private Button _btnBillboard = null!, _btnRadio = null!, _btnBlowout = null!, _btnFlyers = null!;
+    private string _marketingSignature = "__init__";
     private bool _applying;
     private readonly Dictionary<string, Action> _openTab = new(StringComparer.Ordinal);
     private string _activeTab = "Selling";
@@ -217,6 +223,34 @@ public partial class PoliciesWindow : HudWindow
         // Default repairs.
         var repairs = Page("Repairs", "The repair approach and spending limits new repair plans start from");
         _repairsBox = repairs;
+
+        // Marketing & Advertising.
+        var marketing = Page("Marketing", "Advertise across the metro corridor and target city districts");
+        _marketingSummary = Ui.Text("", 620, UiTheme.TextPrimary, 14);
+        marketing.AddChild(Ui.Label("Local Advertising & Campaigns", UiTheme.Accent, 16));
+        marketing.AddChild(_marketingSummary);
+        marketing.AddChild(Ui.Label("Active campaigns", UiTheme.Accent, 14));
+        _activeCampaignsBox = Ui.Column(4);
+        marketing.AddChild(_activeCampaignsBox);
+        marketing.AddChild(new HSeparator());
+        marketing.AddChild(Ui.Label("Launch a campaign", UiTheme.Accent, 14));
+        _btnBillboard = Ui.Button("Highway Billboard ($85/day · +15% traffic)", () => _session.Issue(new StartCampaignCommand(MarketingCampaignKind.HighwayBillboard)));
+        _btnRadio = Ui.Button("Radio & Newspaper ($160/day · +24% traffic)", () => _session.Issue(new StartCampaignCommand(MarketingCampaignKind.RadioNewspaper)));
+        _btnBlowout = UiTheme.Primary(Ui.Button("Weekend Blowout ($240/day · 3d · +38%)", () => _session.Issue(new StartCampaignCommand(MarketingCampaignKind.WeekendBlowout))));
+        _flyerDistrict = new OptionButton { FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(180, 0) };
+        _btnFlyers = Ui.Button("Send District Flyers ($95/day · 7d)", () =>
+        {
+            if (_flyerDistrict.Selected >= 0 && _flyerDistrict.Selected < _session.Sim.City.Districts.Count)
+            {
+                string distId = _session.Sim.City.Districts[_flyerDistrict.Selected].Id;
+                _session.Issue(new StartCampaignCommand(MarketingCampaignKind.DistrictFlyers, distId));
+            }
+        }, "Boost shopper turnout and goodwill specifically in the chosen district for 7 days.");
+        marketing.AddChild(Ui.Row(6, _btnBillboard, _btnRadio));
+        marketing.AddChild(_btnBlowout);
+        marketing.AddChild(Ui.Row(8, Ui.Label("District:"), _flyerDistrict, _btnFlyers));
+        marketing.AddChild(Ui.Button("Open City & Demographics charts", () => _session.FollowLink("policies", "analytics", () => _session.ShowAnalyticsTab(4))));
+
         Closed += CommitInputs;
         VisibilityChanged += () => { if (!Visible) CommitInputs(); };
     }
@@ -328,6 +362,7 @@ public partial class PoliciesWindow : HudWindow
         if (!_standard.GetPopup().Visible) _standard.Select(Math.Max(0, shown));
         if (!_problems.GetPopup().Visible) _problems.Select(rules.HoldKnownProblems ? 1 : 0);
         RefreshRepairs();
+        RefreshMarketing(sim);
     }
 
     private void RefreshLoanExample(Simulation sim)
@@ -415,6 +450,63 @@ public partial class PoliciesWindow : HudWindow
             limit.ItemSelected += index => _session.Issue(new SetReconPolicyCommand(band, rule.Preset, rule.EnableAutoCutoff, percentages[(int)index]));
             string name = band switch { ReconPolicyBand.Budget => "Budget cars (under $4,000)", ReconPolicyBand.Retail => "Mid-priced cars ($4,000 to $10,000)", _ => "Premium cars (over $10,000)" };
             _repairsBox.AddChild(Ui.Column(4, Ui.Label(name, null, 13), preset, ask, limit, new HSeparator()));
+        }
+    }
+
+    private void RefreshMarketing(Simulation sim)
+    {
+        var city = sim.City;
+        if (_flyerDistrict.ItemCount != city.Districts.Count)
+        {
+            _flyerDistrict.Clear();
+            foreach (var d in city.Districts) _flyerDistrict.AddItem($"{d.Name} ({d.DistanceKm:0.0} km)");
+        }
+
+        long dailyCost = CitySystem.DailyAdvertisingCost(sim);
+        double trafficHr = CitySystem.CurrentRoadTrafficPerHour(sim);
+        double adLift = city.Districts.Count > 0
+            ? city.Campaigns.Where(c => c.Active).Sum(c => CitySystem.CampaignSpec(c.Kind).ArrivalBoost)
+            : 0;
+        double effectiveLift = Math.Min(0.65, adLift);
+        _marketingSummary.Text =
+            $"Live road traffic: {trafficHr:0} vehicles/hr · Current ad boost: +{effectiveLift:P0} walk-ins · Daily ad spend: {Ui.Money(dailyCost)}/day.\n"
+            + "Highway billboards build steady walk-ins; radio lifts mood across the city; flyers concentrate on one district for 7 days; blowouts run hard for 3 days.";
+
+        string selectedDist = _flyerDistrict.Selected >= 0 && _flyerDistrict.Selected < city.Districts.Count
+            ? city.Districts[_flyerDistrict.Selected].Id : "";
+        _btnBillboard.Disabled = city.Campaigns.Any(c => c.Active && c.Kind == MarketingCampaignKind.HighwayBillboard);
+        _btnRadio.Disabled = city.Campaigns.Any(c => c.Active && c.Kind == MarketingCampaignKind.RadioNewspaper);
+        _btnBlowout.Disabled = city.Campaigns.Any(c => c.Active && c.Kind == MarketingCampaignKind.WeekendBlowout);
+        _btnFlyers.Disabled = string.IsNullOrEmpty(selectedDist)
+            || city.Campaigns.Any(c => c.Active && c.Kind == MarketingCampaignKind.DistrictFlyers && c.TargetDistrictId == selectedDist);
+
+        string sig = sim.Today + "|" + string.Join(';', city.Campaigns.Select(c => $"{c.Id}:{c.Kind}:{c.TargetDistrictId}:{c.EndDay}:{c.Active}"));
+        if (sig == _marketingSignature) return;
+        _marketingSignature = sig;
+
+        foreach (var child in _activeCampaignsBox.GetChildren())
+        {
+            _activeCampaignsBox.RemoveChild(child);
+            child.QueueFree();
+        }
+
+        var active = city.Campaigns.Where(c => c.Active).ToList();
+        if (active.Count == 0)
+        {
+            _activeCampaignsBox.AddChild(Ui.Text("No campaigns running right now.", 600, UiTheme.Muted, 13));
+            return;
+        }
+
+        foreach (var ad in active)
+        {
+            var spec = CitySystem.CampaignSpec(ad.Kind);
+            string dist = string.IsNullOrEmpty(ad.TargetDistrictId) ? "" : $" ({city.FindDistrict(ad.TargetDistrictId)?.Name ?? ad.TargetDistrictId})";
+            string duration = ad.EndDay < 0 ? "Ongoing subscription" : $"{Math.Max(1, ad.EndDay - sim.Today)}d remaining";
+            var label = Ui.Label($"{spec.Name}{dist} — {Ui.Money(ad.DailyCost)}/day · +{spec.ArrivalBoost:P0} walk-ins · {duration}", UiTheme.TextPrimary, 13);
+            label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            int id = ad.Id;
+            var cancel = Ui.Button("Cancel", () => _session.Issue(new CancelCampaignCommand(id)));
+            _activeCampaignsBox.AddChild(Ui.Row(8, label, cancel));
         }
     }
 

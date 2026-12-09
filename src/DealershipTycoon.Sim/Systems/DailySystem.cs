@@ -177,7 +177,8 @@ internal sealed class DailySystem : ISimSystem
             paydowns += paydown;
         }
 
-        return new CashOutlook(sim.Ledger.Cash, wages, DailyUpkeep(sim) * CashOutlook.Days, interest, paydowns,
+        long dailyAds = CitySystem.DailyAdvertisingCost(sim);
+        return new CashOutlook(sim.Ledger.Cash, wages, (DailyUpkeep(sim) + dailyAds) * CashOutlook.Days, interest, paydowns,
             BankLoans.DueWithin(sim, CashOutlook.Days));
     }
 

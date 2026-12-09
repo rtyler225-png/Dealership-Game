@@ -18,6 +18,7 @@ public static class ChartPalette
         "wages" => SkyBlue,
         "recon" => UiTheme.Accent,
         "upkeep" => UiTheme.Mixed,
+        "advertising" => Violet,
         "interest" => UiTheme.Negative,
         "bank" => Violet,
         "comebacks" => Peach,

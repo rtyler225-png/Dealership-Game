@@ -229,7 +229,55 @@ public static class CitySystem
         }
 
         double cityDemandFactor = Math.Clamp(1.0 + (city.CachedInMarketShare - 0.25) * 0.35 + city.CachedAvgSentiment * 0.12, 0.85, 1.20);
-        return Math.Clamp(roadFactor * cityDemandFactor, 0.70, 1.50);
+        double adBoost = Math.Max(1.0, city.CachedCampaignArrivalBoost);
+        return Math.Clamp(roadFactor * cityDemandFactor * adBoost, 0.70, 2.10);
+    }
+
+    public static (string Name, long DailyCost, int DurationDays, double ArrivalBoost, double DailySentiment, double MoodBonus) CampaignSpec(MarketingCampaignKind kind) => kind switch
+    {
+        MarketingCampaignKind.HighwayBillboard => ("Highway Billboard", 85, -1, 0.15, 0.004, 0.00),
+        MarketingCampaignKind.RadioNewspaper => ("Radio & Newspaper", 160, -1, 0.24, 0.008, 0.02),
+        MarketingCampaignKind.DistrictFlyers => ("District Flyers", 95, 7, 0.10, 0.020, 0.01),
+        _ => ("Weekend Blowout Sale", 240, 3, 0.38, 0.006, 0.06),
+    };
+
+    public static long DailyAdvertisingCost(Simulation sim) =>
+        sim.State.City.Campaigns.Where(c => c.Active).Sum(c => c.DailyCost);
+
+    internal static Commands.CommandResult StartCampaign(Simulation sim, MarketingCampaignKind kind, string targetDistrictId)
+    {
+        if (sim.GameOverBlock() is { } gameOver) return gameOver;
+        var city = sim.State.City;
+        string district = kind == MarketingCampaignKind.DistrictFlyers ? targetDistrictId : string.Empty;
+        if (kind == MarketingCampaignKind.DistrictFlyers && city.FindDistrict(district) is null)
+        {
+            return Commands.CommandResult.Fail("Choose a valid city district to target with flyers.");
+        }
+
+        if (city.Campaigns.Any(c => c.Active && c.Kind == kind && c.TargetDistrictId == district))
+        {
+            return Commands.CommandResult.Fail("That marketing campaign is already running.");
+        }
+
+        var spec = CampaignSpec(kind);
+        int endDay = spec.DurationDays > 0 ? sim.Today + spec.DurationDays : -1;
+        city.MutableCampaigns.Add(new MarketingCampaign(sim.State.NewId(), kind, district, spec.DailyCost, sim.Today, endDay));
+        WarmDerivedCaches(sim.State);
+        return Commands.CommandResult.Ok;
+    }
+
+    internal static Commands.CommandResult CancelCampaign(Simulation sim, int campaignId)
+    {
+        var city = sim.State.City;
+        int idx = city.MutableCampaigns.FindIndex(c => c.Id == campaignId);
+        if (idx < 0)
+        {
+            return Commands.CommandResult.Fail("That campaign is no longer active.");
+        }
+
+        city.MutableCampaigns.RemoveAt(idx);
+        WarmDerivedCaches(sim.State);
+        return Commands.CommandResult.Ok;
     }
 
     public static double OverallDealershipFleetShare(Simulation sim) =>
@@ -248,6 +296,45 @@ public static class CitySystem
 
         var rng = city.CityRandom;
         city.CumulativeLocalPayroll += Math.Max(0, dailyWagesPaid);
+
+        // Process active marketing campaigns: charge daily cost, apply sentiment lift, retire expired runs.
+        var activeAds = city.MutableCampaigns.Where(c => c.Active).ToList();
+        if (activeAds.Count > 0)
+        {
+            long adSpend = activeAds.Sum(c => c.DailyCost);
+            if (adSpend > 0)
+            {
+                sim.Pay(LedgerCategory.Advertising, adSpend,
+                    $"Advertising ({activeAds.Count} active campaign{(activeAds.Count == 1 ? "" : "s")})");
+            }
+
+            foreach (var ad in activeAds)
+            {
+                var spec = CampaignSpec(ad.Kind);
+                if (ad.Kind == MarketingCampaignKind.DistrictFlyers && city.FindDistrict(ad.TargetDistrictId) is { } targetDist)
+                {
+                    targetDist.Sentiment = Math.Clamp(targetDist.Sentiment + spec.DailySentiment, -1.0, 1.0);
+                    foreach (var c in city.Citizens.Where(x => x.DistrictId == targetDist.Id))
+                    {
+                        c.DealershipSentiment = Math.Clamp(c.DealershipSentiment + spec.DailySentiment, -1.0, 1.0);
+                    }
+                }
+                else if (ad.Kind == MarketingCampaignKind.HighwayBillboard && city.FindDistrict(city.HomeDistrictId) is { } homeDist)
+                {
+                    homeDist.Sentiment = Math.Clamp(homeDist.Sentiment + spec.DailySentiment, -1.0, 1.0);
+                }
+                else
+                {
+                    foreach (var d in city.Districts)
+                    {
+                        d.Sentiment = Math.Clamp(d.Sentiment + spec.DailySentiment, -1.0, 1.0);
+                    }
+                }
+            }
+
+            city.MutableCampaigns.RemoveAll(c => c.EndDay >= 0 && sim.Today >= c.EndDay);
+            WarmDerivedCaches(sim.State);
+        }
 
         bool weekend = sim.Calendar.DayOfWeekOf(sim.Today) is DayOfWeek.Saturday or DayOfWeek.Sunday;
         double confidence = sim.State.Rules.FreezeMarket ? 1.0 : sim.State.Market.ConsumerConfidence;
@@ -366,7 +453,8 @@ public static class CitySystem
             double distFactor = districts.TryGetValue(c.DistrictId, out var d) ? 1.0 / (1.0 + d.DistanceKm * 0.08) : 1.0;
             double needFactor = 0.20 + Math.Pow(Math.Clamp(c.InMarketNeed, 0.05, 1.0), 1.6) * 2.2;
             double sentimentFactor = Math.Clamp(1.0 + c.DealershipSentiment * 0.45, 0.45, 1.55);
-            double w = distFactor * needFactor * sentimentFactor;
+            double flyerBoost = city.CachedTargetedDistricts.Contains(c.DistrictId) ? 2.5 : 1.0;
+            double w = distFactor * needFactor * sentimentFactor * flyerBoost;
             weights[i] = w;
             totalWeight += w;
         }
@@ -639,6 +727,23 @@ public static class CitySystem
             city.CachedInMarketShare = 0.25;
             city.CachedAvgSentiment = 0.0;
         }
+
+        double boostSum = 0.0;
+        double moodSum = 0.0;
+        city.CachedTargetedDistricts.Clear();
+        foreach (var ad in city.Campaigns)
+        {
+            if (!ad.Active) continue;
+            var spec = CampaignSpec(ad.Kind);
+            boostSum += spec.ArrivalBoost;
+            moodSum += spec.MoodBonus;
+            if (ad.Kind == MarketingCampaignKind.DistrictFlyers && !string.IsNullOrEmpty(ad.TargetDistrictId))
+            {
+                city.CachedTargetedDistricts.Add(ad.TargetDistrictId);
+            }
+        }
+        city.CachedCampaignArrivalBoost = Math.Clamp(1.0 + boostSum, 1.0, 1.65);
+        city.CachedCampaignMoodBonus = Math.Clamp(moodSum, 0.0, 0.15);
     }
 
     private static void RecordSnapshot(SimState state, long dailyWagesPaid, double dailyTraffic)

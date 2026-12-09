@@ -10,6 +10,43 @@ public enum CitizenVehicleStatus
     RivalCar,
 }
 
+public enum MarketingCampaignKind
+{
+    HighwayBillboard,
+    RadioNewspaper,
+    DistrictFlyers,
+    WeekendBlowout,
+}
+
+/// <summary>An active local marketing or advertising campaign targeting the metro corridor or a district.</summary>
+public sealed class MarketingCampaign
+{
+    public MarketingCampaign(int id, MarketingCampaignKind kind, string targetDistrictId, long dailyCost, int startDay, int endDay)
+    {
+        Id = id;
+        Kind = kind;
+        TargetDistrictId = targetDistrictId;
+        DailyCost = dailyCost;
+        StartDay = startDay;
+        EndDay = endDay;
+    }
+
+    public int Id { get; }
+
+    public MarketingCampaignKind Kind { get; }
+
+    public string TargetDistrictId { get; }
+
+    public long DailyCost { get; }
+
+    public int StartDay { get; }
+
+    /// <summary>Exclusive end day for fixed-duration campaigns, or -1 for ongoing subscriptions.</summary>
+    public int EndDay { get; internal set; }
+
+    public bool Active { get; internal set; } = true;
+}
+
 /// <summary>
 /// One municipality district or commuter corridor in the regional simulation.
 /// Prepared for multi-location expansion: each district tracks its own population, traffic,
@@ -158,6 +195,7 @@ public sealed class CityState
     private readonly List<CityDistrict> _districts = [];
     private readonly List<CityCitizen> _citizens = [];
     private readonly List<CityDailySnapshot> _dailyHistory = [];
+    private readonly List<MarketingCampaign> _campaigns = [];
 
     public CityState(ulong careerSeed)
     {
@@ -193,6 +231,12 @@ public sealed class CityState
 
     internal double CachedAvgSentiment { get; set; }
 
+    internal double CachedCampaignArrivalBoost { get; set; } = 1.0;
+
+    internal double CachedCampaignMoodBonus { get; set; }
+
+    internal HashSet<string> CachedTargetedDistricts { get; } = new(StringComparer.Ordinal);
+
     public IReadOnlyList<CityDistrict> Districts => _districts;
 
     internal List<CityDistrict> MutableDistricts => _districts;
@@ -204,6 +248,10 @@ public sealed class CityState
     public IReadOnlyList<CityDailySnapshot> DailyHistory => _dailyHistory;
 
     internal List<CityDailySnapshot> MutableDailyHistory => _dailyHistory;
+
+    public IReadOnlyList<MarketingCampaign> Campaigns => _campaigns;
+
+    internal List<MarketingCampaign> MutableCampaigns => _campaigns;
 
     public int TotalPopulation => _districts.Sum(d => d.Population);
 

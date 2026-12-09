@@ -177,6 +177,10 @@ internal sealed class CustomerSystem : ISimSystem
         {
             mind.Mood = Math.Min(1.0, mind.Mood + 0.12);
         }
+        if (sim.State.City.CachedCampaignMoodBonus > 0)
+        {
+            mind.Mood = Math.Min(1.0, mind.Mood + sim.State.City.CachedCampaignMoodBonus);
+        }
 
         var person = sim.AddPerson(PersonKind.Customer, door.Center);
         person.Customer = mind;

@@ -23,7 +23,7 @@ public sealed partial class DeskWindow : HudWindow
     private TabContainer _pages = null!;
     private Tree _workList = null!, _days = null!, _transactions = null!;
     private ColumnChooser _workColumns = null!, _dayColumns = null!, _transactionColumns = null!;
-    private Label _floorMetric = null!, _retailMetric = null!, _shiftMetric = null!;
+    private Label _floorMetric = null!, _retailMetric = null!, _shiftMetric = null!, _trafficMetric = null!;
     private Label _subject = null!, _selectedWork = null!, _selectedDay = null!, _queueEmpty = null!;
     private ScrollContainer _workDetails = null!;
     private OptionButton _filter = null!;
@@ -51,7 +51,7 @@ public sealed partial class DeskWindow : HudWindow
         _session = session;
         BuildFrame("Dealership Desk", new Vector2(930, 0));
         Body.AddChild(Ui.Row(10, Metric("Customers on site", out _floorMetric), Metric("Retail sold today", out _retailMetric),
-            Metric("Salespeople on shift", out _shiftMetric)));
+            Metric("Salespeople on shift", out _shiftMetric), Metric("Road traffic / hr", out _trafficMetric)));
         _pages = new TabContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         Body.AddChild(_pages);
         BuildWorkPage();
@@ -194,6 +194,10 @@ public sealed partial class DeskWindow : HudWindow
         _floorMetric.Text = sim.People.Values.Count(p => p.Customer is { State: not CustomerState.Leaving }).ToString();
         _retailMetric.Text = Recent(sim.Ledger.Disposals, sim.Today, d => d.DayIndex).Count(d => d.Kind == DisposalKind.Retail).ToString();
         _shiftMetric.Text = sim.StaffOnShift("salesperson").Count().ToString();
+        double trafficHr = DealershipTycoon.Sim.City.CitySystem.CurrentRoadTrafficPerHour(sim);
+        double baselineHr = Math.Max(1.0, DealershipTycoon.Sim.City.CitySystem.BaselineOpenHourTraffic(sim));
+        _trafficMetric.Text = $"{trafficHr:0}/hr";
+        _trafficMetric.Modulate = trafficHr >= baselineHr ? UiTheme.Positive : trafficHr >= baselineHr * 0.8 ? UiTheme.TextPrimary : UiTheme.Muted;
         if (_pages.CurrentTab == 0) RefreshWork();
         else if (_pages.CurrentTab == 1) RefreshHistory();
         else RefreshSales();

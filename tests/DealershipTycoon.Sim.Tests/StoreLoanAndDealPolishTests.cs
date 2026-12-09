@@ -147,7 +147,7 @@ public class StoreLoanAndDealPolishTests
         Assert.True(new SellLoanCommand(loan2.Id).Execute(sim2).Succeeded);
 
         var save1 = sim1.CreateSave();
-        Assert.Equal(39, save1.Version);
+        Assert.Equal(SaveData.CurrentVersion, save1.Version);
         var reloaded1 = Simulation.FromSave(TestContent.Database, SaveSerializer.Deserialize(SaveSerializer.Serialize(save1)));
         Assert.True(Assert.Single(reloaded1.Loans).GraceUsed);
 

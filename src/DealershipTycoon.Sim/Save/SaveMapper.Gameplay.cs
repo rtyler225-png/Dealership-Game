@@ -109,6 +109,15 @@ public sealed record CityDailySnapshotSave(
     int JobsSupported,
     int DealerSalesCumulative);
 
+public sealed record MarketingCampaignSave(
+    int Id,
+    string Kind,
+    string TargetDistrictId,
+    long DailyCost,
+    int StartDay,
+    int EndDay,
+    bool Active = true);
+
 public sealed record CitySave(
     IReadOnlyList<ulong> Random,
     string CityName,
@@ -120,7 +129,8 @@ public sealed record CitySave(
     int CumulativePredatoryFallouts,
     IReadOnlyList<CityDistrictSave> Districts,
     IReadOnlyList<CityCitizenSave> Citizens,
-    IReadOnlyList<CityDailySnapshotSave> DailyHistory);
+    IReadOnlyList<CityDailySnapshotSave> DailyHistory,
+    IReadOnlyList<MarketingCampaignSave>? Campaigns = null);
 
 public sealed record DailySnapshotSave(
     int DayIndex,
@@ -454,6 +464,9 @@ internal static partial class SaveMapper
                     s.DealershipFleetSharePct, s.RivalFleetSharePct, s.AvgCreditScore,
                     s.AvgSentimentPct, s.MunicipalTaxTotal, s.LocalPayrollTotal,
                     s.JobsSupported, s.DealerSalesCumulative))
+                .ToList(),
+            state.City.Campaigns
+                .Select(c => new MarketingCampaignSave(c.Id, c.Kind.ToString(), c.TargetDistrictId, c.DailyCost, c.StartDay, c.EndDay, c.Active))
                 .ToList()),
         AuctionLots = state.Auction.Lots
             .Select(l => new AuctionLotSave(l.Id, l.CarId, l.Grade, l.RivalTopBid, l.Status.ToString(), l.SoldFor)
@@ -764,6 +777,17 @@ internal static partial class SaveMapper
                     s.DealershipFleetSharePct, s.RivalFleetSharePct, s.AvgCreditScore,
                     s.AvgSentimentPct, s.MunicipalTaxTotal, s.LocalPayrollTotal,
                     s.JobsSupported, s.DealerSalesCumulative)));
+            state.City.MutableCampaigns.Clear();
+            if (citySave.Campaigns is { } savedCampaigns)
+            {
+                foreach (var cs in savedCampaigns)
+                {
+                    var kind = Enum.TryParse<MarketingCampaignKind>(cs.Kind, out var parsed)
+                        ? parsed : MarketingCampaignKind.HighwayBillboard;
+                    state.City.MutableCampaigns.Add(new MarketingCampaign(
+                        cs.Id, kind, cs.TargetDistrictId, cs.DailyCost, cs.StartDay, cs.EndDay) { Active = cs.Active });
+                }
+            }
             CitySystem.WarmDerivedCaches(state);
         }
 

@@ -70,7 +70,9 @@ public partial class MarketWindow : HudWindow
             _orderQuantity);
         details.AddChild(Ui.Section("Economy and price guide", false, out var economy));
         _macro = Ui.Text("", 480, UiTheme.Muted, 13); economy.AddChild(_macro);
-        economy.AddChild(Ui.Button("Credit & bank loans", () => _session.FollowLink("market", "finances", () => _session.ShowCredit())));
+        economy.AddChild(Ui.Row(8,
+            Ui.Button("Credit & bank loans", () => _session.FollowLink("market", "finances", () => _session.ShowCredit())),
+            Ui.Button("City & Demographics", () => _session.FollowLink("market", "analytics", () => _session.ShowAnalyticsTab(4)))));
         details.AddChild(Ui.Section("News", false, out _news));
         Body.AddChild(Ui.ListAndDetails(Ui.Column(8, _list, _orderPanel), details, 520, 470));
     }
@@ -205,6 +207,7 @@ public partial class MarketWindow : HudWindow
             + $"Prime rate: {prime:P1} (your floorplan: {floorApr:P1} APR at {sim.Ledger.CreditScore} credit).\n"
             + $"Gas prices: {sim.Market.GasPriceIndex:0.00} times normal.\n"
             + $"Buyer confidence: {sim.Market.ConsumerConfidence:0.00} times normal.\nImport taxes: {sim.Market.ImportTariffIndex:0.00} times normal.\n"
+            + $"City corridor: {sim.City.TotalPopulation:N0} residents · {DealershipTycoon.Sim.City.CitySystem.CurrentRoadTrafficPerHour(sim):0}/hr road traffic · {DealershipTycoon.Sim.City.CitySystem.OverallDealershipFleetShare(sim):P1} local fleet share.\n"
             + $"New guide in {sim.Calendar.DaysUntilNextBook(sim.Today)} days."
             + (sim.State.Rules.FreezeMarket ? " Market changes are frozen." : "");
         string newsKey = string.Join('|', sim.Market.News.Select(n => $"{n.DayIndex}:{n.Headline}"));

@@ -471,8 +471,8 @@ public partial class FinancesWindow : HudWindow
         long Spent(int m, params LedgerCategory[] categories) =>
             ledger.Entries.Where(e => categories.Contains(e.Category) && calendar.MonthIndexOf(e.DayIndex) == m).Sum(e => e.Amount);
         long Profit(int m) => Out(m).Sum(d => d.Profit)
-            + Spent(m, LedgerCategory.Wages, LedgerCategory.Utilities, LedgerCategory.Theft, LedgerCategory.Other, LedgerCategory.Comebacks,
-                LedgerCategory.Repossession);
+            + Spent(m, LedgerCategory.Wages, LedgerCategory.Utilities, LedgerCategory.Advertising, LedgerCategory.Theft, LedgerCategory.Other,
+                LedgerCategory.Comebacks, LedgerCategory.Repossession);
 
         string Retail(int m, Func<List<CarDisposal>, string> show)
         {
@@ -510,7 +510,7 @@ public partial class FinancesWindow : HudWindow
                 - Spent(m, LedgerCategory.Repossession)));
         }
 
-        Row("Wages and running costs", m => Ui.Money(-Spent(m, LedgerCategory.Wages, LedgerCategory.Utilities, LedgerCategory.Other)));
+        Row("Wages and running costs", m => Ui.Money(-Spent(m, LedgerCategory.Wages, LedgerCategory.Utilities, LedgerCategory.Advertising, LedgerCategory.Other)));
 
         long invested = sim.Cars.Values.Sum(c => c.TotalInvested);
         int aged = sim.Cars.Values.Count(c => c.DaysInStock(sim.Today) >= 30);
@@ -543,6 +543,7 @@ public partial class FinancesWindow : HudWindow
         LedgerCategory.Repossession => "Repossession fees",
         LedgerCategory.BankLoanProceeds => "Bank loan proceeds",
         LedgerCategory.BankLoanPayments => "Bank loan payments",
+        LedgerCategory.Advertising => "Advertising & marketing",
         _ => "Other",
     };
 }

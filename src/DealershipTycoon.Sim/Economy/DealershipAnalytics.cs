@@ -347,11 +347,11 @@ public static class DealershipAnalytics
                 revenue += e.Amount;
             }
             if (e.Amount < 0 && e.Category is LedgerCategory.Wages or LedgerCategory.Utilities or LedgerCategory.FloorplanInterest
-                or LedgerCategory.Comebacks or LedgerCategory.Repossession or LedgerCategory.Theft or LedgerCategory.Other)
+                or LedgerCategory.Advertising or LedgerCategory.Comebacks or LedgerCategory.Repossession or LedgerCategory.Theft or LedgerCategory.Other)
             {
                 opCosts += -e.Amount;
             }
-            if (e.Category is LedgerCategory.Wages or LedgerCategory.Utilities or LedgerCategory.Theft
+            if (e.Category is LedgerCategory.Wages or LedgerCategory.Utilities or LedgerCategory.Advertising or LedgerCategory.Theft
                 or LedgerCategory.Other or LedgerCategory.Comebacks or LedgerCategory.Repossession)
             {
                 runningSigned += e.Amount;
@@ -458,7 +458,7 @@ public static class DealershipAnalytics
             .Where(d => calendar.MonthIndexOf(d.DayIndex) == monthIdx)
             .Sum(d => d.Profit);
         long running = sim.Ledger.Entries
-            .Where(e => e.Category is LedgerCategory.Wages or LedgerCategory.Utilities or LedgerCategory.Theft
+            .Where(e => e.Category is LedgerCategory.Wages or LedgerCategory.Utilities or LedgerCategory.Advertising or LedgerCategory.Theft
                             or LedgerCategory.Other or LedgerCategory.Comebacks or LedgerCategory.Repossession
                         && calendar.MonthIndexOf(e.DayIndex) == monthIdx)
             .Sum(e => e.Amount);
@@ -515,11 +515,12 @@ public static class DealershipAnalytics
 
             long[] wages = monthIndices.Select(m => EntrySum(m, LedgerCategory.Wages)).ToArray();
             long[] utilities = monthIndices.Select(m => EntrySum(m, LedgerCategory.Utilities)).ToArray();
+            long[] advertising = monthIndices.Select(m => EntrySum(m, LedgerCategory.Advertising)).ToArray();
             long[] floorplanInt = monthIndices.Select(m => EntrySum(m, LedgerCategory.FloorplanInterest)).ToArray();
             long[] comebacks = monthIndices.Select(m => EntrySum(m, LedgerCategory.Comebacks)).ToArray();
             long[] repoFees = monthIndices.Select(m => EntrySum(m, LedgerCategory.Repossession)).ToArray();
             long[] theftOther = monthIndices.Select(m => EntrySum(m, LedgerCategory.Theft, LedgerCategory.Other)).ToArray();
-            long[] operatingCosts = monthIndices.Select((_, i) => wages[i] + utilities[i] + floorplanInt[i] + comebacks[i] + repoFees[i] + theftOther[i]).ToArray();
+            long[] operatingCosts = monthIndices.Select((_, i) => wages[i] + utilities[i] + advertising[i] + floorplanInt[i] + comebacks[i] + repoFees[i] + theftOther[i]).ToArray();
 
             long[] netProfit = monthIndices.Select(m => ComputeMonthNetProfit(sim, m)).ToArray();
             long totalGrossAbs = Math.Max(1, Math.Abs(grossCarTotal.Sum()));
@@ -532,6 +533,7 @@ public static class DealershipAnalytics
 
             rows.Add(MakeRow("Staff wages", m => EntrySum(m, LedgerCategory.Wages), shareDenom: totalExpenseAbs));
             rows.Add(MakeRow("Rent & utilities", m => EntrySum(m, LedgerCategory.Utilities), shareDenom: totalExpenseAbs));
+            rows.Add(MakeRow("Advertising & marketing", m => EntrySum(m, LedgerCategory.Advertising), shareDenom: totalExpenseAbs));
             rows.Add(MakeRow("Car loan interest", m => EntrySum(m, LedgerCategory.FloorplanInterest), shareDenom: totalExpenseAbs));
             rows.Add(MakeRow("Comebacks & goodwill", m => EntrySum(m, LedgerCategory.Comebacks), shareDenom: totalExpenseAbs));
             rows.Add(MakeRow("Repossession fees", m => EntrySum(m, LedgerCategory.Repossession), shareDenom: totalExpenseAbs));
@@ -619,6 +621,7 @@ public static class DealershipAnalytics
         LedgerCategory.Repossession => "Repossession towing",
         LedgerCategory.BankLoanProceeds => "Bank loan proceeds",
         LedgerCategory.BankLoanPayments => "Bank loan payments",
+        LedgerCategory.Advertising => "Advertising & marketing",
         _ => category.ToString(),
     };
 
@@ -635,6 +638,7 @@ public static class DealershipAnalytics
             ("Wages", SumNeg(LedgerCategory.Wages), "wages"),
             ("Repairs & parts", SumNeg(LedgerCategory.Recon), "recon"),
             ("Rent & utilities", SumNeg(LedgerCategory.Utilities), "upkeep"),
+            ("Advertising", SumNeg(LedgerCategory.Advertising), "advertising"),
             ("Car loan interest", SumNeg(LedgerCategory.FloorplanInterest), "interest"),
             ("Bank loan payments", SumNeg(LedgerCategory.BankLoanPayments), "bank"),
             ("Comebacks & repo", SumNeg(LedgerCategory.Comebacks, LedgerCategory.Repossession), "comebacks"),
@@ -688,8 +692,9 @@ public static class DealershipAnalytics
             long gross = sim.Ledger.Disposals.Where(d => calendar.MonthIndexOf(d.DayIndex) == m).Sum(d => d.Profit);
             long costs = sim.Ledger.Entries
                 .Where(e => calendar.MonthIndexOf(e.DayIndex) == m && e.Amount < 0
-                            && e.Category is LedgerCategory.Wages or LedgerCategory.Utilities or LedgerCategory.FloorplanInterest
-                                or LedgerCategory.Comebacks or LedgerCategory.Repossession or LedgerCategory.Theft or LedgerCategory.Other)
+                            && e.Category is LedgerCategory.Wages or LedgerCategory.Utilities or LedgerCategory.Advertising
+                                or LedgerCategory.FloorplanInterest or LedgerCategory.Comebacks or LedgerCategory.Repossession
+                                or LedgerCategory.Theft or LedgerCategory.Other)
                 .Sum(e => -e.Amount);
             long net = ComputeMonthNetProfit(sim, m);
             int sold = sim.Ledger.Disposals.Count(d => calendar.MonthIndexOf(d.DayIndex) == m && d.Kind == DisposalKind.Retail);
