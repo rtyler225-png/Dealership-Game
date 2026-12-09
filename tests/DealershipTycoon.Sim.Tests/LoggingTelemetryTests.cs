@@ -92,6 +92,63 @@ public class LoggingTelemetryTests
             SaveSerializer.Serialize(noLog.CreateSave() with { SavedAtUtc = DateTime.UnixEpoch }));
     }
 
+    [Fact]
+    public void Default_markup_policy_prices_new_arrivals_persists_in_save_and_logs_policy()
+    {
+        var sim = TestContent.NewGame(51);
+        DemoSetup.Build(sim);
+        InventoryTests.Run(sim, new SetDefaultMarkupCommand(0.25));
+
+        var car = InventoryTests.BuyCar(sim);
+        long expected = MarketGuide.StickerFor(sim.Guide.Retail(car), 0.25);
+        Assert.Equal(expected, car.StickerPrice);
+        Assert.Equal(0.25, sim.EffectiveDefaultMarkup, precision: 4);
+        Assert.Contains(sim.Log.Recent(category: SimLog.Categories.Policy),
+            e => e.Text.Contains("DefaultMarkup=+25%") && e.Text.Contains("SetDefaultMarkupCommand"));
+
+        var loaded = Simulation.FromSave(sim.Content, SaveSerializer.Deserialize(SaveSerializer.Serialize(sim.CreateSave())));
+        Assert.Equal(SaveData.CurrentVersion, sim.CreateSave().Version);
+        Assert.Equal(0.25, loaded.EffectiveDefaultMarkup, precision: 4);
+        Assert.Equal(expected, loaded.FindCar(car.Id)!.StickerPrice);
+    }
+
+    [Fact]
+    public void High_reputation_sales_gain_uses_diminishing_returns_above_85_percent()
+    {
+        var sim = TestContent.NewGame(53);
+        DemoSetup.Build(sim);
+        sim.ProcessCommands();
+        sim.State.Reputation = 0.80;
+        var carA = sim.Cars.Values.First(c => !c.IsServiceVehicle);
+        var buyerA = sim.AddPerson(People.PersonKind.Customer, new Grid.TileCoord(10, 10).Center);
+        buyerA.Customer = new People.CustomerMind
+        {
+            Budget = 50_000,
+            WantedDemographic = null,
+            PatienceMinutes = 30,
+            Haggle = People.HaggleStyle.Normal,
+            CarsToBrowse = 2,
+            Entrance = new Grid.TileCoord(10, 10),
+        };
+        sim.CompleteSale(buyerA, carA, carA.StickerPrice, 0);
+        Assert.Equal(0.81, sim.State.Reputation, precision: 4);
+
+        sim.State.Reputation = 0.90;
+        var carB = sim.Cars.Values.First(c => !c.IsServiceVehicle && c.Id != carA.Id);
+        var buyerB = sim.AddPerson(People.PersonKind.Customer, new Grid.TileCoord(10, 10).Center);
+        buyerB.Customer = new People.CustomerMind
+        {
+            Budget = 50_000,
+            WantedDemographic = null,
+            PatienceMinutes = 30,
+            Haggle = People.HaggleStyle.Normal,
+            CarsToBrowse = 2,
+            Entrance = new Grid.TileCoord(10, 10),
+        };
+        sim.CompleteSale(buyerB, carB, carB.StickerPrice, 0);
+        Assert.Equal(0.903, sim.State.Reputation, precision: 4);
+    }
+
     private sealed record BuyCarCommandForTest(int MinCondHold) : ISimCommand
     {
         public CommandResult Execute(Simulation sim)

@@ -69,7 +69,7 @@ internal static partial class SaveMapper
                 state.Rules.LendingEnabled, state.Rules.WeakestCredit.ToString(), state.Rules.MinDownPercent, state.Rules.OwnsTowTruck,
                 state.Rules.TradeInOfferPercent, state.Rules.TradeInMinCondition,
                 state.Rules.TradeInMaxMiles, state.Rules.RefuseUpsideDownTradeIns,
-                state.Rules.FranchiseMakerId, state.Rules.FranchiseEndsDay, state.Rules.StoreLoanApr),
+                state.Rules.FranchiseMakerId, state.Rules.FranchiseEndsDay, state.Rules.StoreLoanApr, state.Rules.DefaultMarkup),
             NextId = state.NextId,
             Extra = SaveExtra(state, content),
         };
@@ -172,6 +172,7 @@ internal static partial class SaveMapper
             state.Rules.AcceptTradeIns = save.Rules.AcceptTradeIns;
             state.Rules.FreezeMarket = save.Rules.FreezeMarket;
             state.Rules.DefaultBuyersGuide = Enum.TryParse<BuyersGuide>(save.Rules.DefaultBuyersGuide, out var guide) ? guide : BuyersGuide.AsIs;
+            state.Rules.DefaultMarkup = save.Rules.DefaultMarkup is { } m && double.IsFinite(m) ? Math.Clamp(m, -0.99, 100.0) : null;
             state.Rules.AsIsGoodwillLimit = Math.Max(0, save.Rules.AsIsGoodwillLimit);
             state.Rules.MinSaleCondition = Math.Clamp(save.Rules.MinSaleCondition, 0, 100);
             state.Rules.HoldKnownProblems = save.Rules.HoldKnownProblems;

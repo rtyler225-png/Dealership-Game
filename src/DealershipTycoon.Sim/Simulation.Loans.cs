@@ -90,7 +90,7 @@ public sealed partial class Simulation
         car.Status = CarStatus.AwaitingStall;
         State.MutableLoanCars.Add(car.Id, car);
         Publish(new CarSold(Clock.Tick, car.Id, description, terms.Total, terms.Total - car.TotalInvested, salespersonStaffId, loan.Id));
-        State.Reputation = Math.Clamp(State.Reputation + 0.01, 0, 1);
+        ChangeReputation(State.Reputation >= 0.85 ? 0.003 : 0.01);
         mind.Bought = true;
 
         car.Position = departFrom;
@@ -139,7 +139,7 @@ public sealed partial class Simulation
         car.HeldForStandard = false;
         car.AcquiredDay = Today;
         car.BuyersGuide = State.Rules.DefaultBuyersGuide;
-        SetSticker(car, MarketGuide.StickerFor(Guide.Retail(car), Content.Balance.Inventory.DefaultMarkup));
+        SetSticker(car, MarketGuide.StickerFor(Guide.Retail(car), EffectiveDefaultMarkup));
         car.Status = CarStatus.AwaitingStall;
         State.MutableCars.Add(car.Id, car);
         Ledger.MutableDisposals.Add(new CarDisposal(Today, DisposalKind.WriteOff, loan.CarDescription, value, unpaid,

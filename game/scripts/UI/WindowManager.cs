@@ -227,7 +227,12 @@ public partial class WindowManager : Control
         window.FitAfterViewportChange();
         BringToFront(window);
         SyncOpenWindows();
-        Callable.From(() => LogWindowLayout(window)).CallDeferred();
+        Callable.From(() =>
+        {
+            if (!IsInstanceValid(window) || !window.Visible) return;
+            window.FitAfterViewportChange();
+            LogWindowLayout(window);
+        }).CallDeferred();
         OpenChanged?.Invoke();
     }
 
@@ -360,7 +365,18 @@ public partial class WindowManager : Control
         }
         foreach (var window in _stack)
         {
-            if (!window.Visible || window.Detached)
+            if (!window.Visible) continue;
+            if (!window.Minimized)
+            {
+                var limit = screen - new Vector2(16, Hud.DockHeight + 16);
+                var minSize = window.GetCombinedMinimumSize();
+                if (window.Size.X > limit.X + 1 || window.Size.Y > limit.Y + 1 || minSize.X > limit.X + 1 || minSize.Y > limit.Y + 1)
+                {
+                    window.FitAfterViewportChange();
+                }
+            }
+
+            if (window.Detached)
             {
                 continue;
             }

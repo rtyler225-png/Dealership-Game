@@ -125,7 +125,7 @@ public sealed partial class Simulation
         RemoveCar(car, price, LedgerCategory.CarSales, $"Sold {description}");
         Ledger.MutableDisposals[^1] = Ledger.MutableDisposals[^1] with { BuyerPersonId = buyerPersonId, BuyerName = buyerName };
         Publish(new CarSold(Clock.Tick, car.Id, description, price, profit, salespersonStaffId));
-        State.Reputation = Math.Clamp(State.Reputation + 0.01, 0, 1);
+        ChangeReputation(State.Reputation >= 0.85 ? 0.003 : 0.01);
 
         if (buyer.Customer is { } mind)
         {

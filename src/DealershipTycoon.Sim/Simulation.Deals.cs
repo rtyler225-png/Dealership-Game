@@ -178,7 +178,7 @@ public sealed partial class Simulation
         car.BookValueAtPurchase = Guide.Retail(car);
         car.FloorplanOwed = 0;
         car.AcquiredDay = Today;
-        SetSticker(car, MarketGuide.StickerFor(Guide.Retail(car), Content.Balance.Inventory.DefaultMarkup));
+        SetSticker(car, MarketGuide.StickerFor(Guide.Retail(car), EffectiveDefaultMarkup));
         car.Status = CarStatus.AwaitingStall;
         Systems.PeopleDirectory.PopulateInitialTitleHistory(this, car);
         Systems.PeopleDirectory.RecordTradeIn(this, seller, car, deal.TradeInAllowance);

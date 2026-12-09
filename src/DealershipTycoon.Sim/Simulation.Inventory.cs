@@ -102,6 +102,9 @@ public sealed partial class Simulation
     /// <summary>The lot a scenario hands the player is on sale as it stands.</summary>
     internal const string StartingStock = "starting inventory";
 
+    /// <summary>The markup over retail guide used when pricing newly acquired stock.</summary>
+    public double EffectiveDefaultMarkup => State.Rules.DefaultMarkup ?? Content.Balance.Inventory.DefaultMarkup;
+
     /// <summary>Takes ownership of a car bought for <paramref name="cost"/>, financed on the floorplan, and parks it.</summary>
     internal void AcquireCar(Car car, long cost, string how, long cashFees = 0)
     {
@@ -109,7 +112,7 @@ public sealed partial class Simulation
         car.BookValueAtPurchase = Guide.Retail(car);
         car.FloorplanOwed = cost;
         car.AcquiredDay = Today;
-        SetSticker(car, MarketGuide.StickerFor(Guide.Retail(car), Content.Balance.Inventory.DefaultMarkup));
+        SetSticker(car, MarketGuide.StickerFor(Guide.Retail(car), EffectiveDefaultMarkup));
         car.Status = CarStatus.AwaitingStall;
         car.BuyersGuide = State.Rules.DefaultBuyersGuide;
         Systems.PeopleDirectory.PopulateInitialTitleHistory(this, car);

@@ -69,6 +69,30 @@ internal sealed class SimTelemetry
             case ReconFinished:
                 _reconCompleted++;
                 break;
+
+            case LoanPaymentMissed missed:
+                sim.Log.Write(sim.Clock.Tick, SimLog.Categories.Loans, $"MissedPayment LoanId={missed.LoanId} Buyer={missed.BuyerName} Car={missed.Description}");
+                break;
+
+            case LoanPaidOff paidOff:
+                sim.Log.Write(sim.Clock.Tick, SimLog.Categories.Loans, $"LoanPaidOff LoanId={paidOff.LoanId} Buyer={paidOff.BuyerName}");
+                break;
+
+            case CarRepossessed repo:
+                sim.Log.Write(sim.Clock.Tick, SimLog.Categories.Loans, $"Repossessed LoanId={repo.LoanId} CarId={repo.CarId} Buyer={repo.BuyerName}");
+                break;
+
+            case LoanCarLost lost:
+                sim.Log.Write(sim.Clock.Tick, SimLog.Categories.Loans, $"LoanCarLost LoanId={lost.LoanId} Buyer={lost.BuyerName} Unpaid={lost.Unpaid}");
+                break;
+
+            case CarStolen stolen:
+                sim.Log.Write(sim.Clock.Tick, SimLog.Categories.Diag, $"Stolen CarId={stolen.CarId} Desc={stolen.Description} Invested={stolen.Invested}");
+                break;
+
+            case LicenceSuspended susp:
+                sim.Log.Write(sim.Clock.Tick, SimLog.Categories.Diag, $"LicenceSuspended UntilDay={susp.UntilDay}");
+                break;
         }
     }
 

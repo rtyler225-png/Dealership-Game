@@ -36,6 +36,7 @@ public partial class PoliciesWindow : HudWindow
     private OptionButton _maxMiles = null!;
     private CheckBox _refuseUpsideDown = null!;
     private OptionButton _defaultGuide = null!;
+    private SpinBox _defaultMarkup = null!;
     private SpinBox _goodwill = null!;
     private CheckBox _lending = null!;
     private OptionButton _weakest = null!;
@@ -116,6 +117,34 @@ public partial class PoliciesWindow : HudWindow
         selling.AddChild(Ui.Label("Buyers Guide", UiTheme.Accent, 16));
         selling.AddChild(Ui.Row(8, Ui.Label("Cars you buy from now on are sold:"), _defaultGuide));
         selling.AddChild(Ui.Text("Change single cars in Cars. A warranty sells for a bit more; you pay for what breaks in the first month.", 620, UiTheme.Muted, 13));
+        selling.AddChild(new HSeparator());
+        _defaultMarkup = new NumberBox
+        {
+            MinValue = -99, MaxValue = 10_000, Step = 1, AllowGreater = true,
+            Value = 8, Suffix = "%", CustomMinimumSize = new Vector2(96, 0), SelectAllOnFocus = true,
+            TooltipText = "Default asking price above the retail guide on newly acquired auction cars, trade-ins and repossessions.",
+        };
+        _defaultMarkup.ValueChanged += pct =>
+        {
+            if (_applying) return;
+            _session.Issue(new SetDefaultMarkupCommand(pct / 100.0));
+            _session.Sim.ProcessCommands();
+        };
+        _defaultMarkup.GetLineEdit().TextChanged += text =>
+        {
+            if (_applying || !_defaultMarkup.GetLineEdit().HasFocus()) return;
+            if (!double.TryParse(text.Trim(), out double pct) || !double.IsFinite(pct) || pct < -99 || pct > 10_000) return;
+            _session.Issue(new SetDefaultMarkupCommand(pct / 100.0));
+            _session.Sim.ProcessCommands();
+        };
+        var applyAllBtn = Ui.Button("Apply to current stock", () =>
+        {
+            ApplyIfFocused(_defaultMarkup);
+            CarActions.PriceEveryCar(_session, _defaultMarkup.Value / 100.0);
+        }, "Reprice all current lot stock to the retail guide plus this markup");
+        selling.AddChild(Ui.Label("Default pricing", UiTheme.Accent, 16));
+        selling.AddChild(Ui.Row(8, Ui.Label("Price new arrivals at guide +"), _defaultMarkup, applyAllBtn));
+        selling.AddChild(Ui.Text("Applies automatically to new auction buys, trade-ins and repossessed cars as they arrive.", 620, UiTheme.Muted, 13));
         selling.AddChild(new HSeparator());
         selling.AddChild(Ui.Label("Comebacks", UiTheme.Accent, 16));
         selling.AddChild(Ui.Row(8, Ui.Label("Help As Is buyers who come back with repairs up to"), _goodwill));
@@ -318,7 +347,7 @@ public partial class PoliciesWindow : HudWindow
 
     private void CommitInputs()
     {
-        foreach (var box in new[] { _offer, _goodwill, _minDown, _storeApr })
+        foreach (var box in new[] { _offer, _goodwill, _defaultMarkup, _minDown, _storeApr })
         {
             if (!box.GetLineEdit().HasFocus()) continue;
             box.Apply();
@@ -369,6 +398,10 @@ public partial class PoliciesWindow : HudWindow
         {
             _defaultGuide.Select(_defaultGuide.GetItemIndex((int)rules.DefaultBuyersGuide));
             _goodwill.SetValueNoSignal(rules.AsIsGoodwillLimit);
+        }
+        if (!_defaultMarkup.GetLineEdit().HasFocus())
+        {
+            _defaultMarkup.SetValueNoSignal(Math.Round(sim.EffectiveDefaultMarkup * 100.0, 1));
         }
 
         if (!_minDown.GetLineEdit().HasFocus() && !_weakest.GetPopup().Visible)

@@ -57,6 +57,7 @@ def analyze(path: Path, last_days: int | None) -> int:
     city_days: list[dict[str, str]] = []
     policy_lines: list[tuple[int, str, str]] = []
     diag_lines: list[tuple[int, str, str]] = []
+    save_lines: list[str] = []
     ui_clipped: list[str] = []
     ui_opens: Counter[str] = Counter()
     ux_lines: list[str] = []
@@ -118,13 +119,18 @@ def analyze(path: Path, last_days: int | None) -> int:
                     info[k] = km.group(1)
             funnel_days.append(info)
         elif cat == "loans":
-            loan_days.append({"Day": str(day), "_raw": body})
+            if "Open=" in body:
+                loan_days.append({"Day": str(day), "_raw": body})
+            else:
+                diag_lines.append((day, hhmm, "[loan] " + body))
         elif cat == "city":
             city_days.append({"Day": str(day), "_raw": body})
         elif cat == "policy":
             policy_lines.append((day, hhmm, body))
         elif cat == "diag":
             diag_lines.append((day, hhmm, body))
+        elif cat == "save":
+            save_lines.append(f"Day {day} {hhmm}: {body}")
         elif cat == "ui":
             om = re.search(r"WindowOpened name=([^\s]+)", body)
             if om:
@@ -201,6 +207,13 @@ def analyze(path: Path, last_days: int | None) -> int:
             out_sum = sum(outflows_total.values())
             print(f"  Aggregated Inflows  (${in_sum:,}): " + ", ".join(f"{k}=${v:,}" for k, v in inflows_total.most_common()))
             print(f"  Aggregated Outflows (${out_sum:,}): " + ", ".join(f"{k}=${v:,}" for k, v in outflows_total.most_common()))
+        if last_days is not None and len(economy_days) > 1:
+            funnel_by_day = {f.get("Day"): f for f in funnel_days}
+            print("  Day-by-day:")
+            for e in economy_days:
+                d = e.get("Day", "?")
+                f = funnel_by_day.get(d, {})
+                print(f"    Day {d:>3}: Cash=${int(e.get('Cash', 0)):>9,}  Delta={e.get('Delta', '0'):>9}  Arr={f.get('Arrivals', '-'):>3}  Sold={f.get('Sold', '-'):>2}  Walk={f.get('Walkouts', '-'):>3}")
     elif day_lines:
         print(f"  (Legacy log: {len(day_lines)} day summaries)")
         print(f"  First: {day_lines[0][1]}")
@@ -238,9 +251,11 @@ def analyze(path: Path, last_days: int | None) -> int:
             print("  Latest City:  " + city_days[-1]["_raw"])
 
     print("\n[5] Policies, Diagnostics, Refused Commands & Errors")
-    print(f"  Total Commands={sum(cmds_count.values())}, Refused={len(refused_cmds)}, Policies Logged={len(policy_lines)}, Diagnostics={len(diag_lines)}, Errors={len(errors)}")
+    print(f"  Total Commands={sum(cmds_count.values())}, Refused={len(refused_cmds)}, Policies Logged={len(policy_lines)}, Diagnostics={len(diag_lines)}, Saves={len(save_lines)}, Errors={len(errors)}")
     if policy_lines:
         print("  Latest Policy: Day {0} {1} -> {2}".format(*policy_lines[-1]))
+    for item in save_lines[-5:]:
+        print("  [save] " + item)
     for item in diag_lines[:10]:
         print("  [diag] Day {0} {1}: {2}".format(*item))
     if len(diag_lines) > 10:

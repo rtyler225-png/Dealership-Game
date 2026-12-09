@@ -432,11 +432,13 @@ public partial class GameRoot : Node
                 return;
             }
             SaveFiles.Save(_session.Sim, SaveFiles.QuickSaveName);
+            _session.LogDiagnostic("save", $"QuickSave ok slot={SaveFiles.QuickSaveName} day={_session.Sim.Today} cash={_session.Sim.Ledger.Cash}");
             _session.Notify("Game saved");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             GD.PushError(ex.Message);
+            _session.LogDiagnostic("save", $"QuickSave FAILED err={ex.Message}");
             _session.Notify("Save failed: " + ex.Message);
         }
     }
@@ -450,6 +452,7 @@ public partial class GameRoot : Node
 
         if (!SaveFiles.Exists(SaveFiles.QuickSaveName))
         {
+            _session.LogDiagnostic("save", "QuickLoad skipped (no quicksave file)");
             _session.Notify("No quicksave yet (F5 to save)");
             return;
         }
@@ -458,11 +461,13 @@ public partial class GameRoot : Node
         {
             var sim = SaveFiles.Load(_session.Content, SaveFiles.QuickSaveName);
             _session.ReplaceSimulation(sim);
+            _session.LogDiagnostic("save", $"QuickLoad ok slot={SaveFiles.QuickSaveName} day={sim.Today} cash={sim.Ledger.Cash}");
             _session.Notify("Game loaded");
         }
         catch (SaveLoadException ex)
         {
             GD.PushError(ex.Message);
+            _session.LogDiagnostic("save", $"QuickLoad FAILED err={ex.Message}");
             _session.Notify("Load failed: " + ex.Message);
         }
     }

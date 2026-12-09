@@ -104,6 +104,7 @@ public partial class SaveWindow : HudWindow
                 return;
             }
             SaveFiles.Save(_session.Sim, name, overwrite);
+            _session.LogDiagnostic("save", $"SaveSlot ok slot=\"{name}\" overwrite={overwrite} day={_session.Sim.Today} cash={_session.Sim.Ledger.Cash}");
             _status.Text = $"Saved as “{name}”.";
             _status.Modulate = UiTheme.Positive;
             _needsList = true;
@@ -112,6 +113,7 @@ public partial class SaveWindow : HudWindow
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             GD.PushWarning(ex.Message);
+            _session.LogDiagnostic("save", $"SaveSlot FAILED slot=\"{name}\" err={ex.Message}");
             _status.Text = !overwrite && SaveFiles.Exists(name) ? "This save already exists. Choose a different name or confirm replacement."
                 : "Could not write the save. Check that the save folder is writable.";
             _status.Modulate = UiTheme.Negative;

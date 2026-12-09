@@ -45,13 +45,28 @@ public sealed record SetSalesPolicyCommand(BuyersGuide DefaultGuide, long AsIsGo
 {
     public CommandResult Execute(Simulation sim)
     {
-        if (AsIsGoodwillLimit is < 0 or > 10_000)
+        if (AsIsGoodwillLimit is < 0 or > 1_000_000_000L)
         {
-            return CommandResult.Fail("Pick a goodwill limit between $0 and $10,000.");
+            return CommandResult.Fail("Pick a goodwill limit between $0 and $1,000,000,000.");
         }
 
         sim.State.Rules.DefaultBuyersGuide = DefaultGuide;
         sim.State.Rules.AsIsGoodwillLimit = AsIsGoodwillLimit;
+        return CommandResult.Ok;
+    }
+}
+
+/// <summary>Sets the store-wide default markup over retail guide for newly acquired vehicles.</summary>
+public sealed record SetDefaultMarkupCommand(double Markup) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        if (!double.IsFinite(Markup) || Markup < -0.99 || Markup > 100.0)
+        {
+            return CommandResult.Fail("Pick a markup between -99% and +10,000%.");
+        }
+
+        sim.State.Rules.DefaultMarkup = Markup;
         return CommandResult.Ok;
     }
 }

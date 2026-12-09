@@ -618,21 +618,34 @@ public abstract partial class HudWindow : PanelContainer
 
     internal void FitAfterViewportChange()
     {
-        var limit = GetViewportRect().Size - new Vector2(16, Hud.DockHeight + 16);
+        var viewport = GetViewportRect().Size;
+        var limit = viewport - new Vector2(16, Hud.DockHeight + 16);
         if (Minimized)
         {
             Position = Position.Clamp(Vector2.Zero, (limit - Size).Max(Vector2.Zero));
             return;
         }
-        if (BodyScrollEnabled || Size.X > limit.X || Size.Y > limit.Y)
+
+        var minSize = GetCombinedMinimumSize();
+        bool tooBig = Size.X > limit.X || Size.Y > limit.Y || minSize.X > limit.X || minSize.Y > limit.Y;
+        if (BodyScrollEnabled || tooBig)
         {
             Detach();
             EnableBodyScroll();
             FitResizedPanel(_preferredSize ?? Size);
+            return;
         }
-        else if (Detached)
+
+        if (Detached)
         {
             Position = Position.Clamp(Vector2.Zero, (limit - Size).Max(Vector2.Zero));
+            return;
+        }
+
+        if (Position.X < 8 || Position.Y < 8 || Position.X + Size.X > viewport.X - 8 || Position.Y + Size.Y > viewport.Y - Hud.DockHeight - 8)
+        {
+            Detach();
+            FitResizedPanel(Size);
         }
     }
 
