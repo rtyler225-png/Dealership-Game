@@ -25,7 +25,7 @@ says why shoppers left today. Selling worked; the departures were instant and si
 tab pick up its tool (it only opened a page before). Build 107 lets a room box that overlaps a room make it bigger.
 Build 108 hides Fix it up once the store knows of nothing left to do (`Car.ShopChecked`, save v23). Noticed and not
 changed: nightly outdoor wear recalculates condition, so a cleaning's gain lasts one night on an outdoor car.
-The project is on GitHub (private, `origin`), pushed once at Build 105 at the owner's request.
+The project is on GitHub (public, `origin`), synced on `main`.
 
 Builds 109 and 110 answer three must-haves for the next big playtest. The premade lots were rebuilt as one
 building each with For sale, Repair and Off sale spaces, and a new career has one off-sale space (`LotPlan`,
@@ -239,7 +239,7 @@ headless unless the owner explicitly requests a visible run.
 - State changes go through `ISimCommand`; the sim reports through `SimEvent`s. Saved state lives in `SimState`
   and must be mapped in `Save/SaveMapper*.cs`. People, deals and vehicles are live-only.
 - Work is tracked as numbered **Builds** (see `docs/builds.md`). Commit at the end of each Build with the
-  title "Build N: ...". Local git only; don't push.
+  title "Build N: ..." and push to `origin/main` once verified (owner's rule, 2026-12-08).
 - Verify with `./tools/dev.ps1 check` (build, tests, headless demo run). Keep all Godot runs headless while
   working unless the owner explicitly asks for a visible window at that time. This includes video and screenshot
   capture. For a focused check, use the console executable with `--headless --path game --quit-after 900 --`
