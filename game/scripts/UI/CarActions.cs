@@ -200,7 +200,7 @@ public static class CarActions
             session.Notify("Repair queued. Time is paused: press Play for the mechanic to work.");
     }
 
-    /// <summary>Whether a car's year, maker, model, trim, body style or kind of buyer has every search word.</summary>
+    /// <summary>Whether a car's year, maker, model, trim, body style, buyers, VIN or title status has every search word.</summary>
     public static bool Matches(GameSession session, Car car, string[] terms)
     {
         if (terms.Length == 0) return true;
@@ -208,7 +208,7 @@ public static class CarActions
         string bodyName = session.Content.BodyTypes.TryGet(body, out var type) ? type.Name : body;
         string buyers = session.Content.Segments.TryGet(session.Sim.Guide.SegmentIdFor(car), out var demographic)
             ? $"{demographic.Name} {demographic.Car}" : "";
-        string name = $"{session.Sim.Describe(car)} {bodyName} {buyers}";
+        string name = $"{session.Sim.Describe(car)} {bodyName} {buyers} {car.Vin} {car.TitleBrand}";
         return terms.All(term => name.Contains(term, StringComparison.OrdinalIgnoreCase));
     }
 

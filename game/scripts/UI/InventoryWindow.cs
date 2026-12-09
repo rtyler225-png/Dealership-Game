@@ -27,6 +27,8 @@ public partial class InventoryWindow : HudWindow
         new("Worth", 76, false, "What the price guide says it is worth on a lot today."),
         new("Buyers", 90, false, "The kind of shopper it suits."),
         new("Body", 90, false, "Body style."),
+        new("VIN", 142, false, "Vehicle Identification Number."),
+        new("Title", 86, false, "Title status: Clean, Rebuilt, Salvage, Lemon, or Flood."),
     ];
     private static readonly int DefaultTableWidth = Ui.ListWidth(Columns.Where(d => d.Default).Select(d => d.Width));
 
@@ -72,9 +74,9 @@ public partial class InventoryWindow : HudWindow
 
         _search = new LineEdit
         {
-            PlaceholderText = "Find a car",
+            PlaceholderText = "Find a car (name, VIN, title…)",
             ClearButtonEnabled = true,
-            TooltipText = "Search by year, maker, model, trim, body style or buyers such as family or 4x4 (Ctrl+F).",
+            TooltipText = "Search by year, maker, model, trim, body style, buyers, VIN or title status (Ctrl+F).",
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
         _search.TextChanged += _ => ApplyFilters();
@@ -378,7 +380,7 @@ public partial class InventoryWindow : HudWindow
 
         // Rebuilding the list resets its scroll position, so only do it when something shown has changed.
         // The shown car is selected in place (not by rebuilding), so clicking a car low in the list keeps the scroll.
-        string signature = string.Join(';', cars.Select(c => $"{c.Car.Id},{c.Car.StickerPrice},{c.Car.TotalInvested},{c.Advice.Tag}"))
+        string signature = string.Join(';', cars.Select(c => $"{c.Car.Id},{c.Car.StickerPrice},{c.Car.TotalInvested},{c.Car.TitleBrand},{c.Advice.Tag}"))
             + $"|{_columns.Signature}";
         if (signature != _signature)
         {
@@ -436,6 +438,9 @@ public partial class InventoryWindow : HudWindow
             _columns.Set(item, "Worth", Ui.Money(sim.Guide.Retail(car)));
             _columns.Set(item, "Buyers", _session.Content.Segments.TryGet(sim.Guide.SegmentIdFor(car), out var segment) ? segment.Name : "-");
             _columns.Set(item, "Body", _session.Content.BodyTypes.TryGet(sim.GetModelInfo(car.ModelId).BodyType, out var body) ? body.Name : "-");
+            _columns.Set(item, "VIN", string.IsNullOrEmpty(car.Vin) ? "—" : car.Vin);
+            _columns.Set(item, "Title", string.IsNullOrEmpty(car.TitleBrand) ? "Clean" : car.TitleBrand,
+                car.HasReportedIncidents ? UiTheme.Negative : UiTheme.Positive);
             if (car.Id == shownId)
             {
                 item.Select(0);

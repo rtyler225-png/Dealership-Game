@@ -61,6 +61,12 @@ public static class Glossary
         ["History"] = "Past private ownership, miles driven per owner, accidents/damage, and title status recorded for this vehicle.",
         ["VIN"] = "Vehicle Identification Number: a 17-character ISO 3779 code (13-character serial on pre-1981 classics) uniquely identifying the car's maker, body, year, and plant.",
         ["Interview"] = "Meet a job applicant before hiring to uncover their exact 0–100 skills and any hidden trait.",
+        ["Advertising"] = "Local campaigns run from Policies → Marketing (billboards, radio, district flyers, weekend blitzes) that raise walk-in traffic, target specific districts, and lift local sentiment.",
+        ["Loan buyout"] = "Selling a store loan to a third-party note buyer for immediate cash at a discount based on borrower credit, missed payments, and APR.",
+        ["Grace extension"] = "A one-time 4-day payment extension on a delinquent store loan that prevents repossession and lifts city sentiment.",
+        ["Road traffic"] = "Hourly vehicles passing your lot on the main road, shaped by rush hours, weekends, and city commuting; heavier traffic brings more walk-in shoppers.",
+        ["Fleet share"] = "Percentage of households across the city currently driving a vehicle bought from your dealership.",
+        ["30-day warranty"] = "Short-term mechanical coverage on a used car that boosts buyer trust and closing odds (even mid-deal), while making your store cover breakdowns for 30 days.",
     };
 
     /// <summary>The explanation for a term, or null if there isn't one.</summary>

@@ -18,27 +18,55 @@ public partial class PeopleLayer : Node2D, ISessionView
     private static readonly Color BubbleBad = new(1f, 0.86f, 0.84f, 0.95f);
     private static readonly Color BubbleText = new(0.1f, 0.1f, 0.12f);
 
+    private static readonly Color HoverRing = new(1f, 0.92f, 0.45f, 0.95f);
+    private static readonly Color CardBg = new(0.10f, 0.12f, 0.15f, 0.95f);
+    private static readonly Color CardBorder = new(0.20f, 0.24f, 0.29f, 1f);
+
     private GameSession? _session;
 
     public void Bind(GameSession session) => _session = session;
 
     public override void _Process(double delta) => QueueRedraw();
 
+    private static Person? PersonAt(GameSession session, Vector2 canvasPoint, double radiusM = 0.45)
+    {
+        var point = session.Projection.ToWorld(canvasPoint);
+        double maxDistSq = radiusM * radiusM;
+        return session.Sim.People.Values.LastOrDefault(p => p.OnMap && p.Position.DistanceSquaredTo(point) <= maxDistSq);
+    }
+
     public override void _UnhandledInput(InputEvent input)
     {
         if (_session is not { Mode: InteractionMode.Play, ParkingMoveCars.Count: 0 } session
-            || input is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right } click) return;
+            || input is not InputEventMouseButton { Pressed: true } click) return;
 
-        var point = session.Projection.ToWorld(GetCanvasTransform().AffineInverse() * click.Position);
-        var person = session.Sim.People.Values.LastOrDefault(p => p.OnMap && p.Position.DistanceSquaredTo(point) <= 0.38 * 0.38);
+        var canvasPoint = GetCanvasTransform().AffineInverse() * click.Position;
+        var person = PersonAt(session, canvasPoint);
         if (person is null) return;
 
-        var options = new List<ContextOption>();
-        if (person.Staff is { } staff)
+        if (click.ButtonIndex == MouseButton.Left)
         {
-            options.Add(new("View employee", () => session.ShowStaff(staff.StaffId)));
-            if (session.Sim.State.PeopleRegistry.ContainsKey(staff.StaffId))
-                options.Add(new("Open Wiki dossier", () => session.ShowWikiPage("person:" + staff.StaffId)));
+            if (session.Sim.OpenDeals.FirstOrDefault(d => d.CustomerPersonId == person.Id || d.SalespersonPersonId == person.Id) is { } deal)
+                session.RequestDeal(deal.Id);
+            else if (person.Customer is not null)
+                session.ShowSalesFloor(person.Id);
+            else if (person.Staff is { } staff)
+                session.ShowStaff(staff.StaffId);
+            else
+                return;
+
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        if (click.ButtonIndex != MouseButton.Right) return;
+
+        var options = new List<ContextOption>();
+        if (person.Staff is { } rightStaff)
+        {
+            options.Add(new("View employee", () => session.ShowStaff(rightStaff.StaffId)));
+            if (session.Sim.State.PeopleRegistry.ContainsKey(rightStaff.StaffId))
+                options.Add(new("Open Wiki dossier", () => session.ShowWikiPage("person:" + rightStaff.StaffId)));
         }
         if (person.Customer is { } customer)
         {
@@ -46,8 +74,8 @@ public partial class PeopleLayer : Node2D, ISessionView
             if (session.Sim.State.PeopleRegistry.ContainsKey(customer.PersonProfileId))
                 options.Add(new($"Open Wiki dossier ({customer.Name})", () => session.ShowWikiPage("person:" + customer.PersonProfileId)));
         }
-        if (session.Sim.OpenDeals.FirstOrDefault(d => d.CustomerPersonId == person.Id || d.SalespersonPersonId == person.Id) is { } deal)
-            options.Add(new(deal.PlayerControlled ? "Open deal" : "Take over deal", () => session.RequestDeal(deal.Id)));
+        if (session.Sim.OpenDeals.FirstOrDefault(d => d.CustomerPersonId == person.Id || d.SalespersonPersonId == person.Id) is { } openDeal)
+            options.Add(new(openDeal.PlayerControlled ? "Open deal" : "Take over deal", () => session.RequestDeal(openDeal.Id)));
         if (options.Count == 0) return;
 
         session.ShowContextMenu(click.Position, options);
@@ -120,6 +148,117 @@ public partial class PeopleLayer : Node2D, ISessionView
                 DrawArc(projection.ToCanvas(marker.Position), baseRadius + pulse, 0, MathF.Tau, 48, Colors.Gold, 3 / zoom, true);
             }
         }
+
+        if (_session.Mode == InteractionMode.Play && _session.ParkingMoveCars.Count == 0
+            && GetViewport().GuiGetHoveredControl() is null
+            && PersonAt(_session, GetGlobalMousePosition()) is { } hovered)
+        {
+            var at = projection.ToCanvas(hovered.Position);
+            DrawArc(at, radius + 5f, 0, MathF.Tau, 28, HoverRing, 2.4f);
+            DrawHoverCard(font, sim, hovered, at + new Vector2(0, -radius - 10), zoom);
+        }
+    }
+
+    private void DrawHoverCard(Font font, DealershipTycoon.Sim.Simulation sim, Person person, Vector2 anchor, float zoom)
+    {
+        string line1;
+        string line2;
+        Color line2Color;
+        string line3;
+
+        if (person.Customer is { } customer)
+        {
+            string name = string.IsNullOrEmpty(customer.Name) ? "Shopper" : customer.Name;
+            string district = customer.CityCitizenId != 0
+                && sim.State.City.FindCitizen(customer.CityCitizenId) is { } citizen
+                && sim.State.City.FindDistrict(citizen.DistrictId) is { } d
+                ? $" · {d.Name}" : string.Empty;
+            line1 = $"{name}{district}";
+
+            string stage = customer.State switch
+            {
+                CustomerState.Arriving => "Arriving",
+                CustomerState.Browsing => "Browsing",
+                CustomerState.Looking => "Looking at car",
+                CustomerState.GoingToWait or CustomerState.WaitingForHelp => "Waiting for help",
+                CustomerState.WithSalesperson => "With salesperson",
+                CustomerState.Signing => "Signing paperwork",
+                CustomerState.Leaving => "Leaving",
+                _ => "Visiting",
+            };
+            string loanTag = customer.Credit is not null ? " · Store loan" : string.Empty;
+            string moodWord = customer.Mood >= 0.65 ? "Happy" : customer.Mood >= 0.35 ? "Patient" : "Frustrated";
+            line2 = $"{stage}{loanTag} · {moodWord}";
+            line2Color = customer.Mood >= 0.65 ? UI.UiTheme.Positive : customer.Mood >= 0.35 ? UI.UiTheme.Mixed : UI.UiTheme.Negative;
+            bool inDeal = sim.OpenDeals.Any(deal => deal.CustomerPersonId == person.Id);
+            line3 = inDeal ? "Click to open deal · Right-click for menu" : "Click for Sales floor · Right-click for menu";
+        }
+        else if (person.Staff is { } staff)
+        {
+            var member = sim.Staff.FirstOrDefault(s => s.Id == staff.StaffId);
+            string role = staff.Role switch
+            {
+                "salesperson" => "Salesperson",
+                "porter" => "Porter",
+                "recon_tech" => "Mechanic",
+                _ => "Staff",
+            };
+            line1 = $"{member?.Name ?? "Staff"} · {role}";
+
+            string task = staff.Task switch
+            {
+                StaffTask.GoingToPost or StaffTask.Idle => "Idle",
+                StaffTask.GoingToNeed or StaffTask.UsingNeed => "On break",
+                StaffTask.GoingToCustomer => "Greeting customer",
+                StaffTask.Talking => "Talking",
+                StaffTask.ShowingCar => "Showing car",
+                StaffTask.TestDrive => "Test drive",
+                StaffTask.Negotiating => "Negotiating",
+                StaffTask.GoingToOffice or StaffTask.Signing => "Closing paperwork",
+                StaffTask.GoingToCar or StaffTask.Driving => "Moving car",
+                StaffTask.GoingToLift or StaffTask.Inspecting => "Inspecting",
+                StaffTask.Repairing => "Repairing",
+                StaffTask.Detailing => "Detailing",
+                StaffTask.ReturningToJob => "Returning to job",
+                StaffTask.Leaving => "Going home",
+                _ => "Working",
+            };
+            bool lowNeed = member is { LowestNeed: < 35 };
+            line2 = lowNeed ? $"{task} · Needs break" : task;
+            line2Color = lowNeed ? UI.UiTheme.Negative : UI.UiTheme.TextPrimary;
+            bool inDeal = sim.OpenDeals.Any(deal => deal.SalespersonPersonId == person.Id);
+            line3 = inDeal ? "Click to open deal · Right-click for menu" : "Click for Staff · Right-click for menu";
+        }
+        else
+        {
+            return;
+        }
+
+        float scale = Math.Max(0.55f, zoom);
+        int headSize = (int)Math.Round(13 / scale);
+        int subSize = (int)Math.Round(12 / scale);
+        int hintSize = (int)Math.Round(10 / scale);
+        float padX = 8 / scale;
+        float padY = 6 / scale;
+        float gap = 3 / scale;
+
+        var s1 = font.GetStringSize(line1, HorizontalAlignment.Left, -1, headSize);
+        var s2 = font.GetStringSize(line2, HorizontalAlignment.Left, -1, subSize);
+        var s3 = font.GetStringSize(line3, HorizontalAlignment.Left, -1, hintSize);
+        float width = Math.Max(s1.X, Math.Max(s2.X, s3.X)) + padX * 2;
+        float height = s1.Y + s2.Y + s3.Y + gap * 2 + padY * 2;
+
+        var rect = new Rect2(anchor.X - width / 2, anchor.Y - height, width, height);
+        DrawRect(rect, CardBg);
+        DrawRect(rect, CardBorder, filled: false, width: Math.Max(1f, 1.2f / scale));
+
+        float x = rect.Position.X + padX;
+        float y1 = rect.Position.Y + padY + s1.Y * 0.82f;
+        float y2 = y1 + gap + s2.Y;
+        float y3 = y2 + gap + s3.Y;
+        DrawString(font, new Vector2(x, y1), line1, HorizontalAlignment.Left, -1, headSize, UI.UiTheme.TextPrimary);
+        DrawString(font, new Vector2(x, y2), line2, HorizontalAlignment.Left, -1, subSize, line2Color);
+        DrawString(font, new Vector2(x, y3), line3, HorizontalAlignment.Left, -1, hintSize, UI.UiTheme.Muted);
     }
 
     private static (Color Color, string Letter) Look(Person person, VisualTheme theme)

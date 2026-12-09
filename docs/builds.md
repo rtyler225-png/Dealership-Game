@@ -2235,3 +2235,17 @@ From a check of Build 129 while the owner was away.
   - `MarketWindow`: Added a live city corridor & fleet-share line under Economy + a **City & Demographics** shortcut button.
   - `DeskWindow`: Added a 4th top KPI card (**Road traffic / hr**) and enriched **Sales floor** (`DeskWindow.Sales.cs`) with **District** and **Mood** columns for every active shopper.
 - **Verification:** Added 3 tests in `MarketingCampaignTests.cs`; `DealershipTycoon.csproj` built with 0 warnings/0 errors; `DealershipTycoon.Sim.Tests` passed **543/543** (**534/534** unit/guardrail/balance tests + **9/9** `ScenarioEconomyBalanceReport` & `PerformanceSoakTests`, `0` failed, `0` skipped); headless Godot `probe_b173.gd` verified HUD City pill → Analytics Tab 5 → Policies Marketing campaign creation/rendering → Desk & Market integration (`exit code 0`).
+
+## Build 174 — Tactile Lot Hover/Click UX, Car Deal/Warranty Pills, Inventory VIN/Title Search & Glossary/Controls Polish
+
+- **Lot People Inspection & Direct Clicks (`PeopleLayer`):**
+  - Hovering any customer or staff member on the lot in Play mode (when not over UI) draws a highlight ring and a zoom-aware floating tooltip card showing their name, city district, live shopping stage or staff task, store-loan tag, mood or break warning, and click hints.
+  - Left-clicking a person on the lot now jumps straight to their open negotiation (`DealWindow`), **Sales floor** row, or **Staff** card (while preserving right-click context menus).
+- **Lot Car Hover Outline & Active Status Pills (`CarLayer`):**
+  - Added a subtle stall hover outline for un-selected lot cars in Play mode.
+  - Upgraded zoomed-in windshield price pills to highlight cars in active negotiations (`· DEAL`, amber pill) and used cars carrying the 30-day warranty (`· 30d`), while keeping `DEAD` flat-battery alert priority.
+- **Inventory VIN & Title Search + Columns (`InventoryWindow`, `CarActions`):**
+  - Added optional **VIN** and **Title** columns to the `Cars` list (`ColumnChooser`) and expanded the search bar (`CarActions.Matches`) to filter by `Car.Vin` and `Car.TitleBrand`.
+- **Controls & Glossary Completeness (`ControlsWindow`, `Glossary`):**
+  - Documented lot person hover/left-click and the clickable HUD City pill in `ControlsWindow` (`F1`), and added plain-English `Glossary` definitions for **Advertising**, **Loan buyout**, **Grace extension**, **Road traffic**, **Fleet share**, and **30-day warranty**.
+- **Verification:** `DealershipTycoon.csproj` built with 0 warnings/0 errors; full `DealershipTycoon.Sim.Tests` passed **543/543** (**534/534** unit/guardrail/balance tests + **9/9** `ScenarioEconomyBalanceReport` & `PerformanceSoakTests`, `0` failed, `0` skipped); headless Godot `probe_b174.gd` verified `ControlsWindow` rows, `InventoryWindow` VIN/title filtering, HUD City pill → Analytics Tab 5 → Policies Marketing, and `PeopleLayer`/`CarLayer` Play-mode ticks (`exit code 0`).

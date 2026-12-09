@@ -16,9 +16,11 @@ namespace DealershipTycoon.Game.Rendering;
 public partial class CarLayer : Node2D, ISessionView
 {
     private static readonly Color SelectedOutline = new(1f, 0.85f, 0.3f);
+    private static readonly Color HoverOutline = new(1f, 1f, 1f, 0.72f);
     private static readonly Color OffSaleTagColor = new(0.25f, 0.36f, 0.55f, 0.94f);
     private static readonly Color TagColor = new(0.08f, 0.11f, 0.15f, 0.82f);
     private static readonly Color AgedTagColor = new(0.82f, 0.62f, 0.12f, 0.92f);
+    private static readonly Color DealTagColor = new(0.84f, 0.50f, 0.12f, 0.95f);
     private static readonly Color CurtailedTagColor = new(0.82f, 0.18f, 0.18f, 0.92f);
     private static readonly Color DropOk = new(0.35f, 0.9f, 0.45f, 0.35f);
     private static readonly Color DropBad = new(0.95f, 0.3f, 0.25f, 0.35f);
@@ -176,10 +178,19 @@ public partial class CarLayer : Node2D, ISessionView
             }
         }
 
+        if (_session.Mode == InteractionMode.Play && _session.ParkingMoveCars.Count == 0
+            && !_dragging && GetViewport().GuiGetHoveredControl() is null
+            && StallAt(GetGlobalMousePosition()) is { CarId: not 0 } hoveredStall
+            && hoveredStall.CarId != _session.SelectedCarId)
+        {
+            DrawRect(_session.Projection.RectToCanvas(hoveredStall.Rect), HoverOutline, filled: false, width: 2f);
+        }
+
         // Price tags (and flat-battery alerts) only when zoomed in enough to read them.
         if (zoom >= 0.75f)
         {
             var font = ThemeDB.FallbackFont;
+            var dealCarIds = sim.OpenDeals.Select(d => d.CarId).ToHashSet();
             foreach (var car in sim.Cars.Values)
             {
                 if (car.Status != CarStatus.OnStall || CarFloor(sim, car) != _session.CurrentFloor)
@@ -206,10 +217,17 @@ public partial class CarLayer : Node2D, ISessionView
                 }
 
                 int days = car.DaysInStock(sim.Today);
+                bool inDeal = dealCarIds.Contains(car.Id);
                 var color = car.BatteryFlat
                     ? new Color(0.68f, 0.22f, 0.16f, 0.94f)
+                    : inDeal ? DealTagColor
                     : days >= curtailDays ? CurtailedTagColor : days >= agedDays ? AgedTagColor : TagColor;
-                string tag = car.BatteryFlat ? $"{UI.Ui.Money(car.StickerPrice)} · DEAD" : UI.Ui.Money(car.StickerPrice);
+                string tag = car.BatteryFlat
+                    ? $"{UI.Ui.Money(car.StickerPrice)} · DEAD"
+                    : inDeal ? $"{UI.Ui.Money(car.StickerPrice)} · DEAL"
+                    : !car.IsFactoryNew && car.BuyersGuide == BuyersGuide.Warranty30
+                        ? $"{UI.Ui.Money(car.StickerPrice)} · 30d"
+                        : UI.Ui.Money(car.StickerPrice);
                 WorldView.DrawPill(this, font, _session.Projection.ToCanvas(car.Position), tag, 11, color, Colors.White);
             }
         }
