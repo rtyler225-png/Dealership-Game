@@ -1,3 +1,4 @@
+using DealershipTycoon.Sim.City;
 using DealershipTycoon.Sim.Content;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Events;
@@ -68,8 +69,9 @@ internal sealed class CustomerSystem : ISimSystem
         double macroConfidence = sim.State.Rules.FreezeMarket
             ? 1.0
             : Math.Clamp(sim.State.Market.ConsumerConfidence, 0.75, 1.25);
+        double cityTraffic = CitySystem.TrafficArrivalMultiplier(sim);
         return balance.BaseArrivalsPerHour * (sim.Scenario?.WalkInMultiplier ?? 1)
-            * stock * sign * price * light * reputation * macroConfidence * sim.WordOfMouth;
+            * stock * sign * price * light * reputation * macroConfidence * cityTraffic * sim.WordOfMouth;
     }
 
     private static void TrySpawn(Simulation sim)
@@ -133,18 +135,30 @@ internal sealed class CustomerSystem : ISimSystem
             * Math.Exp(CarFactory.Normal(rng, 0, balance.BudgetSpread)), 100);
         int primeCreditScore = Math.Clamp((int)Math.Round(725 + (budget / Math.Max(1.0, sim.TypicalBuyerBudget) - 1.0) * 35 + CarFactory.Normal(rng, 0, 40)), 640, 835);
         var profileSeed = PeopleDirectory.CreateCustomerSeed(sim, budget, borrower?.CreditScore ?? primeCreditScore, loanBuyer);
-        if (profileSeed.IsReturning)
+        if (profileSeed.CityCitizenId > 0 && sim.State.City.FindCitizen(profileSeed.CityCitizenId) is { } citizen)
+        {
+            var district = sim.State.City.FindDistrict(citizen.DistrictId);
+            double incomeRatio = district is { MedianIncome: > 0 }
+                ? Math.Clamp(citizen.AnnualIncome / (double)district.MedianIncome, 0.85, 1.18)
+                : 1.0;
+            budget = MarketGuide.RoundTo(budget * (0.65 + 0.35 * incomeRatio), 100);
+        }
+        else if (profileSeed.IsReturning)
         {
             long incomeBudget = MarketGuide.RoundTo(Math.Clamp(profileSeed.AnnualIncome * 0.28, 900, 45_000), 100);
             budget = MarketGuide.RoundTo((budget + incomeBudget) / 2, 100);
         }
 
+        int finalCreditScore = loanBuyer
+            ? Math.Clamp(profileSeed.CreditScore, 380, 660)
+            : Math.Clamp(profileSeed.CreditScore, 640, 835);
         double patienceBonus = profileSeed.IsReturning ? 15 : 0;
         var mind = new CustomerMind
         {
             Credit = borrower?.Credit,
-            CreditScore = profileSeed.CreditScore,
+            CreditScore = finalCreditScore,
             PersonProfileId = profileSeed.ProfileId,
+            CityCitizenId = profileSeed.CityCitizenId,
             Name = profileSeed.Name,
             BirthYear = profileSeed.BirthYear,
             AnnualIncome = profileSeed.AnnualIncome,
@@ -662,6 +676,7 @@ internal sealed class CustomerSystem : ISimSystem
         mind.LeaveReason = reason;
         mind.StateUntil = sim.Clock.Tick + LeavePauseTicks;
         person.StopMoving();
+        CitySystem.RecordWalkout(sim, mind.CityCitizenId, unhappy);
     }
 
     internal static void FaceTowards(Person person, WorldPos target)

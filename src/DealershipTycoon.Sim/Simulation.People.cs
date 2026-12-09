@@ -120,6 +120,7 @@ public sealed partial class Simulation
         var departFrom = car.Position;
         Systems.Comebacks.RecordSale(this, car, description, price);
         int buyerPersonId = Systems.PeopleDirectory.RecordCustomerSale(this, buyer, car, price, isStoreLoan: false);
+        DealershipTycoon.Sim.City.CitySystem.RecordDealershipSale(this, buyer.Customer?.CityCitizenId ?? 0, buyerPersonId, car.ModelId, car.Year, car.ActualMileage, car.Condition, price, isStoreLoan: false, loanApr: null);
         string buyerName = State.PeopleRegistry[buyerPersonId].Name;
         RemoveCar(car, price, LedgerCategory.CarSales, $"Sold {description}");
         Ledger.MutableDisposals[^1] = Ledger.MutableDisposals[^1] with { BuyerPersonId = buyerPersonId, BuyerName = buyerName };

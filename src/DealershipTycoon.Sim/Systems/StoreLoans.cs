@@ -245,6 +245,10 @@ public static class StoreLoans
                 double earlier = StopTiming.Take(loan.PaymentsMade).Sum();
                 double now = StopTiming[Math.Min(loan.PaymentsMade, StopTiming.Length - 1)];
                 loan.Stopped = rng.Chance(p * now / Math.Max(0.01, 1 - p * earlier));
+                if (loan.Stopped && loan.Apr is >= PredatoryAprThreshold)
+                {
+                    City.CitySystem.RecordPredatoryOrDefaultImpact(sim, loan.BuyerPersonId, loan.Apr, repossessed: false);
+                }
             }
 
             loan.NextDueDay += DaysBetweenPayments;
@@ -271,6 +275,7 @@ public static class StoreLoans
             {
                 loan.Status = LoanStatus.PaidOff;
                 sim.State.MutableLoanCars.Remove(loan.CarId);
+                City.CitySystem.RecordLoanPaidOff(sim, loan.BuyerPersonId);
                 sim.Publish(new LoanPaidOff(sim.Clock.Tick, loan.Id, loan.BuyerName, loan.CarDescription));
             }
         }
@@ -348,6 +353,7 @@ public static class StoreLoans
         {
             loan.Status = LoanStatus.Lost;
             sim.WriteOff(loan, unpaid, car?.ModelId ?? string.Empty);
+            City.CitySystem.RecordPredatoryOrDefaultImpact(sim, loan.BuyerPersonId, loan.Apr, repossessed: true);
             sim.Publish(new LoanCarLost(sim.Clock.Tick, loan.Id, loan.BuyerName, loan.CarDescription, unpaid));
             return;
         }
@@ -358,6 +364,7 @@ public static class StoreLoans
         bool roughHandled = RoughHandling(sim, car, loan.Credit);
         int repoMiles = Math.Max(0, car.ActualMileage - milesBefore);
         PeopleDirectory.RecordRepossession(sim, loan, car, repoMiles, roughHandled);
+        City.CitySystem.RecordPredatoryOrDefaultImpact(sim, loan.BuyerPersonId, loan.Apr, repossessed: true);
         sim.TakeBack(car, loan, unpaid);
         sim.Publish(new CarRepossessed(sim.Clock.Tick, loan.Id, car.Id, loan.BuyerName, loan.CarDescription));
     }

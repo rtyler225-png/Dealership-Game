@@ -217,14 +217,26 @@ public sealed partial class WikiPages
         b.AppendLine($"{Escape(WikiDatabase.RoleLabel(bio.Role))} · {Escape(bio.Occupation)} · {Escape(bio.Hometown)}");
 
         b.Append(Heading("Personal profile"));
-        b.Append(Table(["Attribute", "Details"],
+        List<string[]> profileRows =
         [
             ["Age", $"{bio.Age(Year)} years old (born {bio.BirthYear})"],
             ["Occupation", Escape(bio.Occupation)],
             ["Hometown", Escape(bio.Hometown)],
             ["Annual income", Money(bio.AnnualIncome)],
             ["Credit score", $"{bio.CreditScore} / 850 ({DealershipTycoon.Sim.Systems.BankLoans.CreditRating(bio.CreditScore)})"],
-        ]));
+        ];
+        if (sim.City.FindCitizenByProfile(bio.Id) is { } citizen)
+        {
+            string districtName = sim.City.FindDistrict(citizen.DistrictId)?.Name ?? citizen.DistrictId;
+            string carDesc = citizen.VehicleStatus == DealershipTycoon.Sim.City.CitizenVehicleStatus.NoCar
+                ? "No vehicle"
+                : $"{citizen.VehicleStatus} ({citizen.VehicleYear} · {Miles(citizen.VehicleMileage)} · {citizen.VehicleCondition}% cond)";
+            profileRows.Add(["City district", Escape(districtName)]);
+            profileRows.Add(["Daily commute", $"{citizen.CommuteMilesPerDay:0.0} mi / day"]);
+            profileRows.Add(["Household vehicle", Escape(carDesc)]);
+            profileRows.Add(["Dealership sentiment", $"{citizen.DealershipSentiment * 100:+0;-0;0} / 100"]);
+        }
+        b.Append(Table(["Attribute", "Details"], profileRows));
 
         if (sim.Staff.Concat(sim.State.Candidates).Any(s => s.Id == bio.Id))
         {

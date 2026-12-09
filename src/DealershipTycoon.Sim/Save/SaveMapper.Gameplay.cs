@@ -1,4 +1,5 @@
 using DealershipTycoon.Sim.Catalog;
+using DealershipTycoon.Sim.City;
 using DealershipTycoon.Sim.Content;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Economy;
@@ -51,8 +52,75 @@ public sealed record GameplaySave
     public IReadOnlyList<ReconPolicySave> ReconPolicies { get; init; } = [];
     public MarketSave? Market { get; init; }
     public PartsMarketSave? PartsMarket { get; init; }
+    public CitySave? City { get; init; }
     public IReadOnlyList<DailySnapshotSave> DailyHistory { get; init; } = [];
 }
+
+public sealed record CityDistrictSave(
+    string Id,
+    string Name,
+    string Archetype,
+    double DistanceKm,
+    int BaselinePopulation,
+    int Population,
+    long MedianIncome,
+    double EmploymentRate,
+    double CarOwnershipRate,
+    double BaseTrafficPerHour,
+    double DealershipFleetShare,
+    double RivalFleetShare,
+    double Sentiment,
+    long LocalTaxGenerated,
+    int DealerSalesCount,
+    int PredatoryIncidents);
+
+public sealed record CityCitizenSave(
+    int Id,
+    int PersonProfileId,
+    string DistrictId,
+    string Name,
+    int BirthYear,
+    string Occupation,
+    long AnnualIncome,
+    int CreditScore,
+    string PreferredSegmentId,
+    double CommuteMilesPerDay,
+    string VehicleStatus,
+    int VehicleYear,
+    string VehicleModelId,
+    int VehicleMileage,
+    int VehicleCondition,
+    double DealershipSentiment,
+    double InMarketNeed,
+    int LastShoppedDay,
+    bool HasActiveStoreLoan);
+
+public sealed record CityDailySnapshotSave(
+    int DayIndex,
+    int TotalPopulation,
+    int InMarketCitizens,
+    int DailyRoadTraffic,
+    double DealershipFleetSharePct,
+    double RivalFleetSharePct,
+    double AvgCreditScore,
+    double AvgSentimentPct,
+    long MunicipalTaxTotal,
+    long LocalPayrollTotal,
+    int JobsSupported,
+    int DealerSalesCumulative);
+
+public sealed record CitySave(
+    IReadOnlyList<ulong> Random,
+    string CityName,
+    string HomeDistrictId,
+    long CumulativeMunicipalTax,
+    long CumulativeLocalPayroll,
+    int CumulativeDealerSales,
+    int CumulativeRivalSales,
+    int CumulativePredatoryFallouts,
+    IReadOnlyList<CityDistrictSave> Districts,
+    IReadOnlyList<CityCitizenSave> Citizens,
+    IReadOnlyList<CityDailySnapshotSave> DailyHistory);
 
 public sealed record DailySnapshotSave(
     int DayIndex,
@@ -355,6 +423,38 @@ internal static partial class SaveMapper
             state.PartsMarket.StockUnits
                 .OrderBy(kv => kv.Key, StringComparer.Ordinal)
                 .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal)),
+        City = new CitySave(
+            state.City.CityRandom.GetState(),
+            state.City.CityName,
+            state.City.HomeDistrictId,
+            state.City.CumulativeMunicipalTax,
+            state.City.CumulativeLocalPayroll,
+            state.City.CumulativeDealerSales,
+            state.City.CumulativeRivalSales,
+            state.City.CumulativePredatoryFallouts,
+            state.City.Districts
+                .Select(d => new CityDistrictSave(
+                    d.Id, d.Name, d.Archetype, d.DistanceKm, d.BaselinePopulation, d.Population,
+                    d.MedianIncome, d.EmploymentRate, d.CarOwnershipRate, d.BaseTrafficPerHour,
+                    d.DealershipFleetShare, d.RivalFleetShare, d.Sentiment,
+                    d.LocalTaxGenerated, d.DealerSalesCount, d.PredatoryIncidents))
+                .ToList(),
+            state.City.Citizens
+                .Select(c => new CityCitizenSave(
+                    c.Id, c.PersonProfileId, c.DistrictId, c.Name, c.BirthYear, c.Occupation,
+                    c.AnnualIncome, c.CreditScore, c.PreferredSegmentId, c.CommuteMilesPerDay,
+                    c.VehicleStatus.ToString(), c.VehicleYear, c.VehicleModelId, c.VehicleMileage,
+                    c.VehicleCondition, c.DealershipSentiment, c.InMarketNeed, c.LastShoppedDay,
+                    c.HasActiveStoreLoan))
+                .ToList(),
+            state.City.DailyHistory
+                .OrderBy(s => s.DayIndex)
+                .Select(s => new CityDailySnapshotSave(
+                    s.DayIndex, s.TotalPopulation, s.InMarketCitizens, s.DailyRoadTraffic,
+                    s.DealershipFleetSharePct, s.RivalFleetSharePct, s.AvgCreditScore,
+                    s.AvgSentimentPct, s.MunicipalTaxTotal, s.LocalPayrollTotal,
+                    s.JobsSupported, s.DealerSalesCumulative))
+                .ToList()),
         AuctionLots = state.Auction.Lots
             .Select(l => new AuctionLotSave(l.Id, l.CarId, l.Grade, l.RivalTopBid, l.Status.ToString(), l.SoldFor)
             {
@@ -604,6 +704,66 @@ internal static partial class SaveMapper
             {
                 state.PartsMarket.MutableStockUnits[kv.Key] = Math.Max(0, kv.Value);
             }
+        }
+
+        if (save.City is { } citySave)
+        {
+            state.City.CityName = string.IsNullOrEmpty(citySave.CityName) ? "Crossroads Metro" : citySave.CityName;
+            state.City.HomeDistrictId = string.IsNullOrEmpty(citySave.HomeDistrictId) ? "crossroads" : citySave.HomeDistrictId;
+            state.City.CumulativeMunicipalTax = citySave.CumulativeMunicipalTax;
+            state.City.CumulativeLocalPayroll = citySave.CumulativeLocalPayroll;
+            state.City.CumulativeDealerSales = citySave.CumulativeDealerSales;
+            state.City.CumulativeRivalSales = citySave.CumulativeRivalSales;
+            state.City.CumulativePredatoryFallouts = citySave.CumulativePredatoryFallouts;
+
+            state.City.MutableDistricts.Clear();
+            foreach (var ds in citySave.Districts)
+            {
+                state.City.MutableDistricts.Add(new CityDistrict(
+                    ds.Id, ds.Name, ds.Archetype, ds.DistanceKm, ds.BaselinePopulation,
+                    ds.MedianIncome, ds.EmploymentRate, ds.CarOwnershipRate, ds.BaseTrafficPerHour)
+                {
+                    Population = ds.Population,
+                    DealershipFleetShare = ds.DealershipFleetShare,
+                    RivalFleetShare = ds.RivalFleetShare,
+                    Sentiment = ds.Sentiment,
+                    LocalTaxGenerated = ds.LocalTaxGenerated,
+                    DealerSalesCount = ds.DealerSalesCount,
+                    PredatoryIncidents = ds.PredatoryIncidents,
+                });
+            }
+
+            state.City.MutableCitizens.Clear();
+            foreach (var cs in citySave.Citizens)
+            {
+                state.City.MutableCitizens.Add(new CityCitizen(cs.Id, cs.DistrictId, cs.Name, cs.BirthYear, cs.Occupation)
+                {
+                    PersonProfileId = cs.PersonProfileId,
+                    AnnualIncome = cs.AnnualIncome,
+                    CreditScore = cs.CreditScore,
+                    PreferredSegmentId = cs.PreferredSegmentId,
+                    CommuteMilesPerDay = cs.CommuteMilesPerDay,
+                    VehicleStatus = Enum.TryParse<CitizenVehicleStatus>(cs.VehicleStatus, out var vs) ? vs : CitizenVehicleStatus.PrivateCar,
+                    VehicleYear = cs.VehicleYear,
+                    VehicleModelId = cs.VehicleModelId,
+                    VehicleMileage = cs.VehicleMileage,
+                    VehicleCondition = cs.VehicleCondition,
+                    DealershipSentiment = cs.DealershipSentiment,
+                    InMarketNeed = cs.InMarketNeed,
+                    LastShoppedDay = cs.LastShoppedDay,
+                    HasActiveStoreLoan = cs.HasActiveStoreLoan,
+                });
+            }
+
+            state.City.MutableDailyHistory.Clear();
+            state.City.MutableDailyHistory.AddRange(citySave.DailyHistory
+                .OrderBy(s => s.DayIndex)
+                .Select(s => new CityDailySnapshot(
+                    s.DayIndex, s.TotalPopulation, s.InMarketCitizens, s.DailyRoadTraffic,
+                    s.DealershipFleetSharePct, s.RivalFleetSharePct, s.AvgCreditScore,
+                    s.AvgSentimentPct, s.MunicipalTaxTotal, s.LocalPayrollTotal,
+                    s.JobsSupported, s.DealerSalesCumulative)));
+            CitySystem.WarmDerivedCaches(state);
         }
 
         // Stalls pointing at cars that no longer exist are freed.

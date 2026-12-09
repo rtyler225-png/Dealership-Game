@@ -1,3 +1,4 @@
+using DealershipTycoon.Sim.City;
 using DealershipTycoon.Sim.Content;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Economy;
@@ -89,10 +90,27 @@ public static class PeopleDirectory
 
     internal static CustomerProfileSeed CreateCustomerSeed(Simulation sim, long budget, int creditScore, bool loanBuyer)
     {
+        if (CitySystem.PickShopperCitizen(sim, loanBuyer) is { } citizen)
+        {
+            string town = sim.State.City.FindDistrict(citizen.DistrictId)?.Name ?? "Crossroads";
+            bool returning = citizen.PersonProfileId != 0 && sim.State.PeopleRegistry.ContainsKey(citizen.PersonProfileId);
+            int profileId = returning ? citizen.PersonProfileId : sim.State.NewId();
+            return new CustomerProfileSeed(
+                profileId,
+                citizen.Name,
+                citizen.BirthYear,
+                citizen.AnnualIncome,
+                citizen.Occupation,
+                town,
+                citizen.CreditScore,
+                returning,
+                citizen.Id);
+        }
+
         var rng = sim.State.Random;
         int currentYear = sim.Clock.CurrentDate.Year;
 
-        // Roughly 1 in 5 walk-ins can be a returning local person in good standing from the directory.
+        // Fallback if a custom test constructed SimState without City initialization.
         if (rng.Chance(0.20))
         {
             var returningPool = sim.State.PeopleRegistry.Values
@@ -404,5 +422,6 @@ public static class PeopleDirectory
         string Occupation,
         string Hometown,
         int CreditScore,
-        bool IsReturning);
+        bool IsReturning,
+        int CityCitizenId = 0);
 }

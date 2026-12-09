@@ -66,6 +66,8 @@ public sealed partial class Simulation : ITickable
 
     public PartsMarketState PartsMarket => State.PartsMarket;
 
+    public City.CityState City => State.City;
+
     public World World => State.World;
 
     public CommandQueue Commands { get; } = new();
@@ -123,6 +125,7 @@ public sealed partial class Simulation : ITickable
         AuctionSystem.PostList(sim);
         StaffPayroll.PostCandidates(sim);
         PeopleDirectory.EnsureRivalOwners(sim);
+        DealershipTycoon.Sim.City.CitySystem.Initialize(sim);
         DealershipAnalytics.RecordSnapshot(sim);
         return sim;
     }

@@ -53,6 +53,7 @@ public sealed partial class Simulation
         ReleaseCarFromWork(car);
         string description = Describe(car);
         int buyerPersonId = Systems.PeopleDirectory.RecordCustomerSale(this, buyer, car, terms.Total, isStoreLoan: true);
+        DealershipTycoon.Sim.City.CitySystem.RecordDealershipSale(this, mind.CityCitizenId, buyerPersonId, car.ModelId, car.Year, car.ActualMileage, car.Condition, terms.Total, isStoreLoan: true, loanApr: terms.Apr);
         string buyerName = State.PeopleRegistry[buyerPersonId].Name;
         var loan = new StoreLoan
         {

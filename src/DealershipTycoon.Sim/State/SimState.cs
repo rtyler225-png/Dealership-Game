@@ -1,4 +1,5 @@
 using DealershipTycoon.Sim.Catalog;
+using DealershipTycoon.Sim.City;
 using DealershipTycoon.Sim.Content;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Economy;
@@ -135,7 +136,8 @@ public sealed class SimState
         World world,
         Ledger ledger,
         MarketState? market = null,
-        PartsMarketState? partsMarket = null)
+        PartsMarketState? partsMarket = null,
+        CityState? city = null)
     {
         ScenarioId = scenarioId;
         CareerSeed = careerSeed;
@@ -147,6 +149,7 @@ public sealed class SimState
         Ledger = ledger;
         Market = market ?? new MarketState(careerSeed);
         PartsMarket = partsMarket ?? new PartsMarketState(careerSeed);
+        City = city ?? new CityState(careerSeed);
         RivalDealers = Inventory.RivalDealers.Generate(content, catalog);
         _rivalRecords = RivalDealers.ToDictionary(d => d.Id, _ => new RivalTrackRecord(), StringComparer.Ordinal);
     }
@@ -168,6 +171,8 @@ public sealed class SimState
     public MarketState Market { get; }
 
     public PartsMarketState PartsMarket { get; }
+
+    public CityState City { get; }
 
     public GameClock Clock { get; }
 

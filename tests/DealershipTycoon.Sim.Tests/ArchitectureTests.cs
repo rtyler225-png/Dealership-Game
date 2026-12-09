@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using DealershipTycoon.Sim.Catalog;
+using DealershipTycoon.Sim.City;
 using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Deals;
@@ -71,6 +72,7 @@ public partial class ArchitectureTests
             "DealershipTycoon.Sim.People",
             "DealershipTycoon.Sim.Deals",
             "DealershipTycoon.Sim.Grid",
+            "DealershipTycoon.Sim.City",
         ];
 
         var domainTypes = typeof(SimState).Assembly
@@ -149,6 +151,7 @@ public partial class ArchitectureTests
             "DealershipTycoon.Sim.Economy",
             "DealershipTycoon.Sim.People",
             "DealershipTycoon.Sim.Deals",
+            "DealershipTycoon.Sim.City",
         ];
 
         Type[] excludedAggregateRoots =
@@ -160,6 +163,7 @@ public partial class ArchitectureTests
             typeof(MarketState),
             typeof(PartsMarketState),
             typeof(AuctionHouse),
+            typeof(CityState),
         ];
 
         var entityTypes = typeof(SimState).Assembly

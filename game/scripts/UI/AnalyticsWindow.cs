@@ -27,10 +27,33 @@ public sealed partial class AnalyticsWindow : HudWindow
     private readonly Button[] _rangeButtons = new Button[Ranges.Length];
     private int _rangeIndex = 1; // 30d default
 
+    private readonly record struct DirtyKey(
+        int Today,
+        int Hour,
+        int Entries,
+        int Disposals,
+        int Departures,
+        int Staff,
+        int Cars,
+        int CitySales,
+        int Tab,
+        int Range,
+        bool SheetCashMode,
+        int SheetMonths,
+        int DealFilter,
+        string DealSearch,
+        int CreditMode,
+        int CityChartMode,
+        int DemoChartMode,
+        int CityDistrictFilter,
+        int CityStatusFilter,
+        bool ShowCash,
+        bool ShowWorth,
+        bool ShowDebt,
+        bool ShowStock);
+
     private Simulation? _lastSim;
-    private (int Today, int Entries, int Disposals, int Departures, int Staff, int Cars, int Tab, int Range,
-        bool SheetCashMode, int SheetMonths, int DealFilter, string DealSearch, int CreditMode,
-        bool ShowCash, bool ShowWorth, bool ShowDebt, bool ShowStock)? _dirtyKey;
+    private DirtyKey? _dirtyKey;
 
     public int ActiveTab => _tabs?.CurrentTab ?? 0;
 
@@ -63,6 +86,7 @@ public sealed partial class AnalyticsWindow : HudWindow
         _tabs.AddChild(BuildFinancialSheetTab());
         _tabs.AddChild(BuildSalesFunnelTab());
         _tabs.AddChild(BuildCreditStaffTab());
+        _tabs.AddChild(BuildCityDemographicsTab());
         _tabs.TabChanged += _ => Refresh();
         Body.AddChild(_tabs);
 
@@ -74,6 +98,7 @@ public sealed partial class AnalyticsWindow : HudWindow
             _selectedDealModelId = string.Empty;
             _selectedStaffId = 0;
             _selectedStaffProfileId = 0;
+            _selectedCitizenProfileId = 0;
             if (_dealSearch is not null) _dealSearch.Text = string.Empty;
         };
 
@@ -112,13 +137,15 @@ public sealed partial class AnalyticsWindow : HudWindow
     {
         var sim = _session.Sim;
         int tab = _tabs.CurrentTab;
-        var key = (
+        var key = new DirtyKey(
             sim.Today,
+            sim.Clock.Hour,
             sim.Ledger.Entries.Count,
             sim.Ledger.Disposals.Count,
             sim.State.ShopperDepartures.Count,
             sim.Staff.Count,
             sim.Cars.Count,
+            sim.City.CumulativeDealerSales + sim.City.CumulativeRivalSales,
             tab,
             _rangeIndex,
             _sheetCashMode,
@@ -126,6 +153,10 @@ public sealed partial class AnalyticsWindow : HudWindow
             _dealFilter?.Selected ?? 0,
             _dealSearch?.Text ?? string.Empty,
             _creditChartMode,
+            _cityChartMode,
+            _demoChartMode,
+            _cityDistrictFilter?.Selected ?? 0,
+            _cityStatusFilter?.Selected ?? 0,
             _showCash?.ButtonPressed ?? true,
             _showWorth?.ButtonPressed ?? true,
             _showDebt?.ButtonPressed ?? true,
@@ -150,6 +181,7 @@ public sealed partial class AnalyticsWindow : HudWindow
             case 1: RefreshFinancialSheetTab(sim, balance); break;
             case 2: RefreshSalesFunnelTab(sim, windowDays); break;
             case 3: RefreshCreditStaffTab(sim, windowDays); break;
+            case 4: RefreshCityDemographicsTab(sim, windowDays); break;
         }
     }
 }

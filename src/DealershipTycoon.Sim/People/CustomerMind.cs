@@ -68,6 +68,7 @@ public sealed class CustomerMind
     public int CreditScore { get; init; } = 700;
 
     public int PersonProfileId { get; init; }
+    public int CityCitizenId { get; init; }
     public string Name { get; init; } = string.Empty;
     public int BirthYear { get; init; }
     public long AnnualIncome { get; init; }

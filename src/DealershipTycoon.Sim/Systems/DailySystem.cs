@@ -1,4 +1,5 @@
 using DealershipTycoon.Sim.Catalog;
+using DealershipTycoon.Sim.City;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Events;
@@ -62,6 +63,7 @@ internal sealed class DailySystem : ISimSystem
         Unlocks.CheckDaily(sim);
         Comebacks.CheckDaily(sim);
         StoreLoans.CollectDaily(sim);
+        CitySystem.TickDaily(sim, wages);
 
         if (sim.Calendar.IsAuctionDay(sim.Today))
         {

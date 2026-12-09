@@ -113,6 +113,7 @@ public static class Comebacks
         }
 
         sim.ChangeReputation(warranty ? HonouredReputation : paid ? GoodwillReputation : RefusedReputation);
+        City.CitySystem.RecordComebackOutcome(sim, paid, concealed: false);
         sim.Unlock(Unlocks.Comebacks);
         sim.Publish(new CarCameBack(sim.Clock.Tick, car.CarId, car.Description, problem.Name, problem.RepairCost, car.Guide, paid));
     }
@@ -123,6 +124,7 @@ public static class Comebacks
         long cost = (long)Math.Round(problem.RepairCost * ConcealedPayout);
         sim.Pay(LedgerCategory.Comebacks, cost, $"Repair and costs for a hidden problem: {problem.Name.ToLowerInvariant()} on {car.Description}");
         sim.ChangeReputation(ConcealedReputation);
+        City.CitySystem.RecordComebackOutcome(sim, paidByDealer: true, concealed: true);
         sim.Unlock(Unlocks.Comebacks);
         sim.Publish(new CarCameBack(sim.Clock.Tick, car.CarId, car.Description, problem.Name, cost, car.Guide, true, Concealed: true));
         if (!sim.State.Random.Chance(ComplaintChance))

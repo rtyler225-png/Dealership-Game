@@ -111,7 +111,7 @@ public class VinAndHistoryTests
         sim.ProcessCommands();
 
         var v37Save = sim.CreateSave() with { SavedAtUtc = DateTime.UnixEpoch };
-        Assert.Equal(37, v37Save.Version);
+        Assert.Equal(SaveData.CurrentVersion, v37Save.Version);
         Assert.All(v37Save.Extra.Cars, c => Assert.False(string.IsNullOrEmpty(c.Vin)));
 
         // Simulate loading a v36 save without VINs or per-owner mile breakdowns

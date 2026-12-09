@@ -156,8 +156,11 @@ internal static partial class SaveMapper
             Parts.PartsMarketState? partsMarket = save.Extra.PartsMarket is { } pmSave
                 ? new Parts.PartsMarketState(SimRandom.FromState(pmSave.Random))
                 : null;
+            City.CityState? city = save.Extra.City is { Random.Count: 4 } citySave
+                ? new City.CityState(SimRandom.FromState(citySave.Random))
+                : null;
 
-            var state = new SimState(content, save.ScenarioId, save.CareerSeed, catalog, clock, random, hours, world, ledger, market, partsMarket)
+            var state = new SimState(content, save.ScenarioId, save.CareerSeed, catalog, clock, random, hours, world, ledger, market, partsMarket, city)
             {
                 NextId = save.NextId,
             };
@@ -193,6 +196,10 @@ internal static partial class SaveMapper
             if (save.Version < 37)
             {
                 Systems.PeopleDirectory.BackfillLegacyHistory(state, content);
+            }
+            if (save.Version < 38 || save.Extra.City is null)
+            {
+                City.CitySystem.BackfillLegacy(state, content);
             }
 
             return state;

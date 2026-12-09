@@ -1,5 +1,6 @@
 using System.Globalization;
 using DealershipTycoon.Sim;
+using DealershipTycoon.Sim.City;
 using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Systems;
 using Godot;
@@ -57,6 +58,25 @@ public sealed partial class AnalyticsWindow
     private Button _openStaffBtn = null!, _openStaffWikiBtn = null!;
     private int _selectedStaffId;
     private int _selectedStaffProfileId;
+
+    // Tab 5: City & Demographics
+    private KpiCardWidgets[] _cityKpiCards = [];
+    private int _cityChartMode;
+    private Button _cityPopBtn = null!, _cityTrafficBtn = null!, _cityFleetBtn = null!, _cityImpactBtn = null!;
+    private LineChartControl _cityLineChart = null!;
+    private int _demoChartMode;
+    private Button _demoAgeBtn = null!, _demoCreditBtn = null!, _demoIncomeBtn = null!;
+    private BarChartControl _demoBarChart = null!;
+    private DonutChartControl _cityFleetDonut = null!;
+    private Tree _districtTree = null!;
+    private ColumnChooser _districtCols = null!;
+    private IReadOnlyList<CityDistrictRow> _lastDistricts = [];
+    private OptionButton _cityDistrictFilter = null!, _cityStatusFilter = null!;
+    private Tree _citizenTree = null!;
+    private ColumnChooser _citizenCols = null!;
+    private IReadOnlyList<CityCitizen> _lastCitizens = [];
+    private Button _openCitizenWikiBtn = null!;
+    private int _selectedCitizenProfileId;
 
     private static ScrollContainer WrapScroll(Control inner)
     {
@@ -688,6 +708,345 @@ public sealed partial class AnalyticsWindow
             _staffCols.Set(item, 9, $"{s.LowestNeed:0}%", UiTheme.Rate(s.LowestNeed / 100.0), sortValue: s.LowestNeed);
         }
         OnStaffSelected();
+    }
+
+    // ========================================================================= Tab 5: City & Demographics
+
+    private Control BuildCityDemographicsTab()
+    {
+        var kpiRow = Ui.Row(8);
+        string[] titles = ["City population", "In-market buyers", "Road traffic / hr", "Your fleet share", "Municipal tax gen.", "Avg credit & mood"];
+        _cityKpiCards = new KpiCardWidgets[titles.Length];
+        for (int i = 0; i < titles.Length; i++)
+        {
+            var titleLbl = Ui.Label(titles[i], UiTheme.Muted, 12);
+            var valLbl = Ui.Label("—", UiTheme.TextPrimary, 18);
+            var deltaLbl = Ui.Label("", UiTheme.Muted, 11);
+            var spark = new SparklineControl();
+            var card = Ui.Callout(Ui.Column(2, titleLbl, valLbl, deltaLbl, spark), UiTheme.PanelBorder);
+            card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            kpiRow.AddChild(card);
+            _cityKpiCards[i] = new KpiCardWidgets(valLbl, deltaLbl, spark);
+        }
+
+        var cityChartGroup = new ButtonGroup();
+        _cityPopBtn = UiTheme.Tab(new Button { Text = "Population", ButtonGroup = cityChartGroup });
+        _cityTrafficBtn = UiTheme.Tab(new Button { Text = "Traffic & Shoppers", ButtonGroup = cityChartGroup });
+        _cityFleetBtn = UiTheme.Tab(new Button { Text = "Fleet Share %", ButtonGroup = cityChartGroup });
+        _cityImpactBtn = UiTheme.Tab(new Button { Text = "Tax & Payroll", ButtonGroup = cityChartGroup });
+        _cityPopBtn.SetPressedNoSignal(true);
+        _cityPopBtn.Pressed += () => { _cityChartMode = 0; Invalidate(); Refresh(); };
+        _cityTrafficBtn.Pressed += () => { _cityChartMode = 1; Invalidate(); Refresh(); };
+        _cityFleetBtn.Pressed += () => { _cityChartMode = 2; Invalidate(); Refresh(); };
+        _cityImpactBtn.Pressed += () => { _cityChartMode = 3; Invalidate(); Refresh(); };
+
+        _cityLineChart = new LineChartControl(minHeight: 185);
+
+        var demoGroup = new ButtonGroup();
+        _demoAgeBtn = UiTheme.Tab(new Button { Text = "Age", ButtonGroup = demoGroup });
+        _demoCreditBtn = UiTheme.Tab(new Button { Text = "Credit", ButtonGroup = demoGroup });
+        _demoIncomeBtn = UiTheme.Tab(new Button { Text = "Income", ButtonGroup = demoGroup });
+        _demoAgeBtn.SetPressedNoSignal(true);
+        _demoAgeBtn.Pressed += () => { _demoChartMode = 0; Invalidate(); Refresh(); };
+        _demoCreditBtn.Pressed += () => { _demoChartMode = 1; Invalidate(); Refresh(); };
+        _demoIncomeBtn.Pressed += () => { _demoChartMode = 2; Invalidate(); Refresh(); };
+
+        _demoBarChart = new BarChartControl(minHeight: 165);
+        _cityFleetDonut = new DonutChartControl(minHeight: 165);
+
+        var demoCol = Ui.Column(4,
+            Ui.Row(6, Ui.Label("Resident Demographics", UiTheme.Accent, 14), new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill }, _demoAgeBtn, _demoCreditBtn, _demoIncomeBtn),
+            _demoBarChart);
+        demoCol.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var fleetCol = Ui.Column(4, Ui.Label("City Vehicle Fleet Share", UiTheme.Accent, 14), _cityFleetDonut);
+        fleetCol.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        fleetCol.SizeFlagsVertical = SizeFlags.ExpandFill;
+
+        _districtTree = Ui.DataList(
+            "analytics-districts",
+            ["District", "Corridor", "Dist.", "Pop", "Med. inc.", "Traffic/hr", "In-mkt", "Yours %", "Rival %", "Mood", "Tax gen."],
+            [105, 130, 52, 68, 76, 72, 54, 62, 62, 54, 82],
+            new Vector2(920, 155),
+            () => { Invalidate(); Refresh(); },
+            out _districtCols);
+
+        var copyDistrictsBtn = Ui.Button("Copy districts TSV", () =>
+        {
+            DisplayServer.ClipboardSet(CityAnalytics.DistrictsToTsv(_lastDistricts));
+            _session.Notify("Copied city district economics table to clipboard.");
+        });
+
+        _cityDistrictFilter = new OptionButton { CustomMinimumSize = new Vector2(150, 0) };
+        _cityDistrictFilter.AddItem("All districts", 0);
+        _cityDistrictFilter.ItemSelected += _ => { Invalidate(); Refresh(); };
+
+        _cityStatusFilter = new OptionButton { CustomMinimumSize = new Vector2(145, 0) };
+        _cityStatusFilter.AddItem("All residents", 0);
+        _cityStatusFilter.AddItem("In-market buyers", 1);
+        _cityStatusFilter.AddItem("Your customers", 2);
+        _cityStatusFilter.AddItem("Rival owners", 3);
+        _cityStatusFilter.AddItem("No vehicle", 4);
+        _cityStatusFilter.ItemSelected += _ => { Invalidate(); Refresh(); };
+
+        _openCitizenWikiBtn = Ui.Button("Open dossier in Wiki", () =>
+        {
+            if (_selectedCitizenProfileId > 0)
+            {
+                _session.FollowLink("analytics", "catalog", () => _session.ShowWikiPage("person:" + _selectedCitizenProfileId));
+            }
+        });
+        _openCitizenWikiBtn.Visible = false;
+
+        _citizenTree = Ui.DataList(
+            "analytics-citizens",
+            ["Resident", "District", "Age", "Income", "Credit", "Commute", "Vehicle", "Miles", "Need %", "Mood"],
+            [135, 92, 42, 74, 58, 64, 128, 72, 62, 54],
+            new Vector2(920, 170),
+            () => { Invalidate(); Refresh(); },
+            out _citizenCols);
+        _citizenTree.ItemSelected += OnCitizenSelected;
+
+        var content = Ui.Column(8,
+            kpiRow,
+            Ui.Row(8, Ui.Label("Municipality & Traffic Trajectory", UiTheme.Accent, 14), _cityPopBtn, _cityTrafficBtn, _cityFleetBtn, _cityImpactBtn),
+            _cityLineChart,
+            Ui.Row(10, demoCol, fleetCol),
+            Ui.Row(8, Ui.Label("Districts & Municipal Impact", UiTheme.Accent, 14),
+                new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill }, copyDistrictsBtn),
+            _districtTree,
+            Ui.Row(8, Ui.Label("Simulated City Residents (Cohort)", UiTheme.Accent, 14), _cityDistrictFilter, _cityStatusFilter,
+                new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill }, _openCitizenWikiBtn),
+            _citizenTree);
+
+        var tab = WrapScroll(content);
+        tab.Name = "City & Demographics";
+        return tab;
+    }
+
+    private void OnCitizenSelected()
+    {
+        if (_citizenTree.GetSelected() is not { } item)
+        {
+            _selectedCitizenProfileId = 0;
+        }
+        else
+        {
+            int cid = item.GetMetadata(0).AsInt32();
+            var c = _lastCitizens.FirstOrDefault(x => x.Id == cid);
+            _selectedCitizenProfileId = c?.PersonProfileId ?? 0;
+        }
+
+        _openCitizenWikiBtn.Visible = _selectedCitizenProfileId > 0;
+    }
+
+    private void RefreshCityDemographicsTab(Simulation sim, int? windowDays)
+    {
+        var timeline = CityAnalytics.BuildTimeline(sim, windowDays);
+        var kpis = CityAnalytics.BuildKpis(sim, windowDays);
+        string rangeLabel = Ranges[_rangeIndex].Label;
+
+        // Keep district dropdown synced with scenario districts
+        if (_cityDistrictFilter.ItemCount <= 1 && sim.City.Districts.Count > 0)
+        {
+            for (int i = 0; i < sim.City.Districts.Count; i++)
+            {
+                _cityDistrictFilter.AddItem(sim.City.Districts[i].Name, i + 1);
+            }
+        }
+
+        // KPI 0: Population
+        _cityKpiCards[0].Value.Text = $"{kpis.TotalPopulation:N0}";
+        _cityKpiCards[0].Value.Modulate = Colors.White;
+        _cityKpiCards[0].Delta.Text = kpis.PopulationDelta != 0
+            ? $"{kpis.PopulationDelta:+#,0;-#,0;0} ({rangeLabel})"
+            : $"{sim.City.Districts.Count} districts";
+        _cityKpiCards[0].Delta.Modulate = kpis.PopulationDelta >= 0 ? UiTheme.Positive : UiTheme.Negative;
+        _cityKpiCards[0].Sparkline.SetValues(timeline.Select(s => (double)s.TotalPopulation).ToArray());
+
+        // KPI 1: In-Market Buyers
+        _cityKpiCards[1].Value.Text = $"{kpis.InMarketPct:0.0}%";
+        _cityKpiCards[1].Value.Modulate = ChartPalette.SkyBlue;
+        _cityKpiCards[1].Delta.Text = $"{kpis.InMarketCount} / {Math.Max(1, sim.City.Citizens.Count)} cohort ready";
+        _cityKpiCards[1].Sparkline.SetValues(timeline.Select(s => (double)s.InMarketCitizens).ToArray());
+
+        // KPI 2: Live Road Traffic
+        _cityKpiCards[2].Value.Text = $"{kpis.CurrentTrafficPerHour:0}/hr";
+        _cityKpiCards[2].Value.Modulate = kpis.TrafficVsBaselinePct >= 0 ? UiTheme.Positive : UiTheme.Mixed;
+        _cityKpiCards[2].Delta.Text = $"{kpis.TrafficVsBaselinePct:+0;-0;0}% vs avg · {sim.Clock.Hour:D2}:00";
+        _cityKpiCards[2].Sparkline.SetValues(timeline.Select(s => (double)s.DailyRoadTraffic).ToArray());
+
+        // KPI 3: Dealership Fleet Share
+        _cityKpiCards[3].Value.Text = $"{kpis.DealershipFleetSharePct:0.1}%";
+        _cityKpiCards[3].Value.Modulate = kpis.DealershipFleetSharePct > 0 ? UiTheme.Positive : UiTheme.Muted;
+        _cityKpiCards[3].Delta.Text = $"{sim.City.CumulativeDealerSales} sold · Rival {kpis.RivalFleetSharePct:0.1}%";
+        _cityKpiCards[3].Sparkline.SetValues(timeline.Select(s => s.DealershipFleetSharePct).ToArray());
+
+        // KPI 4: Municipal Tax Contribution
+        _cityKpiCards[4].Value.Text = Ui.Money(kpis.MunicipalTaxTotal);
+        _cityKpiCards[4].Value.Modulate = UiTheme.Accent;
+        _cityKpiCards[4].Delta.Text = $"Payroll {FormatCompactMoney(kpis.LocalPayrollTotal)} · {kpis.JobsSupported} jobs";
+        _cityKpiCards[4].Sparkline.SetValues(timeline.Select(s => (double)s.MunicipalTaxTotal).ToArray());
+
+        // KPI 5: Avg Credit & Mood
+        _cityKpiCards[5].Value.Text = $"{kpis.AvgCreditScore:0}";
+        _cityKpiCards[5].Value.Modulate = UiTheme.Rate((kpis.AvgCreditScore - 420) / 380.0);
+        _cityKpiCards[5].Delta.Text = $"Sentiment {kpis.AvgSentimentPct:+0.0;-0.0;0.0}%";
+        _cityKpiCards[5].Delta.Modulate = kpis.AvgSentimentPct >= 0 ? UiTheme.Positive : UiTheme.Negative;
+        _cityKpiCards[5].Sparkline.SetValues(timeline.Select(s => s.AvgSentimentPct).ToArray());
+
+        // City Trajectory Line Chart
+        string[] xLabels = timeline.Select(s => sim.Calendar.DateOf(s.DayIndex).FormatCompact(sim.Calendar.DaysPerMonth)).ToArray();
+        switch (_cityChartMode)
+        {
+            case 0:
+                _cityLineChart.SetData(
+                    xLabels,
+                    [new ChartSeries("Metro Population", ChartPalette.SkyBlue, timeline.Select(s => (double)s.TotalPopulation).ToArray(), AreaFill: true)],
+                    v => $"{v:N0}");
+                break;
+            case 1:
+                _cityLineChart.SetData(
+                    xLabels,
+                    [
+                        new ChartSeries("Daily road traffic / 10", UiTheme.Accent, timeline.Select(s => s.DailyRoadTraffic / 10.0).ToArray(), AreaFill: true),
+                        new ChartSeries("In-market cohort", UiTheme.Positive, timeline.Select(s => (double)s.InMarketCitizens).ToArray()),
+                    ],
+                    v => $"{v:N0}");
+                break;
+            case 2:
+                _cityLineChart.SetData(
+                    xLabels,
+                    [
+                        new ChartSeries("Your fleet %", UiTheme.Positive, timeline.Select(s => s.DealershipFleetSharePct).ToArray(), AreaFill: true),
+                        new ChartSeries("Rival fleet %", ChartPalette.Peach, timeline.Select(s => s.RivalFleetSharePct).ToArray()),
+                    ],
+                    v => $"{v:0.0}%");
+                break;
+            default:
+                _cityLineChart.SetData(
+                    xLabels,
+                    [
+                        new ChartSeries("Municipal sales tax", UiTheme.Accent, timeline.Select(s => (double)s.MunicipalTaxTotal).ToArray(), AreaFill: true),
+                        new ChartSeries("Local payroll injected", ChartPalette.Teal, timeline.Select(s => (double)s.LocalPayrollTotal).ToArray()),
+                    ],
+                    FormatCompactMoney);
+                break;
+        }
+
+        // Demographics Bar Chart + Fleet Donut
+        var demo = CityAnalytics.BuildDemographics(sim);
+        var buckets = _demoChartMode switch
+        {
+            1 => demo.CreditBands,
+            2 => demo.IncomeTiers,
+            _ => demo.AgeBrackets,
+        };
+        Color[] demoColors = [ChartPalette.SkyBlue, UiTheme.Positive, UiTheme.Accent, ChartPalette.Teal, ChartPalette.Violet];
+        _demoBarChart.SetHorizontalBars(
+            buckets.Select((b, idx) => new HorizontalBarEntry(
+                b.Label,
+                b.Count,
+                $"{b.Count} ({b.SharePct:0.0}%)",
+                demoColors[idx % demoColors.Length],
+                b.Detail)).ToList(),
+            "No resident demographic data yet.");
+
+        _cityFleetDonut.SetSlices(
+            "Fleet",
+            $"{kpis.DealershipFleetSharePct:0.1}% yours",
+            demo.FleetSlices.Select(s => new DonutSliceEntry(
+                s.Label,
+                s.Amount,
+                $"{s.Amount} ({s.SharePct:0.0}%)",
+                s.SharePct,
+                ChartPalette.ForSliceKey(s.ColorKey))).ToList(),
+            "No city fleet data yet.");
+
+        // Districts Table
+        var districts = CityAnalytics.BuildDistrictTable(sim);
+        _lastDistricts = districts;
+        _districtTree.Clear();
+        var dRoot = _districtTree.CreateItem();
+        foreach (var d in districts)
+        {
+            var item = _districtTree.CreateItem(dRoot);
+            string title = d.IsHomeDistrict ? d.Name + " ★" : d.Name;
+            _districtCols.Set(item, 0, title, d.IsHomeDistrict ? UiTheme.Accent : UiTheme.TextPrimary);
+            _districtCols.Set(item, 1, d.Archetype);
+            _districtCols.Set(item, 2, $"{d.DistanceKm:0.0} km", sortValue: d.DistanceKm);
+            _districtCols.Set(item, 3, $"{d.Population:N0}", sortValue: d.Population);
+            _districtCols.Set(item, 4, Ui.Money(d.MedianIncome), sortValue: d.MedianIncome);
+            _districtCols.Set(item, 5, $"{d.TrafficPerHour:0}/hr", sortValue: d.TrafficPerHour);
+            _districtCols.Set(item, 6, d.InMarketCount.ToString(CultureInfo.InvariantCulture), sortValue: d.InMarketCount);
+            _districtCols.Set(item, 7, $"{d.DealershipSharePct:0.1}%", d.DealershipSharePct > 0 ? UiTheme.Positive : UiTheme.Muted, sortValue: d.DealershipSharePct);
+            _districtCols.Set(item, 8, $"{d.RivalSharePct:0.1}%", sortValue: d.RivalSharePct);
+            _districtCols.Set(item, 9, $"{d.SentimentPct:+0;-0;0}",
+                d.SentimentPct >= 5 ? UiTheme.Positive : d.SentimentPct <= -5 ? UiTheme.Negative : UiTheme.TextPrimary,
+                sortValue: d.SentimentPct);
+            _districtCols.Set(item, 10, Ui.Money(d.TaxGenerated), sortValue: d.TaxGenerated);
+        }
+
+        // Citizens Cohort Table
+        int distFilterIdx = _cityDistrictFilter.Selected;
+        string? filterDistrictId = distFilterIdx > 0 && distFilterIdx - 1 < sim.City.Districts.Count
+            ? sim.City.Districts[distFilterIdx - 1].Id
+            : null;
+        int statusFilterIdx = _cityStatusFilter.Selected;
+        int year = sim.Clock.CurrentDate.Year;
+        var districtNames = sim.City.Districts.ToDictionary(d => d.Id, d => d.Name, StringComparer.Ordinal);
+
+        var citizens = sim.City.Citizens
+            .Where(c => filterDistrictId is null || c.DistrictId == filterDistrictId)
+            .Where(c => statusFilterIdx switch
+            {
+                1 => c.InMarketNeed >= 0.60,
+                2 => c.VehicleStatus == CitizenVehicleStatus.DealershipCar,
+                3 => c.VehicleStatus == CitizenVehicleStatus.RivalCar,
+                4 => c.VehicleStatus == CitizenVehicleStatus.NoCar,
+                _ => true,
+            })
+            .OrderByDescending(c => c.InMarketNeed)
+            .ThenBy(c => c.Id)
+            .Take(120)
+            .ToList();
+        _lastCitizens = citizens;
+
+        _citizenTree.Clear();
+        var cRoot = _citizenTree.CreateItem();
+        foreach (var c in citizens)
+        {
+            var item = _citizenTree.CreateItem(cRoot);
+            item.SetMetadata(0, c.Id);
+            string veh = c.VehicleStatus switch
+            {
+                CitizenVehicleStatus.NoCar => "None (transit)",
+                CitizenVehicleStatus.DealershipCar => $"Yours ({c.VehicleYear})",
+                CitizenVehicleStatus.RivalCar => $"Rival ({c.VehicleYear})",
+                _ => $"Private ({c.VehicleYear})",
+            };
+            Color vehColor = c.VehicleStatus switch
+            {
+                CitizenVehicleStatus.DealershipCar => UiTheme.Positive,
+                CitizenVehicleStatus.RivalCar => ChartPalette.Peach,
+                CitizenVehicleStatus.NoCar => UiTheme.Muted,
+                _ => UiTheme.TextPrimary,
+            };
+            double mood = c.DealershipSentiment * 100.0;
+            _citizenCols.Set(item, 0, c.PersonProfileId > 0 ? c.Name + " •" : c.Name);
+            _citizenCols.Set(item, 1, districtNames.GetValueOrDefault(c.DistrictId, c.DistrictId));
+            _citizenCols.Set(item, 2, c.AgeInYear(year).ToString(CultureInfo.InvariantCulture), sortValue: c.AgeInYear(year));
+            _citizenCols.Set(item, 3, Ui.Money(c.AnnualIncome), sortValue: c.AnnualIncome);
+            _citizenCols.Set(item, 4, c.CreditScore.ToString(CultureInfo.InvariantCulture), UiTheme.Rate((c.CreditScore - 350) / 480.0), sortValue: c.CreditScore);
+            _citizenCols.Set(item, 5, $"{c.CommuteMilesPerDay:0.0} mi", sortValue: c.CommuteMilesPerDay);
+            _citizenCols.Set(item, 6, veh, vehColor);
+            _citizenCols.Set(item, 7, c.VehicleMileage > 0 ? $"{c.VehicleMileage:N0}" : "—", sortValue: c.VehicleMileage);
+            _citizenCols.Set(item, 8, $"{c.InMarketNeed * 100:0}%",
+                c.InMarketNeed >= 0.60 ? UiTheme.Accent : UiTheme.Muted, sortValue: c.InMarketNeed);
+            _citizenCols.Set(item, 9, $"{mood:+0;-0;0}",
+                mood >= 10 ? UiTheme.Positive : mood <= -10 ? UiTheme.Negative : UiTheme.TextPrimary,
+                sortValue: mood);
+        }
+        OnCitizenSelected();
     }
 
     private static string FormatCompactMoney(double value)
