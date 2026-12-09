@@ -3,6 +3,7 @@ using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Events;
+using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Save;
 
 namespace DealershipTycoon.Sim.Tests;
@@ -107,5 +108,37 @@ public class FactoryOrderTests
         Assert.Null(loaded.FranchiseMaker);
         Assert.True(loaded.CanOrderNewCars);
         Assert.Equal(sim.CurrentFactoryLineup().Select(s => s.Id), loaded.CurrentFactoryLineup().Select(s => s.Id));
+    }
+
+    [Fact]
+    public void Bulk_factory_order_above_twenty_cars_succeeds_when_parking_and_credit_allow()
+    {
+        var sim = TestContent.NewGame(29);
+        sim.State.Rules.Sandbox = true;
+        InventoryTests.Run(sim, new PaintFloorCommand(0, new TileRect(10, 20, 40, 16), "asphalt"));
+        InventoryTests.AddStalls(sim, 12);
+        for (int i = 0; i < 12; i++)
+        {
+            var e = InventoryTests.Run(sim, new PlaceStallCommand(0, new TileCoord(10 + i * 3, 21), GridRotation.R0));
+            Assert.Empty(e.OfType<CommandRejected>());
+        }
+        var specs = sim.CurrentFactoryLineup().Take(3).ToArray();
+        Assert.Equal(3, specs.Length);
+
+        var units = new Dictionary<string, int>
+        {
+            [specs[0].Id] = 10,
+            [specs[1].Id] = 8,
+            [specs[2].Id] = 6,
+        };
+        var quote = PlaceFactoryOrderCommand.Quote(sim, units);
+        Assert.Null(quote.BlockedReason);
+        Assert.Equal(24, quote.Cars);
+
+        var events = InventoryTests.Run(sim, new PlaceFactoryOrderCommand(units, quote.Invoice));
+        Assert.Empty(events.OfType<CommandRejected>());
+        Assert.Equal(24, Assert.Single(events.OfType<BulkActionFinished>()).Done);
+        Assert.Equal(24, sim.Cars.Count);
+        Assert.All(sim.Cars.Values, c => Assert.True(c.IsFactoryNew));
     }
 }

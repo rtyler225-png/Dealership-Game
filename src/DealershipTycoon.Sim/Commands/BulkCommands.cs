@@ -226,7 +226,7 @@ public sealed record WithdrawConsignmentsCommand(IReadOnlyList<int> CarIds) : IS
 /// <summary>Orders <see cref="Count"/> of one factory model; stops being able to once the car loan, cash or parking runs out.</summary>
 public sealed record OrderNewCarsCommand(string SpecId, int Count) : ISimCommand
 {
-    public const int MaxCount = 20;
+    public const int MaxCount = 500;
 
     public CommandResult Execute(Simulation sim)
     {

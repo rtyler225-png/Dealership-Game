@@ -2249,3 +2249,15 @@ From a check of Build 129 while the owner was away.
 - **Controls & Glossary Completeness (`ControlsWindow`, `Glossary`):**
   - Documented lot person hover/left-click and the clickable HUD City pill in `ControlsWindow` (`F1`), and added plain-English `Glossary` definitions for **Advertising**, **Loan buyout**, **Grace extension**, **Road traffic**, **Fleet share**, and **30-day warranty**.
 - **Verification:** `DealershipTycoon.csproj` built with 0 warnings/0 errors; full `DealershipTycoon.Sim.Tests` passed **543/543** (**534/534** unit/guardrail/balance tests + **9/9** `ScenarioEconomyBalanceReport` & `PerformanceSoakTests`, `0` failed, `0` skipped); headless Godot `probe_b174.gd` verified `ControlsWindow` rows, `InventoryWindow` VIN/title filtering, HUD City pill → Analytics Tab 5 → Policies Marketing, and `PeopleLayer`/`CarLayer` Play-mode ticks (`exit code 0`).
+
+## Build 175 — Bulk Multi-Select Quantity Entry for Factory Orders
+
+- **Multi-Select Quantity Application (`FactoryStockWindow`):**
+  - Attached `MultiPick<string>` (`Shift`-click, `Ctrl`-click, `Ctrl+A`, plus `All` / `None` quick-pick buttons) to the factory lineup table alongside context-menu bulk actions (`Add 1 to N selected trims`, `Clear quantity (N selected)`).
+  - Updated the quantity `NumberBox` (`_count`) label to highlight `"Quantity for N selected trims"` when multiple rows are picked and wired `TextChanged` + `ValueChanged` through `ApplyQuantity` so typing any quantity (or clearing to `0`) applies to every selected trim simultaneously.
+  - Added direct list-focus numeric typing (`OnListGuiInput`): pressing digits (`0–9` / Numpad) or `Backspace`/`Delete` while rows in the lineup table are selected immediately focuses the quantity box, sets the typed digit across all selected trims, and continues multi-digit entry cleanly without triggering global `1–4` speed hotkeys.
+- **Increased Factory Batch Ceiling (`BulkCommands`):**
+  - Raised `OrderNewCarsCommand.MaxCount` (shared by `PlaceFactoryOrderCommand`) from `20` to `500` so bulk multi-trim factory orders are bounded by real lot spaces, floorplan credit, and delivery cash rather than an arbitrary 20-car cap.
+- **Controls (`ControlsWindow`):**
+  - Updated `Ctrl+A in Cars, Auction or Factory` shortcut documentation.
+- **Verification:** Added `Bulk_factory_order_above_twenty_cars_succeeds_when_parking_and_credit_allow` in `FactoryOrderTests.cs`; `DealershipTycoon.csproj` built with 0 warnings/0 errors; full `DealershipTycoon.Sim.Tests` passed **544/544** (**535/535** unit/guardrail/balance tests + **9/9** `ScenarioEconomyBalanceReport` & `PerformanceSoakTests`, `0` failed, `0` skipped); headless Godot `probe_b175.gd` (`--scenario=crossroads_mid --seed=3`) verified `[All]` selection across 68 trims, bulk typing `'2'` (`136` cars), clearing, `Ctrl`-click 2-trim multi-selection, and direct digit typing (`1` → `12`) onto selected rows only (`PROBE_B175_PASS`, exit code `0`).
