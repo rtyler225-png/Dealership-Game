@@ -53,7 +53,11 @@ public sealed class Deal
     public const double MaxTradePenaltyShare = 0.3;
 
     /// <summary>The most the customer will pay for the car on this deal, trade-in counted. Hidden from the player.</summary>
-    public long EffectiveWalkaway => Math.Max(0, Walkaway - TradeInPenalty);
+    public long EffectiveWalkaway => Math.Max(0, Walkaway + WarrantyBonus - TradeInPenalty);
+
+    public bool WarrantyOfferedInDeal { get; internal set; }
+
+    public long WarrantyBonus { get; internal set; }
 
     public required int MaxRounds { get; init; }
 

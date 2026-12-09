@@ -1,4 +1,6 @@
 using DealershipTycoon.Sim.Deals;
+using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.Systems;
 
 namespace DealershipTycoon.Sim.Commands;
 
@@ -117,6 +119,54 @@ public sealed record SetTradeAllowanceCommand(int DealId, long Allowance) : ISim
         }
 
         sim.SetTradeAllowance(deal, Allowance);
+        return CommandResult.Ok;
+    }
+}
+
+/// <summary>
+/// Upgrades a used car in an open negotiation from As Is to the store's 30-day warranty,
+/// lifting the buyer's willingness to pay and sweetening their mood + current offer.
+/// </summary>
+public sealed record OfferWarrantyInDealCommand(int DealId) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        if (sim.FindDeal(DealId) is not { Status: DealStatus.Open, PlayerControlled: true } deal)
+        {
+            return CommandResult.Fail("You're not negotiating that deal.");
+        }
+
+        if (deal.WarrantyOfferedInDeal)
+        {
+            return CommandResult.Fail("You already offered a warranty on this deal.");
+        }
+
+        if (sim.FindCar(deal.CarId) is not { } car)
+        {
+            return CommandResult.Fail("That car is no longer on the lot.");
+        }
+
+        if (car.IsFactoryNew)
+        {
+            return CommandResult.Fail("Factory-new cars already carry a maker's warranty.");
+        }
+
+        if (car.BuyersGuide == BuyersGuide.Warranty30)
+        {
+            return CommandResult.Fail("This car already includes the 30-day store warranty.");
+        }
+
+        car.BuyersGuide = BuyersGuide.Warranty30;
+        deal.WarrantyOfferedInDeal = true;
+        deal.WarrantyBonus = MarketGuide.RoundTo(Math.Max(50, deal.Walkaway * Comebacks.WarrantyPremium), 25);
+        deal.Mood = Math.Min(1.0, deal.Mood + 0.14);
+        long raised = MarketGuide.RoundTo(Math.Min(deal.EffectiveWalkaway, deal.CustomerOffer + deal.WarrantyBonus * 0.65), 25);
+        if (raised > deal.CustomerOffer)
+        {
+            deal.CustomerOffer = raised;
+        }
+
+        deal.LastReply = $"Including a 30-day warranty helps — I can come up to ${deal.CustomerOffer:N0}.";
         return CommandResult.Ok;
     }
 }

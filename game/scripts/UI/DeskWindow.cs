@@ -15,7 +15,7 @@ namespace DealershipTycoon.Game.UI;
 /// <summary>Live work that needs the owner and a short trading history drawn from the saved ledger.</summary>
 public sealed partial class DeskWindow : HudWindow
 {
-    private enum WorkKind { Money, Deal, DisplayParking, ReviewStock, Restock, Arbitration, Repair, Parking, Battery, Pricing, Staff, Hiring, Aging }
+    private enum WorkKind { Money, Loan, Deal, DisplayParking, ReviewStock, Restock, Arbitration, Repair, Parking, Battery, Pricing, Staff, Hiring, Aging }
     private readonly record struct WorkKey(WorkKind Kind, int Id);
     private sealed record Work(WorkKey Key, string Issue, string Subject, string Detail);
 
@@ -43,7 +43,7 @@ public sealed partial class DeskWindow : HudWindow
             WorkKind.Arbitration, WorkKind.Parking, WorkKind.Battery, WorkKind.Pricing, WorkKind.Aging]),
         ("Repairs", [WorkKind.Repair]),
         ("Staff", [WorkKind.Staff, WorkKind.Hiring]),
-        ("Money", [WorkKind.Money]),
+        ("Money", [WorkKind.Money, WorkKind.Loan]),
     ];
 
     public void Bind(GameSession session)
@@ -234,7 +234,7 @@ public sealed partial class DeskWindow : HudWindow
             var row = _workList.CreateItem(root);
             string key = RowKey(item);
             row.SetMetadata(0, key);
-            _workColumns.Set(row, 0, item.Issue, item.Key.Kind is WorkKind.Money or WorkKind.Deal ? UiTheme.Accent : null);
+            _workColumns.Set(row, 0, item.Issue, item.Key.Kind is WorkKind.Money or WorkKind.Loan or WorkKind.Deal ? UiTheme.Accent : null);
             _workColumns.Set(row, 1, Ui.ShortCarName(item.Subject), tip: item.Subject);
             if (key == _selectedKey) selected = row;
         }
@@ -278,13 +278,23 @@ public sealed partial class DeskWindow : HudWindow
         if (sim.State.LicenceSuspendedUntilDay > sim.Today)
             yield return new(new(WorkKind.Money, 2), "Licence suspended", "Dealer licence", "Customer visits are suspended. Open Money to check the suspension and complaints.");
         var overdue = sim.Loans.Where(l => l.Status == LoanStatus.Towing
-            || (l.Status == LoanStatus.Open && l.PaymentsMissed > 0)).ToList();
-        if (overdue.Count > 0)
+            || (l.Status == LoanStatus.Open && l.PaymentsMissed > 0))
+            .OrderByDescending(l => l.Status == LoanStatus.Towing)
+            .ThenByDescending(l => l.PaymentsMissed)
+            .ThenByDescending(l => l.Owed);
+        foreach (var loan in overdue)
         {
-            int towing = overdue.Count(l => l.Status == LoanStatus.Towing);
-            long owed = overdue.Sum(l => l.Owed);
-            yield return new(new(WorkKind.Money, 3), "Loans behind", "Store loans",
-                $"{overdue.Count} store loan{(overdue.Count == 1 ? "" : "s")} behind ({Ui.Money(owed)} owed{(towing > 0 ? $", {towing} being towed" : "")}). Open Money to check payment risk and repossession timing.");
+            if (loan.Status == LoanStatus.Towing)
+            {
+                yield return new(new(WorkKind.Loan, loan.Id), "Tow dispatched", $"{loan.BuyerName} · {loan.CarDescription}",
+                    $"Reposession tow en route (due day {loan.PickupDay + 1}; {Ui.Money(loan.Owed)} unpaid). Open Store loans to inspect.");
+            }
+            else
+            {
+                string graceHint = loan.GraceUsed ? "Grace already used" : "Grant grace (+4d) available";
+                yield return new(new(WorkKind.Loan, loan.Id), "Late store loan", $"{loan.BuyerName} · {loan.CarDescription}",
+                    $"{loan.PaymentsMissed} missed payment{(loan.PaymentsMissed == 1 ? "" : "s")} · {Ui.Money(loan.Owed)} owed ({graceHint}, Order repo, or Sell note for {Ui.Money(StoreLoans.BuyoutValue(loan))}).");
+            }
         }
         foreach (var deal in sim.OpenDeals.Where(deal => deal.PlayerControlled))
         {
@@ -420,6 +430,7 @@ public sealed partial class DeskWindow : HudWindow
         (WorkKind.Money, 2) => "View comebacks",
         (WorkKind.Money, 3) => "Open Store loans",
         (WorkKind.Money, _) => "Open Money",
+        (WorkKind.Loan, _) => "Manage store loan",
         (WorkKind.Deal, _) => "Open deal",
         (WorkKind.DisplayParking, _) => "Set up For Sale parking",
         (WorkKind.Restock, _) => "Open Auction",
@@ -453,6 +464,9 @@ public sealed partial class DeskWindow : HudWindow
                     .FirstOrDefault();
                 if (loan is not null) Follow("finances", () => _session.ShowLoan(loan.Id));
                 else Follow("finances", () => _session.ShowWindow("finances"));
+                break;
+            case WorkKind.Loan:
+                Follow("finances", () => _session.ShowLoan(id));
                 break;
             case WorkKind.Money when id == 4:
                 Follow("finances", () => _session.ShowCredit());

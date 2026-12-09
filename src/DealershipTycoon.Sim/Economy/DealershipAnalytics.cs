@@ -128,6 +128,7 @@ public sealed record LoanPortfolioSummary
     public int OpenBehind { get; init; }
     public int Towing { get; init; }
     public int PaidOff { get; init; }
+    public int Sold { get; init; }
     public int Repossessed { get; init; }
     public int Lost { get; init; }
     public long TotalReceivable { get; init; }
@@ -881,7 +882,7 @@ public static class DealershipAnalytics
     public static LoanPortfolioSummary BuildLoanPortfolio(Simulation sim)
     {
         var loans = sim.Loans;
-        int onTime = 0, behind = 0, towing = 0, paid = 0, repo = 0, lost = 0;
+        int onTime = 0, behind = 0, towing = 0, paid = 0, sold = 0, repo = 0, lost = 0;
         long receivable = 0, collected = 0;
 
         foreach (var l in loans)
@@ -894,6 +895,7 @@ public static class DealershipAnalytics
                 case LoanStatus.Open: onTime++; break;
                 case LoanStatus.Towing: towing++; break;
                 case LoanStatus.PaidOff: paid++; break;
+                case LoanStatus.Sold: sold++; break;
                 case LoanStatus.Repossessed: repo++; break;
                 case LoanStatus.Lost: lost++; break;
             }
@@ -910,6 +912,7 @@ public static class DealershipAnalytics
             OpenBehind = behind,
             Towing = towing,
             PaidOff = paid,
+            Sold = sold,
             Repossessed = repo,
             Lost = lost,
             TotalReceivable = receivable,

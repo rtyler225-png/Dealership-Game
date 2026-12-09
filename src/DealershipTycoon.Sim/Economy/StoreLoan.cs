@@ -23,6 +23,9 @@ public enum LoanStatus
 
     /// <summary>The store has sent for the car; the tow company brings it back on <see cref="StoreLoan.PickupDay"/>.</summary>
     Towing,
+
+    /// <summary>Sold the note to an outside finance company for lump-sum cash.</summary>
+    Sold,
 }
 
 /// <summary>
@@ -67,6 +70,8 @@ public sealed class StoreLoan
 
     /// <summary>The buyer has stopped paying for good. The player only sees the missed payments.</summary>
     public bool Stopped { get; internal set; }
+
+    public bool GraceUsed { get; internal set; }
 
     public int NextDueDay { get; internal set; }
 

@@ -37,8 +37,9 @@ internal static class LoanDetails
     public static string StatusText(StoreLoan loan) => loan.Status switch
     {
         LoanStatus.PaidOff => "Paid off",
+        LoanStatus.Sold => "Sold note",
         LoanStatus.Repossessed => "Repossessed",
-        LoanStatus.Lost => "Car not found",
+        LoanStatus.Lost => "Written off",
         LoanStatus.Towing => "Being towed",
         _ => loan.PaymentsMissed > 0 ? $"Missed {loan.PaymentsMissed}" : "Paying",
     };
@@ -47,9 +48,12 @@ internal static class LoanDetails
     {
         long contract = loan.DownPayment + loan.Financed;
         long each = loan.Financed / Math.Max(1, loan.PaymentsDue);
+        string districtTag = sim.City.FindCitizenByProfile(loan.BuyerPersonId) is { } citizen
+            && sim.City.FindDistrict(citizen.DistrictId) is { } dist
+            ? $" · {dist.Name}" : string.Empty;
         var lines = new List<string>
         {
-            $"{loan.BuyerName} · {loan.Credit} credit ({loan.BuyerCreditScore})",
+            $"{loan.BuyerName}{districtTag} · {loan.Credit} credit ({loan.BuyerCreditScore})",
             loan.CarDescription,
             $"Sold {DayText(sim, loan.SoldDay)}. Contract total {Ui.Money(contract)}: {Ui.Money(loan.DownPayment)} down, then {loan.PaymentsDue} payments of about {Ui.Money(each)}",
             $"Paid so far: {loan.PaymentsMade} of {loan.PaymentsDue} payments, {Ui.Money(loan.Collected)} collected",
@@ -76,7 +80,15 @@ internal static class LoanDetails
                 {
                     lines.Add($"Miss {StoreLoans.MissesBeforeRepossession} payments and the car is repossessed.");
                 }
+                long buyout = StoreLoans.BuyoutValue(loan);
+                if (buyout > 0)
+                {
+                    lines.Add($"Outside finance buyout offer: {Ui.Money(buyout)} cash right now.");
+                }
 
+                break;
+            case LoanStatus.Sold:
+                lines.Add($"Note sold to an outside lender. Total collected: {Ui.Money(loan.DownPayment + loan.Collected)} vs car cost {Ui.Money(loan.Invested)}.");
                 break;
             case LoanStatus.Towing:
                 int arrives = loan.PickupDay - sim.Today;

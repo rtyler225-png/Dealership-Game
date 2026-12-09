@@ -40,11 +40,15 @@ public partial class FinancesWindow : HudWindow
     private OptionButton _loanFilter = null!;
     private Button _openRepoCar = null!;
     private Button _openBuyerWiki = null!;
+    private Button _grantGraceBtn = null!;
+    private Button _earlyRepoBtn = null!;
+    private Button _sellLoanBtn = null!;
+    private Button _forgiveLoanBtn = null!;
     private int _selectedLoan;
     private int _selectedLoanCarId;
     private int _selectedLoanBuyerId;
     private Tree _loans = null!;
-    private (int Count, int Day, long Owed, int Missed, int Filter)? _shownLoans;
+    private (int Count, int Day, long Owed, int Missed, int GraceUsed, int Filter)? _shownLoans;
     private ColumnChooser _loanColumns = null!;
     private Action _showLoanPage = () => { };
     private Action<string> _openPage = _ => { };
@@ -113,6 +117,27 @@ public partial class FinancesWindow : HudWindow
                 _session.FollowLink("finances", "catalog", () => _session.ShowWikiPage("person:" + _selectedLoanBuyerId));
         });
         _openBuyerWiki.Visible = false;
+        _grantGraceBtn = Ui.Button("Grant grace (+4d)", () =>
+        {
+            if (_selectedLoan != 0) _session.Issue(new ExtendLoanCommand(_selectedLoan));
+        }, "Give this behind borrower 4 extra days and relieve one missed payment (once per loan). Improves local buyer sentiment.");
+        _grantGraceBtn.Visible = false;
+        _earlyRepoBtn = UiTheme.Primary(Ui.Button("Order repo now", () =>
+        {
+            if (_selectedLoan != 0) _session.Issue(new RepossessLoanCommand(_selectedLoan));
+        }, "Dispatch repossession immediately instead of waiting for another missed payment."));
+        _earlyRepoBtn.Visible = false;
+        _sellLoanBtn = Ui.Button("Sell note", () =>
+        {
+            if (_selectedLoan != 0) _session.Issue(new SellLoanCommand(_selectedLoan));
+        }, "Sell this open note to an outside finance company for immediate lump-sum cash.");
+        _sellLoanBtn.Visible = false;
+        _forgiveLoanBtn = Ui.Button("Write off", () =>
+        {
+            if (_selectedLoan != 0) _session.Issue(new ForgiveLoanCommand(_selectedLoan));
+        }, "Write off the remaining unpaid balance now and clear the receivable.");
+        _forgiveLoanBtn.Modulate = UiTheme.Negative;
+        _forgiveLoanBtn.Visible = false;
         _noLoans = Ui.Text("No store loans yet.", 650, UiTheme.Muted, 13);
         _towLine = Ui.Text("", 650, UiTheme.Muted, 13);
         _loanFilter = new OptionButton { FocusMode = FocusModeEnum.None };
@@ -124,7 +149,9 @@ public partial class FinancesWindow : HudWindow
             _whoQualifies,
             _towLine,
             new HSeparator(), _loanSummary, Ui.Row(8, Ui.Label("Show:"), _loanFilter), _noLoans, _loans,
-            Ui.Callout(Ui.Column(6, _loanDetail, Ui.Row(6, _openRepoCar, _openBuyerWiki)), UiTheme.Accent));
+            Ui.Callout(Ui.Column(6, _loanDetail,
+                Ui.Row(6, _grantGraceBtn, _earlyRepoBtn, _sellLoanBtn, _forgiveLoanBtn),
+                Ui.Row(6, _openRepoCar, _openBuyerWiki)), UiTheme.Accent));
         Page("Store policies", Ui.Label("Store policies", UiTheme.Accent, 20),
             Ui.Text("Trade-ins, the Buyers Guide, store loan terms, new arrivals and default repairs now have their own window.", 650, null, 14),
             Ui.Button("Open Store policies", () => _session.FollowLink("finances", "policies", () => _session.ShowWindow("policies")), "Rules for the whole store (P)"));
@@ -193,7 +220,7 @@ public partial class FinancesWindow : HudWindow
     {
         1 => Watching(loan),
         2 => loan.Status == LoanStatus.Open,
-        3 => loan.Status is LoanStatus.PaidOff or LoanStatus.Repossessed or LoanStatus.Lost,
+        3 => loan.Status is LoanStatus.PaidOff or LoanStatus.Repossessed or LoanStatus.Lost or LoanStatus.Sold,
         _ => true,
     };
 
@@ -205,6 +232,16 @@ public partial class FinancesWindow : HudWindow
         _openRepoCar.Visible = _selectedLoanCarId != 0;
         _selectedLoanBuyerId = loan is not null && sim.State.PeopleRegistry.ContainsKey(loan.BuyerPersonId) ? loan.BuyerPersonId : 0;
         _openBuyerWiki.Visible = _selectedLoanBuyerId != 0;
+
+        bool isOpen = loan is { Status: LoanStatus.Open, Owed: > 0 };
+        _grantGraceBtn.Visible = isOpen && loan!.PaymentsMissed > 0;
+        _grantGraceBtn.Disabled = loan is { GraceUsed: true };
+        _grantGraceBtn.Text = loan is { GraceUsed: true } ? "Grace used" : "Grant grace (+4d)";
+        _earlyRepoBtn.Visible = isOpen && loan!.PaymentsMissed >= 1;
+        long buyout = isOpen ? StoreLoans.BuyoutValue(loan!) : 0;
+        _sellLoanBtn.Visible = isOpen && buyout > 0;
+        _sellLoanBtn.Text = $"Sell note ({Ui.Money(buyout)})";
+        _forgiveLoanBtn.Visible = isOpen;
     }
 
     private void RefreshLoans(DealershipTycoon.Sim.Simulation sim)
@@ -226,7 +263,7 @@ public partial class FinancesWindow : HudWindow
                     + $"Used tow trucks start at {Ui.Money(StoreLoans.RoughTowTruckPrice)} rough / {Ui.Money(StoreLoans.GoodTowTruckPrice)} good in Store policies.";
 
         var all = sim.Loans;
-        var key = (all.Count, sim.Today, all.Sum(l => l.Owed), all.Sum(l => (l.Status == LoanStatus.Open ? l.PaymentsMissed : 0) + (int)l.Status * 100), _loanFilter.Selected);
+        var key = (all.Count, sim.Today, all.Sum(l => l.Owed), all.Sum(l => (l.Status == LoanStatus.Open ? l.PaymentsMissed : 0) + (int)l.Status * 100), all.Count(l => l.GraceUsed), _loanFilter.Selected);
         if (ReferenceEquals(sim, _lastSim) && _shownLoans == key) return;
         _shownLoans = key;
 
@@ -260,14 +297,8 @@ public partial class FinancesWindow : HudWindow
             int days = loan.NextDueDay - sim.Today;
             _loanColumns.Set(item, 5, !isOpen ? "—" : days <= 0 ? "Today" : days == 1 ? "Tomorrow" : $"{days} days",
                 tip: isOpen ? $"{Ui.Money(loan.NextPayment)} due" : "", sortValue: isOpen ? days : null);
-            _loanColumns.Set(item, 6, loan.Status switch
-            {
-                LoanStatus.PaidOff => "Paid off",
-                LoanStatus.Repossessed => "Repossessed",
-                LoanStatus.Lost => "Car not found",
-                LoanStatus.Towing => "Being towed",
-                _ => loan.PaymentsMissed > 0 ? $"Missed {loan.PaymentsMissed}" : "Paying",
-            }, towing || isOpen && loan.PaymentsMissed > 0 ? UiTheme.Negative : null);
+            _loanColumns.Set(item, 6, LoanDetails.StatusText(loan),
+                towing || isOpen && loan.PaymentsMissed > 0 ? UiTheme.Negative : null);
             if (!isOpen && !towing) for (int column = 0; column < _loans.Columns; column++) item.SetCustomColor(column, UiTheme.Muted);
         }
 

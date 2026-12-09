@@ -424,4 +424,89 @@ public static class StoreLoans
 
         car.RecalculateCondition(sim.Content);
     }
+
+    /// <summary>Lump-sum buyout an outside finance company will pay right now for an open store loan note.</summary>
+    public static long BuyoutValue(StoreLoan loan)
+    {
+        if (loan.Status != LoanStatus.Open || loan.Owed <= 0)
+        {
+            return 0;
+        }
+
+        double rate = loan.Credit switch
+        {
+            CreditGrade.Fair => 0.80,
+            CreditGrade.Shaky => 0.72,
+            _ => 0.62,
+        };
+        rate -= loan.PaymentsMissed * 0.14;
+        if (loan.Apr is { } apr && apr > PredatoryAprThreshold)
+        {
+            rate *= Math.Clamp(1.0 - Math.Log10(1.0 + (apr - PredatoryAprThreshold)) * 0.25, 0.40, 1.0);
+        }
+
+        rate = Math.Clamp(rate, 0.20, 0.85);
+        long quote = Math.Max(50, MarketGuide.RoundTo(loan.Owed * rate, 25));
+        return Math.Min(loan.Owed, quote);
+    }
+
+    internal static Commands.CommandResult GrantGraceExtension(Simulation sim, int loanId)
+    {
+        var loan = sim.Loans.FirstOrDefault(l => l.Id == loanId);
+        if (loan is null) return Commands.CommandResult.Fail("That store loan doesn't exist.");
+        if (loan.Status != LoanStatus.Open) return Commands.CommandResult.Fail("Only active store loans can be extended.");
+        if (loan.PaymentsMissed <= 0) return Commands.CommandResult.Fail("This buyer hasn't missed a payment yet.");
+        if (loan.GraceUsed) return Commands.CommandResult.Fail("You have already granted a grace extension on this loan.");
+
+        loan.GraceUsed = true;
+        loan.PaymentsMissed = Math.Max(0, loan.PaymentsMissed - 1);
+        loan.NextDueDay = Math.Max(loan.NextDueDay, sim.Today) + DaysBetweenPayments;
+        if (loan.Stopped && sim.State.Random.Chance(0.55))
+        {
+            loan.Stopped = false;
+        }
+
+        City.CitySystem.RecordLoanGrace(sim, loan.BuyerPersonId);
+        return Commands.CommandResult.Ok;
+    }
+
+    internal static Commands.CommandResult OrderEarlyRepossession(Simulation sim, int loanId)
+    {
+        var loan = sim.Loans.FirstOrDefault(l => l.Id == loanId);
+        if (loan is null) return Commands.CommandResult.Fail("That store loan doesn't exist.");
+        if (loan.Status != LoanStatus.Open) return Commands.CommandResult.Fail("This loan is no longer open for repossession.");
+        if (loan.PaymentsMissed < 1) return Commands.CommandResult.Fail("Buyers must miss at least one payment before repossession.");
+
+        Repossess(sim, loan);
+        return Commands.CommandResult.Ok;
+    }
+
+    internal static Commands.CommandResult SellNote(Simulation sim, int loanId)
+    {
+        var loan = sim.Loans.FirstOrDefault(l => l.Id == loanId);
+        if (loan is null) return Commands.CommandResult.Fail("That store loan doesn't exist.");
+        if (loan.Status != LoanStatus.Open || loan.Owed <= 0) return Commands.CommandResult.Fail("Only open loans with a balance owed can be sold.");
+
+        long buyout = BuyoutValue(loan);
+        loan.Collected += buyout;
+        loan.Status = LoanStatus.Sold;
+        sim.State.MutableLoanCars.Remove(loan.CarId);
+        sim.Receive(LedgerCategory.LoanPayments, buyout, $"Sold store loan note: {loan.BuyerName} ({loan.CarDescription})");
+        City.CitySystem.RecordLoanSoldOrForgiven(sim, loan.BuyerPersonId, forgiven: false);
+        return Commands.CommandResult.Ok;
+    }
+
+    internal static Commands.CommandResult WriteOffLoan(Simulation sim, int loanId)
+    {
+        var loan = sim.Loans.FirstOrDefault(l => l.Id == loanId);
+        if (loan is null) return Commands.CommandResult.Fail("That store loan doesn't exist.");
+        if (loan.Status != LoanStatus.Open || loan.Owed <= 0) return Commands.CommandResult.Fail("Only open loans with an unpaid balance can be written off.");
+
+        long unpaid = loan.Owed;
+        sim.State.MutableLoanCars.Remove(loan.CarId, out var car);
+        loan.Status = LoanStatus.Lost;
+        sim.WriteOff(loan, unpaid, car?.ModelId ?? string.Empty);
+        City.CitySystem.RecordLoanSoldOrForgiven(sim, loan.BuyerPersonId, forgiven: true);
+        return Commands.CommandResult.Ok;
+    }
 }

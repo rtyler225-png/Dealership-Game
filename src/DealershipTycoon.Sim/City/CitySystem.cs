@@ -452,6 +452,34 @@ public static class CitySystem
         }
     }
 
+    internal static void RecordLoanGrace(Simulation sim, int buyerPersonProfileId)
+    {
+        var city = sim.State.City;
+        if (city.FindCitizenByProfile(buyerPersonProfileId) is { } citizen)
+        {
+            citizen.DealershipSentiment = Math.Clamp(citizen.DealershipSentiment + 0.15, -1.0, 1.0);
+            if (city.FindDistrict(citizen.DistrictId) is { } district)
+            {
+                district.Sentiment = Math.Clamp(district.Sentiment + 0.015, -1.0, 1.0);
+            }
+            WarmDerivedCaches(sim.State);
+        }
+    }
+
+    internal static void RecordLoanSoldOrForgiven(Simulation sim, int buyerPersonProfileId, bool forgiven)
+    {
+        var city = sim.State.City;
+        if (city.FindCitizenByProfile(buyerPersonProfileId) is { } citizen)
+        {
+            citizen.HasActiveStoreLoan = false;
+            if (forgiven)
+            {
+                citizen.DealershipSentiment = Math.Clamp(citizen.DealershipSentiment + 0.08, -1.0, 1.0);
+            }
+            WarmDerivedCaches(sim.State);
+        }
+    }
+
     internal static void RecordPredatoryOrDefaultImpact(Simulation sim, int buyerPersonProfileId, double? apr, bool repossessed)
     {
         var city = sim.State.City;

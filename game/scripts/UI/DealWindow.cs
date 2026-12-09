@@ -16,6 +16,7 @@ public partial class DealWindow : HudWindow
     private Label _reply = null!;
     private Label _round = null!;
     private ProgressBar _mood = null!;
+    private StyleBoxFlat _moodFill = null!;
     private Dictionary<string, Label> _car = null!;
     private VBoxContainer _tradeBox = null!;
     private Label _tradeText = null!;
@@ -31,6 +32,8 @@ public partial class DealWindow : HudWindow
     private SpinBox _counter = null!;
     private Button _counterButton = null!;
     private Button _acceptButton = null!;
+    private Button _offerWarrantyButton = null!;
+    private Button _chipSplit = null!, _chipMinus100 = null!, _chipMinus250 = null!, _chipGuide = null!;
     private Button _dealActions = null!;
     private Button _openBuyerWiki = null!;
     private Control _guidanceCallout = null!;
@@ -74,6 +77,12 @@ public partial class DealWindow : HudWindow
         negotiation.AddChild(Ui.Row(16, Ui.Explain(Ui.Label("Their offer", UiTheme.Muted), "What the customer will pay right now. Counter higher and they may come up a bit, but push too hard and they leave."), _offer, _round));
 
         _mood = new ProgressBar { MinValue = 0, MaxValue = 1, Step = 0.01, ShowPercentage = false, CustomMinimumSize = new Vector2(200, 14) };
+        _moodFill = UiTheme.Box(UiTheme.Positive, 0, 0);
+        _moodFill.SetCornerRadiusAll(4);
+        var moodBg = UiTheme.Box(UiTheme.Raised, 0, 0);
+        moodBg.SetCornerRadiusAll(4);
+        _mood.AddThemeStyleboxOverride("fill", _moodFill);
+        _mood.AddThemeStyleboxOverride("background", moodBg);
         _moodWord = Ui.Label(string.Empty, UiTheme.Muted, 13);
         negotiation.AddChild(Ui.Row(10, Ui.Label("Customer mood", UiTheme.Muted), _mood, _moodWord));
         negotiation.AddChild(new HSeparator());
@@ -142,12 +151,46 @@ public partial class DealWindow : HudWindow
         _counter.GetLineEdit().TextSubmitted += _ => SubmitCounter();
         _counterButton = UiTheme.Primary(Ui.Button("Ask this price", SubmitCounter));
         _acceptButton = Ui.Button("Accept offer", () => _session.Issue(new AcceptOfferCommand(_dealId)));
+        _offerWarrantyButton = Ui.Button("Include 30-day warranty", () =>
+        {
+            _session.Issue(new OfferWarrantyInDealCommand(_dealId));
+            _session.Sim.ProcessCommands();
+            if (CurrentDeal() is { } d && _counter.Value > d.EffectiveWalkaway)
+            {
+                _counter.SetValueNoSignal(Math.Max(d.CustomerOffer + 25, (long)_counter.Value));
+            }
+            Refresh();
+        }, "Upgrade this used car from As Is to a 30-day store warranty: lifts buyer mood & willingness to pay.");
+        _chipSplit = Ui.Button("Split diff", () => ApplyQuickCounter(split: true), "Counter halfway between their current offer and your asking price.");
+        _chipMinus100 = Ui.Button("-$100", () => NudgeCounter(-100), "Drop your counteroffer box by $100.");
+        _chipMinus250 = Ui.Button("-$250", () => NudgeCounter(-250), "Drop your counteroffer box by $250.");
+        _chipGuide = Ui.Button("Guide", () => ApplyQuickCounter(guide: true), "Set your counteroffer box to the Guide retail price.");
         _dealActions = Ui.ActionsButton(OpenDealMenu);
         negotiation.AddChild(Ui.Label("Your counteroffer", UiTheme.Muted, 13));
         negotiation.AddChild(Ui.Row(8, _counter, _counterButton));
-        negotiation.AddChild(Ui.Row(8, _acceptButton, _dealActions));
+        negotiation.AddChild(Ui.Row(6, _chipSplit, _chipMinus100, _chipMinus250, _chipGuide));
+        negotiation.AddChild(Ui.Row(8, _acceptButton, _offerWarrantyButton, _dealActions));
         negotiation.AddChild(Ui.Text("Each counter can move them up, but tests their patience.", 450, UiTheme.Muted, 13));
         mainBody.AddChild(Ui.ListAndDetails(negotiation, side, 515, 530));
+    }
+
+    private void ApplyQuickCounter(bool split = false, bool guide = false)
+    {
+        if (CurrentDeal() is not { } deal || _session.Sim.FindCar(deal.CarId) is not { } car) return;
+        long target = guide
+            ? _session.Sim.Guide.Retail(car)
+            : DealershipTycoon.Sim.Inventory.MarketGuide.RoundTo((deal.CustomerOffer + car.StickerPrice) / 2.0, 25);
+        long minUseful = deal.CustomerOffer + 25;
+        _counter.SetValueNoSignal(Math.Clamp(Math.Max(target, minUseful), 1, 1_000_000_000));
+    }
+
+    private void NudgeCounter(long delta)
+    {
+        if (CurrentDeal() is not { } deal) return;
+        _counter.Apply();
+        long minUseful = deal.CustomerOffer + 25;
+        long next = Math.Max(minUseful, (long)_counter.Value + delta);
+        _counter.SetValueNoSignal(Math.Clamp(next, 1, 1_000_000_000));
     }
 
     private static string TradeCashNote(long cash, long allowance) =>
@@ -235,8 +278,11 @@ public partial class DealWindow : HudWindow
             string returningNote = sim.State.PeopleRegistry.TryGetValue(buyer.PersonProfileId, out var prior) && prior.OwnershipHistory.Count > 0
                 ? $"  ·  Returning buyer ({prior.OwnershipHistory.Count} prior car{(prior.OwnershipHistory.Count == 1 ? "" : "s")})"
                 : "";
+            string cityNote = buyer.CityCitizenId > 0 && sim.City.FindCitizen(buyer.CityCitizenId) is { } citizen
+                ? $" · Local mood {citizen.DealershipSentiment * 100:+0;-0;0}"
+                : "";
             _buyerInfo.Visible = true;
-            _buyerInfo.Text = $"{buyer.Name}, age {age} · {buyer.Occupation} ({buyer.Hometown}) · {Ui.Money(buyer.AnnualIncome)}/yr · Credit {buyer.CreditScore}{returningNote}";
+            _buyerInfo.Text = $"{buyer.Name}, age {age} · {buyer.Occupation} ({buyer.Hometown}) · {Ui.Money(buyer.AnnualIncome)}/yr · Credit {buyer.CreditScore}{cityNote}{returningNote}";
             _openBuyerWiki.Visible = sim.State.PeopleRegistry.ContainsKey(buyer.PersonProfileId);
         }
         else
@@ -259,7 +305,7 @@ public partial class DealWindow : HudWindow
         _acceptButton.Text = $"Accept {Ui.Money(deal.CustomerOffer)}";
         _mood.Value = deal.Mood;
         var moodColor = deal.Mood < 0.3 ? UiTheme.Negative : deal.Mood < 0.55 ? UiTheme.Accent : UiTheme.Positive;
-        _mood.Modulate = moodColor;
+        _moodFill.BgColor = moodColor;
         _moodWord.Text = deal.Mood >= 0.8 ? "Delighted"
             : deal.Mood >= 0.6 ? "Pleased"
             : deal.Mood >= 0.4 ? "Cautious"
@@ -369,8 +415,18 @@ public partial class DealWindow : HudWindow
         _counter.Editable = enabled;
         _counterButton.Disabled = !enabled;
         _acceptButton.Disabled = !enabled;
+        _chipSplit.Disabled = !enabled;
+        _chipMinus100.Disabled = !enabled;
+        _chipMinus250.Disabled = !enabled;
+        _chipGuide.Disabled = !enabled;
+        var deal = CurrentDeal();
+        var car = deal is not null ? _session.Sim.FindCar(deal.CarId) : null;
+        bool canOfferWarranty = enabled && deal is { WarrantyOfferedInDeal: false }
+            && car is { IsFactoryNew: false, BuyersGuide: DealershipTycoon.Sim.Inventory.BuyersGuide.AsIs };
+        _offerWarrantyButton.Visible = deal is { WarrantyOfferedInDeal: false } && car is { IsFactoryNew: false, BuyersGuide: DealershipTycoon.Sim.Inventory.BuyersGuide.AsIs };
+        _offerWarrantyButton.Disabled = !canOfferWarranty;
         _dealActions.Disabled = !enabled;
-        bool tradeTerms = enabled && CurrentDeal() is { TradeInAccepted: true };
+        bool tradeTerms = enabled && deal is { TradeInAccepted: true };
         _allowance.Editable = tradeTerms;
         _setAllowance.Disabled = !tradeTerms;
         _theirNumber.Disabled = !tradeTerms;

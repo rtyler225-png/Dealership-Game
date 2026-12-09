@@ -672,6 +672,7 @@ public sealed partial class AnalyticsWindow
             }
             AddSlice("Paying on time", portfolio.OpenOnTime, ChartPalette.SkyBlue);
             AddSlice("Paid off", portfolio.PaidOff, UiTheme.Positive);
+            AddSlice("Sold note", portfolio.Sold, ChartPalette.Teal);
             AddSlice("Missed / late", portfolio.OpenBehind, UiTheme.Mixed);
             AddSlice("Being towed", portfolio.Towing, UiTheme.Accent);
             AddSlice("Repossessed", portfolio.Repossessed, ChartPalette.Peach);
