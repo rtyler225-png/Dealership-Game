@@ -79,6 +79,10 @@ internal sealed class StaffSystem : ISimSystem
         stats.LowestBladder = Math.Min(stats.LowestBladder, staff.Bladder);
         stats.LowestHunger = Math.Min(stats.LowestHunger, staff.Hunger);
         stats.LowestEnergy = Math.Min(stats.LowestEnergy, staff.Energy);
+        if (mind.Task == StaffTask.Idle)
+        {
+            stats.IdleTicks++;
+        }
         if (_lastTask.TryGetValue(staff.Id, out var last) && last == mind.Task)
         {
             return;
@@ -90,10 +94,18 @@ internal sealed class StaffSystem : ISimSystem
             stats.Breaks++;
         }
 
+        double walkMeters = person.IsMoving ? WalkLength(person) : 0;
+        if (walkMeters > 0)
+        {
+            stats.WalkCount++;
+            stats.WalkMeters += walkMeters;
+            if (walkMeters > stats.MaxWalkMeters) stats.MaxWalkMeters = walkMeters;
+        }
+
         string job = mind.CarId != 0 ? $", car #{mind.CarId}" : mind.CustomerId != 0 ? $", customer #{mind.CustomerId}" : string.Empty;
         string need = mind.Task is StaffTask.GoingToNeed or StaffTask.UsingNeed ? $" ({mind.Need})" : string.Empty;
         string held = mind.ResumeTask is { } resume ? $", {resume} on hold" : string.Empty;
-        string walking = person.IsMoving ? $", walking {WalkLength(person):0} m" : string.Empty;
+        string walking = person.IsMoving ? $", walking {walkMeters:0} m" : string.Empty;
         sim.Log.Write(sim.Clock.Tick, SimLog.Categories.Staff,
             $"{staff.Name} ({staff.Role}) {last} -> {mind.Task}{need}{job}{held}{walking}. {NeedsText(staff)}");
     }
@@ -556,7 +568,9 @@ internal static class StaffPayroll
             {
                 sim.Log.Write(sim.Clock.Tick, SimLog.Categories.Needs,
                     $"{staff.Name} ({staff.Role}) end of day: {NeedsTextOf(staff)}. Lowest today: bladder {shift.LowestBladder:0}, hunger "
-                    + $"{shift.LowestHunger:0}, energy {shift.LowestEnergy:0}. Breaks taken: {shift.Breaks}.{(bad ? " BAD DAY." : string.Empty)}");
+                    + $"{shift.LowestHunger:0}, energy {shift.LowestEnergy:0}. Breaks taken: {shift.Breaks}. "
+                    + $"Walks: {shift.WalkCount} ({shift.WalkMeters:0}m, max {shift.MaxWalkMeters:0}m), idle {shift.IdleTicks / (double)SimTime.TicksPerHour:0.0}h."
+                    + $"{(bad ? " BAD DAY." : string.Empty)}");
                 sim.StaffShifts.Remove(staff.Id);
             }
 

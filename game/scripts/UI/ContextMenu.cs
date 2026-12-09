@@ -6,12 +6,15 @@ namespace DealershipTycoon.Game.UI;
 /// <summary>One popup for the whole HUD. The clicked screen supplies its available actions.</summary>
 public partial class ContextMenu : PopupMenu
 {
+    private GameSession? _session;
     private IReadOnlyList<ContextOption> _options = [];
     private ConfirmationDialog _confirmation = null!;
     private Action? _confirmed;
+    private string _confirmSummary = string.Empty;
 
     public void Bind(GameSession session)
     {
+        _session = session;
         session.ContextMenuRequested += Open;
         session.ConfirmRequested += Confirm;
         session.SimulationReplaced += CancelAll;
@@ -20,11 +23,16 @@ public partial class ContextMenu : PopupMenu
         _confirmation = new ConfirmationDialog { Title = "Confirm action", MinSize = new Vector2I(360, 0) };
         _confirmation.Confirmed += () =>
         {
+            _session?.LogDiagnostic("ui", $"ConfirmAccepted text=\"{_confirmSummary}\"");
             var run = _confirmed;
             _confirmed = null;
             run?.Invoke();
         };
-        _confirmation.Canceled += () => _confirmed = null;
+        _confirmation.Canceled += () =>
+        {
+            if (_confirmed is not null) _session?.LogDiagnostic("ui", $"ConfirmCanceled text=\"{_confirmSummary}\"");
+            _confirmed = null;
+        };
         GetParent().AddChild(_confirmation);
     }
 
@@ -70,6 +78,9 @@ public partial class ContextMenu : PopupMenu
     private void Confirm(string message, Action run)
     {
         _confirmed = run;
+        _confirmSummary = message.Replace('\r', ' ').Replace('\n', ' ');
+        if (_confirmSummary.Length > 100) _confirmSummary = _confirmSummary[..100] + "...";
+        _session?.LogDiagnostic("ui", $"ConfirmShown text=\"{_confirmSummary}\"");
         _confirmation.DialogText = message;
         _confirmation.PopupCentered();
     }

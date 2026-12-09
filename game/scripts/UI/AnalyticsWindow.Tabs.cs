@@ -879,9 +879,9 @@ public sealed partial class AnalyticsWindow
         _cityKpiCards[2].Sparkline.SetValues(timeline.Select(s => (double)s.DailyRoadTraffic).ToArray());
 
         // KPI 3: Dealership Fleet Share
-        _cityKpiCards[3].Value.Text = $"{kpis.DealershipFleetSharePct:0.1}%";
+        _cityKpiCards[3].Value.Text = $"{kpis.DealershipFleetSharePct:0.0}%";
         _cityKpiCards[3].Value.Modulate = kpis.DealershipFleetSharePct > 0 ? UiTheme.Positive : UiTheme.Muted;
-        _cityKpiCards[3].Delta.Text = $"{sim.City.CumulativeDealerSales} sold · Rival {kpis.RivalFleetSharePct:0.1}%";
+        _cityKpiCards[3].Delta.Text = $"{sim.City.CumulativeDealerSales} sold · Rival {kpis.RivalFleetSharePct:0.0}%";
         _cityKpiCards[3].Sparkline.SetValues(timeline.Select(s => s.DealershipFleetSharePct).ToArray());
 
         // KPI 4: Municipal Tax Contribution
@@ -956,7 +956,7 @@ public sealed partial class AnalyticsWindow
 
         _cityFleetDonut.SetSlices(
             "Fleet",
-            $"{kpis.DealershipFleetSharePct:0.1}% yours",
+            $"{kpis.DealershipFleetSharePct:0.0}% yours",
             demo.FleetSlices.Select(s => new DonutSliceEntry(
                 s.Label,
                 s.Amount,
@@ -981,8 +981,8 @@ public sealed partial class AnalyticsWindow
             _districtCols.Set(item, 4, Ui.Money(d.MedianIncome), sortValue: d.MedianIncome);
             _districtCols.Set(item, 5, $"{d.TrafficPerHour:0}/hr", sortValue: d.TrafficPerHour);
             _districtCols.Set(item, 6, d.InMarketCount.ToString(CultureInfo.InvariantCulture), sortValue: d.InMarketCount);
-            _districtCols.Set(item, 7, $"{d.DealershipSharePct:0.1}%", d.DealershipSharePct > 0 ? UiTheme.Positive : UiTheme.Muted, sortValue: d.DealershipSharePct);
-            _districtCols.Set(item, 8, $"{d.RivalSharePct:0.1}%", sortValue: d.RivalSharePct);
+            _districtCols.Set(item, 7, $"{d.DealershipSharePct:0.0}%", d.DealershipSharePct > 0 ? UiTheme.Positive : UiTheme.Muted, sortValue: d.DealershipSharePct);
+            _districtCols.Set(item, 8, $"{d.RivalSharePct:0.0}%", sortValue: d.RivalSharePct);
             _districtCols.Set(item, 9, $"{d.SentimentPct:+0;-0;0}",
                 d.SentimentPct >= 5 ? UiTheme.Positive : d.SentimentPct <= -5 ? UiTheme.Negative : UiTheme.TextPrimary,
                 sortValue: d.SentimentPct);

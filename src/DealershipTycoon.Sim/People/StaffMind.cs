@@ -119,4 +119,8 @@ public sealed class StaffShiftStats
     public double LowestHunger { get; internal set; } = 100;
     public double LowestEnergy { get; internal set; } = 100;
     public int Breaks { get; internal set; }
+    public int WalkCount { get; internal set; }
+    public double WalkMeters { get; internal set; }
+    public double MaxWalkMeters { get; internal set; }
+    public int IdleTicks { get; internal set; }
 }

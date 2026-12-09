@@ -53,6 +53,8 @@ public sealed partial class Simulation : ITickable
     /// <summary>The running diagnostic log (live only).</summary>
     public SimLog Log { get; } = new();
 
+    internal SimTelemetry Telemetry { get; } = new();
+
     /// <summary>Each staff member's needs and breaks during today's shift, for the log and morale (live only).</summary>
     internal Dictionary<int, People.StaffShiftStats> StaffShifts { get; } = [];
 
@@ -226,7 +228,13 @@ public sealed partial class Simulation : ITickable
                 && command is not (AuctionBeatCommand or AuctionBidCommand or AuctionPassCommand)
                 ? CommandResult.Fail("Your high bid is still on the block. Finish bidding before making other changes.")
                 : command.Execute(this);
-            Log.Write(Clock.Tick, SimLog.Categories.Command, result.Succeeded ? command.ToString()! : $"{command} REFUSED: {result.Error}");
+            Log.Write(Clock.Tick, SimLog.Categories.Command, result.Succeeded
+                ? SimLogFormatter.FormatCommand(command)
+                : $"{SimLogFormatter.FormatCommand(command)} REFUSED: {result.Error}");
+            if (result.Succeeded && SimLogFormatter.IsPolicyCommand(command))
+            {
+                Telemetry.LogPolicySnapshot(this, command.GetType().Name);
+            }
             if (!result.Succeeded)
             {
                 Publish(new CommandRejected(Clock.Tick, command.GetType().Name, result.Error ?? "Not allowed."));
@@ -256,7 +264,8 @@ public sealed partial class Simulation : ITickable
     internal void Publish(SimEvent simEvent)
     {
         _events.Add(simEvent);
-        Log.Write(Clock.Tick, SimLog.Categories.Event, simEvent.ToString());
+        Log.Write(Clock.Tick, SimLog.Categories.Event, SimLogFormatter.FormatEvent(simEvent));
+        Telemetry.OnEvent(this, simEvent);
         if (simEvent is CustomerLeft { Bought: false } departure) RecordShopperDeparture(departure);
         WorldHistory.Record(this, simEvent);
     }

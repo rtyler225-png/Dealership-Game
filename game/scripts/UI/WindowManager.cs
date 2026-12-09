@@ -15,6 +15,7 @@ public partial class WindowManager : Control
     private const int Gap = 10;
 
     private readonly Dictionary<string, HudWindow> _windows = [];
+    private readonly Dictionary<HudWindow, string> _names = [];
 
     /// <summary>Open panels, back to front.</summary>
     private readonly List<HudWindow> _stack = [];
@@ -41,12 +42,12 @@ public partial class WindowManager : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 
         _carCard = new CarCard { Visible = false };
-        Register(_carCard);
+        Register(_carCard, "car_card");
         _carCard.Bind(session);
 
         foreach (var (name, window) in windows)
         {
-            Register(window);
+            Register(window, name);
             _windows[name] = window;
         }
 
@@ -96,18 +97,41 @@ public partial class WindowManager : Control
         return new Vector2(best >= 160 ? middle : screen.X / 2, screen.Y / 2);
     }
 
-    private void Register(HudWindow window)
+    private void Register(HudWindow window, string name)
     {
         window.Visible = false;
         window.IsFrontmost = () => _stack.LastOrDefault() == window;
+        _names[window] = name;
         AddChild(window);
         window.Closed += () =>
         {
             _stack.Remove(window);
             SetReturn(window, null);
+            SyncOpenWindows();
+            _session.LogDiagnostic("ui", $"WindowClosed name={name}");
             OpenChanged?.Invoke();
         };
         window.Focused += () => BringToFront(window);
+    }
+
+    private void SyncOpenWindows()
+    {
+        _session.OpenWindowNames = _stack
+            .Where(w => w.Visible)
+            .Select(w => _names.GetValueOrDefault(w, w.Name))
+            .ToArray();
+    }
+
+    private void LogWindowLayout(HudWindow window)
+    {
+        if (!IsInstanceValid(window) || !window.Visible) return;
+        var viewport = GetViewportRect().Size;
+        bool clipped = window.Position.X < -1 || window.Position.Y < -1
+            || window.Position.X + window.Size.X > viewport.X + 2
+            || window.Position.Y + window.Size.Y > viewport.Y + 2;
+        string name = _names.GetValueOrDefault(window, window.Name);
+        _session.LogDiagnostic("ui",
+            $"WindowOpened name={name} pos={window.Position.X:0},{window.Position.Y:0} size={window.Size.X:0}x{window.Size.Y:0} viewport={viewport.X:0}x{viewport.Y:0} clipped={clipped}");
     }
 
     private void FollowLink(string sourceName, string destinationName, int? sourceRow, Action open)
@@ -202,6 +226,8 @@ public partial class WindowManager : Control
         window.Open();
         window.FitAfterViewportChange();
         BringToFront(window);
+        SyncOpenWindows();
+        Callable.From(() => LogWindowLayout(window)).CallDeferred();
         OpenChanged?.Invoke();
     }
 
@@ -277,6 +303,7 @@ public partial class WindowManager : Control
         }
 
         _stack.Clear();
+        SyncOpenWindows();
     }
 
     /// <summary>Closes the front panel. Returns false if nothing was open.</summary>

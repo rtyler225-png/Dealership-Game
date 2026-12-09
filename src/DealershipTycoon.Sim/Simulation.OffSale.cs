@@ -32,6 +32,9 @@ public sealed partial class Simulation
         if (!MeetsSaleStandard(car))
         {
             car.HeldOffSale = car.HeldForStandard = true;
+            Log.Write(Clock.Tick, Core.SimLog.Categories.Diag,
+                $"HoldOffSale CarId={car.Id} Model={car.ModelId} IsTradeIn={car.IsTradeIn} Cond={car.Condition}/{State.Rules.MinSaleCondition} "
+                + $"KnownDefects={car.KnownDefects.Count()} Symptoms={car.ObservedSymptoms.Count} HoldProb={State.Rules.HoldKnownProblems}");
             Publish(new ArrivalHeldOffSale(Clock.Tick, car.Id));
         }
     }

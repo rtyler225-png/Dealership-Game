@@ -407,6 +407,12 @@ public sealed partial class GameSession
     }
 
 
+    public IReadOnlyList<string> OpenWindowNames { get; set; } = [];
+
+    public event Action<string, string>? DiagnosticLogged;
+
+    public void LogDiagnostic(string category, string message) => DiagnosticLogged?.Invoke(category, message);
+
     public void RaiseSimEvent(SimEvent simEvent)
     {
         if ((_skippingNight || _overnightSummaryPending) && simEvent is CarStolen) _overnightThefts++;

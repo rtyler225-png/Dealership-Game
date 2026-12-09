@@ -75,6 +75,7 @@ internal sealed class DailySystem : ISimSystem
             $"New day {sim.Today}: cash {sim.Ledger.Cash:N0}, car loan {sim.Ledger.FloorplanBalance:N0}, {sim.Cars.Count} cars, "
             + $"{sim.State.ReconQueue.Count} waiting for the shop, {sim.State.Staff.Count} staff, reputation {sim.State.Reputation:P0}, "
             + $"interest {interest:N0}, upkeep {upkeep:N0}, wages {wages:N0}.");
+        sim.Telemetry.WriteDailySummaries(sim, Math.Max(0, sim.Today - 1), interest, upkeep, wages, curtailments);
         CheckBankruptcy(sim);
         DealershipAnalytics.FinalizePreviousDayAndRecordToday(sim);
     }

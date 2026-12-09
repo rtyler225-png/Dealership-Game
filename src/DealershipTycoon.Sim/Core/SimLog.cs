@@ -23,6 +23,12 @@ public sealed class SimLog
         public const string Staff = "staff";
         public const string Needs = "needs";
         public const string Day = "day";
+        public const string Economy = "economy";
+        public const string Funnel = "funnel";
+        public const string Loans = "loans";
+        public const string City = "city";
+        public const string Policy = "policy";
+        public const string Diag = "diag";
     }
 
     private readonly SimLogEntry[] _ring = new SimLogEntry[Capacity];
