@@ -89,13 +89,14 @@ internal sealed class CustomerSystem : ISimSystem
             return;
         }
 
+        bool busyLot = sim.CustomersOnLot >= 12;
         bool crowded = sim.CustomersOnLot >= 8;
-        if (crowded && minsLeft < 45)
+        if (busyLot && minsLeft < 60 || crowded && minsLeft < 45)
         {
             return;
         }
 
-        double closeTaper = crowded && minsLeft < 65 ? 0.5 : 1.0;
+        double closeTaper = busyLot && minsLeft < 85 ? 0.45 : crowded && minsLeft < 65 ? 0.5 : 1.0;
         double perTick = ArrivalsPerHour(sim) * closeTaper / SimTime.TicksPerHour;
         if (sim.State.Random.Chance(perTick))
         {
@@ -425,11 +426,15 @@ internal sealed class CustomerSystem : ISimSystem
 
         // Someone after a kind of car heads for those first and only then glances at the rest. Better-placed cars
         // catch the eye first.
+        bool largeLot = sim.World.LotBounds.Width >= 70 || sim.World.LotBounds.Height >= 60;
         var suited = candidates.Where(c => Suits(sim, mind, c)).ToList();
         var car = CarFactory.PickWeighted(rng, suited.Count > 0 ? suited : candidates, c =>
         {
             double visibility = sim.World.FindStall(c.StallId) is { } stall ? sim.StallVisibility(stall) : 0.2;
-            return (0.15 + visibility) * (0.15 + visibility);
+            double weight = (0.15 + visibility) * (0.15 + visibility);
+            if (!largeLot) return weight;
+            double dist = person.Position.DistanceTo(c.Position);
+            return weight / (1.0 + dist / 45.0);
         });
 
         mind.MutableSeenCars.Add(car.Id);

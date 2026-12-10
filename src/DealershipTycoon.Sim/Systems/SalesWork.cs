@@ -254,7 +254,7 @@ internal static class SalesWork
     private static void UpdateOnLot(Simulation sim, Person person, StaffMind mind, Person customer, CustomerMind cm, double walk, double speed)
     {
         long now = sim.Clock.Tick;
-        if (!sim.IsStoreOpen)
+        if (!sim.IsStoreOpen && mind.Task == StaffTask.GoingToCustomer)
         {
             FinishGreeting(sim, person, mind, customer, cm);
             return;

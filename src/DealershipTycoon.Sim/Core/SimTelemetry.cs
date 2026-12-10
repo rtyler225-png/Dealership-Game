@@ -152,7 +152,15 @@ internal sealed class SimTelemetry
                 bankDebt += b.RemainingBalance;
             }
         }
-        long equity = ledger.Cash + stockWholesale - ledger.FloorplanBalance - bankDebt;
+        long loansReceivable = 0;
+        foreach (var l in sim.Loans)
+        {
+            if (l.Status is LoanStatus.Open or LoanStatus.Towing)
+            {
+                loansReceivable += Math.Max(0, l.Financed - l.Collected);
+            }
+        }
+        long equity = ledger.Cash + stockWholesale + loansReceivable - ledger.FloorplanBalance - bankDebt;
         double fpUtil = ledger.FloorplanLimit > 0 ? ledger.FloorplanBalance * 100.0 / ledger.FloorplanLimit : 0;
 
         sim.Log.Write(tick, SimLog.Categories.Economy,

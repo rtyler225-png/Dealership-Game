@@ -149,6 +149,49 @@ public class LoggingTelemetryTests
         Assert.Equal(0.903, sim.State.Reputation, precision: 4);
     }
 
+    [Fact]
+    public void Daily_economy_equity_includes_active_store_loan_receivables()
+    {
+        var sim = Building.PlayableScenarios.Create(TestContent.Database, "route9_early", 7);
+        InventoryTests.Run(sim, new SetLendingPolicyCommand(true, CreditGrade.Bad, 10));
+
+        var car = sim.Cars.Values.First(c => !c.IsServiceVehicle && sim.IsForSale(c));
+        var buyer = sim.AddPerson(People.PersonKind.Customer, new Grid.TileCoord(10, 10).Center);
+        buyer.Customer = new People.CustomerMind
+        {
+            Credit = CreditGrade.Fair,
+            CreditScore = 590,
+            CanPutDown = 20,
+            Budget = 30_000,
+            WantedDemographic = null,
+            PatienceMinutes = 40,
+            Haggle = People.HaggleStyle.Normal,
+            CarsToBrowse = 2,
+            Entrance = new Grid.TileCoord(10, 10),
+        };
+        sim.CompleteLoanSale(buyer, car, 0);
+
+        long initialReceivable = sim.Loans.Where(l => l.Status is LoanStatus.Open or LoanStatus.Towing)
+            .Sum(l => Math.Max(0, l.Financed - l.Collected));
+        Assert.True(initialReceivable > 0);
+
+        for (int t = 0; t < SimTime.TicksPerDay + 2; t++)
+        {
+            sim.Tick();
+            sim.DrainEvents([]);
+        }
+
+        long midnightReceivable = sim.Loans.Where(l => l.Status is LoanStatus.Open or LoanStatus.Towing)
+            .Sum(l => Math.Max(0, l.Financed - l.Collected));
+        var econLine = sim.Log.Recent(category: SimLog.Categories.Economy).Last();
+        long expectedEquity = sim.Ledger.Cash
+            + sim.Cars.Values.Where(c => !c.IsServiceVehicle).Sum(c => sim.Guide.Wholesale(c))
+            + midnightReceivable
+            - sim.Ledger.FloorplanBalance
+            - sim.State.BankLoans.Where(b => b.Status == BankLoanStatus.Active).Sum(b => b.RemainingBalance);
+        Assert.Contains($"Equity={expectedEquity} ", econLine.Text);
+    }
+
     private sealed record BuyCarCommandForTest(int MinCondHold) : ISimCommand
     {
         public CommandResult Execute(Simulation sim)

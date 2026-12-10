@@ -399,6 +399,19 @@ public partial class WindowManager : Control
     /// <summary>A click anywhere on a panel brings it to the front (without taking the click).</summary>
     public override void _Input(InputEvent @event)
     {
+        if (@event is InputEventKey { Pressed: true } key && !key.IsEcho() && key.CtrlPressed && key.PhysicalKeycode == Key.X)
+        {
+            var focus = GetViewport().GuiGetFocusOwner();
+            bool hasTextSelection = (focus is LineEdit le && le.HasSelection())
+                || (focus is TextEdit te && te.HasSelection());
+            if (!hasTextSelection && AnyOpen)
+            {
+                CloseAll();
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+        }
+
         if (@event is not InputEventMouseButton { Pressed: true } button)
         {
             return;

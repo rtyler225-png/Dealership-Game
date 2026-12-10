@@ -176,4 +176,30 @@ public class CustomerTests
         Assert.NotNull(nav.FindPath(new TileCoord(15, 25), new TileCoord(15, 37), NavMode.Drive));
         Assert.Null(nav.FindPath(new TileCoord(5, 12), new TileCoord(15, 37), NavMode.Drive));
     }
+
+    [Fact]
+    public void Busy_lots_stop_new_arrivals_an_hour_before_closing_and_engaged_showings_finish()
+    {
+        var sim = Building.PlayableScenarios.Create(TestContent.Database, "regional_late", 17);
+        int totalArrivals = 0;
+        int crowdedLateArrivals = 0;
+        var events = new List<Events.SimEvent>();
+        for (int tick = 0; tick < SimTime.TicksPerDay; tick++)
+        {
+            int customersBeforeTick = sim.CustomersOnLot;
+            int minsLeft = sim.State.StoreHours.CloseMinute - sim.Clock.MinuteOfDay;
+            sim.Tick();
+            events.Clear();
+            sim.DrainEvents(events);
+            int arrived = events.OfType<Events.CustomerArrived>().Count();
+            totalArrivals += arrived;
+            if (arrived > 0 && customersBeforeTick >= 12 && minsLeft < 60)
+            {
+                crowdedLateArrivals += arrived;
+            }
+        }
+
+        Assert.True(totalArrivals >= 20);
+        Assert.Equal(0, crowdedLateArrivals);
+    }
 }

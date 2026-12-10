@@ -47,7 +47,21 @@ public partial class FrontEnd : Control
         var scroll=new ScrollContainer { HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,CustomMinimumSize=new Vector2(640,450) };
         _page=Ui.Column(12);_page.SizeFlagsHorizontal=SizeFlags.ExpandFill;scroll.AddChild(_page);panel.AddChild(scroll);
         _status=Ui.Text("",940,UiTheme.Negative,14);
-        center.AddChild(Ui.Column(12,title,subtitle,Ui.Spacer(12),Ui.Row(28,nav,panel),_status));
+        var layout=Ui.Column(10,title,subtitle,Ui.Spacer(8),Ui.Row(28,nav,panel),_status);
+        center.AddChild(layout);
+        void FitViewport()
+        {
+            var vp = GetViewportRect().Size;
+            float panelH = Mathf.Clamp(vp.Y - 260f, 320f, 480f);
+            float panelW = Mathf.Clamp(vp.X - 360f, 520f, 670f);
+            panel.CustomMinimumSize = new Vector2(panelW, panelH);
+            scroll.CustomMinimumSize = new Vector2(panelW - 30f, panelH - 30f);
+            _status.CustomMinimumSize = new Vector2(Mathf.Min(940f, vp.X - 60f), 0);
+            float navH = vp.Y < 780f ? 40f : 48f;
+            foreach (var btn in _navigation) btn.CustomMinimumSize = new Vector2(250, navH);
+        }
+        Resized += FitViewport;
+        FitViewport();
         ShowWelcome();
         string? page = InitialPage ?? args.FirstOrDefault(a => a.StartsWith("--menu-page="))?.Split('=', 2)[1];
         InitialPage = null;
