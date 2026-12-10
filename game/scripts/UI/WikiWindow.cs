@@ -26,6 +26,9 @@ public partial class WikiWindow : HudWindow
     private readonly Dictionary<string, TreeItem> _items = [];
     private string _address = "home", _articleText = "", _signature = "", _makersKey = "";
     private WikiPages.VehicleIllustration? _illustration;
+    private Control _sheetDivider = null!;
+    private WindowSheetView _windowSheet = null!;
+    private int _lastSheetCarId;
     private WikiCategory _category;
     private int _sort, _pageIndex, _year;
     private bool _descending, _restoring, _latestYear = true, _building;
@@ -173,6 +176,11 @@ public partial class WikiWindow : HudWindow
         _page = ArticleText();
         _page.MetaClicked += meta => Navigate(meta.AsString());
         content.AddChild(_page);
+        _sheetDivider = new HSeparator { Visible = false };
+        content.AddChild(_sheetDivider);
+        _windowSheet = new WindowSheetView { Visible = false };
+        _windowSheet.Build();
+        content.AddChild(_windowSheet);
         return article;
     }
 
@@ -437,6 +445,22 @@ public partial class WikiWindow : HudWindow
                     ? paint.Name : "Model illustration";
                 _carPreview.QueueRedraw();
             }
+        }
+        if (_address.StartsWith("car:", StringComparison.Ordinal)
+            && int.TryParse(_address.AsSpan(4), out int carId)
+            && _session.Sim.FindAnyCar(carId) is { } targetCar)
+        {
+            var sheet = DealershipTycoon.Sim.Inventory.WindowSheetBuilder.Build(_session.Sim, targetCar);
+            _windowSheet.ShowSheet(sheet, preferOriginal: true, resetMode: carId != _lastSheetCarId);
+            _lastSheetCarId = carId;
+            _sheetDivider.Visible = true;
+            _windowSheet.Visible = true;
+        }
+        else
+        {
+            _lastSheetCarId = 0;
+            _sheetDivider.Visible = false;
+            _windowSheet.Visible = false;
         }
         Ui.Allow(_back, _history.Count == 0 ? "No earlier page to return to." : null, "Return to the previous page and filters.");
     }

@@ -92,6 +92,9 @@ public partial class CarDetails : VBoxContainer
     /// <summary>The car shown. Its buttons act on this car.</summary>
     public int CarId { get; set; }
 
+    /// <summary>Optional handler supplied by <see cref="CarCard"/> to open the inline Window Sheet tab directly.</summary>
+    public Action<int>? OpenWindowSheetRequested { get; set; }
+
     /// <summary>The car's name, for a window title.</summary>
     public string Title { get; private set; } = string.Empty;
 
@@ -230,8 +233,14 @@ public partial class CarDetails : VBoxContainer
         details.AddChild(Ui.Facts(out _facts, "VIN", "Suits", "Mileage", "Condition", "History", "Days on lot", "Where"));
         _historyNotes = Ui.Text(string.Empty, Width - 10, UiTheme.Muted, 12);
         details.AddChild(_historyNotes);
-        details.AddChild(Ui.Button("View car & history in Wiki",
-            () => _session.FollowLink(_source, "catalog", () => _session.ShowWikiPage("car:" + CarId), CarId)));
+        details.AddChild(Ui.Row(6,
+            Ui.Button("Window sheet", () =>
+            {
+                if (OpenWindowSheetRequested is { } inlineOpen) inlineOpen(CarId);
+                else _session.FollowLink(_source, "catalog", () => _session.ShowWikiPage("car:" + CarId), CarId);
+            }, "Inspect the dealership sales window sheet and original factory Monroney sticker"),
+            Ui.Button("View car & history in Wiki",
+                () => _session.FollowLink(_source, "catalog", () => _session.ShowWikiPage("car:" + CarId), CarId))));
     }
 
     private void BuildHealth(VBoxContainer health)

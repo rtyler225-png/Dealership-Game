@@ -85,12 +85,20 @@ public sealed partial class WikiPages
             ? $"Vehicle record {c.Id}"
             : $"VIN {Escape(c.Vin)} ({DealershipTycoon.Sim.Inventory.VinGenerator.FormatLabel(c.Vin, c.Year)})";
         b.AppendLine(vinLine);
+        var sheet = DealershipTycoon.Sim.Inventory.WindowSheetBuilder.Build(sim, c);
+        string stickerSummary = sheet.OriginalSticker.State switch
+        {
+            DealershipTycoon.Sim.Inventory.OriginalStickerState.Pristine => $"Preserved original ({Money(sheet.OriginalSticker.TotalOriginalMsrp)} MSRP)",
+            DealershipTycoon.Sim.Inventory.OriginalStickerState.Weathered => $"Weathered glovebox copy ({Money(sheet.OriginalSticker.TotalOriginalMsrp)} MSRP)",
+            _ => "Missing — " + sheet.OriginalSticker.MissingReason,
+        };
         List<string[]> details =
         [
             ["VIN", string.IsNullOrEmpty(c.Vin) ? "—" : Escape(c.Vin)],
             ["Model year", c.Year.ToString()],
             ["Odometer", Miles(c.DisplayedMileage)],
             ["Title status", Escape(c.TitleBrand)],
+            ["Original sticker", Escape(stickerSummary)],
             ["Location", Escape(new WikiDatabase(sim).VehicleLocation(c))],
             ["Guide price", Money(sim.Guide.Retail(c))],
         ];
