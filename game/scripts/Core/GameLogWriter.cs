@@ -157,7 +157,7 @@ public sealed partial class GameLogWriter : Node
                 else if (s.Role == StallRole.ServiceQueue) shopStalls++;
             }
         }
-        int lifts = _attached.World.Ground.Objects.Count(o => o.DefId == "lift");
+        int lifts = _attached.ReconLiftCount;
         var vp = GetViewport()?.GetVisibleRect().Size ?? Vector2.Zero;
 
         WriteLine("session", _attached.Clock.Tick,
@@ -258,6 +258,7 @@ public sealed partial class GameLogWriter : Node
 
         if (perf.MaxFrameSimMs >= 33.0 || perf.DroppedFrames > 0)
         {
+            if ((DateTime.UtcNow - _attachedUtc).TotalSeconds < 2.0) return;
             long nowMs = (long)Time.GetTicksMsec();
             if (nowMs - _lastHitchTicksMs >= 10_000)
             {

@@ -53,7 +53,7 @@ internal sealed class CustomerSystem : ISimSystem
         double price = 1.0;
         if (onLot.Count > 0)
         {
-            double ratio = onLot.Average(c => c.StickerPrice / (double)Math.Max(1, sim.Guide.Retail(c)));
+            double ratio = onLot.Average(c => Math.Clamp(c.StickerPrice / (double)Math.Max(1, sim.Guide.Retail(c)), 0.70, 1.60));
             price = Math.Clamp(1 + (1.1 - ratio) * 2, 0.5, 1.5);
         }
 

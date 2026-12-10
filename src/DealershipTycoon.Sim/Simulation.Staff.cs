@@ -79,6 +79,8 @@ public sealed partial class Simulation
             && rooms.RoomAt(new TileCoord(o.Footprint.X, o.Footprint.Y))?.TypeId == "recon_bay");
     }
 
+    public int ReconLiftCount => ReconLifts().Count();
+
     internal void PutOnLift(int liftId, Car car)
     {
         _carOnLift[liftId] = car.Id;

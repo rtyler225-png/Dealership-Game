@@ -202,4 +202,28 @@ public class CustomerTests
         Assert.True(totalArrivals >= 20);
         Assert.Equal(0, crowdedLateArrivals);
     }
+
+    [Fact]
+    public void Single_overpriced_outlier_car_does_not_halve_traffic_for_fairly_priced_lot()
+    {
+        var sim = Building.PlayableScenarios.Create(TestContent.Database, "route9_early", 7);
+        var cars = sim.Cars.Values.Where(c => !c.IsServiceVehicle && sim.IsForSale(c)).ToList();
+        Assert.True(cars.Count >= 4);
+        foreach (var c in cars)
+        {
+            c.StickerPrice = sim.Guide.Retail(c);
+        }
+        double baseline = sim.ExpectedArrivalsPerHour;
+
+        cars[0].StickerPrice = sim.Guide.Retail(cars[0]) * 5;
+        double oneOutlier = sim.ExpectedArrivalsPerHour;
+        Assert.True(oneOutlier > baseline * 0.65, $"Expected single 5x outlier to avoid the 0.5x floor ({oneOutlier:0.00} vs {baseline:0.00}).");
+
+        foreach (var c in cars)
+        {
+            c.StickerPrice = (long)(sim.Guide.Retail(c) * 1.5);
+        }
+        double allHigh = sim.ExpectedArrivalsPerHour;
+        Assert.True(allHigh < baseline * 0.55, $"Expected lot-wide 1.5x markup to trigger strong price penalty ({allHigh:0.00} vs {baseline:0.00}).");
+    }
 }

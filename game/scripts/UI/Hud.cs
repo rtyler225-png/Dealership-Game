@@ -730,7 +730,11 @@ public partial class Hud : Control, ISessionView
             StaffLeft left => ($"{left.Name} has left", null),
             StaffNeedUnmet unmet => (unmet.What, false),
             StaffHadBadDay bad => ($"{bad.Name} had a rough day ({bad.Why}). {bad.DaysLeft} more and they quit", false),
-            DefectFoundOnTestDrive defect => ($"Test drive found a problem: {defect.DefectName.ToLowerInvariant()} ({Describe(defect.CarId)})", false),
+            DefectFoundOnTestDrive defect => (
+                $"Test drive found a problem: {defect.DefectName.ToLowerInvariant()} ({Describe(defect.CarId)})"
+                + (_session?.Sim.FindCar(defect.CarId) is { } dCar && _session.Sim.Guide.IsPricedHigh(dCar)
+                    ? $" — asking price is now above guide ({Ui.Money(_session.Sim.Guide.Retail(dCar))}); click to reprice or repair."
+                    : string.Empty), false),
             ReconQueued queued => ($"Queued {Describe(queued.CarId)} for {(queued.FullInspection ? "full inspection" : "inspection and repairs")}. "
                 + (_session?.Runner.Speed == GameSpeed.Paused ? "Time is paused: press Play to start work." : _session?.Sim.IsStoreOpen == false ? "Your mechanic starts when the store opens." : "Open Repairs to follow progress."), true),
             ReconFinished recon => (ShopFinishedText(recon), true),
