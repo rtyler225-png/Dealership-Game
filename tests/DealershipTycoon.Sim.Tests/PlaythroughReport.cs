@@ -48,7 +48,7 @@ public class PlaythroughReport(ITestOutputHelper output)
 
         for (int day = 0; day < Days; day++)
         {
-            OwnerTurn(sim, Do);
+            OwnerTurn(sim, Do, AllRoles);
             events.Clear();
             for (int tick = 0; tick < SimTime.TicksPerDay; tick++)
             {
@@ -78,20 +78,64 @@ public class PlaythroughReport(ITestOutputHelper output)
         }
 
         output.WriteLine($"  result: equity {startEquity:N0} -> {Equity(sim):N0}, {sold} sold (avg profit {(sold == 0 ? 0 : soldProfit / sold):N0}), {bought} bought, {quits} quits");
-        output.WriteLine("  why shoppers left without buying: " + (leftReasons.Count == 0 ? "none recorded" : string.Join(", ", leftReasons.OrderByDescending(p => p.Value).Take(6).Select(p => $"{p.Key} x{p.Value}"))));
+        int walked = leftReasons.Values.Sum();
+        output.WriteLine($"  {sold} bought, {walked} left without buying ({(sold + walked == 0 ? 0 : 100.0 * sold / (sold + walked)):0}% bought). Why the rest left: " + (leftReasons.Count == 0 ? "none recorded" : string.Join(", ", leftReasons.OrderByDescending(p => p.Value).Take(6).Select(p => $"{p.Key} {100.0 * p.Value / walked:0}%"))));
+        output.WriteLine("  idle staff: " + string.Join(", ", sim.Staff.GroupBy(s => s.Role).Select(g => $"{g.Key} x{g.Count()} (sold {g.Sum(s => s.CarsSold)}, repaired {g.Sum(s => s.CarsRepaired)}, moved {g.Sum(s => s.CarsMoved)})")));
+        output.WriteLine("  money by category: " + string.Join(", ", sim.Ledger.Entries.GroupBy(e => e.Category)
+            .Select(g => (g.Key, Sum: g.Sum(e => e.Amount))).OrderBy(p => p.Sum).Select(p => $"{p.Key} {p.Sum:N0}")));
         foreach (var (name, count) in refused)
         {
             output.WriteLine($"  refused {name} x{count}: {firstReason[name]}");
         }
     }
 
-    private static void OwnerTurn(Simulation sim, Action<ISimCommand> issue)
+    private static readonly string[] AllRoles = ["salesperson", "porter", "recon_tech"];
+
+    /// <summary>
+    /// The same owner on the starter lot with different payrolls, over several careers: the owner alone (who sells at
+    /// sticker, though half the shoppers walk out), a salesperson, or the full crew the first-week goals point towards.
+    /// </summary>
+    [Fact]
+    public void Starter_lot_payrolls_compared()
+    {
+        if (Environment.GetEnvironmentVariable("PLAYTHROUGH") != "1") return;
+        var plans = new (string Name, string[] Roles)[]
+        {
+            ("owner alone", []), ("+ salesperson", ["salesperson"]),
+            ("+ salesperson, mechanic", ["salesperson", "recon_tech"]), ("+ all three", AllRoles),
+        };
+        foreach (var (name, roles) in plans)
+        {
+            long total = 0; int sold = 0, ahead = 0, careers = 0;
+            for (ulong seed = 1; seed <= 8; seed++)
+            {
+                var sim = PlayableScenarios.Create(TestContent.Database, TestContent.Scenario, seed);
+                long start = Equity(sim);
+                var events = new List<SimEvent>();
+                for (int day = 0; day < Days; day++)
+                {
+                    OwnerTurn(sim, c => c.Execute(sim), roles);
+                    events.Clear();
+                    for (int tick = 0; tick < SimTime.TicksPerDay; tick++) { sim.Tick(); sim.DrainEvents(events); }
+                    sold += events.OfType<CarSold>().Count();
+                }
+
+                long change = Equity(sim) - start;
+                total += change; careers++;
+                if (change > 0) ahead++;
+            }
+
+            output.WriteLine($"  {name,-26} avg equity change {total / careers,7:N0} over {Days} days, {sold / (double)careers:0.0} sold, {ahead} of {careers} ahead");
+        }
+    }
+
+    private static void OwnerTurn(Simulation sim, Action<ISimCommand> issue, string[] roles)
     {
         var rules = sim.State.Rules;
         if (rules.Bankrupt) return;
 
         // Hire whoever is missing: the best candidate for each role that has nobody (interview first).
-        foreach (string role in new[] { "salesperson", "porter", "recon_tech" })
+        foreach (string role in roles)
         {
             if (sim.Staff.Any(s => s.Role == role)) continue;
             var best = sim.State.Candidates.Where(c => c.Role == role).OrderByDescending(c => c.Skill).FirstOrDefault();

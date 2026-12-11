@@ -243,7 +243,7 @@ public partial class StaffWindow : HudWindow
         bool needsHelp = Math.Min(person.Energy, Math.Min(person.Hunger, person.Bladder)) < 25;
         _advice.Text = _candidates
             ? (person.Interviewed ? $"{job} Interview complete. Hiring adds {Ui.Money(person.DailyWage)} to daily pay."
-                : $"Interview {person.Name.Split(' ')[0]} to check exact skills and hidden traits before hiring.")
+                : $"Interview {person.Name.Split(' ')[0]} to check exact skills and hidden traits before hiring.") + HiringWarning(person)
             : needsHelp ? "Needs a break. Check that a restroom and a break room are built and reachable." : $"{Doing(person)}. {job}";
 
         static void UpdateNeed(ProgressBar bar, Label pct, double val)
@@ -341,6 +341,20 @@ public partial class StaffWindow : HudWindow
     };
 
     private static string SkillWord(int score) => score switch { >= 85 => "excellent", >= 65 => "good", >= 45 => "average", >= 25 => "weak", _ => "poor" };
+
+    /// <summary>
+    /// A new owner can pay a mechanic to wait for a repair bay that doesn't exist, or a porter to move cars on a lot of
+    /// three spaces (measured: on the starter lot a mechanic with no bay turns +$3,700 into -$2,400 over six months).
+    /// </summary>
+    private string HiringWarning(StaffMember person)
+    {
+        var sim = _session.Sim;
+        if (person.Role == "recon_tech" && sim.ReconLiftCount == 0)
+            return " Warning: you have no repair bay yet, so a mechanic would be paid to wait. Build a bay first.";
+        if (person.Role == "porter" && sim.ReconLiftCount == 0 && sim.SaleSpaces < 6)
+            return " Warning: on a lot this small there is little to move, so a porter mostly waits on pay.";
+        return string.Empty;
+    }
 
     private string RoleName(string role) => _session.Content.Roles.TryGet(role, out var def) ? def.Name : role;
 
