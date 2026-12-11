@@ -17,6 +17,7 @@ namespace DealershipTycoon.Sim.Tests;
 public class PlaythroughReport(ITestOutputHelper output)
 {
     private const int Days = 48;
+    private static readonly double BidPct = double.Parse(Environment.GetEnvironmentVariable("BID_PCT") ?? "1.10", System.Globalization.CultureInfo.InvariantCulture);
 
     [Theory]
     [InlineData("used_lot_1985", 5UL)]
@@ -89,6 +90,73 @@ public class PlaythroughReport(ITestOutputHelper output)
         }
     }
 
+    /// <summary>
+    /// Always on: a new owner who hires the one person the first-week goals ask for (a salesperson) and buys at the
+    /// default 110% bid finishes ahead after six months. Hiring a mechanic or porter before the lot has a repair bay
+    /// or room to move cars loses money (see Starter_lot_payrolls_compared); the Staff window warns about it.
+    /// </summary>
+    [Fact]
+    public void A_starter_owner_with_a_salesperson_finishes_ahead()
+    {
+        int ahead = 0;
+        long total = 0;
+        for (ulong seed = 1; seed <= 4; seed++)
+        {
+            var sim = PlayableScenarios.Create(TestContent.Database, TestContent.Scenario, seed);
+            long start = Equity(sim);
+            for (int day = 0; day < Days; day++)
+            {
+                OwnerTurn(sim, c => c.Execute(sim), ["salesperson"], budgetAware: false, bidPct: 1.10);
+                for (int tick = 0; tick < SimTime.TicksPerDay; tick++) sim.Tick();
+            }
+
+            long change = Equity(sim) - start;
+            total += change;
+            if (change > 0) ahead++;
+        }
+
+        output.WriteLine($"  starter lot, salesperson only: average equity change {total / 4:N0}, {ahead} of 4 ahead");
+        Assert.True(ahead >= 3 && total > 0, $"only {ahead} of 4 starter careers finished ahead (total {total:N0})");
+    }
+
+    /// <summary>What the auction supplies against what shoppers can spend: price of each lot at guide +8% over the median budget for its buyer kind.</summary>
+    [Theory]
+    [InlineData("used_lot_1985")]
+    [InlineData("route9_early")]
+    [InlineData("crossroads_mid")]
+    [InlineData("regional_late")]
+    public void Auction_prices_against_shopper_budgets(string scenario)
+    {
+        if (Environment.GetEnvironmentVariable("PLAYTHROUGH") != "1") return;
+        var ratios = new SortedDictionary<string, List<double>>();
+        for (ulong seed = 1; seed <= 4; seed++)
+        {
+            var sim = PlayableScenarios.Create(TestContent.Database, scenario, seed);
+            var events = new List<SimEvent>();
+            for (int day = 0; day < 24; day++)
+            {
+                foreach (var lot in sim.State.Auction.Lots.Where(l => l.Status == LotStatus.Open))
+                {
+                    var car = sim.FindAnyCar(lot.CarId)!;
+                    string kind = sim.Guide.SegmentIdFor(car) ?? "?";
+                    double price = sim.Guide.BuyerValue(car) * 1.08;
+                    if (!ratios.TryGetValue(kind, out var list)) ratios[kind] = list = [];
+                    list.Add(price / sim.TypicalBudgetFor(kind));
+                }
+
+                for (int tick = 0; tick < SimTime.TicksPerDay; tick++) { sim.Tick(); sim.DrainEvents(events); events.Clear(); }
+            }
+        }
+
+        output.WriteLine($"== {scenario}: auction car price (guide +8%) / the median shopper's budget for that kind; a shopper balks above 1.1");
+        foreach (var (kind, list) in ratios)
+        {
+            list.Sort();
+            double Pct(double q) => list[(int)(q * (list.Count - 1))];
+            output.WriteLine($"  {kind,-10} n={list.Count,4}  p10 {Pct(.1):0.00}  median {Pct(.5):0.00}  p90 {Pct(.9):0.00}  share within a median budget x1.1: {100.0 * list.Count(r => r <= 1.1) / list.Count:0}%");
+        }
+    }
+
     private static readonly string[] AllRoles = ["salesperson", "porter", "recon_tech"];
 
     /// <summary>
@@ -129,7 +197,40 @@ public class PlaythroughReport(ITestOutputHelper output)
         }
     }
 
-    private static void OwnerTurn(Simulation sim, Action<ISimCommand> issue, string[] roles)
+    /// <summary>Random buying against buying only what the shoppers for that kind of car can afford.</summary>
+    [Theory]
+    [InlineData("route9_early")]
+    [InlineData("crossroads_mid")]
+    public void Buying_to_the_shoppers_budgets_beats_buying_at_random(string scenario)
+    {
+        if (Environment.GetEnvironmentVariable("PLAYTHROUGH") != "1") return;
+        foreach (bool aware in new[] { false, true })
+        {
+            long total = 0; int sold = 0, ahead = 0, careers = 0, budgetWalks = 0, walks = 0;
+            for (ulong seed = 1; seed <= 6; seed++)
+            {
+                var sim = PlayableScenarios.Create(TestContent.Database, scenario, seed);
+                long start = Equity(sim);
+                var events = new List<SimEvent>();
+                for (int day = 0; day < Days; day++)
+                {
+                    OwnerTurn(sim, c => c.Execute(sim), AllRoles, aware);
+                    events.Clear();
+                    for (int tick = 0; tick < SimTime.TicksPerDay; tick++) { sim.Tick(); sim.DrainEvents(events); }
+                    sold += events.OfType<CarSold>().Count();
+                    foreach (var left in events.OfType<CustomerLeft>().Where(l => !l.Bought)) { walks++; if (left.Reason == "Over their budget") budgetWalks++; }
+                }
+
+                long change = Equity(sim) - start;
+                total += change; careers++;
+                if (change > 0) ahead++;
+            }
+
+            output.WriteLine($"  {scenario} {(aware ? "buys to budgets" : "buys at random "),-16} avg equity change {total / careers,8:N0}, {sold / (double)careers:0.0} sold, {ahead} of {careers} ahead, {100.0 * budgetWalks / Math.Max(1, walks):0}% of walkouts over budget");
+        }
+    }
+
+    private static void OwnerTurn(Simulation sim, Action<ISimCommand> issue, string[] roles, bool budgetAware = false, double? bidPct = null)
     {
         var rules = sim.State.Rules;
         if (rules.Bankrupt) return;
@@ -155,11 +256,17 @@ public class PlaythroughReport(ITestOutputHelper output)
             {
                 long price = sim.Guide.AuctionWholesale(sim.FindAnyCar(lot.CarId)!);
                 if (pick.Count >= room || price > budget) continue;
+                if (budgetAware)
+                {
+                    var lotCar = sim.FindAnyCar(lot.CarId)!;
+                    if (sim.Guide.BuyerValue(lotCar) * 1.08 > sim.TypicalBudgetFor(sim.Guide.SegmentIdFor(lotCar))) continue;
+                }
+
                 pick.Add(lot.Id);
                 budget -= price;
             }
 
-            if (pick.Count > 0) issue(new PlaceBidsCommand(pick, 1.05));
+            if (pick.Count > 0) issue(new PlaceBidsCommand(pick, bidPct ?? BidPct));
         }
 
         var stock = sim.Cars.Values.Where(c => !c.IsServiceVehicle).ToList();

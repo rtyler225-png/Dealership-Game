@@ -132,7 +132,8 @@ Build 158 (Save v31) moves staff skills to a 0–100 scale with role sub-skills 
 `InterviewCandidateCommand` runs, and grows skills from completed sales, repairs, and lot moves. Build 159 (Save v32) turns the store tow truck into a real `IsServiceVehicle` `Car` purchasable in rough (`$1,800`) or good (`$3,600`) shape, parkable/inspectable/repairable/sellable in `Cars` & `Repairs`, driven by porters on same-day repossessions with fallback to a hired tow company when broken down. Build 160 (Save v33) adds business credit scores (300–850) dynamically driving floorplan limits and prime+spread APRs, construction/expansion/working-capital bank loans (`BankLoans`, **Money → Credit & bank loans**), FICO-style customer credit scores across cash and BHPH buyers, and true Game Over bankruptcy halting operations and wages. Build 161 (Save v34) builds an interconnected `PeopleDirectory` (`PeopleRegistry` + `Car.TitleHistory`) tracking age, birth year, occupation, hometown, annual income, credit score, returning local buyers, and full bidirectional car ownership histories in **World Wiki → People directory** (`person:<id>`), `car:<id>`, `DealWindow`, `StaffWindow`, and `Store loans`.
 
 Build 182 (UI only) warns in Staff candidates when a mechanic has no repair bay or a porter has little to move; a scripted
-playthrough (`PlaythroughReport`, `PLAYTHROUGH=1`) showed a bay-less mechanic turning +$3.7k into -$2.4k on the starter lot.
+playthrough (`PlaythroughReport`, `PLAYTHROUGH=1`) showed them costing $1k to $7k over 48 days on the starter lot, where three
+parking spaces limit the lot. Buying to shoppers' budgets and buying at random end level; neither dominates.
 
 Build 154 adds direct policy, market, and loan links with return trails across Cars, Repairs, Money, Policies,
 Factory & franchises, unlock intro cards, and loan notifications (UI only; no sim or save changes).
