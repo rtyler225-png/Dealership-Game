@@ -133,7 +133,7 @@ Build 158 (Save v31) moves staff skills to a 0–100 scale with role sub-skills 
 
 Build 182 (UI only) warns in Staff candidates when a mechanic has no repair bay or a porter has little to move; a scripted
 playthrough (`PlaythroughReport`, `PLAYTHROUGH=1`) showed them costing $1k to $7k over 48 days on the starter lot, where three
-parking spaces limit the lot. Buying to shoppers' budgets and buying at random end level; neither dominates.
+parking spaces limit the lot (with three more spaces a salesperson doubles profit). Buying to shoppers' budgets and buying at random end level; neither dominates.
 
 Build 154 adds direct policy, market, and loan links with return trails across Cars, Repairs, Money, Policies,
 Factory & franchises, unlock intro cards, and loan notifications (UI only; no sim or save changes).

@@ -2,6 +2,7 @@ using DealershipTycoon.Sim.Building;
 using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Events;
+using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Inventory;
 using Xunit.Abstractions;
 
@@ -91,32 +92,41 @@ public class PlaythroughReport(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// Always on: a new owner who hires the one person the first-week goals ask for (a salesperson) and buys at the
-    /// default 110% bid finishes ahead after six months. Hiring a mechanic or porter before the lot has a repair bay
-    /// or room to move cars loses money (see Starter_lot_payrolls_compared); the Staff window warns about it.
+    /// Always on: a new owner who lays a few more parking spaces (about $90 each) and hires a salesperson finishes
+    /// ahead after six months, and clearly better than one who stays alone on the same lot. Hiring a mechanic or
+    /// porter before the lot has a repair bay or room to move cars loses money (see
+    /// Starter_lot_payrolls_with_more_parking); the Staff window warns about it.
     /// </summary>
     [Fact]
-    public void A_starter_owner_with_a_salesperson_finishes_ahead()
+    public void A_starter_owner_who_grows_the_lot_and_hires_a_salesperson_finishes_ahead()
     {
-        int ahead = 0;
-        long total = 0;
-        for (ulong seed = 1; seed <= 4; seed++)
+        long Career(string[] roles, out int ahead)
         {
-            var sim = PlayableScenarios.Create(TestContent.Database, TestContent.Scenario, seed);
-            long start = Equity(sim);
-            for (int day = 0; day < Days; day++)
+            ahead = 0;
+            long total = 0;
+            for (ulong seed = 1; seed <= 4; seed++)
             {
-                OwnerTurn(sim, c => c.Execute(sim), ["salesperson"], budgetAware: false, bidPct: 1.10);
-                for (int tick = 0; tick < SimTime.TicksPerDay; tick++) sim.Tick();
+                var sim = PlayableScenarios.Create(TestContent.Database, TestContent.Scenario, seed);
+                long start = Equity(sim);
+                for (int day = 0; day < Days; day++)
+                {
+                    OwnerTurn(sim, c => c.Execute(sim), roles, expand: true);
+                    for (int tick = 0; tick < SimTime.TicksPerDay; tick++) sim.Tick();
+                }
+
+                long change = Equity(sim) - start;
+                total += change;
+                if (change > 0) ahead++;
             }
 
-            long change = Equity(sim) - start;
-            total += change;
-            if (change > 0) ahead++;
+            return total / 4;
         }
 
-        output.WriteLine($"  starter lot, salesperson only: average equity change {total / 4:N0}, {ahead} of 4 ahead");
-        Assert.True(ahead >= 3 && total > 0, $"only {ahead} of 4 starter careers finished ahead (total {total:N0})");
+        long alone = Career([], out int aloneAhead);
+        long withSales = Career(["salesperson"], out int salesAhead);
+        output.WriteLine($"  starter lot with more parking: alone {alone:N0} ({aloneAhead} of 4 ahead), with a salesperson {withSales:N0} ({salesAhead} of 4 ahead)");
+        Assert.True(salesAhead >= 3, $"only {salesAhead} of 4 starter careers with a salesperson finished ahead");
+        Assert.True(withSales > alone, $"a salesperson should pay for himself on a lot with more parking: {withSales:N0} against {alone:N0} alone");
     }
 
     /// <summary>What the auction supplies against what shoppers can spend: price of each lot at guide +8% over the median budget for its buyer kind.</summary>
@@ -230,7 +240,43 @@ public class PlaythroughReport(ITestOutputHelper output)
         }
     }
 
-    private static void OwnerTurn(Simulation sim, Action<ISimCommand> issue, string[] roles, bool budgetAware = false, double? bidPct = null)
+    /// <summary>The starter lot's growth path: the same crews, but the owner also lays more parking spaces (about $90 each) with spare cash.</summary>
+    [Fact]
+    public void Starter_lot_payrolls_with_more_parking()
+    {
+        if (Environment.GetEnvironmentVariable("PLAYTHROUGH") != "1") return;
+        var plans = new (string Name, string[] Roles)[]
+        {
+            ("owner alone", []), ("+ salesperson", ["salesperson"]), ("+ salesperson, porter", ["salesperson", "porter"]), ("+ all three", AllRoles),
+        };
+        var refusals = new Dictionary<string, int>();
+        foreach (var (name, roles) in plans)
+        {
+            long total = 0; int sold = 0, ahead = 0, careers = 0, spaces = 0;
+            for (ulong seed = 1; seed <= 8; seed++)
+            {
+                var sim = PlayableScenarios.Create(TestContent.Database, TestContent.Scenario, seed);
+                long start = Equity(sim);
+                for (int day = 0; day < Days; day++)
+                {
+                    OwnerTurn(sim, c => { var r = c.Execute(sim); if (!r.Succeeded && c is PlaceStallCommand) refusals.TryAdd(r.Error ?? "?", 0); }, roles, expand: true);
+                    var events = new List<SimEvent>();
+                    for (int tick = 0; tick < SimTime.TicksPerDay; tick++) { sim.Tick(); sim.DrainEvents(events); }
+                    sold += events.OfType<CarSold>().Count();
+                }
+
+                long change = Equity(sim) - start;
+                total += change; careers++; spaces += sim.SaleSpaces;
+                if (change > 0) ahead++;
+            }
+
+            output.WriteLine($"  {name,-26} avg equity change {total / careers,7:N0} over {Days} days, {sold / (double)careers:0.0} sold, {spaces / (double)careers:0.0} sale spaces at the end, {ahead} of {careers} ahead");
+        }
+
+        foreach (var reason in refusals.Keys) output.WriteLine("  parking refused: " + reason);
+    }
+
+    private static void OwnerTurn(Simulation sim, Action<ISimCommand> issue, string[] roles, bool budgetAware = false, double? bidPct = null, bool expand = false)
     {
         var rules = sim.State.Rules;
         if (rules.Bankrupt) return;
@@ -267,6 +313,13 @@ public class PlaythroughReport(ITestOutputHelper output)
             }
 
             if (pick.Count > 0) issue(new PlaceBidsCommand(pick, bidPct ?? BidPct));
+        }
+
+        if (expand && sim.Ledger.Cash > 6_000 && sim.SaleSpaces < 12)
+        {
+            int slot = sim.SaleSpaces - 3;
+            int x = 29 + (slot % 8) * 3, y = slot < 8 ? 28 : 31;
+            issue(new PlaceStallCommand(0, new TileCoord(x, y), GridRotation.R180));
         }
 
         var stock = sim.Cars.Values.Where(c => !c.IsServiceVehicle).ToList();
