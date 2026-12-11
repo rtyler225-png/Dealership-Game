@@ -1,0 +1,155 @@
+using DealershipTycoon.Sim.Building;
+using DealershipTycoon.Sim.Commands;
+using DealershipTycoon.Sim.Core;
+using DealershipTycoon.Sim.Events;
+using DealershipTycoon.Sim.Inventory;
+using Xunit.Abstractions;
+
+namespace DealershipTycoon.Sim.Tests;
+
+/// <summary>
+/// A scripted owner plays six short months of each premade lot the way a sensible new player would: bids at the
+/// auction, prices at guide, sends cars to the shop, hires who is missing. Prints a weekly diary and every command
+/// the sim refused, and fails only if the sim breaks (an exception, a nonsense number, a stuck state). It takes
+/// about two minutes, so it only runs when PLAYTHROUGH=1:
+/// <c>$env:PLAYTHROUGH=1; dotnet test --filter PlaythroughReport --logger "console;verbosity=detailed"</c>.
+/// </summary>
+public class PlaythroughReport(ITestOutputHelper output)
+{
+    private const int Days = 48;
+
+    [Theory]
+    [InlineData("used_lot_1985", 5UL)]
+    [InlineData("route9_early", 5UL)]
+    [InlineData("crossroads_mid", 5UL)]
+    [InlineData("regional_late", 5UL)]
+    public void An_owner_plays_six_months(string scenario, ulong seed)
+    {
+        if (Environment.GetEnvironmentVariable("PLAYTHROUGH") != "1") return;
+        var sim = PlayableScenarios.Create(TestContent.Database, scenario, seed);
+        var refused = new SortedDictionary<string, int>();
+        var firstReason = new Dictionary<string, string>();
+        var events = new List<SimEvent>();
+        var leftReasons = new SortedDictionary<string, int>();
+        int sold = 0, bought = 0, quits = 0;
+        long soldProfit = 0, startEquity = Equity(sim);
+        output.WriteLine($"== {scenario} seed {seed}: cash {sim.Ledger.Cash:N0}, {sim.Cars.Count} cars, {sim.Staff.Count} staff, {sim.SaleSpaces} sale spaces");
+
+        void Do(ISimCommand command)
+        {
+            var result = command.Execute(sim);
+            if (!result.Succeeded)
+            {
+                string name = command.GetType().Name;
+                refused[name] = refused.GetValueOrDefault(name) + 1;
+                firstReason.TryAdd(name, result.Error ?? "?");
+            }
+        }
+
+        for (int day = 0; day < Days; day++)
+        {
+            OwnerTurn(sim, Do);
+            events.Clear();
+            for (int tick = 0; tick < SimTime.TicksPerDay; tick++)
+            {
+                sim.Tick();
+                sim.DrainEvents(events);
+            }
+
+            foreach (var e in events)
+            {
+                switch (e)
+                {
+                    case CarSold s: sold++; soldProfit += s.Profit; break;
+                    case AuctionWon: bought++; break;
+                    case CustomerLeft { Bought: false } left: leftReasons[left.Reason] = leftReasons.GetValueOrDefault(left.Reason) + 1; break;
+                    case WentBankrupt: output.WriteLine($"  Day {sim.Today}: BANKRUPT"); break;
+                }
+            }
+
+            AssertSane(sim, scenario, day);
+            if (day % 8 == 7)
+            {
+                int onSale = sim.Cars.Values.Count(c => c.Status == CarStatus.OnStall);
+                output.WriteLine($"  day {day + 1,2}: cash {sim.Ledger.Cash,9:N0}  equity {Equity(sim),9:N0}  cars {sim.Cars.Count,3} ({onSale} on sale)  staff {sim.Staff.Count}  sold {sold}  bought {bought}");
+            }
+
+            if (sim.State.Rules.Bankrupt) break;
+        }
+
+        output.WriteLine($"  result: equity {startEquity:N0} -> {Equity(sim):N0}, {sold} sold (avg profit {(sold == 0 ? 0 : soldProfit / sold):N0}), {bought} bought, {quits} quits");
+        output.WriteLine("  why shoppers left without buying: " + (leftReasons.Count == 0 ? "none recorded" : string.Join(", ", leftReasons.OrderByDescending(p => p.Value).Take(6).Select(p => $"{p.Key} x{p.Value}"))));
+        foreach (var (name, count) in refused)
+        {
+            output.WriteLine($"  refused {name} x{count}: {firstReason[name]}");
+        }
+    }
+
+    private static void OwnerTurn(Simulation sim, Action<ISimCommand> issue)
+    {
+        var rules = sim.State.Rules;
+        if (rules.Bankrupt) return;
+
+        // Hire whoever is missing: the best candidate for each role that has nobody (interview first).
+        foreach (string role in new[] { "salesperson", "porter", "recon_tech" })
+        {
+            if (sim.Staff.Any(s => s.Role == role)) continue;
+            var best = sim.State.Candidates.Where(c => c.Role == role).OrderByDescending(c => c.Skill).FirstOrDefault();
+            if (best is null) continue;
+            issue(new InterviewCandidateCommand(best.Id));
+            issue(new HireCommand(best.Id));
+        }
+
+        // Auction days: bid on what a dealer would pay for, a little over, while there is room and cash.
+        if (sim.Calendar.IsAuctionDay(sim.Today))
+        {
+            var lots = sim.State.Auction.Lots.Where(l => l.Status == LotStatus.Open).ToList();
+            int room = Math.Max(0, sim.SaleSpaces - sim.Cars.Values.Count(c => !c.IsServiceVehicle));
+            long budget = sim.Ledger.Cash / 3;
+            var pick = new List<int>();
+            foreach (var lot in lots)
+            {
+                long price = sim.Guide.AuctionWholesale(sim.FindAnyCar(lot.CarId)!);
+                if (pick.Count >= room || price > budget) continue;
+                pick.Add(lot.Id);
+                budget -= price;
+            }
+
+            if (pick.Count > 0) issue(new PlaceBidsCommand(pick, 1.05));
+        }
+
+        var stock = sim.Cars.Values.Where(c => !c.IsServiceVehicle).ToList();
+        if (sim.Today % 3 == 0 && stock.Count > 0)
+        {
+            issue(new PriceCarsAtGuideCommand(stock.Where(c => c.Status == CarStatus.OnStall).Select(c => c.Id).ToList(), 0.08));
+        }
+
+        if (sim.CanRecon)
+        {
+            var unchecked_ = stock.Where(c => c.Status == CarStatus.OnStall && !c.ReconInspected).Take(2).Select(c => c.Id).ToList();
+            if (unchecked_.Count > 0) issue(new SendCarsToReconCommand(unchecked_));
+            issue(new ApproveReconPlansCommand(stock.Where(c => c.ActiveReconPlan is not null).Select(c => c.Id).ToList()));
+        }
+    }
+
+    private static void AssertSane(Simulation sim, string scenario, int day)
+    {
+        string where = $"{scenario} day {day}";
+        Assert.True(sim.Ledger.Cash > -50_000_000 && sim.Ledger.Cash < 5_000_000_000, $"{where}: cash {sim.Ledger.Cash} is not believable");
+        foreach (var car in sim.Cars.Values)
+        {
+            Assert.True(car.Condition is >= 0 and <= 100, $"{where}: car {car.Id} condition {car.Condition}");
+            Assert.True(car.StickerPrice >= 0, $"{where}: car {car.Id} price {car.StickerPrice}");
+            Assert.True(car.ActualMileage >= 0, $"{where}: car {car.Id} miles {car.ActualMileage}");
+        }
+
+        foreach (var staff in sim.Staff)
+        {
+            Assert.True(staff.Energy is >= 0 and <= 100 && staff.Hunger is >= 0 and <= 100 && staff.Bladder is >= 0 and <= 100,
+                $"{where}: {staff.Name} needs {staff.Energy:0}/{staff.Hunger:0}/{staff.Bladder:0}");
+        }
+    }
+
+    private static long Equity(Simulation sim) =>
+        sim.Ledger.Cash + sim.Cars.Values.Sum(car => car.PurchaseCost) - sim.Ledger.FloorplanBalance;
+}
