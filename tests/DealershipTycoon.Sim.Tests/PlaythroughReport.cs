@@ -59,14 +59,27 @@ public class PlaythroughReport(ITestOutputHelper output)
         RunPlaythrough("regional_late", seed, months: 12, budgetAware: false, storeLoanApr: lending ? 0.24 : null);
     }
 
-    private void RunPlaythrough(string scenario, ulong seed, int months, bool budgetAware, double? storeLoanApr = null)
+    [Theory]
+    [InlineData(3UL, 30)]
+    [InlineData(3UL, 35)]
+    [InlineData(5UL, 30)]
+    [InlineData(5UL, 35)]
+    [InlineData(11UL, 30)]
+    [InlineData(11UL, 35)]
+    public void Regional_one_year_store_loan_down_payment(ulong seed, int downPercent)
+    {
+        RunPlaythrough("regional_late", seed, months: 12, budgetAware: false, storeLoanApr: 0.24, downPercent: downPercent);
+    }
+
+    private void RunPlaythrough(string scenario, ulong seed, int months, bool budgetAware,
+        double? storeLoanApr = null, int downPercent = 20)
     {
         if (Environment.GetEnvironmentVariable("PLAYTHROUGH") != "1") return;
         var sim = PlayableScenarios.Create(TestContent.Database, scenario, seed);
         int daysPerMonth = sim.Calendar.DaysPerMonth;
         if (storeLoanApr is double apr)
         {
-            Assert.True(new SetLendingPolicyCommand(true, CreditGrade.Fair, 20).Execute(sim).Succeeded);
+            Assert.True(new SetLendingPolicyCommand(true, CreditGrade.Fair, downPercent).Execute(sim).Succeeded);
             Assert.True(new SetStoreLoanAprCommand(apr).Execute(sim).Succeeded);
         }
         var refused = new SortedDictionary<string, int>();
@@ -77,7 +90,7 @@ public class PlaythroughReport(ITestOutputHelper output)
         long soldProfit = 0, startEquity = Equity(sim);
         long lowestClosingCash = sim.Ledger.Cash;
         string strategy = budgetAware ? "buy within shopper budgets" : "bid without a shopper budget filter";
-        string lendingPolicy = storeLoanApr is double rate ? $"Fair credit or better, 20% down, {rate:P0} APR" : "store lending off";
+        string lendingPolicy = storeLoanApr is double rate ? $"Fair credit or better, {downPercent}% down, {rate:P0} APR" : "store lending off";
         output.WriteLine($"== {scenario} seed {seed}, {months} months, {strategy}, {lendingPolicy}: cash {sim.Ledger.Cash:N0}, {sim.Cars.Count} cars, {sim.Staff.Count} staff, {sim.SaleSpaces} sale spaces");
 
         void Do(ISimCommand command)
