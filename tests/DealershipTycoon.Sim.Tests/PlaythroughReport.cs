@@ -11,20 +11,25 @@ namespace DealershipTycoon.Sim.Tests;
 /// <summary>
 /// A scripted owner plays six short months of each premade lot the way a sensible new player would: bids at the
 /// auction, prices at guide, sends cars to the shop, hires who is missing. Prints a weekly diary and every command
-/// the sim refused, and fails only if the sim breaks (an exception, a nonsense number, a stuck state). It takes
-/// about two minutes, so it only runs when PLAYTHROUGH=1:
+/// the sim refused. It checks for broken sim states and checks Regional's equity growth across several seeds.
+/// It only runs when PLAYTHROUGH=1:
 /// <c>$env:PLAYTHROUGH=1; dotnet test --filter PlaythroughReport --logger "console;verbosity=detailed"</c>.
 /// </summary>
 public class PlaythroughReport(ITestOutputHelper output)
 {
     private const int Days = 48;
-    private static readonly double BidPct = double.Parse(Environment.GetEnvironmentVariable("BID_PCT") ?? "1.10", System.Globalization.CultureInfo.InvariantCulture);
+    private const double DefaultBidPct = 1.10;
+    private static readonly double BidPct = Environment.GetEnvironmentVariable("BID_PCT") is { } bid
+        ? double.Parse(bid, System.Globalization.CultureInfo.InvariantCulture)
+        : DefaultBidPct;
 
     [Theory]
     [InlineData("used_lot_1985", 5UL)]
     [InlineData("route9_early", 5UL)]
     [InlineData("crossroads_mid", 5UL)]
     [InlineData("regional_late", 5UL)]
+    [InlineData("regional_late", 3UL)]
+    [InlineData("regional_late", 11UL)]
     public void An_owner_plays_six_months(string scenario, ulong seed)
     {
         if (Environment.GetEnvironmentVariable("PLAYTHROUGH") != "1") return;
@@ -79,7 +84,9 @@ public class PlaythroughReport(ITestOutputHelper output)
             if (sim.State.Rules.Bankrupt) break;
         }
 
-        output.WriteLine($"  result: equity {startEquity:N0} -> {Equity(sim):N0}, {sold} sold (avg profit {(sold == 0 ? 0 : soldProfit / sold):N0}), {bought} bought, {quits} quits");
+        long endEquity = Equity(sim);
+        double growth = (endEquity - startEquity) / (double)startEquity;
+        output.WriteLine($"  result: equity {startEquity:N0} -> {endEquity:N0} ({growth:P1} growth), {sold} sold (avg profit {(sold == 0 ? 0 : soldProfit / sold):N0}), {bought} bought, {quits} quits");
         int walked = leftReasons.Values.Sum();
         output.WriteLine($"  {sold} bought, {walked} left without buying ({(sold + walked == 0 ? 0 : 100.0 * sold / (sold + walked)):0}% bought). Why the rest left: " + (leftReasons.Count == 0 ? "none recorded" : string.Join(", ", leftReasons.OrderByDescending(p => p.Value).Take(6).Select(p => $"{p.Key} {100.0 * p.Value / walked:0}%"))));
         output.WriteLine("  idle staff: " + string.Join(", ", sim.Staff.GroupBy(s => s.Role).Select(g => $"{g.Key} x{g.Count()} (sold {g.Sum(s => s.CarsSold)}, repaired {g.Sum(s => s.CarsRepaired)}, moved {g.Sum(s => s.CarsMoved)})")));
@@ -88,6 +95,12 @@ public class PlaythroughReport(ITestOutputHelper output)
         foreach (var (name, count) in refused)
         {
             output.WriteLine($"  refused {name} x{count}: {firstReason[name]}");
+        }
+
+        if (scenario == "regional_late" && BidPct == DefaultBidPct)
+        {
+            Assert.False(sim.State.Rules.Bankrupt);
+            Assert.InRange(growth, 0.25, 0.65);
         }
     }
 

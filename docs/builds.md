@@ -2352,3 +2352,9 @@ A scripted owner (`PlaythroughReport`, opt-in with `PLAYTHROUGH=1`) played 48 da
 - **Tried and dropped:** an upkeep charge on for-sale spaces past 12 ($12 a day each). It tripled Regional's utilities ($39k to $106k over 48 days) but moved its equity only 5% ($1.39M to $1.32M), because Regional sells about 700 cars in that time for $3.5M against $43k of wages. The pile comes from volume against wages, so only a retune of traffic, margins or wages would move it, and that changes every lot. It stays the owner's call.
 - **Test:** `A_starter_owner_who_grows_the_lot_and_hires_a_salesperson_finishes_ahead` runs in the normal suite. It fails if the starter lot with extra parking and one salesperson stops finishing ahead, or stops beating the owner alone.
 - **Checked, left alone:** "Over their budget" is the top reason shoppers leave on the bigger lots (25% Route 9, 26% Regional, 49% Crossroads), because the scripted bidder buys at random and not to match budgets. It is the Desk's cue to stock cheaper cars. Porters on small and mid lots mostly wait (5 moves in 48 days at Crossroads); the cost is small beside the equity gain. Regional's money pile stays an open question for the owner.
+
+## Build 183 - Slower equity growth at Regional Auto Center
+
+- Reduced Regional's scenario walk-in multiplier from 1.25 to 0.60 as requested by the owner. The change applies on load to existing Regional careers as well as new ones.
+- Over 48 days at the default auction bid, the same seed went from 85.5% equity growth ($750k to $1.39M, 695 sales) to 55.8% ($750k to $1.17M, 509 sales). Across three tuned seeds, Regional gained 48.8–55.8% and sold 491–524 cars.
+- The opt-in six-month playthrough now checks Regional's equity over three seeds. All six playthroughs passed, including one each on the starter lot, Route 9, and Crossroads. The game built cleanly, 41 focused tests passed, and Regional launched headless.
