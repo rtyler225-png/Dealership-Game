@@ -1,6 +1,7 @@
 using DealershipTycoon.Sim.Building;
 using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Core;
+using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Events;
 using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Inventory;
@@ -10,7 +11,7 @@ namespace DealershipTycoon.Sim.Tests;
 
 /// <summary>
 /// A scripted owner bids at auction, prices at guide, sends cars to the shop, and hires who is missing. The report
-/// checks six months on the premade lots and compares a full year of two restocking strategies at Regional.
+/// checks six months on the premade lots and compares restocking and lending over a full year at Regional.
 /// It only runs when PLAYTHROUGH=1:
 /// <c>$env:PLAYTHROUGH=1; dotnet test --filter PlaythroughReport --logger "console;verbosity=detailed"</c>.
 /// </summary>
@@ -46,19 +47,38 @@ public class PlaythroughReport(ITestOutputHelper output)
         RunPlaythrough("regional_late", seed, months: 12, budgetAware);
     }
 
-    private void RunPlaythrough(string scenario, ulong seed, int months, bool budgetAware)
+    [Theory]
+    [InlineData(3UL, false)]
+    [InlineData(3UL, true)]
+    [InlineData(5UL, false)]
+    [InlineData(5UL, true)]
+    [InlineData(11UL, false)]
+    [InlineData(11UL, true)]
+    public void Regional_one_year_store_loan_comparison(ulong seed, bool lending)
+    {
+        RunPlaythrough("regional_late", seed, months: 12, budgetAware: false, storeLoanApr: lending ? 0.24 : null);
+    }
+
+    private void RunPlaythrough(string scenario, ulong seed, int months, bool budgetAware, double? storeLoanApr = null)
     {
         if (Environment.GetEnvironmentVariable("PLAYTHROUGH") != "1") return;
         var sim = PlayableScenarios.Create(TestContent.Database, scenario, seed);
         int daysPerMonth = sim.Calendar.DaysPerMonth;
+        if (storeLoanApr is double apr)
+        {
+            Assert.True(new SetLendingPolicyCommand(true, CreditGrade.Fair, 20).Execute(sim).Succeeded);
+            Assert.True(new SetStoreLoanAprCommand(apr).Execute(sim).Succeeded);
+        }
         var refused = new SortedDictionary<string, int>();
         var firstReason = new Dictionary<string, string>();
         var events = new List<SimEvent>();
         var leftReasons = new SortedDictionary<string, int>();
         int sold = 0, bought = 0, quits = 0;
         long soldProfit = 0, startEquity = Equity(sim);
+        long lowestClosingCash = sim.Ledger.Cash;
         string strategy = budgetAware ? "buy within shopper budgets" : "bid without a shopper budget filter";
-        output.WriteLine($"== {scenario} seed {seed}, {months} months, {strategy}: cash {sim.Ledger.Cash:N0}, {sim.Cars.Count} cars, {sim.Staff.Count} staff, {sim.SaleSpaces} sale spaces");
+        string lendingPolicy = storeLoanApr is double rate ? $"Fair credit or better, 20% down, {rate:P0} APR" : "store lending off";
+        output.WriteLine($"== {scenario} seed {seed}, {months} months, {strategy}, {lendingPolicy}: cash {sim.Ledger.Cash:N0}, {sim.Cars.Count} cars, {sim.Staff.Count} staff, {sim.SaleSpaces} sale spaces");
 
         void Do(ISimCommand command)
         {
@@ -87,12 +107,14 @@ public class PlaythroughReport(ITestOutputHelper output)
                 {
                     case CarSold s: sold++; soldProfit += s.Profit; break;
                     case AuctionWon: bought++; break;
+                    case StaffLeft { Quit: true }: quits++; break;
                     case CustomerLeft { Bought: false } left: leftReasons[left.Reason] = leftReasons.GetValueOrDefault(left.Reason) + 1; break;
                     case WentBankrupt: output.WriteLine($"  Day {sim.Today}: BANKRUPT"); break;
                 }
             }
 
             AssertSane(sim, scenario, day);
+            lowestClosingCash = Math.Min(lowestClosingCash, sim.Ledger.Cash);
             if ((day + 1) % daysPerMonth == 0)
             {
                 int onSale = sim.Cars.Values.Count(c => c.Status == CarStatus.OnStall);
@@ -105,6 +127,14 @@ public class PlaythroughReport(ITestOutputHelper output)
         long endEquity = Equity(sim);
         double growth = (endEquity - startEquity) / (double)startEquity;
         output.WriteLine($"  result: equity {startEquity:N0} -> {endEquity:N0} ({growth:P1} growth), {sold} sold (avg profit {(sold == 0 ? 0 : soldProfit / sold):N0}), {bought} bought, {quits} quits");
+        output.WriteLine($"  cash: ending {sim.Ledger.Cash:N0}, lowest close {lowestClosingCash:N0}");
+        if (storeLoanApr is not null)
+        {
+            var loans = sim.Loans;
+            output.WriteLine($"  store loans: {loans.Count} written, {loans.Count(l => l.Status == LoanStatus.PaidOff)} paid off, "
+                + $"{loans.Count(l => l.Status == LoanStatus.Repossessed)} repossessed, {loans.Count(l => l.Status == LoanStatus.Lost)} lost, "
+                + $"{loans.Sum(l => l.Owed):N0} receivable at year-end");
+        }
         int walked = leftReasons.Values.Sum();
         output.WriteLine($"  {sold} bought, {walked} left without buying ({(sold + walked == 0 ? 0 : 100.0 * sold / (sold + walked)):0}% bought). Why the rest left: " + (leftReasons.Count == 0 ? "none recorded" : string.Join(", ", leftReasons.OrderByDescending(p => p.Value).Take(6).Select(p => $"{p.Key} {100.0 * p.Value / walked:0}%"))));
         output.WriteLine("  idle staff: " + string.Join(", ", sim.Staff.GroupBy(s => s.Role).Select(g => $"{g.Key} x{g.Count()} (sold {g.Sum(s => s.CarsSold)}, repaired {g.Sum(s => s.CarsRepaired)}, moved {g.Sum(s => s.CarsMoved)})")));
@@ -386,5 +416,6 @@ public class PlaythroughReport(ITestOutputHelper output)
     }
 
     private static long Equity(Simulation sim) =>
-        sim.Ledger.Cash + sim.Cars.Values.Sum(car => car.PurchaseCost) - sim.Ledger.FloorplanBalance;
+        sim.Ledger.Cash + sim.Cars.Values.Sum(car => car.PurchaseCost) + sim.Loans.Sum(loan => loan.Owed)
+        - sim.Ledger.FloorplanBalance - sim.State.BankLoans.Where(loan => loan.Status == BankLoanStatus.Active).Sum(loan => loan.RemainingBalance);
 }
