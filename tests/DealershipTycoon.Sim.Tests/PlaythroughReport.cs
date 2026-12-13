@@ -9,9 +9,8 @@ using Xunit.Abstractions;
 namespace DealershipTycoon.Sim.Tests;
 
 /// <summary>
-/// A scripted owner plays six short months of each premade lot the way a sensible new player would: bids at the
-/// auction, prices at guide, sends cars to the shop, hires who is missing. Prints a weekly diary and every command
-/// the sim refused. It checks for broken sim states and checks Regional's equity growth across several seeds.
+/// A scripted owner bids at auction, prices at guide, sends cars to the shop, and hires who is missing. The report
+/// checks six months on the premade lots and compares a full year of two restocking strategies at Regional.
 /// It only runs when PLAYTHROUGH=1:
 /// <c>$env:PLAYTHROUGH=1; dotnet test --filter PlaythroughReport --logger "console;verbosity=detailed"</c>.
 /// </summary>
@@ -32,15 +31,34 @@ public class PlaythroughReport(ITestOutputHelper output)
     [InlineData("regional_late", 11UL)]
     public void An_owner_plays_six_months(string scenario, ulong seed)
     {
+        RunPlaythrough(scenario, seed, months: 6, budgetAware: false);
+    }
+
+    [Theory]
+    [InlineData(3UL, false)]
+    [InlineData(3UL, true)]
+    [InlineData(5UL, false)]
+    [InlineData(5UL, true)]
+    [InlineData(11UL, false)]
+    [InlineData(11UL, true)]
+    public void Regional_one_year_restocking_comparison(ulong seed, bool budgetAware)
+    {
+        RunPlaythrough("regional_late", seed, months: 12, budgetAware);
+    }
+
+    private void RunPlaythrough(string scenario, ulong seed, int months, bool budgetAware)
+    {
         if (Environment.GetEnvironmentVariable("PLAYTHROUGH") != "1") return;
         var sim = PlayableScenarios.Create(TestContent.Database, scenario, seed);
+        int daysPerMonth = sim.Calendar.DaysPerMonth;
         var refused = new SortedDictionary<string, int>();
         var firstReason = new Dictionary<string, string>();
         var events = new List<SimEvent>();
         var leftReasons = new SortedDictionary<string, int>();
         int sold = 0, bought = 0, quits = 0;
         long soldProfit = 0, startEquity = Equity(sim);
-        output.WriteLine($"== {scenario} seed {seed}: cash {sim.Ledger.Cash:N0}, {sim.Cars.Count} cars, {sim.Staff.Count} staff, {sim.SaleSpaces} sale spaces");
+        string strategy = budgetAware ? "buy within shopper budgets" : "bid without a shopper budget filter";
+        output.WriteLine($"== {scenario} seed {seed}, {months} months, {strategy}: cash {sim.Ledger.Cash:N0}, {sim.Cars.Count} cars, {sim.Staff.Count} staff, {sim.SaleSpaces} sale spaces");
 
         void Do(ISimCommand command)
         {
@@ -53,9 +71,9 @@ public class PlaythroughReport(ITestOutputHelper output)
             }
         }
 
-        for (int day = 0; day < Days; day++)
+        for (int day = 0; day < months * daysPerMonth; day++)
         {
-            OwnerTurn(sim, Do, AllRoles);
+            OwnerTurn(sim, Do, AllRoles, budgetAware);
             events.Clear();
             for (int tick = 0; tick < SimTime.TicksPerDay; tick++)
             {
@@ -75,7 +93,7 @@ public class PlaythroughReport(ITestOutputHelper output)
             }
 
             AssertSane(sim, scenario, day);
-            if (day % 8 == 7)
+            if ((day + 1) % daysPerMonth == 0)
             {
                 int onSale = sim.Cars.Values.Count(c => c.Status == CarStatus.OnStall);
                 output.WriteLine($"  day {day + 1,2}: cash {sim.Ledger.Cash,9:N0}  equity {Equity(sim),9:N0}  cars {sim.Cars.Count,3} ({onSale} on sale)  staff {sim.Staff.Count}  sold {sold}  bought {bought}");
@@ -97,7 +115,7 @@ public class PlaythroughReport(ITestOutputHelper output)
             output.WriteLine($"  refused {name} x{count}: {firstReason[name]}");
         }
 
-        if (scenario == "regional_late" && BidPct == DefaultBidPct)
+        if (scenario == "regional_late" && months == 6 && BidPct == DefaultBidPct)
         {
             Assert.False(sim.State.Rules.Bankrupt);
             Assert.InRange(growth, 0.25, 0.65);
