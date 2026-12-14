@@ -129,8 +129,24 @@ public class PlaythroughReport(ITestOutputHelper output)
         RunPlaythrough("regional_late", seed, months: RegionalCareerMonths, budgetAware: false);
     }
 
+    [Theory]
+    [InlineData(3UL, 105)]
+    [InlineData(3UL, 110)]
+    [InlineData(3UL, 120)]
+    [InlineData(5UL, 105)]
+    [InlineData(5UL, 110)]
+    [InlineData(5UL, 120)]
+    [InlineData(11UL, 105)]
+    [InlineData(11UL, 110)]
+    [InlineData(11UL, 120)]
+    public void Regional_one_year_auction_bid_comparison(ulong seed, int bidPercent)
+    {
+        RunPlaythrough("regional_late", seed, months: 12, budgetAware: false, auctionBid: bidPercent / 100.0);
+    }
+
     private void RunPlaythrough(string scenario, ulong seed, int months, bool budgetAware,
-        double? storeLoanApr = null, int downPercent = 20, bool sellNotes = false, bool factoryOrders = false, double? markup = null)
+        double? storeLoanApr = null, int downPercent = 20, bool sellNotes = false, bool factoryOrders = false,
+        double? markup = null, double? auctionBid = null)
     {
         if (Environment.GetEnvironmentVariable("PLAYTHROUGH") != "1") return;
         var sim = PlayableScenarios.Create(TestContent.Database, scenario, seed);
@@ -155,7 +171,9 @@ public class PlaythroughReport(ITestOutputHelper output)
         int previousYearSales = 0;
         long lowestClosingCash = sim.Ledger.Cash;
         long peakClosingFloorplan = sim.Ledger.FloorplanBalance;
-        string strategy = budgetAware ? "buy within shopper budgets" : "bid without a shopper budget filter";
+        double bid = auctionBid ?? BidPct;
+        string strategy = $"auction bid {bid:P0} of wholesale";
+        if (budgetAware) strategy += ", buy within shopper budgets";
         if (factoryOrders) strategy += $", replenish up to {factoryTarget} new cars";
         string lendingPolicy = storeLoanApr is double rate ? $"Fair credit or better, {downPercent}% down, {rate:P0} APR" : "store lending off";
         if (sellNotes) lendingPolicy += ", sell open notes the next morning";
@@ -181,7 +199,7 @@ public class PlaythroughReport(ITestOutputHelper output)
             }
             if (factoryOrders && sim.Calendar.IsAuctionDay(sim.Today))
                 OrderFactoryStock(sim, factoryTarget, Do);
-            OwnerTurn(sim, Do, AllRoles, budgetAware, markup: markup ?? TestMarkup);
+            OwnerTurn(sim, Do, AllRoles, budgetAware, bidPct: bid, markup: markup ?? TestMarkup);
             events.Clear();
             for (int tick = 0; tick < SimTime.TicksPerDay; tick++)
             {
@@ -255,13 +273,13 @@ public class PlaythroughReport(ITestOutputHelper output)
             output.WriteLine($"  refused {name} x{count}: {firstReason[name]}");
         }
 
-        if (scenario == "regional_late" && months == 6 && BidPct == DefaultBidPct)
+        if (scenario == "regional_late" && months == 6 && bid == DefaultBidPct)
         {
             Assert.False(sim.State.Rules.Bankrupt);
             Assert.InRange(growth, 0.25, 0.65);
         }
 
-        if (months == RegionalCareerMonths)
+        if (months == RegionalCareerMonths || auctionBid is not null)
             Assert.False(sim.State.Rules.Bankrupt);
     }
 

@@ -2383,3 +2383,9 @@ Nine one-year runs compared pricing at guide, 8% over guide, and 16% over guide 
 Three fresh careers (seeds 17, 29, and 47) used auction-only restocking at the default bid of 110% of wholesale and markup of 8% over guide, with in-house lending off. All three reached 72 months. Their first six months gained 37.4–53.3% equity. Year-six growth ranged from 8.5% to 13.4%, with two of the three growing faster than in year five.
 
 Across these runs and the earlier seeds 3, 5, and 11, average annual equity growth was 100.6%, 24.9%, 12.7%, 10.8%, 9.1%, and 9.3%. Average dollar gains in years three through six were $239k, $231k, $216k, and $236k. Year-six gains rebounded as sales rose from 420 to 464 per career on average. The six runs show a sharp early slowdown followed by annual gains settling near $230k, with variation across seeds. Run the three new cases with `PLAYTHROUGH=1` and `dotnet test --filter Regional_six_year_growth_validation --logger "console;verbosity=detailed"`.
+
+### Regional auction bid check
+
+Nine matched one-year runs tested maximum bids at 105%, 110%, and 120% of wholesale across seeds 3, 5, and 11. Each run used auction-only restocking, priced cars 8% above guide, and kept store lending off. At 105%, average sales were 782, equity grew by $589k, and peak daily closing floorplan debt averaged $438k. At the 110% default, those figures were 939 sales, $756k in equity gains, and $535k in peak debt. At 120%, they were 981 sales, $748k in equity gains, and $601k in peak debt.
+
+The 105% bid kept the lowest daily cash close higher in every matched run. The 120% bid increased peak debt in every run and led year-end equity in one of three seeds. The 110% default took the highest average equity with about $66k less peak debt than 120%. All nine cases passed. Run them with `PLAYTHROUGH=1` and `dotnet test --filter Regional_one_year_auction_bid_comparison --logger "console;verbosity=detailed"`.
