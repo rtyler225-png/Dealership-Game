@@ -130,6 +130,16 @@ public class PlaythroughReport(ITestOutputHelper output)
     }
 
     [Theory]
+    [InlineData(17UL)]
+    [InlineData(29UL)]
+    [InlineData(47UL)]
+    public void Regional_six_year_factory_restocking_with_store_loans(ulong seed)
+    {
+        RunPlaythrough("regional_late", seed, months: RegionalCareerMonths, budgetAware: false,
+            storeLoanApr: 0.24, downPercent: 35, factoryOrders: true, auctionBid: DefaultBidPct);
+    }
+
+    [Theory]
     [InlineData(3UL, 105)]
     [InlineData(3UL, 110)]
     [InlineData(3UL, 120)]
@@ -228,7 +238,8 @@ public class PlaythroughReport(ITestOutputHelper output)
             {
                 long equity = Equity(sim);
                 long gain = equity - previousYearEquity;
-                output.WriteLine($"  year {daysPlayed / (12 * daysPerMonth)}: equity {equity:N0}, gain {gain:N0} ({gain / (double)previousYearEquity:P1}), {sold - previousYearSales} sold, cash {sim.Ledger.Cash:N0}");
+                string financing = storeLoanApr is null ? "" : $", {sim.Loans.Sum(loan => loan.Owed):N0} receivable";
+                output.WriteLine($"  year {daysPlayed / (12 * daysPerMonth)}: equity {equity:N0}, gain {gain:N0} ({gain / (double)previousYearEquity:P1}), {sold - previousYearSales} sold, cash {sim.Ledger.Cash:N0}{financing}");
                 previousYearEquity = equity;
                 previousYearSales = sold;
             }
