@@ -332,7 +332,7 @@ public static class DealershipAnalytics
         {
             if (d.DayIndex != day) continue;
             if (d.Kind == DisposalKind.Retail) retail++;
-            else other++;
+            else if (!d.IsNoteSale) other++;
             carProfit += d.Profit;
         }
 

@@ -266,8 +266,10 @@ public sealed class WikiDatabase(Simulation sim)
         for (int i = 0; i < sim.Ledger.Disposals.Count; i++)
         {
             var d = sim.Ledger.Disposals[i];
-            events.Add(new("disposal:" + i, d.DayIndex, "Your dealership", $"{d.Description}: {DisposalName(d.Kind.ToString())}",
-                d.Kind == DisposalKind.WriteOff ? $"{Money(d.Invested)} was still owed. "
+            string kind = d.IsNoteSale ? "store loan note sold" : DisposalName(d.Kind.ToString());
+            events.Add(new("disposal:" + i, d.DayIndex, "Your dealership", $"{d.Description}: {kind}",
+                d.IsNoteSale ? $"Received {Money(d.Price)} for a {Money(d.Invested)} balance. Discount {Money(-d.Profit)}."
+                    : d.Kind == DisposalKind.WriteOff ? $"{Money(d.Invested)} was still owed. "
                         + (d.Price > 0 ? $"You took the car back, worth {Money(d.Price)}." : "The car couldn't be found.")
                     : d.OnStoreLoan ? $"Sold on a store loan for {Money(d.Price)} in all. Invested {Money(d.Invested)}. {d.DaysInStock} days on your lot."
                     : $"Received {Money(d.Price)}. Invested {Money(d.Invested)}. Profit/loss {Money(d.Profit)}. {d.DaysInStock} days on your lot.", d.ModelId, Catalog.FindModel(d.ModelId)?.ManufacturerId ?? ""));

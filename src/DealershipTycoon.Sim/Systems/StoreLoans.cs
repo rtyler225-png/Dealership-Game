@@ -487,10 +487,14 @@ public static class StoreLoans
         if (loan is null) return Commands.CommandResult.Fail("That store loan doesn't exist.");
         if (loan.Status != LoanStatus.Open || loan.Owed <= 0) return Commands.CommandResult.Fail("Only open loans with a balance owed can be sold.");
 
+        long unpaid = loan.Owed;
         long buyout = BuyoutValue(loan);
         loan.Collected += buyout;
         loan.Status = LoanStatus.Sold;
-        sim.State.MutableLoanCars.Remove(loan.CarId);
+        sim.State.MutableLoanCars.Remove(loan.CarId, out var car);
+        sim.Ledger.MutableDisposals.Add(new CarDisposal(sim.Today, DisposalKind.WriteOff, loan.CarDescription, buyout, unpaid,
+            sim.Today - loan.SoldDay, car?.ModelId ?? string.Empty, OnStoreLoan: true, LoanId: loan.Id,
+            BuyerPersonId: loan.BuyerPersonId, BuyerName: loan.BuyerName));
         sim.Receive(LedgerCategory.LoanPayments, buyout, $"Sold store loan note: {loan.BuyerName} ({loan.CarDescription})");
         City.CitySystem.RecordLoanSoldOrForgiven(sim, loan.BuyerPersonId, forgiven: false);
         return Commands.CommandResult.Ok;

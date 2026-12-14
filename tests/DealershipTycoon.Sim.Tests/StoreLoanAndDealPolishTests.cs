@@ -6,6 +6,7 @@ using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.Save;
 using DealershipTycoon.Sim.Systems;
+using DealershipTycoon.Game.UI;
 
 namespace DealershipTycoon.Sim.Tests;
 
@@ -67,9 +68,13 @@ public class StoreLoanAndDealPolishTests
     public void Selling_store_loan_note_pays_buyout_cash_and_closes_loan()
     {
         var (sim, loan) = CreateBehindLoan(seed: 74);
+        long unpaid = loan.Owed;
         long expectedBuyout = StoreLoans.BuyoutValue(loan);
         Assert.True(expectedBuyout > 0 && expectedBuyout < loan.Owed);
         long cashBefore = sim.Ledger.Cash;
+        int month = sim.Calendar.MonthIndexOf(sim.Today);
+        long profitBefore = DealershipAnalytics.ComputeMonthNetProfit(sim, month);
+        int disposalsBefore = sim.Ledger.Disposals.Count;
 
         var res = new SellLoanCommand(loan.Id).Execute(sim);
         Assert.True(res.Succeeded);
@@ -77,6 +82,19 @@ public class StoreLoanAndDealPolishTests
         Assert.Equal(0, loan.Owed);
         Assert.Equal(cashBefore + expectedBuyout, sim.Ledger.Cash);
         Assert.False(sim.State.LoanCars.ContainsKey(loan.CarId));
+        var adjustment = Assert.Single(sim.Ledger.Disposals.Skip(disposalsBefore));
+        Assert.True(adjustment.IsNoteSale);
+        Assert.Equal(loan.Id, adjustment.LoanId);
+        Assert.Equal(expectedBuyout - unpaid, adjustment.Profit);
+        Assert.Equal(profitBefore + adjustment.Profit, DealershipAnalytics.ComputeMonthNetProfit(sim, month));
+        Assert.False(new SellLoanCommand(loan.Id).Execute(sim).Succeeded);
+
+        var reloaded = Simulation.FromSave(TestContent.Database, SaveSerializer.Deserialize(SaveSerializer.Serialize(sim.CreateSave())));
+        Assert.Equal(adjustment, reloaded.Ledger.Disposals.Last());
+        Assert.True(reloaded.Ledger.Disposals.Last().IsNoteSale);
+        var history = Assert.Single(new WikiDatabase(reloaded).Timeline(),
+            item => item.Headline.EndsWith("store loan note sold", StringComparison.Ordinal));
+        Assert.Contains("Discount", history.Detail);
 
         // Predatory APR receives a steeper buyout discount
         var (_, fairLoan) = CreateBehindLoan(seed: 75, apr: 0.24);

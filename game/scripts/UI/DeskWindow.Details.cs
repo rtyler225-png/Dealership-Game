@@ -110,6 +110,7 @@ public sealed partial class DeskWindow
         string kind = d.Kind switch
         {
             DisposalKind.Retail => d.OnStoreLoan ? "Sold to a customer on a store loan" : "Sold to a customer",
+            DisposalKind.WriteOff when d.IsNoteSale => "Sold the store loan note",
             DisposalKind.WriteOff => d.Price > 0 ? "Repossessed" : "Written off, the car couldn't be found",
             DisposalKind.Wholesale => "Sold to a dealer",
             DisposalKind.Auction => "Sold at auction",
@@ -121,6 +122,9 @@ public sealed partial class DeskWindow
         {
             case DisposalKind.Stolen:
                 lines.Add($"Car cost {Ui.Money(d.Invested)} · on the lot {d.DaysInStock} days");
+                break;
+            case DisposalKind.WriteOff when d.IsNoteSale:
+                lines.Add($"Balance {Ui.Money(d.Invested)} · cash received {Ui.Money(d.Price)} · discount {Ui.Money(-d.Profit)}");
                 break;
             case DisposalKind.WriteOff:
                 lines.Add($"Still owed {Ui.Money(d.Invested)}" + (d.Price > 0 ? $" · car taken back, worth {Ui.Money(d.Price)}" : ""));

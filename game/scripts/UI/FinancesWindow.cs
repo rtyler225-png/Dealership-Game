@@ -405,7 +405,8 @@ public partial class FinancesWindow : HudWindow
         var stolen = monthDisposals.Where(d => d.Kind == DisposalKind.Stolen).ToList();
         var auctioned = monthDisposals.Where(d => d.Kind == DisposalKind.Auction).ToList();
         var returned = monthDisposals.Where(d => d.Kind == DisposalKind.Returned).ToList();
-        var written = monthDisposals.Where(d => d.Kind == DisposalKind.WriteOff).ToList();
+        var notesSold = monthDisposals.Where(d => d.IsNoteSale).ToList();
+        var written = monthDisposals.Where(d => d.Kind == DisposalKind.WriteOff && !d.IsNoteSale).ToList();
         int lent = retail.Count(d => d.OnStoreLoan);
         _cars.Text =
             $"Sold to customers: {retail.Count}{(lent > 0 ? $" ({lent} on store loans)" : "")}\n"
@@ -418,6 +419,7 @@ public partial class FinancesWindow : HudWindow
             + $"Returned to the auction: {returned.Count}{(returned.Count > 0 ? $" ({Ui.SignedMoney(returned.Sum(d => d.Profit))})" : string.Empty)}\n"
             + $"Stolen: {stolen.Count}{(stolen.Count > 0 ? $" ({Ui.Money(-stolen.Sum(d => d.Invested))})" : string.Empty)}\n"
             + (written.Count > 0 ? $"Store loans that went bad: {written.Count} ({Ui.SignedMoney(written.Sum(d => d.Profit))})\n" : "")
+            + (notesSold.Count > 0 ? $"Store loan notes sold: {notesSold.Count} ({Ui.Money(-notesSold.Sum(d => d.Profit))} discount)\n" : "")
             + $"In stock now: {sim.Cars.Count}";
 
         _recent.Text = string.Join("\n", ledger.Entries.TakeLast(9).Reverse()

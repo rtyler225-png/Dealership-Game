@@ -586,6 +586,7 @@ public sealed partial class DeskWindow : HudWindow
             string type = car.Kind switch
             {
                 DisposalKind.Retail => car.OnStoreLoan ? "Loan sale" : "Retail sale",
+                DisposalKind.WriteOff when car.IsNoteSale => "Note sold",
                 DisposalKind.WriteOff => car.Price > 0 ? "Repossession" : "Written off",
                 DisposalKind.Wholesale => "Dealer sale",
                 DisposalKind.Auction => "Auction sale",
@@ -597,7 +598,9 @@ public sealed partial class DeskWindow : HudWindow
             row.SetMetadata(0, $"car:{i}");
             row.SetMetadata(1, $"car|{car.Description}|{car.Kind}|{car.Price}");
             _transactionColumns.Tooltip(row, 0, car.Description);
-            _transactionColumns.Tooltip(row, 2, car.Kind == DisposalKind.WriteOff
+            _transactionColumns.Tooltip(row, 2, car.IsNoteSale
+                ? $"Cash received {Ui.Money(car.Price)} · discount {Ui.Money(-car.Profit)}"
+                : car.Kind == DisposalKind.WriteOff
                     ? $"Still owed {Ui.Money(car.Invested)} · "
                         + (car.Price > 0 ? $"Car taken back, worth {Ui.Money(car.Price)}" : "The car couldn't be found")
                 : car.OnStoreLoan ? $"Down payment and loan {Ui.Money(car.Price)} · Car cost {Ui.Money(car.Invested)} · Gross if all is paid {Ui.SignedMoney(car.Profit)}"

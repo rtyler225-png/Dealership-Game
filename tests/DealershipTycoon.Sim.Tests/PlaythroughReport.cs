@@ -71,8 +71,18 @@ public class PlaythroughReport(ITestOutputHelper output)
         RunPlaythrough("regional_late", seed, months: 12, budgetAware: false, storeLoanApr: 0.24, downPercent: downPercent);
     }
 
+    [Theory]
+    [InlineData(3UL)]
+    [InlineData(5UL)]
+    [InlineData(11UL)]
+    public void Regional_one_year_selling_store_loan_notes(ulong seed)
+    {
+        RunPlaythrough("regional_late", seed, months: 12, budgetAware: false,
+            storeLoanApr: 0.24, downPercent: 35, sellNotes: true);
+    }
+
     private void RunPlaythrough(string scenario, ulong seed, int months, bool budgetAware,
-        double? storeLoanApr = null, int downPercent = 20)
+        double? storeLoanApr = null, int downPercent = 20, bool sellNotes = false)
     {
         if (Environment.GetEnvironmentVariable("PLAYTHROUGH") != "1") return;
         var sim = PlayableScenarios.Create(TestContent.Database, scenario, seed);
@@ -91,6 +101,7 @@ public class PlaythroughReport(ITestOutputHelper output)
         long lowestClosingCash = sim.Ledger.Cash;
         string strategy = budgetAware ? "buy within shopper budgets" : "bid without a shopper budget filter";
         string lendingPolicy = storeLoanApr is double rate ? $"Fair credit or better, {downPercent}% down, {rate:P0} APR" : "store lending off";
+        if (sellNotes) lendingPolicy += ", sell open notes the next morning";
         output.WriteLine($"== {scenario} seed {seed}, {months} months, {strategy}, {lendingPolicy}: cash {sim.Ledger.Cash:N0}, {sim.Cars.Count} cars, {sim.Staff.Count} staff, {sim.SaleSpaces} sale spaces");
 
         void Do(ISimCommand command)
@@ -106,6 +117,11 @@ public class PlaythroughReport(ITestOutputHelper output)
 
         for (int day = 0; day < months * daysPerMonth; day++)
         {
+            if (sellNotes)
+            {
+                foreach (var loan in sim.Loans.Where(l => l.Status == LoanStatus.Open && l.Owed > 0))
+                    Assert.True(new SellLoanCommand(loan.Id).Execute(sim).Succeeded);
+            }
             OwnerTurn(sim, Do, AllRoles, budgetAware);
             events.Clear();
             for (int tick = 0; tick < SimTime.TicksPerDay; tick++)
@@ -146,7 +162,14 @@ public class PlaythroughReport(ITestOutputHelper output)
             var loans = sim.Loans;
             output.WriteLine($"  store loans: {loans.Count} written, {loans.Count(l => l.Status == LoanStatus.PaidOff)} paid off, "
                 + $"{loans.Count(l => l.Status == LoanStatus.Repossessed)} repossessed, {loans.Count(l => l.Status == LoanStatus.Lost)} lost, "
-                + $"{loans.Sum(l => l.Owed):N0} receivable at year-end");
+                + $"{loans.Count(l => l.Status == LoanStatus.Sold)} notes sold, {loans.Sum(l => l.Owed):N0} receivable at year-end");
+            if (sellNotes)
+            {
+                var sales = sim.Ledger.Disposals.Where(d => d.IsNoteSale).ToList();
+                Assert.NotEmpty(sales);
+                Assert.Equal(loans.Count(l => l.Status == LoanStatus.Sold), sales.Count);
+                output.WriteLine($"  note sales: {sales.Sum(s => s.Price):N0} cash received, {-sales.Sum(s => s.Profit):N0} charged against book profit");
+            }
         }
         int walked = leftReasons.Values.Sum();
         output.WriteLine($"  {sold} bought, {walked} left without buying ({(sold + walked == 0 ? 0 : 100.0 * sold / (sold + walked)):0}% bought). Why the rest left: " + (leftReasons.Count == 0 ? "none recorded" : string.Join(", ", leftReasons.OrderByDescending(p => p.Value).Take(6).Select(p => $"{p.Key} {100.0 * p.Value / walked:0}%"))));

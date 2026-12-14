@@ -528,6 +528,7 @@ public sealed partial class AnalyticsWindow
                 DisposalKind.Auction => "Auction",
                 DisposalKind.Returned => "Arbitration",
                 DisposalKind.Stolen => "Stolen",
+                DisposalKind.WriteOff when d.IsNoteSale => "Note sold",
                 DisposalKind.WriteOff => "Write-off",
                 _ => d.Kind.ToString(),
             };

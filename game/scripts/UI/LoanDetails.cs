@@ -19,10 +19,11 @@ internal static class LoanDetails
     /// <summary>The loan behind a cash entry such as a loan payment or a repossession fee.</summary>
     public static StoreLoan? ForMemo(Simulation sim, string memo)
     {
-        const string payment = "Loan payment from ", fee = "Repossession: ";
+        const string payment = "Loan payment from ", fee = "Repossession: ", sale = "Sold store loan note: ";
         foreach (var loan in sim.Loans.OrderByDescending(l => l.Id))
         {
-            if (memo == $"{payment}{loan.BuyerName}: {loan.CarDescription}" || memo == $"{fee}{loan.CarDescription}") return loan;
+            if (memo == $"{payment}{loan.BuyerName}: {loan.CarDescription}" || memo == $"{fee}{loan.CarDescription}"
+                || memo == $"{sale}{loan.BuyerName} ({loan.CarDescription})") return loan;
         }
 
         return null;

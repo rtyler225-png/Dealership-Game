@@ -41,15 +41,18 @@ public enum DisposalKind
     /// <summary>Sent back to the auction through arbitration.</summary>
     Returned,
 
-    /// <summary>Money owed on a store loan that isn't coming: the unpaid balance, less a car taken back.</summary>
+    /// <summary>Money owed on a store loan that isn't coming, after any car recovered or note buyout.</summary>
     WriteOff,
 }
 
-/// <summary>A car leaving the books, with what it made or lost after everything spent on it.</summary>
+/// <summary>A car disposal or a store-loan adjustment, including proceeds and book value.</summary>
 public sealed record CarDisposal(int DayIndex, DisposalKind Kind, string Description, long Price, long Invested, int DaysInStock, string ModelId = "",
     bool OnStoreLoan = false, int LoanId = 0, int BuyerPersonId = 0, string BuyerName = "")
 {
     public long Profit => Price - Invested;
+
+    // Note sales use the existing store-loan flag to distinguish their write-off from repossession and forgiveness.
+    public bool IsNoteSale => Kind == DisposalKind.WriteOff && OnStoreLoan;
 }
 
 /// <summary>
