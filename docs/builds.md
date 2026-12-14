@@ -2418,3 +2418,15 @@ The Regional regression reproduced a $7,606 contract being charted as cash recei
 Factory delivery fees have their own line in Money and the Analytics cash ledger and expense chart. Loading an older save reclassifies its factory delivery entries using the original transaction memo. Delivery still costs $150 per car and remains part of the car's purchase cost. Cash, floorplan debt, and profit use the same amounts.
 
 The Regional regression checks the opening factory stock, a two-car order, and an auction inspection across live, current-save, and legacy-save data. All 25 focused tests passed and the solution built cleanly. A headless Regional launch showed the $3,600 opening delivery charge in Money under Factory delivery fees.
+
+### Regional factory stock target check
+
+Nine two-year trials kept Regional's opening stock and changed the number of factory-new cars the scripted owner tried to maintain. Auctions filled the rest of the lot at a 110% bid cap. Retail markup stayed at 8% and in-house lending stayed off. All three 24-car cases reproduced their checkpoints from the previous six-year runs.
+
+| Target for factory-new cars | Average new cars on sale | Average cash after two years | Average equity after two years | Average peak floorplan debt |
+| ---: | ---: | ---: | ---: | ---: |
+| 12 | 10.3 | $2.03M | $2.16M | $472k |
+| 24 | 17.4 | $2.23M | $2.35M | $484k |
+| 48 | 28.2 | $2.14M | $2.27M | $592k |
+
+The target of 24 led ending equity and cash in all three seeds. Targeting 12 saved about $12k in average peak floorplan debt and gave up $189k in average equity. Targeting 48 added $109k in peak floorplan debt and gave up $77k in average equity. In the 24-car cases, first-half equity grew 41.2–61.1%. All nine runs passed. Run them with `PLAYTHROUGH=1` and `dotnet test --filter Regional_two_year_factory_stock_target_comparison --logger "console;verbosity=detailed"`.

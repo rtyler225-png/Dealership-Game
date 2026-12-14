@@ -174,9 +174,25 @@ public class PlaythroughReport(ITestOutputHelper output)
         RunPlaythrough("regional_late", seed, months: 12, budgetAware: false, auctionBid: bidPercent / 100.0);
     }
 
+    [Theory]
+    [InlineData(17UL, 12)]
+    [InlineData(17UL, 24)]
+    [InlineData(17UL, 48)]
+    [InlineData(29UL, 12)]
+    [InlineData(29UL, 24)]
+    [InlineData(29UL, 48)]
+    [InlineData(47UL, 12)]
+    [InlineData(47UL, 24)]
+    [InlineData(47UL, 48)]
+    public void Regional_two_year_factory_stock_target_comparison(ulong seed, int target)
+    {
+        RunPlaythrough("regional_late", seed, months: 24, budgetAware: false,
+            factoryOrders: true, auctionBid: DefaultBidPct, factoryStockTarget: target);
+    }
+
     private void RunPlaythrough(string scenario, ulong seed, int months, bool budgetAware,
         double? storeLoanApr = null, int downPercent = 20, bool sellNotes = false, bool factoryOrders = false,
-        double? markup = null, double? auctionBid = null)
+        double? markup = null, double? auctionBid = null, int? factoryStockTarget = null)
     {
         if (Environment.GetEnvironmentVariable("PLAYTHROUGH") != "1") return;
         var sim = PlayableScenarios.Create(TestContent.Database, scenario, seed);
@@ -195,7 +211,8 @@ public class PlaythroughReport(ITestOutputHelper output)
         var events = new List<SimEvent>();
         var leftReasons = new SortedDictionary<string, int>();
         int sold = 0, bought = 0, ordered = 0, quits = 0;
-        int factoryTarget = factoryOrders ? sim.Cars.Values.Count(car => car.IsFactoryNew) : 0;
+        int factoryTarget = factoryStockTarget ?? (factoryOrders ? sim.Cars.Values.Count(car => car.IsFactoryNew) : 0);
+        int factorySaleDayTotal = 0, peakFactorySaleStock = 0;
         long soldProfit = 0, startEquity = Equity(sim);
         long previousYearEquity = startEquity;
         int previousYearSales = 0;
@@ -253,6 +270,12 @@ public class PlaythroughReport(ITestOutputHelper output)
             AssertSane(sim, scenario, day);
             lowestClosingCash = Math.Min(lowestClosingCash, sim.Ledger.Cash);
             peakClosingFloorplan = Math.Max(peakClosingFloorplan, sim.Ledger.FloorplanBalance);
+            if (factoryStockTarget is not null)
+            {
+                int newCarsForSale = sim.Cars.Values.Count(car => car.IsFactoryNew && sim.IsForSale(car));
+                factorySaleDayTotal += newCarsForSale;
+                peakFactorySaleStock = Math.Max(peakFactorySaleStock, newCarsForSale);
+            }
             int daysPlayed = day + 1;
             if (months == RegionalCareerMonths && daysPlayed % (12 * daysPerMonth) == 0)
             {
@@ -278,6 +301,8 @@ public class PlaythroughReport(ITestOutputHelper output)
         output.WriteLine($"  result: equity {startEquity:N0} -> {endEquity:N0} ({growth:P1} growth), {sold} sold (avg profit {(sold == 0 ? 0 : soldProfit / sold):N0}), {bought} bought, {quits} quits");
         output.WriteLine($"  cash: ending {sim.Ledger.Cash:N0}, lowest close {lowestClosingCash:N0}");
         output.WriteLine($"  sourcing: {bought} auction wins, {ordered} factory deliveries, peak closing floorplan {peakClosingFloorplan:N0}");
+        if (factoryStockTarget is not null)
+            output.WriteLine($"  new cars for sale: average {factorySaleDayTotal / (double)(months * daysPerMonth):F1}, peak {peakFactorySaleStock}");
         if (factoryOrders) Assert.True(ordered > 0);
         if (storeLoanApr is not null)
         {
