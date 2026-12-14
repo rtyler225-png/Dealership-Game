@@ -11,7 +11,7 @@ namespace DealershipTycoon.Sim.Tests;
 
 /// <summary>
 /// A scripted owner bids at auction, prices at guide, sends cars to the shop, and hires who is missing. The report
-/// checks six months on the premade lots and compares restocking and lending over a full year at Regional.
+/// checks six months on the premade lots and compares stock sourcing and lending over a full year at Regional.
 /// It only runs when PLAYTHROUGH=1:
 /// <c>$env:PLAYTHROUGH=1; dotnet test --filter PlaythroughReport --logger "console;verbosity=detailed"</c>.
 /// </summary>
@@ -81,8 +81,20 @@ public class PlaythroughReport(ITestOutputHelper output)
             storeLoanApr: 0.24, downPercent: 35, sellNotes: true);
     }
 
+    [Theory]
+    [InlineData(3UL, false)]
+    [InlineData(3UL, true)]
+    [InlineData(5UL, false)]
+    [InlineData(5UL, true)]
+    [InlineData(11UL, false)]
+    [InlineData(11UL, true)]
+    public void Regional_one_year_factory_restocking(ulong seed, bool factoryOrders)
+    {
+        RunPlaythrough("regional_late", seed, months: 12, budgetAware: false, factoryOrders: factoryOrders);
+    }
+
     private void RunPlaythrough(string scenario, ulong seed, int months, bool budgetAware,
-        double? storeLoanApr = null, int downPercent = 20, bool sellNotes = false)
+        double? storeLoanApr = null, int downPercent = 20, bool sellNotes = false, bool factoryOrders = false)
     {
         if (Environment.GetEnvironmentVariable("PLAYTHROUGH") != "1") return;
         var sim = PlayableScenarios.Create(TestContent.Database, scenario, seed);
@@ -94,12 +106,17 @@ public class PlaythroughReport(ITestOutputHelper output)
         }
         var refused = new SortedDictionary<string, int>();
         var firstReason = new Dictionary<string, string>();
+        // Starting stock and the initial auction already exist at the opening balance.
+        sim.DrainEvents([]);
         var events = new List<SimEvent>();
         var leftReasons = new SortedDictionary<string, int>();
-        int sold = 0, bought = 0, quits = 0;
+        int sold = 0, bought = 0, ordered = 0, quits = 0;
+        int factoryTarget = factoryOrders ? sim.Cars.Values.Count(car => car.IsFactoryNew) : 0;
         long soldProfit = 0, startEquity = Equity(sim);
         long lowestClosingCash = sim.Ledger.Cash;
+        long peakClosingFloorplan = sim.Ledger.FloorplanBalance;
         string strategy = budgetAware ? "buy within shopper budgets" : "bid without a shopper budget filter";
+        if (factoryOrders) strategy += $", replenish up to {factoryTarget} new cars";
         string lendingPolicy = storeLoanApr is double rate ? $"Fair credit or better, {downPercent}% down, {rate:P0} APR" : "store lending off";
         if (sellNotes) lendingPolicy += ", sell open notes the next morning";
         output.WriteLine($"== {scenario} seed {seed}, {months} months, {strategy}, {lendingPolicy}: cash {sim.Ledger.Cash:N0}, {sim.Cars.Count} cars, {sim.Staff.Count} staff, {sim.SaleSpaces} sale spaces");
@@ -122,6 +139,8 @@ public class PlaythroughReport(ITestOutputHelper output)
                 foreach (var loan in sim.Loans.Where(l => l.Status == LoanStatus.Open && l.Owed > 0))
                     Assert.True(new SellLoanCommand(loan.Id).Execute(sim).Succeeded);
             }
+            if (factoryOrders && sim.Calendar.IsAuctionDay(sim.Today))
+                OrderFactoryStock(sim, factoryTarget, Do);
             OwnerTurn(sim, Do, AllRoles, budgetAware);
             events.Clear();
             for (int tick = 0; tick < SimTime.TicksPerDay; tick++)
@@ -136,6 +155,7 @@ public class PlaythroughReport(ITestOutputHelper output)
                 {
                     case CarSold s: sold++; soldProfit += s.Profit; break;
                     case AuctionWon: bought++; break;
+                    case CarAcquired { How: "factory delivery" }: ordered++; break;
                     case StaffLeft { Quit: true }: quits++; break;
                     case CustomerLeft { Bought: false } left: leftReasons[left.Reason] = leftReasons.GetValueOrDefault(left.Reason) + 1; break;
                     case WentBankrupt: output.WriteLine($"  Day {sim.Today}: BANKRUPT"); break;
@@ -144,6 +164,7 @@ public class PlaythroughReport(ITestOutputHelper output)
 
             AssertSane(sim, scenario, day);
             lowestClosingCash = Math.Min(lowestClosingCash, sim.Ledger.Cash);
+            peakClosingFloorplan = Math.Max(peakClosingFloorplan, sim.Ledger.FloorplanBalance);
             if ((day + 1) % daysPerMonth == 0)
             {
                 int onSale = sim.Cars.Values.Count(c => c.Status == CarStatus.OnStall);
@@ -157,6 +178,8 @@ public class PlaythroughReport(ITestOutputHelper output)
         double growth = (endEquity - startEquity) / (double)startEquity;
         output.WriteLine($"  result: equity {startEquity:N0} -> {endEquity:N0} ({growth:P1} growth), {sold} sold (avg profit {(sold == 0 ? 0 : soldProfit / sold):N0}), {bought} bought, {quits} quits");
         output.WriteLine($"  cash: ending {sim.Ledger.Cash:N0}, lowest close {lowestClosingCash:N0}");
+        output.WriteLine($"  sourcing: {bought} auction wins, {ordered} factory deliveries, peak closing floorplan {peakClosingFloorplan:N0}");
+        if (factoryOrders) Assert.True(ordered > 0);
         if (storeLoanApr is not null)
         {
             var loans = sim.Loans;
@@ -186,6 +209,24 @@ public class PlaythroughReport(ITestOutputHelper output)
             Assert.False(sim.State.Rules.Bankrupt);
             Assert.InRange(growth, 0.25, 0.65);
         }
+    }
+
+    private static void OrderFactoryStock(Simulation sim, int target, Action<ISimCommand> issue)
+    {
+        var stock = sim.Cars.Values.Where(car => !car.IsServiceVehicle).ToList();
+        var newStock = stock.Where(car => car.IsFactoryNew).ToLookup(car => sim.Guide.SegmentIdFor(car));
+        int room = Math.Min(sim.FreeFactorySpaces, sim.SaleSpaces - stock.Count);
+        int quantity = Math.Min(room, target - newStock.Sum(group => group.Count()));
+        if (quantity <= 0) return;
+
+        // Order one model per buyer segment at a time, starting with those least represented in new stock.
+        var units = sim.CurrentFactoryLineup().GroupBy(spec => spec.MarketSegmentId)
+            .OrderBy(group => newStock[group.Key].Count()).ThenBy(group => group.Key, StringComparer.Ordinal)
+            .Select(group => group.First()).Take(quantity).ToDictionary(spec => spec.Id, _ => 1);
+        if (units.Count == 0) return;
+
+        var quote = PlaceFactoryOrderCommand.Quote(sim, units);
+        issue(new PlaceFactoryOrderCommand(units, quote.Invoice));
     }
 
     /// <summary>
