@@ -512,7 +512,8 @@ internal static partial class SaveMapper
                 OtherDisposalsToday = s.OtherDisposalsToday,
                 RevenueToday = s.RevenueToday,
                 GrossCarProfitToday = s.GrossCarProfitToday,
-                OperatingCostsToday = s.OperatingCostsToday,
+                // Older snapshots also included floorplan interest in this subtotal.
+                OperatingCostsToday = s.GrossCarProfitToday - s.NetProfitToday,
                 NetProfitToday = s.NetProfitToday,
                 WalkoutsToday = s.WalkoutsToday,
             }));

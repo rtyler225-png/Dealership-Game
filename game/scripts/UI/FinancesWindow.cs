@@ -390,15 +390,11 @@ public partial class FinancesWindow : HudWindow
 
         var monthDisposals = ledger.Disposals.Where(d => InMonth(d.DayIndex, thisMonthIdx)).ToList();
         long carProfit = monthDisposals.Sum(d => d.Profit);
-        long running = ledger.Entries
-            .Where(e => e.Category is LedgerCategory.Wages or LedgerCategory.Utilities or LedgerCategory.Theft or LedgerCategory.Other
-                            or LedgerCategory.Comebacks or LedgerCategory.Repossession
-                        && InMonth(e.DayIndex, thisMonthIdx))
-            .Sum(e => e.Amount);
-        long profit = carProfit + running;
+        long runningCosts = DealershipAnalytics.ComputeMonthOperatingCosts(sim, thisMonthIdx);
+        long profit = carProfit - runningCosts;
         _headline.Text = $"{thisMonth.FullMonthName} so far: {Ui.SignedMoney(profit)} profit";
         _headline.Modulate = profit >= 0 ? UiTheme.Positive : UiTheme.Negative;
-        _headlineDetail.Text = $"Cars out: {monthDisposals.Count(d => d.Kind != DisposalKind.WriteOff)} ({Ui.SignedMoney(carProfit)})  ·  running costs {Ui.Money(running)}";
+        _headlineDetail.Text = $"Cars out: {monthDisposals.Count(d => d.Kind != DisposalKind.WriteOff)} ({Ui.SignedMoney(carProfit)})  ·  running costs {Ui.Money(runningCosts)}";
         RefreshOverview(sim, thisMonthIdx, lastMonthIdx);
         var retail = monthDisposals.Where(d => d.Kind == DisposalKind.Retail).ToList();
         var wholesale = monthDisposals.Where(d => d.Kind == DisposalKind.Wholesale).ToList();
@@ -472,9 +468,6 @@ public partial class FinancesWindow : HudWindow
         IEnumerable<CarDisposal> Out(int m) => ledger.Disposals.Where(d => calendar.MonthIndexOf(d.DayIndex) == m);
         long Spent(int m, params LedgerCategory[] categories) =>
             ledger.Entries.Where(e => categories.Contains(e.Category) && calendar.MonthIndexOf(e.DayIndex) == m).Sum(e => e.Amount);
-        long Profit(int m) => Out(m).Sum(d => d.Profit)
-            + Spent(m, LedgerCategory.Wages, LedgerCategory.Utilities, LedgerCategory.Advertising, LedgerCategory.Theft, LedgerCategory.Other,
-                LedgerCategory.Comebacks, LedgerCategory.Repossession);
 
         string Retail(int m, Func<List<CarDisposal>, string> show)
         {
@@ -499,7 +492,7 @@ public partial class FinancesWindow : HudWindow
         _overview.AddChild(Ui.Label(""));
         _overview.AddChild(Ui.Label(calendar.MonthDate(thisMonthIdx).FormatMonthYear(), UiTheme.Muted));
         _overview.AddChild(Ui.Label(hasLast ? calendar.MonthDate(lastMonthIdx).FormatMonthYear() : "", UiTheme.Muted));
-        Row("Profit", m => Ui.SignedMoney(Profit(m)));
+        Row("Profit", m => Ui.SignedMoney(DealershipAnalytics.ComputeMonthNetProfit(sim, m)));
         Row("Sold to customers", m => Retail(m, sold => sold.Count.ToString()));
         Row("Profit per car", m => Retail(m, sold => Ui.SignedMoney(sold.Sum(d => d.Profit) / sold.Count)));
         Row("Days to sell", m => Retail(m, sold => $"{sold.Average(d => d.DaysInStock):0}"));

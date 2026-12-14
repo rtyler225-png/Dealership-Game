@@ -68,6 +68,43 @@ public class AnalyticsTests
     }
 
     [Fact]
+    public void Regional_profit_views_reconcile_costs_and_show_floorplan_interest_as_cash_paid()
+    {
+        var sim = PlayableScenarios.Create(TestContent.Database, "regional_late", seed: 17);
+        var car = sim.Cars.Values.First(sim.IsForSale);
+        const long interest = 1_000;
+        car.InterestPaid += interest;
+        sim.Pay(LedgerCategory.FloorplanInterest, interest, "Inventory carrying cost");
+        sim.Pay(LedgerCategory.Wages, 200, "Payroll");
+        sim.Pay(LedgerCategory.Advertising, 150, "Campaign");
+        sim.Receive(LedgerCategory.Other, 25, "Operating refund");
+
+        const long runningCosts = 325;
+        long gross = car.StickerPrice - car.TotalInvested;
+        sim.CompleteSale(CustomerSystem.Spawn(sim, loanBuyer: false)!, car, car.StickerPrice, 0);
+        var monthly = Assert.Single(DealershipAnalytics.BuildMonthlyComparison(sim));
+        Assert.Equal(gross, monthly.GrossCarProfit);
+        Assert.Equal(runningCosts, monthly.OperatingCosts);
+        Assert.Equal(gross - runningCosts, monthly.NetProfit);
+
+        var pnl = DealershipAnalytics.BuildMonthlySpreadsheet(sim);
+        Assert.Equal(-runningCosts, Assert.Single(pnl.Rows, row => row.Label == "Total Running Costs").Total);
+        Assert.Equal(monthly.NetProfit, Assert.Single(pnl.Rows, row => row.Label == "Net Operating Profit").Total);
+        Assert.Equal(-interest, Assert.Single(pnl.Rows, row => row.Label == "Car loan interest paid (cash)").Total);
+        var cash = DealershipAnalytics.BuildMonthlySpreadsheet(sim, cashLedgerMode: true);
+        Assert.Equal(-interest, Assert.Single(cash.Rows, row => row.Label == "Car loan interest").Total);
+
+        DealershipAnalytics.RecordSnapshot(sim);
+        var saved = sim.CreateSave();
+        Assert.Equal(SaveData.CurrentVersion, saved.Version);
+        Assert.Equal(runningCosts, Assert.Single(saved.Extra.DailyHistory).OperatingCostsToday);
+        var historicalDay = Assert.Single(saved.Extra.DailyHistory) with { OperatingCostsToday = 1_350 };
+        var legacy = saved with { Extra = saved.Extra with { DailyHistory = [historicalDay] } };
+        var restored = Simulation.FromSave(TestContent.Database, legacy);
+        Assert.Equal(runningCosts, Assert.Single(restored.State.DailyHistory).OperatingCostsToday);
+    }
+
+    [Fact]
     public void Conversion_funnel_and_segment_breakdown_aggregate_sales_and_walkouts()
     {
         var sim = TestContent.NewGame(seed: 303);

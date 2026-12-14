@@ -2448,3 +2448,9 @@ The 24% rate led ending equity in two of three matched seeds and improved averag
 The Overview and Financial Sheet explain how net worth is calculated. Analytics values stock at its invested cost, including repairs and paid floorplan interest. The scripted playthroughs value unsold inventory at acquisition cost and now report the Analytics net worth alongside that measure.
 
 Six Regional reruns reproduced the earlier acquisition-cost checkpoints for the auction-only and factory-plus-lending strategies on seeds 17, 29, and 47. At year six the two measures differed by $18k–$32k across the six careers, and annual growth differed by about half a percentage point or less. The auction-only cases averaged $258k in year-six Analytics net worth growth. The factory-plus-lending cases averaged $516k. A headless Regional run confirmed the help text on both Analytics tabs. No valuation logic or scenario tuning changed.
+
+## Build 188 - Reconcile monthly profit reports
+
+The monthly chart, Financial Sheet, and Money now use the same operating costs. Refunds offset those costs, and the Money headline includes advertising. Inventory interest reduces gross profit through the car's invested cost when it leaves stock. Interest paid remains visible as a separate cash figure. Older daily snapshots derive their running cost from the existing gross and net profit figures.
+
+The Regional regression reproduced $1,350 in chart running costs with $325 in net operating expenses. A headless Regional run showed $82,978 in both monthly profit views and $1,654 in interest paid separately. The solution built cleanly and 57 focused tests passed. No simulation balances or scenario tuning changed.
