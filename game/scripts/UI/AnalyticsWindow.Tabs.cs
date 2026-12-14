@@ -592,7 +592,7 @@ public sealed partial class AnalyticsWindow
 
         var loanCol = Ui.Column(4, Ui.Label("Store Loan Portfolio (BHPH)", UiTheme.Accent, 14), _loanPortfolioSummary, _loanPortfolioDonut);
         loanCol.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _revenueMixTitle = Ui.Label("Revenue & Cash Inflow Mix", UiTheme.Accent, 14);
+        _revenueMixTitle = Ui.Label("Sales Cash Inflows", UiTheme.Accent, 14);
         var revBox = Ui.Column(4, _revenueMixTitle, _revenueMixDonut);
         revBox.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         revBox.SizeFlagsVertical = SizeFlags.ExpandFill;
@@ -681,7 +681,7 @@ public sealed partial class AnalyticsWindow
         }
         _loanPortfolioDonut.SetSlices("Loans", $"{portfolio.TotalLoans}", loanSlices, "No store loans yet.");
 
-        _revenueMixTitle.Text = $"Revenue & Cash Inflow Mix ({Ranges[_rangeIndex].Label})";
+        _revenueMixTitle.Text = $"Sales Cash Inflows ({Ranges[_rangeIndex].Label})";
         var revMix = DealershipAnalytics.BuildRevenueBreakdown(sim, windowDays);
         _revenueMixDonut.SetSlices(
             "Inflows",

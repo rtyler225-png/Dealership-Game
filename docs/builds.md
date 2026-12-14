@@ -2406,3 +2406,9 @@ Six follow-up runs isolated the two policies on the same seeds. The factory stra
 | Add both | $4.89M | $4.75M | $519k |
 
 Adding factory orders on their own produced about 85% of the combined strategy's average ending equity advantage over auctions alone. Adding lending to auction-only stock improved ending equity in two of the three seeds. Adding lending on top of factory stock improved ending equity in every seed, averaging $329k more. All six follow-up runs passed. Run them with `PLAYTHROUGH=1` and `dotnet test --filter "Regional_six_year_factory_restocking_without_store_loans|Regional_six_year_store_loans_with_auction_only" --logger "console;verbosity=detailed"`.
+
+## Build 185 - Show actual sales cash inflows in Analytics
+
+The Sales Cash Inflows chart counts the down payment when a store loan begins, then adds collections and note buyouts as the cash arrives. The profit and loss statement still records the contract value and subsequent losses under its existing accounting. The chart applies the correction to existing saves using their saved down payments and cash entries.
+
+The Regional regression reproduced a $7,606 contract being charted as cash received on a $2,600 down payment. It now verifies the cash sale, down payment, and note buyout totals before and after reloading. The solution built cleanly, 37 focused tests passed, and a headless Regional launch with 23 store loans opened the corrected chart. No scenario tuning changed.

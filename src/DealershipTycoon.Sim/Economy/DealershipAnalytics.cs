@@ -653,12 +653,11 @@ public static class DealershipAnalytics
     public static IReadOnlyList<BreakdownSlice> BuildRevenueBreakdown(Simulation sim, int? lastDays = null)
     {
         int minDay = lastDays is { } dCap && dCap > 0 ? Math.Max(0, sim.Today - dCap + 1) : 0;
-        long cashRetail = sim.Ledger.Disposals
-            .Where(d => d.DayIndex >= minDay && d.Kind == DisposalKind.Retail && !d.OnStoreLoan)
-            .Sum(d => d.Price);
-        long storeLoanDowns = sim.Ledger.Disposals
-            .Where(d => d.DayIndex >= minDay && d.Kind == DisposalKind.Retail && d.OnStoreLoan)
-            .Sum(d => d.Price);
+        long retailReceipts = sim.Ledger.Entries
+            .Where(e => e.DayIndex >= minDay && e.Amount > 0 && e.Category == LedgerCategory.CarSales)
+            .Sum(e => e.Amount);
+        // Loan disposals book the full contract. Only the down payment is received at the sale.
+        long storeLoanDowns = sim.Loans.Where(loan => loan.SoldDay >= minDay).Sum(loan => loan.DownPayment);
         long loanPaymentsIn = sim.Ledger.Entries
             .Where(e => e.DayIndex >= minDay && e.Amount > 0 && e.Category == LedgerCategory.LoanPayments)
             .Sum(e => e.Amount);
@@ -668,9 +667,9 @@ public static class DealershipAnalytics
 
         var raw = new List<(string Label, long Amount, string Key)>
         {
-            ("Retail cash sales", cashRetail, "retail_cash"),
-            ("Store loan sales", storeLoanDowns, "retail_loan"),
-            ("Loan payments collected", loanPaymentsIn, "loan_in"),
+            ("Retail cash sales", retailReceipts - storeLoanDowns, "retail_cash"),
+            ("Store loan down payments", storeLoanDowns, "retail_loan"),
+            ("Loan collections & note sales", loanPaymentsIn, "loan_in"),
             ("Wholesale & auction", wholesaleAuction, "wholesale"),
         }.Where(x => x.Amount > 0).OrderByDescending(x => x.Amount).ToList();
 

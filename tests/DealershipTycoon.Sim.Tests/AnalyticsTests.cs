@@ -1,3 +1,4 @@
+using DealershipTycoon.Sim.Building;
 using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Dev;
@@ -115,6 +116,37 @@ public class AnalyticsTests
         Assert.Equal(1, portfolio.OpenOnTime);
         Assert.True(portfolio.TotalReceivable > 0);
         Assert.Contains(DealershipAnalytics.BuildRevenueBreakdown(sim), s => s.ColorKey == "retail_loan");
+    }
+
+    [Fact]
+    public void Revenue_mix_counts_cash_sales_down_payments_and_note_buyouts_once()
+    {
+        var sim = PlayableScenarios.Create(TestContent.Database, "regional_late", seed: 17);
+        var cars = sim.Cars.Values.Where(sim.IsForSale).Take(2).ToArray();
+        long cashSalePrice = cars[0].StickerPrice;
+        sim.CompleteSale(CustomerSystem.Spawn(sim, loanBuyer: false)!, cars[0], cashSalePrice, 0);
+
+        Assert.True(new SetLendingPolicyCommand(true, CreditGrade.Fair, 35).Execute(sim).Succeeded);
+        Assert.True(new SetStoreLoanAprCommand(0.24).Execute(sim).Succeeded);
+        var loan = sim.CompleteLoanSale(CustomerSystem.Spawn(sim, loanBuyer: true)!, cars[1], 0);
+        Assert.True(loan.Owed > 0);
+        long outstanding = loan.Owed;
+        long cashBeforeBuyout = sim.Ledger.Cash;
+        Assert.True(new SellLoanCommand(loan.Id).Execute(sim).Succeeded);
+        long buyout = sim.Ledger.Cash - cashBeforeBuyout;
+        Assert.InRange(buyout, 1, outstanding - 1);
+
+        var saved = sim.CreateSave();
+        Assert.Equal(SaveData.CurrentVersion, saved.Version);
+        var restored = Simulation.FromSave(TestContent.Database, saved);
+        foreach (var state in new[] { sim, restored })
+        {
+            var slices = DealershipAnalytics.BuildRevenueBreakdown(state, lastDays: 1);
+            Assert.Equal(cashSalePrice, Assert.Single(slices, slice => slice.ColorKey == "retail_cash").Amount);
+            Assert.Equal(loan.DownPayment, Assert.Single(slices, slice => slice.ColorKey == "retail_loan").Amount);
+            Assert.Equal(buyout, Assert.Single(slices, slice => slice.ColorKey == "loan_in").Amount);
+            Assert.Equal(cashSalePrice + loan.DownPayment + buyout, slices.Sum(slice => slice.Amount));
+        }
     }
 
     [Fact]
