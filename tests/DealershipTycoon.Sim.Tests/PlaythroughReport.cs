@@ -93,6 +93,16 @@ public class PlaythroughReport(ITestOutputHelper output)
         RunPlaythrough("regional_late", seed, months: 12, budgetAware: false, factoryOrders: factoryOrders);
     }
 
+    [Theory]
+    [InlineData(3UL)]
+    [InlineData(5UL)]
+    [InlineData(11UL)]
+    public void Regional_one_year_factory_restocking_with_store_loans(ulong seed)
+    {
+        RunPlaythrough("regional_late", seed, months: 12, budgetAware: false,
+            storeLoanApr: 0.24, downPercent: 35, factoryOrders: true);
+    }
+
     private void RunPlaythrough(string scenario, ulong seed, int months, bool budgetAware,
         double? storeLoanApr = null, int downPercent = 20, bool sellNotes = false, bool factoryOrders = false)
     {
@@ -183,6 +193,7 @@ public class PlaythroughReport(ITestOutputHelper output)
         if (storeLoanApr is not null)
         {
             var loans = sim.Loans;
+            Assert.NotEmpty(loans);
             output.WriteLine($"  store loans: {loans.Count} written, {loans.Count(l => l.Status == LoanStatus.PaidOff)} paid off, "
                 + $"{loans.Count(l => l.Status == LoanStatus.Repossessed)} repossessed, {loans.Count(l => l.Status == LoanStatus.Lost)} lost, "
                 + $"{loans.Count(l => l.Status == LoanStatus.Sold)} notes sold, {loans.Sum(l => l.Owed):N0} receivable at year-end");
