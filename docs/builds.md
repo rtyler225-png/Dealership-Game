@@ -2395,3 +2395,14 @@ The 105% bid kept the lowest daily cash close higher in every matched run. The 1
 Seeds 17, 29, and 47 also ran for 72 months with ordinary factory orders to maintain the opening target of 24 new cars and store financing at Fair credit or better, 35% down, and 24% APR. The bid cap stayed at 110% of wholesale and prices at 8% over guide. First-half equity grew 52.3–70.6%, and year-six growth was 10.8–13.8%. Average year-five to year-six gains fell from $562k to $519k with the combined strategy. The matched auction-only careers gained $257k in year six, averaging 520 sales versus 719 with the combined strategy.
 
 Every combined run ended with more equity and cash after six years. Average ending equity was $4.89M versus $2.75M, and average ending cash was $4.75M versus $2.63M. Outstanding store notes were $35k–$45k per run. The two strategies used the same seeds, and the combined run changed both sourcing and financing, so this comparison measures their joint effect. All three new cases passed. Run them with `PLAYTHROUGH=1` and `dotnet test --filter Regional_six_year_factory_restocking_with_store_loans --logger "console;verbosity=detailed"`.
+
+Six follow-up runs isolated the two policies on the same seeds. The factory strategy added new-car orders to the auction stock and kept store lending off. The financing strategy kept auction-only stock and offered the same terms as the combined run.
+
+| Regional strategy | Average equity after six years | Average cash after six years | Average equity gain in year six |
+| --- | ---: | ---: | ---: |
+| Auctions only | $2.75M | $2.63M | $257k |
+| Add factory restocking | $4.57M | $4.46M | $493k |
+| Add in-house financing | $2.96M | $2.83M | $231k |
+| Add both | $4.89M | $4.75M | $519k |
+
+Adding factory orders on their own produced about 85% of the combined strategy's average ending equity advantage over auctions alone. Adding lending to auction-only stock improved ending equity in two of the three seeds. Adding lending on top of factory stock improved ending equity in every seed, averaging $329k more. All six follow-up runs passed. Run them with `PLAYTHROUGH=1` and `dotnet test --filter "Regional_six_year_factory_restocking_without_store_loans|Regional_six_year_store_loans_with_auction_only" --logger "console;verbosity=detailed"`.

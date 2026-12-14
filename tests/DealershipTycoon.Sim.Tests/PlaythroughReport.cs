@@ -140,6 +140,26 @@ public class PlaythroughReport(ITestOutputHelper output)
     }
 
     [Theory]
+    [InlineData(17UL)]
+    [InlineData(29UL)]
+    [InlineData(47UL)]
+    public void Regional_six_year_factory_restocking_without_store_loans(ulong seed)
+    {
+        RunPlaythrough("regional_late", seed, months: RegionalCareerMonths, budgetAware: false,
+            factoryOrders: true, auctionBid: DefaultBidPct);
+    }
+
+    [Theory]
+    [InlineData(17UL)]
+    [InlineData(29UL)]
+    [InlineData(47UL)]
+    public void Regional_six_year_store_loans_with_auction_only(ulong seed)
+    {
+        RunPlaythrough("regional_late", seed, months: RegionalCareerMonths, budgetAware: false,
+            storeLoanApr: 0.24, downPercent: 35, auctionBid: DefaultBidPct);
+    }
+
+    [Theory]
     [InlineData(3UL, 105)]
     [InlineData(3UL, 110)]
     [InlineData(3UL, 120)]
