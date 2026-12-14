@@ -231,6 +231,7 @@ public class PlaythroughReport(ITestOutputHelper output)
         int factorySaleDayTotal = 0, peakFactorySaleStock = 0;
         long soldProfit = 0, startEquity = Equity(sim);
         long previousYearEquity = startEquity;
+        long previousYearNetWorth = DealershipAnalytics.BuildBalanceSheet(sim).NetWorth;
         int previousYearSales = 0;
         long lowestClosingCash = sim.Ledger.Cash;
         long peakClosingFloorplan = sim.Ledger.FloorplanBalance;
@@ -241,6 +242,7 @@ public class PlaythroughReport(ITestOutputHelper output)
         string lendingPolicy = storeLoanApr is double rate ? $"Fair credit or better, {downPercent}% down, {rate:P0} APR" : "store lending off";
         if (sellNotes) lendingPolicy += ", sell open notes the next morning";
         output.WriteLine($"== {scenario} seed {seed}, {months} months, {strategy}, {lendingPolicy}, {(markup ?? TestMarkup):P0} markup: cash {sim.Ledger.Cash:N0}, {sim.Cars.Count} cars, {sim.Staff.Count} staff, {sim.SaleSpaces} sale spaces");
+        output.WriteLine($"  opening: equity {startEquity:N0}, Analytics net worth {previousYearNetWorth:N0}");
 
         void Do(ISimCommand command)
         {
@@ -297,9 +299,13 @@ public class PlaythroughReport(ITestOutputHelper output)
             {
                 long equity = Equity(sim);
                 long gain = equity - previousYearEquity;
+                long netWorth = DealershipAnalytics.BuildBalanceSheet(sim).NetWorth;
+                long netWorthGain = netWorth - previousYearNetWorth;
                 string financing = storeLoanApr is null ? "" : $", {sim.Loans.Sum(loan => loan.Owed):N0} receivable";
                 output.WriteLine($"  year {daysPlayed / (12 * daysPerMonth)}: equity {equity:N0}, gain {gain:N0} ({gain / (double)previousYearEquity:P1}), {sold - previousYearSales} sold, cash {sim.Ledger.Cash:N0}{financing}");
+                output.WriteLine($"    Analytics net worth {netWorth:N0}, gain {netWorthGain:N0} ({netWorthGain / (double)previousYearNetWorth:P1})");
                 previousYearEquity = equity;
+                previousYearNetWorth = netWorth;
                 previousYearSales = sold;
             }
 
@@ -307,6 +313,7 @@ public class PlaythroughReport(ITestOutputHelper output)
             {
                 int onSale = sim.Cars.Values.Count(c => c.Status == CarStatus.OnStall);
                 output.WriteLine($"  day {day + 1,2}: cash {sim.Ledger.Cash,9:N0}  equity {Equity(sim),9:N0}  cars {sim.Cars.Count,3} ({onSale} on sale)  staff {sim.Staff.Count}  sold {sold}  bought {bought}");
+                output.WriteLine($"    Analytics net worth {DealershipAnalytics.BuildBalanceSheet(sim).NetWorth:N0}");
             }
 
             if (sim.State.Rules.Bankrupt) break;
@@ -639,6 +646,7 @@ public class PlaythroughReport(ITestOutputHelper output)
         }
     }
 
+    // Uses acquisition cost. Analytics includes interest and recon in the invested cost of unsold stock.
     private static long Equity(Simulation sim) =>
         sim.Ledger.Cash + sim.Cars.Values.Sum(car => car.PurchaseCost) + sim.Loans.Sum(loan => loan.Owed)
         - sim.Ledger.FloorplanBalance - sim.State.BankLoans.Where(loan => loan.Status == BankLoanStatus.Active).Sum(loan => loan.RemainingBalance);

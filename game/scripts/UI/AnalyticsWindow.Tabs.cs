@@ -93,6 +93,9 @@ public sealed partial class AnalyticsWindow
 
     // ========================================================================= Tab 1: Overview & Trends
 
+    private const string NetWorthExplanation = "Cash, inventory at cost, and outstanding store loans, minus inventory and bank debt. "
+        + "Inventory cost includes purchase price, fees, repairs, and interest already paid.";
+
     private Control BuildOverviewTab()
     {
         var kpiRow = Ui.Row(8);
@@ -101,6 +104,7 @@ public sealed partial class AnalyticsWindow
         for (int i = 0; i < titles.Length; i++)
         {
             var titleLbl = Ui.Label(titles[i], UiTheme.Muted, 12);
+            if (titles[i] == "Net worth") Ui.Explain(titleLbl, NetWorthExplanation);
             var valLbl = Ui.Label("—", UiTheme.TextPrimary, 19);
             var deltaLbl = Ui.Label("", UiTheme.Muted, 11);
             var spark = new SparklineControl();
@@ -271,7 +275,7 @@ public sealed partial class AnalyticsWindow
             AllowSearch = false,
             ScrollHorizontalEnabled = true,
         };
-        _balanceBar = new StackedBalanceBarControl();
+        _balanceBar = Ui.Explain(new StackedBalanceBarControl(), NetWorthExplanation);
 
         var content = Ui.Column(8,
             Ui.Row(10, _sheetPnlBtn, _sheetCashBtn, new VSeparator(), _sheet6Btn, _sheet12Btn,

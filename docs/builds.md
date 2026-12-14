@@ -2442,3 +2442,9 @@ Nine two-year runs compared 12%, 24%, and 36% APR across seeds 17, 29, and 47. T
 | 36% | 1,899 | 178 | $27k | $2.29M | $2.44M |
 
 The 24% rate led ending equity in two of three matched seeds and improved average ending equity by about $173k over the same factory restocking strategy with lending off. The 12% cases finished about $19k below lending off on average, and the 36% cases wrote about 16% fewer loans than 24%. First-half equity growth stayed between 52.3% and 70.6% across all nine runs. All cases passed. Run them with `PLAYTHROUGH=1` and `dotnet test --filter Regional_two_year_store_loan_apr_comparison --logger "console;verbosity=detailed"`.
+
+## Build 187 - Explain net worth in Analytics
+
+The Overview and Financial Sheet explain how net worth is calculated. Analytics values stock at its invested cost, including repairs and paid floorplan interest. The scripted playthroughs value unsold inventory at acquisition cost and now report the Analytics net worth alongside that measure.
+
+Six Regional reruns reproduced the earlier acquisition-cost checkpoints for the auction-only and factory-plus-lending strategies on seeds 17, 29, and 47. At year six the two measures differed by $18k–$32k across the six careers, and annual growth differed by about half a percentage point or less. The auction-only cases averaged $258k in year-six Analytics net worth growth. The factory-plus-lending cases averaged $516k. A headless Regional run confirmed the help text on both Analytics tabs. No valuation logic or scenario tuning changed.
