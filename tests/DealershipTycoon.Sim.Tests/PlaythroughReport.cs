@@ -18,6 +18,7 @@ namespace DealershipTycoon.Sim.Tests;
 public class PlaythroughReport(ITestOutputHelper output)
 {
     private const int Days = 48;
+    private const int RegionalCareerMonths = 72;
     private const double DefaultBidPct = 1.10;
     private const double TestMarkup = 0.08;
     private static readonly double BidPct = Environment.GetEnvironmentVariable("BID_PCT") is { } bid
@@ -119,6 +120,15 @@ public class PlaythroughReport(ITestOutputHelper output)
         RunPlaythrough("regional_late", seed, months: 12, budgetAware: false, markup: markupPercent / 100.0);
     }
 
+    [Theory]
+    [InlineData(17UL)]
+    [InlineData(29UL)]
+    [InlineData(47UL)]
+    public void Regional_six_year_growth_validation(ulong seed)
+    {
+        RunPlaythrough("regional_late", seed, months: RegionalCareerMonths, budgetAware: false);
+    }
+
     private void RunPlaythrough(string scenario, ulong seed, int months, bool budgetAware,
         double? storeLoanApr = null, int downPercent = 20, bool sellNotes = false, bool factoryOrders = false, double? markup = null)
     {
@@ -141,6 +151,8 @@ public class PlaythroughReport(ITestOutputHelper output)
         int sold = 0, bought = 0, ordered = 0, quits = 0;
         int factoryTarget = factoryOrders ? sim.Cars.Values.Count(car => car.IsFactoryNew) : 0;
         long soldProfit = 0, startEquity = Equity(sim);
+        long previousYearEquity = startEquity;
+        int previousYearSales = 0;
         long lowestClosingCash = sim.Ledger.Cash;
         long peakClosingFloorplan = sim.Ledger.FloorplanBalance;
         string strategy = budgetAware ? "buy within shopper budgets" : "bid without a shopper budget filter";
@@ -193,7 +205,17 @@ public class PlaythroughReport(ITestOutputHelper output)
             AssertSane(sim, scenario, day);
             lowestClosingCash = Math.Min(lowestClosingCash, sim.Ledger.Cash);
             peakClosingFloorplan = Math.Max(peakClosingFloorplan, sim.Ledger.FloorplanBalance);
-            if ((day + 1) % daysPerMonth == 0)
+            int daysPlayed = day + 1;
+            if (months == RegionalCareerMonths && daysPlayed % (12 * daysPerMonth) == 0)
+            {
+                long equity = Equity(sim);
+                long gain = equity - previousYearEquity;
+                output.WriteLine($"  year {daysPlayed / (12 * daysPerMonth)}: equity {equity:N0}, gain {gain:N0} ({gain / (double)previousYearEquity:P1}), {sold - previousYearSales} sold, cash {sim.Ledger.Cash:N0}");
+                previousYearEquity = equity;
+                previousYearSales = sold;
+            }
+
+            if (daysPlayed % daysPerMonth == 0 && (months != RegionalCareerMonths || daysPlayed == 6 * daysPerMonth))
             {
                 int onSale = sim.Cars.Values.Count(c => c.Status == CarStatus.OnStall);
                 output.WriteLine($"  day {day + 1,2}: cash {sim.Ledger.Cash,9:N0}  equity {Equity(sim),9:N0}  cars {sim.Cars.Count,3} ({onSale} on sale)  staff {sim.Staff.Count}  sold {sold}  bought {bought}");
@@ -238,6 +260,9 @@ public class PlaythroughReport(ITestOutputHelper output)
             Assert.False(sim.State.Rules.Bankrupt);
             Assert.InRange(growth, 0.25, 0.65);
         }
+
+        if (months == RegionalCareerMonths)
+            Assert.False(sim.State.Rules.Bankrupt);
     }
 
     private static void OrderFactoryStock(Simulation sim, int target, Action<ISimCommand> issue)

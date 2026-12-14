@@ -2377,3 +2377,9 @@ Combining factory replenishment with Fair-or-better in-house lending at 35% down
 ### Regional pricing check
 
 Nine one-year runs compared pricing at guide, 8% over guide, and 16% over guide across the same three seeds. Each run restocked from auctions and kept in-house lending off. At-guide pricing averaged 988 sales and $456k in equity gains. The default 8% markup averaged 939 sales and $756k in equity gains, finishing with the highest equity in every seed. At 16%, average profit per sale increased to $1,296 from $1,063 at 8%, while sales averaged 631 and equity gains averaged $577k. All nine cases passed. Run them with `PLAYTHROUGH=1` and `dotnet test --filter Regional_one_year_pricing_comparison --logger "console;verbosity=detailed"`.
+
+### Regional six-year validation
+
+Three fresh careers (seeds 17, 29, and 47) used auction-only restocking at the default bid of 110% of wholesale and markup of 8% over guide, with in-house lending off. All three reached 72 months. Their first six months gained 37.4–53.3% equity. Year-six growth ranged from 8.5% to 13.4%, with two of the three growing faster than in year five.
+
+Across these runs and the earlier seeds 3, 5, and 11, average annual equity growth was 100.6%, 24.9%, 12.7%, 10.8%, 9.1%, and 9.3%. Average dollar gains in years three through six were $239k, $231k, $216k, and $236k. Year-six gains rebounded as sales rose from 420 to 464 per career on average. The six runs show a sharp early slowdown followed by annual gains settling near $230k, with variation across seeds. Run the three new cases with `PLAYTHROUGH=1` and `dotnet test --filter Regional_six_year_growth_validation --logger "console;verbosity=detailed"`.
