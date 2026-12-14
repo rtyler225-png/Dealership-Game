@@ -25,6 +25,7 @@ public enum LedgerCategory
     BankLoanProceeds,
     BankLoanPayments,
     Advertising,
+    FactoryDelivery,
 }
 
 public sealed record LedgerEntry(long Tick, int DayIndex, LedgerCategory Category, long Amount, string Memo);

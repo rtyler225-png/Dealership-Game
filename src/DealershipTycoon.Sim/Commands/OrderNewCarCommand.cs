@@ -41,7 +41,7 @@ public sealed record OrderNewCarCommand(string SpecId) : ISimCommand
     internal static CommandResult Deliver(Simulation sim, ModelYearSpec spec, long cost)
     {
         var car = CarFactory.CreateNew(sim.Content, sim.State.Catalog, sim.State.Random, sim.State.NewId(), spec);
-        sim.Pay(LedgerCategory.AuctionFees, DeliveryFee, "Factory delivery: " + sim.Describe(car));
+        sim.Pay(LedgerCategory.FactoryDelivery, DeliveryFee, "Factory delivery: " + sim.Describe(car));
         sim.AcquireCar(car, cost, "factory delivery", DeliveryFee);
         sim.SetSticker(car, spec.Msrp);
         return CommandResult.Ok;

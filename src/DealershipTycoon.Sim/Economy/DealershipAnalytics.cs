@@ -607,6 +607,7 @@ public static class DealershipAnalytics
         LedgerCategory.CarSales => "Retail car sales & down payments",
         LedgerCategory.CarPurchases => "Car purchases & trade-ins",
         LedgerCategory.AuctionFees => "Auction fees",
+        LedgerCategory.FactoryDelivery => "Factory delivery fees",
         LedgerCategory.Wholesale => "Wholesale & auction sales",
         LedgerCategory.Recon => "Repairs & parts stock",
         LedgerCategory.Wages => "Staff wages",
@@ -642,6 +643,7 @@ public static class DealershipAnalytics
             ("Car loan interest", SumNeg(LedgerCategory.FloorplanInterest), "interest"),
             ("Bank loan payments", SumNeg(LedgerCategory.BankLoanPayments), "bank"),
             ("Comebacks & repo", SumNeg(LedgerCategory.Comebacks, LedgerCategory.Repossession), "comebacks"),
+            ("Factory delivery fees", SumNeg(LedgerCategory.FactoryDelivery), "factory_delivery"),
             ("Auction fees & other", SumNeg(LedgerCategory.AuctionFees, LedgerCategory.Theft, LedgerCategory.Other), "other"),
         }.Where(x => x.Amount > 0).OrderByDescending(x => x.Amount).ToList();
 

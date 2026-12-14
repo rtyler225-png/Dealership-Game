@@ -134,12 +134,13 @@ internal static partial class SaveMapper
                 FloorplanBalance = ls.FloorplanBalance,
                 DaysNegativeCash = ls.DaysNegativeCash,
             };
-            ledger.Restore(ls.Cash, ls.Entries.Select(e => new LedgerEntry(
-                e.Tick,
-                e.Day,
-                Enum.TryParse<LedgerCategory>(e.Category, out var category) ? category : LedgerCategory.Other,
-                e.Amount,
-                e.Memo)));
+            ledger.Restore(ls.Cash, ls.Entries.Select(e =>
+            {
+                if (!Enum.TryParse<LedgerCategory>(e.Category, out var category)) category = LedgerCategory.Other;
+                if (category == LedgerCategory.AuctionFees && e.Memo.StartsWith("Factory delivery: ", StringComparison.Ordinal))
+                    category = LedgerCategory.FactoryDelivery;
+                return new LedgerEntry(e.Tick, e.Day, category, e.Amount, e.Memo);
+            }));
             ledger.MutableDisposals.AddRange(ls.Disposals.Select(d => new CarDisposal(
                 d.Day,
                 Enum.TryParse<DisposalKind>(d.Kind, out var kind) ? kind : DisposalKind.Retail,

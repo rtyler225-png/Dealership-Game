@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using DealershipTycoon.Sim.Building;
 using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Economy;
@@ -10,6 +11,46 @@ namespace DealershipTycoon.Sim.Tests;
 
 public class FactoryOrderTests
 {
+    [Fact]
+    public void Regional_factory_delivery_fees_are_separate_from_auction_fees_in_new_and_existing_saves()
+    {
+        var sim = PlayableScenarios.Create(TestContent.Database, "regional_late", seed: 17);
+        var spec = sim.CurrentFactoryLineup().First();
+        var units = new Dictionary<string, int> { [spec.Id] = 2 };
+        var quote = PlaceFactoryOrderCommand.Quote(sim, units);
+        long openingCash = sim.Ledger.Cash;
+        long openingDebt = sim.Ledger.FloorplanBalance;
+        var openingDeliveries = sim.Ledger.Entries.Where(entry => entry.Category == LedgerCategory.FactoryDelivery).ToArray();
+        long totalDeliveryFees = quote.Delivery - openingDeliveries.Sum(entry => entry.Amount);
+
+        Assert.True(new PlaceFactoryOrderCommand(units, quote.Invoice).Execute(sim).Succeeded);
+        Assert.Equal(openingCash - quote.Delivery, sim.Ledger.Cash);
+        Assert.Equal(openingDebt + quote.Invoice, sim.Ledger.FloorplanBalance);
+        const long auctionFee = 75;
+        sim.Pay(LedgerCategory.AuctionFees, auctionFee, "Inspection: auction car");
+
+        var saved = sim.CreateSave();
+        Assert.Equal(SaveData.CurrentVersion, saved.Version);
+        var legacyEntries = saved.Ledger.Entries.Select(entry => entry.Category == nameof(LedgerCategory.FactoryDelivery)
+            ? entry with { Category = nameof(LedgerCategory.AuctionFees) }
+            : entry).ToArray();
+        Assert.Equal(openingDeliveries.Length + 2, legacyEntries.Count(entry => entry.Category == nameof(LedgerCategory.AuctionFees)
+            && entry.Memo.StartsWith("Factory delivery: ", StringComparison.Ordinal)));
+        var legacy = saved with { Ledger = saved.Ledger with { Entries = legacyEntries } };
+
+        foreach (var state in new[] { sim, Simulation.FromSave(TestContent.Database, saved), Simulation.FromSave(TestContent.Database, legacy) })
+        {
+            Assert.Equal(sim.Ledger.Cash, state.Ledger.Cash);
+            Assert.Equal(sim.Ledger.FloorplanBalance, state.Ledger.FloorplanBalance);
+            var sheet = DealershipAnalytics.BuildMonthlySpreadsheet(state, cashLedgerMode: true);
+            Assert.Equal(-totalDeliveryFees, Assert.Single(sheet.Rows, row => row.Label == "Factory delivery fees").Total);
+            Assert.Equal(-auctionFee, Assert.Single(sheet.Rows, row => row.Label == "Auction fees").Total);
+            var expenses = DealershipAnalytics.BuildExpenseBreakdown(state);
+            Assert.Equal(totalDeliveryFees, Assert.Single(expenses, slice => slice.ColorKey == "factory_delivery").Amount);
+            Assert.Equal(auctionFee, Assert.Single(expenses, slice => slice.ColorKey == "other").Amount);
+        }
+    }
+
     [Fact]
     public void One_order_buys_multiple_trims_and_finances_the_quoted_invoice()
     {

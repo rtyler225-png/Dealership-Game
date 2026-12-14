@@ -2412,3 +2412,9 @@ Adding factory orders on their own produced about 85% of the combined strategy's
 The Sales Cash Inflows chart counts the down payment when a store loan begins, then adds collections and note buyouts as the cash arrives. The profit and loss statement still records the contract value and subsequent losses under its existing accounting. The chart applies the correction to existing saves using their saved down payments and cash entries.
 
 The Regional regression reproduced a $7,606 contract being charted as cash received on a $2,600 down payment. It now verifies the cash sale, down payment, and note buyout totals before and after reloading. The solution built cleanly, 37 focused tests passed, and a headless Regional launch with 23 store loans opened the corrected chart. No scenario tuning changed.
+
+## Build 186 - Separate factory delivery fees from auction fees
+
+Factory delivery fees have their own line in Money and the Analytics cash ledger and expense chart. Loading an older save reclassifies its factory delivery entries using the original transaction memo. Delivery still costs $150 per car and remains part of the car's purchase cost. Cash, floorplan debt, and profit use the same amounts.
+
+The Regional regression checks the opening factory stock, a two-car order, and an auction inspection across live, current-save, and legacy-save data. All 25 focused tests passed and the solution built cleanly. A headless Regional launch showed the $3,600 opening delivery charge in Money under Factory delivery fees.

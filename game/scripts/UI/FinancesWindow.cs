@@ -530,6 +530,7 @@ public partial class FinancesWindow : HudWindow
         LedgerCategory.CarSales => "Car sales",
         LedgerCategory.CarPurchases => "Car purchases",
         LedgerCategory.AuctionFees => "Auction fees",
+        LedgerCategory.FactoryDelivery => "Factory delivery fees",
         LedgerCategory.Wholesale => "Sold to dealers",
         LedgerCategory.Recon => "Repairs",
         LedgerCategory.Wages => "Wages",

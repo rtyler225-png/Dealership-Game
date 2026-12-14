@@ -22,6 +22,7 @@ public static class ChartPalette
         "interest" => UiTheme.Negative,
         "bank" => Violet,
         "comebacks" => Peach,
+        "factory_delivery" => Teal,
         "retail_cash" => UiTheme.Positive,
         "retail_loan" => SkyBlue,
         "loan_in" => Teal,
