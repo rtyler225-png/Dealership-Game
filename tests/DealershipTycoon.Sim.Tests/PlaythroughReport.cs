@@ -11,7 +11,7 @@ namespace DealershipTycoon.Sim.Tests;
 
 /// <summary>
 /// A scripted owner bids at auction, prices at guide, sends cars to the shop, and hires who is missing. The report
-/// checks six months on the premade lots and compares stock sourcing and lending over a full year at Regional.
+/// checks six months on the premade lots and compares pricing, stock sourcing, and lending at Regional.
 /// It only runs when PLAYTHROUGH=1:
 /// <c>$env:PLAYTHROUGH=1; dotnet test --filter PlaythroughReport --logger "console;verbosity=detailed"</c>.
 /// </summary>
@@ -19,6 +19,7 @@ public class PlaythroughReport(ITestOutputHelper output)
 {
     private const int Days = 48;
     private const double DefaultBidPct = 1.10;
+    private const double TestMarkup = 0.08;
     private static readonly double BidPct = Environment.GetEnvironmentVariable("BID_PCT") is { } bid
         ? double.Parse(bid, System.Globalization.CultureInfo.InvariantCulture)
         : DefaultBidPct;
@@ -103,12 +104,29 @@ public class PlaythroughReport(ITestOutputHelper output)
             storeLoanApr: 0.24, downPercent: 35, factoryOrders: true);
     }
 
+    [Theory]
+    [InlineData(3UL, 0)]
+    [InlineData(3UL, 8)]
+    [InlineData(3UL, 16)]
+    [InlineData(5UL, 0)]
+    [InlineData(5UL, 8)]
+    [InlineData(5UL, 16)]
+    [InlineData(11UL, 0)]
+    [InlineData(11UL, 8)]
+    [InlineData(11UL, 16)]
+    public void Regional_one_year_pricing_comparison(ulong seed, int markupPercent)
+    {
+        RunPlaythrough("regional_late", seed, months: 12, budgetAware: false, markup: markupPercent / 100.0);
+    }
+
     private void RunPlaythrough(string scenario, ulong seed, int months, bool budgetAware,
-        double? storeLoanApr = null, int downPercent = 20, bool sellNotes = false, bool factoryOrders = false)
+        double? storeLoanApr = null, int downPercent = 20, bool sellNotes = false, bool factoryOrders = false, double? markup = null)
     {
         if (Environment.GetEnvironmentVariable("PLAYTHROUGH") != "1") return;
         var sim = PlayableScenarios.Create(TestContent.Database, scenario, seed);
         int daysPerMonth = sim.Calendar.DaysPerMonth;
+        if (markup is double pricePolicy)
+            Assert.True(new SetDefaultMarkupCommand(pricePolicy).Execute(sim).Succeeded);
         if (storeLoanApr is double apr)
         {
             Assert.True(new SetLendingPolicyCommand(true, CreditGrade.Fair, downPercent).Execute(sim).Succeeded);
@@ -129,7 +147,7 @@ public class PlaythroughReport(ITestOutputHelper output)
         if (factoryOrders) strategy += $", replenish up to {factoryTarget} new cars";
         string lendingPolicy = storeLoanApr is double rate ? $"Fair credit or better, {downPercent}% down, {rate:P0} APR" : "store lending off";
         if (sellNotes) lendingPolicy += ", sell open notes the next morning";
-        output.WriteLine($"== {scenario} seed {seed}, {months} months, {strategy}, {lendingPolicy}: cash {sim.Ledger.Cash:N0}, {sim.Cars.Count} cars, {sim.Staff.Count} staff, {sim.SaleSpaces} sale spaces");
+        output.WriteLine($"== {scenario} seed {seed}, {months} months, {strategy}, {lendingPolicy}, {(markup ?? TestMarkup):P0} markup: cash {sim.Ledger.Cash:N0}, {sim.Cars.Count} cars, {sim.Staff.Count} staff, {sim.SaleSpaces} sale spaces");
 
         void Do(ISimCommand command)
         {
@@ -151,7 +169,7 @@ public class PlaythroughReport(ITestOutputHelper output)
             }
             if (factoryOrders && sim.Calendar.IsAuctionDay(sim.Today))
                 OrderFactoryStock(sim, factoryTarget, Do);
-            OwnerTurn(sim, Do, AllRoles, budgetAware);
+            OwnerTurn(sim, Do, AllRoles, budgetAware, markup: markup ?? TestMarkup);
             events.Clear();
             for (int tick = 0; tick < SimTime.TicksPerDay; tick++)
             {
@@ -425,7 +443,8 @@ public class PlaythroughReport(ITestOutputHelper output)
         foreach (var reason in refusals.Keys) output.WriteLine("  parking refused: " + reason);
     }
 
-    private static void OwnerTurn(Simulation sim, Action<ISimCommand> issue, string[] roles, bool budgetAware = false, double? bidPct = null, bool expand = false)
+    private static void OwnerTurn(Simulation sim, Action<ISimCommand> issue, string[] roles, bool budgetAware = false,
+        double? bidPct = null, bool expand = false, double markup = TestMarkup)
     {
         var rules = sim.State.Rules;
         if (rules.Bankrupt) return;
@@ -454,7 +473,7 @@ public class PlaythroughReport(ITestOutputHelper output)
                 if (budgetAware)
                 {
                     var lotCar = sim.FindAnyCar(lot.CarId)!;
-                    if (sim.Guide.BuyerValue(lotCar) * 1.08 > sim.TypicalBudgetFor(sim.Guide.SegmentIdFor(lotCar))) continue;
+                    if (sim.Guide.BuyerValue(lotCar) * (1 + markup) > sim.TypicalBudgetFor(sim.Guide.SegmentIdFor(lotCar))) continue;
                 }
 
                 pick.Add(lot.Id);
@@ -474,7 +493,7 @@ public class PlaythroughReport(ITestOutputHelper output)
         var stock = sim.Cars.Values.Where(c => !c.IsServiceVehicle).ToList();
         if (sim.Today % 3 == 0 && stock.Count > 0)
         {
-            issue(new PriceCarsAtGuideCommand(stock.Where(c => c.Status == CarStatus.OnStall).Select(c => c.Id).ToList(), 0.08));
+            issue(new PriceCarsAtGuideCommand(stock.Where(c => c.Status == CarStatus.OnStall).Select(c => c.Id).ToList(), markup));
         }
 
         if (sim.CanRecon)
