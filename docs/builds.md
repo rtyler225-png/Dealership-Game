@@ -2430,3 +2430,15 @@ Nine two-year trials kept Regional's opening stock and changed the number of fac
 | 48 | 28.2 | $2.14M | $2.27M | $592k |
 
 The target of 24 led ending equity and cash in all three seeds. Targeting 12 saved about $12k in average peak floorplan debt and gave up $189k in average equity. Targeting 48 added $109k in peak floorplan debt and gave up $77k in average equity. In the 24-car cases, first-half equity grew 41.2–61.1%. All nine runs passed. Run them with `PLAYTHROUGH=1` and `dotnet test --filter Regional_two_year_factory_stock_target_comparison --logger "console;verbosity=detailed"`.
+
+### Regional store-loan APR check
+
+Nine two-year runs compared 12%, 24%, and 36% APR across seeds 17, 29, and 47. The owner kept eligibility at Fair credit or better and 35% down, ordered up to 24 new cars, bid at 110% of auction wholesale, and priced at 8% above guide. The 24% cases matched the earlier long-run checkpoints.
+
+| APR | Average sales | Average loans written | Average net default write-offs | Average ending cash | Average ending equity |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 12% | 1,814 | 207 | $28k | $2.18M | $2.33M |
+| 24% | 1,969 | 213 | $33k | $2.36M | $2.52M |
+| 36% | 1,899 | 178 | $27k | $2.29M | $2.44M |
+
+The 24% rate led ending equity in two of three matched seeds and improved average ending equity by about $173k over the same factory restocking strategy with lending off. The 12% cases finished about $19k below lending off on average, and the 36% cases wrote about 16% fewer loans than 24%. First-half equity growth stayed between 52.3% and 70.6% across all nine runs. All cases passed. Run them with `PLAYTHROUGH=1` and `dotnet test --filter Regional_two_year_store_loan_apr_comparison --logger "console;verbosity=detailed"`.

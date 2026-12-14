@@ -190,6 +190,22 @@ public class PlaythroughReport(ITestOutputHelper output)
             factoryOrders: true, auctionBid: DefaultBidPct, factoryStockTarget: target);
     }
 
+    [Theory]
+    [InlineData(17UL, 12)]
+    [InlineData(17UL, 24)]
+    [InlineData(17UL, 36)]
+    [InlineData(29UL, 12)]
+    [InlineData(29UL, 24)]
+    [InlineData(29UL, 36)]
+    [InlineData(47UL, 12)]
+    [InlineData(47UL, 24)]
+    [InlineData(47UL, 36)]
+    public void Regional_two_year_store_loan_apr_comparison(ulong seed, int aprPercent)
+    {
+        RunPlaythrough("regional_late", seed, months: 24, budgetAware: false,
+            storeLoanApr: aprPercent / 100.0, downPercent: 35, factoryOrders: true, auctionBid: DefaultBidPct);
+    }
+
     private void RunPlaythrough(string scenario, ulong seed, int months, bool budgetAware,
         double? storeLoanApr = null, int downPercent = 20, bool sellNotes = false, bool factoryOrders = false,
         double? markup = null, double? auctionBid = null, int? factoryStockTarget = null)
@@ -311,6 +327,8 @@ public class PlaythroughReport(ITestOutputHelper output)
             output.WriteLine($"  store loans: {loans.Count} written, {loans.Count(l => l.Status == LoanStatus.PaidOff)} paid off, "
                 + $"{loans.Count(l => l.Status == LoanStatus.Repossessed)} repossessed, {loans.Count(l => l.Status == LoanStatus.Lost)} lost, "
                 + $"{loans.Count(l => l.Status == LoanStatus.Sold)} notes sold, {loans.Sum(l => l.Owed):N0} receivable at year-end");
+            long defaultWriteOffs = -sim.Ledger.Disposals.Where(d => d.Kind == DisposalKind.WriteOff && !d.IsNoteSale).Sum(d => d.Profit);
+            output.WriteLine($"  store loan default write-offs: {defaultWriteOffs:N0} net of recovered cars");
             if (sellNotes)
             {
                 var sales = sim.Ledger.Disposals.Where(d => d.IsNoteSale).ToList();
