@@ -241,6 +241,17 @@ public class PlaythroughReport(ITestOutputHelper output)
             campaigns: monthsBeforeAdvertising is not null ? [MarketingCampaignKind.HighwayBillboard, MarketingCampaignKind.RadioNewspaper] : []);
     }
 
+    [Theory]
+    [InlineData(17UL)]
+    [InlineData(29UL)]
+    [InlineData(47UL)]
+    public void Regional_six_year_delayed_advertising_with_factory_and_lending(ulong seed)
+    {
+        RunPlaythrough("regional_late", seed, months: RegionalCareerMonths, budgetAware: false,
+            storeLoanApr: 0.24, downPercent: 35, factoryOrders: true, auctionBid: DefaultBidPct,
+            monthsBeforeAdvertising: 6, campaigns: [MarketingCampaignKind.HighwayBillboard, MarketingCampaignKind.RadioNewspaper]);
+    }
+
     private void RunPlaythrough(string scenario, ulong seed, int months, bool budgetAware,
         double? storeLoanApr = null, int downPercent = 20, bool sellNotes = false, bool factoryOrders = false,
         double? markup = null, double? auctionBid = null, int? factoryStockTarget = null, int monthsBeforeAdvertising = 0,
