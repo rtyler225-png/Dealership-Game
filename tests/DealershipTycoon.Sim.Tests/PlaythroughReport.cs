@@ -1,4 +1,5 @@
 using DealershipTycoon.Sim.Building;
+using DealershipTycoon.Sim.City;
 using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Economy;
@@ -206,9 +207,25 @@ public class PlaythroughReport(ITestOutputHelper output)
             storeLoanApr: aprPercent / 100.0, downPercent: 35, factoryOrders: true, auctionBid: DefaultBidPct);
     }
 
+    [Theory]
+    [InlineData(17UL, null)]
+    [InlineData(17UL, MarketingCampaignKind.HighwayBillboard)]
+    [InlineData(17UL, MarketingCampaignKind.RadioNewspaper)]
+    [InlineData(29UL, null)]
+    [InlineData(29UL, MarketingCampaignKind.HighwayBillboard)]
+    [InlineData(29UL, MarketingCampaignKind.RadioNewspaper)]
+    [InlineData(47UL, null)]
+    [InlineData(47UL, MarketingCampaignKind.HighwayBillboard)]
+    [InlineData(47UL, MarketingCampaignKind.RadioNewspaper)]
+    public void Regional_one_year_continuous_advertising_comparison(ulong seed, MarketingCampaignKind? campaign)
+    {
+        RunPlaythrough("regional_late", seed, months: 12, budgetAware: false,
+            factoryOrders: true, auctionBid: DefaultBidPct, campaign: campaign);
+    }
+
     private void RunPlaythrough(string scenario, ulong seed, int months, bool budgetAware,
         double? storeLoanApr = null, int downPercent = 20, bool sellNotes = false, bool factoryOrders = false,
-        double? markup = null, double? auctionBid = null, int? factoryStockTarget = null)
+        double? markup = null, double? auctionBid = null, int? factoryStockTarget = null, MarketingCampaignKind? campaign = null)
     {
         if (Environment.GetEnvironmentVariable("PLAYTHROUGH") != "1") return;
         var sim = PlayableScenarios.Create(TestContent.Database, scenario, seed);
@@ -239,6 +256,11 @@ public class PlaythroughReport(ITestOutputHelper output)
         string strategy = $"auction bid {bid:P0} of wholesale";
         if (budgetAware) strategy += ", buy within shopper budgets";
         if (factoryOrders) strategy += $", replenish up to {factoryTarget} new cars";
+        if (campaign is { } advertising)
+        {
+            Assert.True(new StartCampaignCommand(advertising).Execute(sim).Succeeded);
+            strategy += $", {CitySystem.CampaignSpec(advertising).Name}";
+        }
         string lendingPolicy = storeLoanApr is double rate ? $"Fair credit or better, {downPercent}% down, {rate:P0} APR" : "store lending off";
         if (sellNotes) lendingPolicy += ", sell open notes the next morning";
         output.WriteLine($"== {scenario} seed {seed}, {months} months, {strategy}, {lendingPolicy}, {(markup ?? TestMarkup):P0} markup: cash {sim.Ledger.Cash:N0}, {sim.Cars.Count} cars, {sim.Staff.Count} staff, {sim.SaleSpaces} sale spaces");
@@ -327,6 +349,11 @@ public class PlaythroughReport(ITestOutputHelper output)
         if (factoryStockTarget is not null)
             output.WriteLine($"  new cars for sale: average {factorySaleDayTotal / (double)(months * daysPerMonth):F1}, peak {peakFactorySaleStock}");
         if (factoryOrders) Assert.True(ordered > 0);
+        if (campaign is { } activeCampaign)
+        {
+            long spend = -sim.Ledger.Entries.Where(entry => entry.Category == LedgerCategory.Advertising).Sum(entry => entry.Amount);
+            Assert.Equal(months * daysPerMonth * CitySystem.CampaignSpec(activeCampaign).DailyCost, spend);
+        }
         if (storeLoanApr is not null)
         {
             var loans = sim.Loans;

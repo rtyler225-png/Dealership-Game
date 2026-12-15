@@ -2454,3 +2454,15 @@ Six Regional reruns reproduced the earlier acquisition-cost checkpoints for the 
 The monthly chart, Financial Sheet, and Money now use the same operating costs. Refunds offset those costs, and the Money headline includes advertising. Inventory interest reduces gross profit through the car's invested cost when it leaves stock. Interest paid remains visible as a separate cash figure. Older daily snapshots derive their running cost from the existing gross and net profit figures.
 
 The Regional regression reproduced $1,350 in chart running costs with $325 in net operating expenses. A headless Regional run showed $82,978 in both monthly profit views and $1,654 in interest paid separately. The solution built cleanly and 57 focused tests passed. No simulation balances or scenario tuning changed.
+
+### Regional advertising check
+
+Nine one-year runs across seeds 17, 29, and 47 compared no advertising with a continuous Highway Billboard or Radio & Newspaper campaign. Each scripted owner maintained a target of 24 factory-new cars, bid at 110% of wholesale, priced at 8% over guide, and kept in-house lending off.
+
+| Campaign | Advertising cost | Average sales | Average year-end equity |
+| --- | ---: | ---: | ---: |
+| None | $0 | 1,086 | $1.577M |
+| Highway Billboard | $8,160 | 1,161 | $1.693M |
+| Radio & Newspaper | $15,360 | 1,191 | $1.728M |
+
+Both campaigns improved ending equity in every matched run after paying for the ads. The billboard advantage ranged from $110k to $122k. Radio & Newspaper ranged from $3k to $319k and lifted first-six-month equity by 50.9–78.0% from opening. The nine runs passed, including advertising spend checks and exact reproduction of the no-ad checkpoints. Run them with `PLAYTHROUGH=1` and `dotnet test --filter Regional_one_year_continuous_advertising_comparison --logger "console;verbosity=detailed"`.
