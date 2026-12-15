@@ -220,12 +220,26 @@ public class PlaythroughReport(ITestOutputHelper output)
     public void Regional_one_year_continuous_advertising_comparison(ulong seed, MarketingCampaignKind? campaign)
     {
         RunPlaythrough("regional_late", seed, months: 12, budgetAware: false,
-            factoryOrders: true, auctionBid: DefaultBidPct, campaign: campaign);
+            factoryOrders: true, auctionBid: DefaultBidPct, campaigns: campaign is { } kind ? [kind] : []);
+    }
+
+    [Theory]
+    [InlineData(17UL, false)]
+    [InlineData(17UL, true)]
+    [InlineData(29UL, false)]
+    [InlineData(29UL, true)]
+    [InlineData(47UL, false)]
+    [InlineData(47UL, true)]
+    public void Regional_one_year_advertising_with_factory_and_lending(ulong seed, bool advertise)
+    {
+        RunPlaythrough("regional_late", seed, months: 12, budgetAware: false,
+            storeLoanApr: 0.24, downPercent: 35, factoryOrders: true, auctionBid: DefaultBidPct,
+            campaigns: advertise ? [MarketingCampaignKind.HighwayBillboard, MarketingCampaignKind.RadioNewspaper] : []);
     }
 
     private void RunPlaythrough(string scenario, ulong seed, int months, bool budgetAware,
         double? storeLoanApr = null, int downPercent = 20, bool sellNotes = false, bool factoryOrders = false,
-        double? markup = null, double? auctionBid = null, int? factoryStockTarget = null, MarketingCampaignKind? campaign = null)
+        double? markup = null, double? auctionBid = null, int? factoryStockTarget = null, params MarketingCampaignKind[] campaigns)
     {
         if (Environment.GetEnvironmentVariable("PLAYTHROUGH") != "1") return;
         var sim = PlayableScenarios.Create(TestContent.Database, scenario, seed);
@@ -256,7 +270,7 @@ public class PlaythroughReport(ITestOutputHelper output)
         string strategy = $"auction bid {bid:P0} of wholesale";
         if (budgetAware) strategy += ", buy within shopper budgets";
         if (factoryOrders) strategy += $", replenish up to {factoryTarget} new cars";
-        if (campaign is { } advertising)
+        foreach (var advertising in campaigns)
         {
             Assert.True(new StartCampaignCommand(advertising).Execute(sim).Succeeded);
             strategy += $", {CitySystem.CampaignSpec(advertising).Name}";
@@ -349,10 +363,10 @@ public class PlaythroughReport(ITestOutputHelper output)
         if (factoryStockTarget is not null)
             output.WriteLine($"  new cars for sale: average {factorySaleDayTotal / (double)(months * daysPerMonth):F1}, peak {peakFactorySaleStock}");
         if (factoryOrders) Assert.True(ordered > 0);
-        if (campaign is { } activeCampaign)
+        if (campaigns.Length > 0)
         {
             long spend = -sim.Ledger.Entries.Where(entry => entry.Category == LedgerCategory.Advertising).Sum(entry => entry.Amount);
-            Assert.Equal(months * daysPerMonth * CitySystem.CampaignSpec(activeCampaign).DailyCost, spend);
+            Assert.Equal(months * daysPerMonth * campaigns.Sum(kind => CitySystem.CampaignSpec(kind).DailyCost), spend);
         }
         if (storeLoanApr is not null)
         {

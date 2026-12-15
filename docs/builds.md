@@ -2466,3 +2466,9 @@ Nine one-year runs across seeds 17, 29, and 47 compared no advertising with a co
 | Radio & Newspaper | $15,360 | 1,191 | $1.728M |
 
 Both campaigns improved ending equity in every matched run after paying for the ads. The billboard advantage ranged from $110k to $122k. Radio & Newspaper ranged from $3k to $319k and lifted first-six-month equity by 50.9–78.0% from opening. The nine runs passed, including advertising spend checks and exact reproduction of the no-ad checkpoints. Run them with `PLAYTHROUGH=1` and `dotnet test --filter Regional_one_year_continuous_advertising_comparison --logger "console;verbosity=detailed"`.
+
+### Regional advertising with factory stock and store loans
+
+Six matched one-year runs compared both continuous campaigns with advertising off. Both groups targeted 24 new cars and offered in-house financing at Fair credit or better, 35% down, and 24% APR. Running both ads cost $23,520 per year. Six-month equity growth rose from 52.3–70.6% without ads to 79.4–91.3% with ads. The advertised strategy gained $635k in the first half and $444k in the second half on average.
+
+The two ads raised average year-end equity from $1.725M to $1.829M after advertising costs and increased average sales from 1,146 to 1,234. Individual equity differences ranged from −$22k to +$181k. One aggressive run approached a six-month doubling under the existing Regional setting. All six cases passed and the controls matched earlier checkpoints. Run them with `PLAYTHROUGH=1` and `dotnet test --filter Regional_one_year_advertising_with_factory_and_lending --logger "console;verbosity=detailed"`.
