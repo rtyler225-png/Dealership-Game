@@ -2476,3 +2476,9 @@ The two ads raised average year-end equity from $1.725M to $1.829M after adverti
 Three additional cases started the same two campaigns in month seven. The delayed strategy spent $11,760 per year and matched the no-ad group for the first six months. It ended at $1.860M in average equity, $136k above no ads and $31k above year-round ads. Delaying won in two of three comparisons with year-round ads, with effects from −$118k to +$188k. Average ending cash was about $1.676M with either timing. All nine cases now pass under the same test filter, with the earlier controls reproduced exactly.
 
 Three extensions kept both campaigns active from month seven through year six, paying $129,360 per career. They reproduced the one-year results and finished with $5.045M average equity and $4.888M average cash, about $151k and $138k above the matched six-year factory-and-lending runs with ads off. The ending equity advantage ranged from $7k to $361k. Average annual gains held at $583k in year five and $584k in year six, while average percentage growth dropped from 15.3% to 13.1%. Year-six equity gains with ads off averaged $519k. All three extensions passed. Run them with `PLAYTHROUGH=1` and `dotnet test --filter Regional_six_year_delayed_advertising_with_factory_and_lending --logger "console;verbosity=detailed"`.
+
+## Build 189 - Borrow without choosing a purpose
+
+Money now asks for the amount and repayment term when opening a bank loan. The quote uses the previous default rate, and loan details keep the original purpose for existing contracts.
+
+The solution built cleanly and 43 bank-loan, store-loan, and save tests passed. Headless Regional took a $10,000 bank loan at the quoted 11.9% APR. A second Regional UI check verified one-point mouse and keyboard steps, five-point Shift steps, and a typed 27.5% in-house APR.

@@ -5,6 +5,7 @@ public enum BankLoanPurpose
     Construction,
     Expansion,
     WorkingCapital,
+    General,
 }
 
 public enum BankLoanStatus
@@ -15,7 +16,7 @@ public enum BankLoanStatus
 }
 
 /// <summary>
-/// A fixed-term installment loan from the bank (for lot construction, expansion, or working capital).
+/// A fixed-term installment loan from the bank.
 /// Monthly payments pull automatically on <see cref="NextDueDay"/> every short month and drive business credit.
 /// </summary>
 public sealed class BankLoan

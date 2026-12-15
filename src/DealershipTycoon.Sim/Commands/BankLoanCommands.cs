@@ -6,6 +6,10 @@ namespace DealershipTycoon.Sim.Commands;
 
 public sealed record TakeBankLoanCommand(BankLoanPurpose Purpose, long Amount, int TermPayments) : ISimCommand
 {
+    public TakeBankLoanCommand(long amount, int termPayments) : this(BankLoanPurpose.General, amount, termPayments)
+    {
+    }
+
     public CommandResult Execute(Simulation sim)
     {
         if (sim.GameOverBlock() is { } blocked) return blocked;

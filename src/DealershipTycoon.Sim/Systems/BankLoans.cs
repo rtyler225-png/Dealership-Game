@@ -4,8 +4,7 @@ using DealershipTycoon.Sim.Events;
 namespace DealershipTycoon.Sim.Systems;
 
 /// <summary>
-/// Business credit score (300–850), dynamic floorplan limits &amp; APRs, and fixed-term construction /
-/// expansion / working-capital bank loans.
+/// Business credit score (300–850), dynamic floorplan limits and APRs, and fixed-term bank loans.
 /// </summary>
 public static class BankLoans
 {
@@ -47,8 +46,9 @@ public static class BankLoans
     }
 
     /// <summary>Annualized interest rate for a bank term loan.</summary>
-    public static double BankLoanApr(int creditScore, double primeRate, BankLoanPurpose purpose)
+    public static double BankLoanApr(int creditScore, double primeRate, BankLoanPurpose purpose = BankLoanPurpose.General)
     {
+        // General borrowing keeps the rate formerly shown on the default choice.
         double adj = purpose == BankLoanPurpose.WorkingCapital ? 0.015 : -0.010;
         return Math.Clamp(FloorplanApr(creditScore, primeRate) + adj, 0.04, 0.36);
     }
@@ -175,6 +175,7 @@ public static class BankLoans
     {
         BankLoanPurpose.Construction => "Construction",
         BankLoanPurpose.Expansion => "Expansion",
+        BankLoanPurpose.General => "General",
         _ => "Working capital",
     };
 }

@@ -1,3 +1,4 @@
+using DealershipTycoon.Sim.Building;
 using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Economy;
@@ -9,6 +10,29 @@ namespace DealershipTycoon.Sim.Tests;
 
 public class BankLoanAndCreditTests
 {
+    [Fact]
+    public void Regional_can_borrow_without_a_purpose_and_keep_existing_loan_terms()
+    {
+        var sim = PlayableScenarios.Create(TestContent.Database, "regional_late", seed: 17);
+        const long principal = 10_000;
+        const int term = 12;
+        var score = sim.Ledger.CreditScore;
+        double prime = BankLoans.EffectivePrimeRate(sim);
+        double quotedApr = BankLoans.BankLoanApr(score, prime);
+        Assert.Equal(BankLoans.BankLoanApr(score, prime, BankLoanPurpose.Construction), quotedApr);
+        Assert.True(new TakeBankLoanCommand(principal, term).Execute(sim).Succeeded);
+        Assert.True(new TakeBankLoanCommand(BankLoanPurpose.WorkingCapital, principal, term).Execute(sim).Succeeded);
+
+        var saved = sim.CreateSave();
+        Assert.Equal(SaveData.CurrentVersion, saved.Version);
+        var restored = Simulation.FromSave(TestContent.Database, saved);
+        var general = Assert.Single(restored.State.BankLoans, loan => loan.Purpose == BankLoanPurpose.General);
+        Assert.Equal(quotedApr, general.Apr);
+        Assert.Equal(BankLoans.AmortizedPayment(principal, quotedApr, term), general.PaymentAmount);
+        var workingCapital = Assert.Single(restored.State.BankLoans, loan => loan.Purpose == BankLoanPurpose.WorkingCapital);
+        Assert.Equal(BankLoans.BankLoanApr(score, prime, BankLoanPurpose.WorkingCapital), workingCapital.Apr);
+    }
+
     [Fact]
     public void Business_credit_scales_floorplan_limit_and_realistic_apr()
     {
