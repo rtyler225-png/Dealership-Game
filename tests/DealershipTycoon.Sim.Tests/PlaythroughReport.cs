@@ -6,6 +6,7 @@ using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Events;
 using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.Vehicles;
 using Xunit.Abstractions;
 
 namespace DealershipTycoon.Sim.Tests;
@@ -252,16 +253,37 @@ public class PlaythroughReport(ITestOutputHelper output)
             monthsBeforeAdvertising: 6, campaigns: [MarketingCampaignKind.HighwayBillboard, MarketingCampaignKind.RadioNewspaper]);
     }
 
+    [Theory]
+    [InlineData(17UL, null)]
+    [InlineData(17UL, ReconPreset.QuickFlip)]
+    [InlineData(17UL, ReconPreset.QualityBulletproof)]
+    [InlineData(29UL, null)]
+    [InlineData(29UL, ReconPreset.QuickFlip)]
+    [InlineData(29UL, ReconPreset.QualityBulletproof)]
+    [InlineData(47UL, null)]
+    [InlineData(47UL, ReconPreset.QuickFlip)]
+    [InlineData(47UL, ReconPreset.QualityBulletproof)]
+    public void Regional_one_year_recon_policy_comparison(ulong seed, ReconPreset? preset)
+    {
+        RunPlaythrough("regional_late", seed, months: 12, budgetAware: false,
+            factoryOrders: true, auctionBid: DefaultBidPct, reconPreset: preset);
+    }
+
     private void RunPlaythrough(string scenario, ulong seed, int months, bool budgetAware,
         double? storeLoanApr = null, int downPercent = 20, bool sellNotes = false, bool factoryOrders = false,
         double? markup = null, double? auctionBid = null, int? factoryStockTarget = null, int monthsBeforeAdvertising = 0,
-        params MarketingCampaignKind[] campaigns)
+        ReconPreset? reconPreset = null, params MarketingCampaignKind[] campaigns)
     {
         if (Environment.GetEnvironmentVariable("PLAYTHROUGH") != "1") return;
         var sim = PlayableScenarios.Create(TestContent.Database, scenario, seed);
         int daysPerMonth = sim.Calendar.DaysPerMonth;
         if (markup is double pricePolicy)
             Assert.True(new SetDefaultMarkupCommand(pricePolicy).Execute(sim).Succeeded);
+        if (reconPreset is { } preset)
+        {
+            foreach (var rule in sim.State.ReconPolicies.Rules)
+                Assert.True(new SetReconPolicyCommand(rule.Band, preset, rule.EnableAutoCutoff, rule.AutoCutoffMaxPctOfRetail).Execute(sim).Succeeded);
+        }
         if (storeLoanApr is double apr)
         {
             Assert.True(new SetLendingPolicyCommand(true, CreditGrade.Fair, downPercent).Execute(sim).Succeeded);
@@ -273,7 +295,7 @@ public class PlaythroughReport(ITestOutputHelper output)
         sim.DrainEvents([]);
         var events = new List<SimEvent>();
         var leftReasons = new SortedDictionary<string, int>();
-        int sold = 0, bought = 0, ordered = 0, quits = 0;
+        int sold = 0, bought = 0, ordered = 0, quits = 0, reconditioned = 0;
         int factoryTarget = factoryStockTarget ?? (factoryOrders ? sim.Cars.Values.Count(car => car.IsFactoryNew) : 0);
         int factorySaleDayTotal = 0, peakFactorySaleStock = 0;
         long soldProfit = 0, startEquity = Equity(sim);
@@ -286,6 +308,7 @@ public class PlaythroughReport(ITestOutputHelper output)
         string strategy = $"auction bid {bid:P0} of wholesale";
         if (budgetAware) strategy += ", buy within shopper budgets";
         if (factoryOrders) strategy += $", replenish up to {factoryTarget} new cars";
+        strategy += reconPreset is { } repairPolicy ? $", recon {repairPolicy} in all bands" : ", default recon by price band";
         foreach (var advertising in campaigns)
             strategy += $", {CitySystem.CampaignSpec(advertising).Name} from month {monthsBeforeAdvertising + 1}";
         string lendingPolicy = storeLoanApr is double rate ? $"Fair credit or better, {downPercent}% down, {rate:P0} APR" : "store lending off";
@@ -333,6 +356,7 @@ public class PlaythroughReport(ITestOutputHelper output)
                     case CarSold s: sold++; soldProfit += s.Profit; break;
                     case AuctionWon: bought++; break;
                     case CarAcquired { How: "factory delivery" }: ordered++; break;
+                    case ReconFinished: reconditioned++; break;
                     case StaffLeft { Quit: true }: quits++; break;
                     case CustomerLeft { Bought: false } left: leftReasons[left.Reason] = leftReasons.GetValueOrDefault(left.Reason) + 1; break;
                     case WentBankrupt: output.WriteLine($"  Day {sim.Today}: BANKRUPT"); break;
@@ -378,6 +402,9 @@ public class PlaythroughReport(ITestOutputHelper output)
         output.WriteLine($"  result: equity {startEquity:N0} -> {endEquity:N0} ({growth:P1} growth), {sold} sold (avg profit {(sold == 0 ? 0 : soldProfit / sold):N0}), {bought} bought, {quits} quits");
         output.WriteLine($"  cash: ending {sim.Ledger.Cash:N0}, lowest close {lowestClosingCash:N0}");
         output.WriteLine($"  sourcing: {bought} auction wins, {ordered} factory deliveries, peak closing floorplan {peakClosingFloorplan:N0}");
+        long reconSpend = -sim.Ledger.Entries.Where(entry => entry.Category == LedgerCategory.Recon).Sum(entry => entry.Amount);
+        long comebackSpend = -sim.Ledger.Entries.Where(entry => entry.Category == LedgerCategory.Comebacks).Sum(entry => entry.Amount);
+        output.WriteLine($"  repairs: {reconditioned} recon jobs completed, {reconSpend:N0} net recon cash cost, {comebackSpend:N0} comeback cash cost");
         if (factoryStockTarget is not null)
             output.WriteLine($"  new cars for sale: average {factorySaleDayTotal / (double)(months * daysPerMonth):F1}, peak {peakFactorySaleStock}");
         if (factoryOrders) Assert.True(ordered > 0);

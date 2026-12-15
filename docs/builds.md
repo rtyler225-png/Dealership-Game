@@ -2512,3 +2512,15 @@ The Regional regression covers unchecked, zero, one, and two known problems. Hea
 The Wiki database shows a count on Copy selected whenever rows are selected. Ctrl+A selects every filtered match across pages, and Ctrl+C or Copy selected copies those rows as TSV. The export follows the current sort order and includes only the columns shown, in their current order.
 
 Headless Regional selected all 1,139 model-year rows, checked that selection survived paging, and invoked Ctrl+C. The TSV regression checks reordered columns and rows spanning a page boundary. The solution built cleanly and 18 Wiki and Analytics tests passed.
+
+### Regional repair policy check
+
+Nine matched one-year runs across seeds 17, 29, and 47 compared the default price-band repair policies with QuickFlip or QualityBulletproof on every car. The owner kept the same inspection rate and approval cutoff, used auction and factory stock, and kept advertising and lending off.
+
+| Repair policy | Average sales | Average net recon cash cost | Average comeback cash cost | Average ending equity |
+| --- | ---: | ---: | ---: | ---: |
+| Default by price band | 1,086 | $34k | $25k | $1.577M |
+| QuickFlip in all bands | 1,010 | $16k | $22k | $1.509M |
+| QualityBulletproof in all bands | 1,065 | $53k | $24k | $1.557M |
+
+QuickFlip reduced recon spending and finished below the default equity in all three runs. QualityBulletproof beat the default equity in one of three runs. The default checkpoints reproduced and all nine cases passed. Run the comparison with `PLAYTHROUGH=1` and `dotnet test --filter Regional_one_year_recon_policy_comparison --logger "console;verbosity=detailed"`.
