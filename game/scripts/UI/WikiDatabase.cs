@@ -74,17 +74,21 @@ public sealed class WikiDatabase(Simulation sim)
         var words = query.Search.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         rows = rows.Where(r => words.All(w => (string.Join(" ", r.Cells) + " " + r.Body + " " + r.SearchText).Contains(w, StringComparison.OrdinalIgnoreCase)));
         int col = Math.Clamp(query.SortColumn, 0, Columns(query.Category).Length - 1);
+        var matches = rows.ToList();
+        bool numericColumn = matches.Any(row => row.Numbers[col].HasValue);
+        bool Missing(WikiRow row) => numericColumn ? !row.Numbers[col].HasValue : string.IsNullOrWhiteSpace(row.Cells[col]);
         var comparer = Comparer<WikiRow>.Create((a, b) =>
         {
-            bool missingA = string.IsNullOrWhiteSpace(a.Cells[col]);
-            bool missingB = string.IsNullOrWhiteSpace(b.Cells[col]);
+            bool missingA = Missing(a);
+            bool missingB = Missing(b);
             if (missingA != missingB) return missingA ? 1 : -1;
             int result = a.Numbers[col] is double an && b.Numbers[col] is double bn ? an.CompareTo(bn)
                 : StringComparer.OrdinalIgnoreCase.Compare(a.Cells[col], b.Cells[col]);
             if (query.Descending) result = -result;
             return result != 0 ? result : StringComparer.Ordinal.Compare(a.Address, b.Address);
         });
-        return rows.OrderBy(r => r, comparer).ToList();
+        matches.Sort(comparer);
+        return matches;
     }
 
     private IEnumerable<WikiRow> Rows(WikiCategory category, int throughYear)
@@ -150,8 +154,9 @@ public sealed class WikiDatabase(Simulation sim)
                     where = where.StartsWith("Sold to ", StringComparison.Ordinal) ? "Rival bought" : where == "Auction listing" ? "For auction" : where;
                     string name = full.StartsWith($"{c.Year} ", StringComparison.Ordinal) ? full[(c.Year.ToString().Length + 1)..] : full;
                     int known = c.KnownDefects.Count();
+                    int? problemCount = known > 0 || c.ReconInspected ? known : null;
                     yield return Row("car:" + c.Id, [name, c.Year.ToString(), c.DisplayedMileage.ToString("N0", Culture), where, Money(sim.Guide.Retail(c)), known > 0 ? known.ToString() : c.ReconInspected ? "None found" : "Not checked"],
-                        [null, c.Year, c.DisplayedMileage, null, sim.Guide.Retail(c), known], m?.ManufacturerId ?? "", m?.BodyType ?? "", c.Year, c.Year, terms: $"{full} {c.Vin} {c.TitleBrand}");
+                        [null, c.Year, c.DisplayedMileage, null, sim.Guide.Retail(c), problemCount], m?.ManufacturerId ?? "", m?.BodyType ?? "", c.Year, c.Year, terms: $"{full} {c.Vin} {c.TitleBrand}");
                 }
                 break;
             case WikiCategory.Staff:

@@ -1,8 +1,10 @@
 using System.Text.Json;
 using DealershipTycoon.Game.UI;
+using DealershipTycoon.Sim.Building;
 using DealershipTycoon.Sim.Catalog;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Events;
+using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.Save;
 using DealershipTycoon.Sim.Systems;
 using DealershipTycoon.Sim.Vehicles;
@@ -11,6 +13,37 @@ namespace DealershipTycoon.Sim.Tests;
 
 public class WikiDatabaseTests
 {
+    [Fact]
+    public void Regional_vehicle_problem_sort_keeps_unchecked_cars_below_known_counts()
+    {
+        var sim = PlayableScenarios.Create(TestContent.Database, "regional_late", seed: 17);
+        var cars = sim.Cars.Values.Take(4).ToArray();
+        foreach (var car in cars)
+        {
+            car.ReconInspected = true;
+            car.MutableDefects.Clear();
+        }
+
+        cars[0].ReconInspected = false;
+        cars[0].MutableDefects.Add(new CarDefect(sim.Content.Defects[0].Id, known: false));
+        cars[2].MutableDefects.Add(new CarDefect(sim.Content.Defects[0].Id, known: true));
+        foreach (var defect in sim.Content.Defects.Take(2))
+            cars[3].MutableDefects.Add(new CarDefect(defect.Id, known: true));
+        string[] ids = cars.Select(car => $"car:{car.Id}").ToArray();
+        var db = new WikiDatabase(sim);
+
+        foreach (bool descending in new[] { false, true })
+        {
+            var rows = db.Query(new(WikiCategory.Vehicles, SortColumn: 5, Descending: descending))
+                .Where(row => ids.Contains(row.Address)).ToArray();
+            Assert.Equal(descending ? [ids[3], ids[2], ids[1], ids[0]] : new[] { ids[1], ids[2], ids[3], ids[0] },
+                rows.Select(row => row.Address));
+            Assert.Equal("None found", Assert.Single(rows, row => row.Address == ids[1]).Cells[5]);
+            Assert.Equal("Not checked", rows[^1].Cells[5]);
+            Assert.Null(rows[^1].Numbers[5]);
+        }
+    }
+
     [Fact]
     public void Market_snapshots_keep_public_values_after_the_market_moves_and_global_search_finds_archive_details()
     {

@@ -2500,3 +2500,9 @@ Headless Regional opened a 762-pixel Staff table and a 1,056-pixel Wiki table us
 The shared sorter leaves blank and dash cells at the bottom in either direction, including cells with a hidden numeric value. Changing a cell also clears any previous numeric key when the new value has none. Multi-column sort markers handle double-digit ranks, and text with long runs of digits compares numerically without overflowing.
 
 Factory orders now use one selection for both row highlighting and quantity changes. Headless Regional verified Ctrl+A across 65 trims, Ctrl-click to remove one, and Shift-click to set quantities across three. It also verified ascending and descending Staff Analytics gross profit with six numeric values and nine blanks. The solution built cleanly and 33 focused tests passed.
+
+## Build 193 - Sort unchecked vehicles after known problems
+
+The Wiki’s Problems column distinguishes an unchecked car from one inspected with no problems found. Known counts sort numerically in either direction and unchecked cars stay at the bottom. The query uses only defects known to the dealer.
+
+The Regional regression covers unchecked, zero, one, and two known problems. Headless Regional verified both sort directions on the first page, with 63 known counts followed by 37 unchecked cars. The solution built cleanly and 35 Wiki, Analytics, and inventory tests passed.
