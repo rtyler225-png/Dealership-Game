@@ -224,22 +224,27 @@ public class PlaythroughReport(ITestOutputHelper output)
     }
 
     [Theory]
-    [InlineData(17UL, false)]
-    [InlineData(17UL, true)]
-    [InlineData(29UL, false)]
-    [InlineData(29UL, true)]
-    [InlineData(47UL, false)]
-    [InlineData(47UL, true)]
-    public void Regional_one_year_advertising_with_factory_and_lending(ulong seed, bool advertise)
+    [InlineData(17UL, null)]
+    [InlineData(17UL, 0)]
+    [InlineData(17UL, 6)]
+    [InlineData(29UL, null)]
+    [InlineData(29UL, 0)]
+    [InlineData(29UL, 6)]
+    [InlineData(47UL, null)]
+    [InlineData(47UL, 0)]
+    [InlineData(47UL, 6)]
+    public void Regional_one_year_advertising_with_factory_and_lending(ulong seed, int? monthsBeforeAdvertising)
     {
         RunPlaythrough("regional_late", seed, months: 12, budgetAware: false,
             storeLoanApr: 0.24, downPercent: 35, factoryOrders: true, auctionBid: DefaultBidPct,
-            campaigns: advertise ? [MarketingCampaignKind.HighwayBillboard, MarketingCampaignKind.RadioNewspaper] : []);
+            monthsBeforeAdvertising: monthsBeforeAdvertising ?? 0,
+            campaigns: monthsBeforeAdvertising is not null ? [MarketingCampaignKind.HighwayBillboard, MarketingCampaignKind.RadioNewspaper] : []);
     }
 
     private void RunPlaythrough(string scenario, ulong seed, int months, bool budgetAware,
         double? storeLoanApr = null, int downPercent = 20, bool sellNotes = false, bool factoryOrders = false,
-        double? markup = null, double? auctionBid = null, int? factoryStockTarget = null, params MarketingCampaignKind[] campaigns)
+        double? markup = null, double? auctionBid = null, int? factoryStockTarget = null, int monthsBeforeAdvertising = 0,
+        params MarketingCampaignKind[] campaigns)
     {
         if (Environment.GetEnvironmentVariable("PLAYTHROUGH") != "1") return;
         var sim = PlayableScenarios.Create(TestContent.Database, scenario, seed);
@@ -271,10 +276,7 @@ public class PlaythroughReport(ITestOutputHelper output)
         if (budgetAware) strategy += ", buy within shopper budgets";
         if (factoryOrders) strategy += $", replenish up to {factoryTarget} new cars";
         foreach (var advertising in campaigns)
-        {
-            Assert.True(new StartCampaignCommand(advertising).Execute(sim).Succeeded);
-            strategy += $", {CitySystem.CampaignSpec(advertising).Name}";
-        }
+            strategy += $", {CitySystem.CampaignSpec(advertising).Name} from month {monthsBeforeAdvertising + 1}";
         string lendingPolicy = storeLoanApr is double rate ? $"Fair credit or better, {downPercent}% down, {rate:P0} APR" : "store lending off";
         if (sellNotes) lendingPolicy += ", sell open notes the next morning";
         output.WriteLine($"== {scenario} seed {seed}, {months} months, {strategy}, {lendingPolicy}, {(markup ?? TestMarkup):P0} markup: cash {sim.Ledger.Cash:N0}, {sim.Cars.Count} cars, {sim.Staff.Count} staff, {sim.SaleSpaces} sale spaces");
@@ -293,6 +295,11 @@ public class PlaythroughReport(ITestOutputHelper output)
 
         for (int day = 0; day < months * daysPerMonth; day++)
         {
+            if (day == monthsBeforeAdvertising * daysPerMonth)
+            {
+                foreach (var advertising in campaigns)
+                    Assert.True(new StartCampaignCommand(advertising).Execute(sim).Succeeded);
+            }
             if (sellNotes)
             {
                 foreach (var loan in sim.Loans.Where(l => l.Status == LoanStatus.Open && l.Owed > 0))
@@ -366,7 +373,7 @@ public class PlaythroughReport(ITestOutputHelper output)
         if (campaigns.Length > 0)
         {
             long spend = -sim.Ledger.Entries.Where(entry => entry.Category == LedgerCategory.Advertising).Sum(entry => entry.Amount);
-            Assert.Equal(months * daysPerMonth * campaigns.Sum(kind => CitySystem.CampaignSpec(kind).DailyCost), spend);
+            Assert.Equal((months - monthsBeforeAdvertising) * daysPerMonth * campaigns.Sum(kind => CitySystem.CampaignSpec(kind).DailyCost), spend);
         }
         if (storeLoanApr is not null)
         {
