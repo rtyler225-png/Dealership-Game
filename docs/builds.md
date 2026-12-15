@@ -2524,3 +2524,15 @@ Nine matched one-year runs across seeds 17, 29, and 47 compared the default pric
 | QualityBulletproof in all bands | 1,065 | $53k | $24k | $1.557M |
 
 QuickFlip reduced recon spending and finished below the default equity in all three runs. QualityBulletproof beat the default equity in one of three runs. The default checkpoints reproduced and all nine cases passed. Run the comparison with `PLAYTHROUGH=1` and `dotnet test --filter Regional_one_year_recon_policy_comparison --logger "console;verbosity=detailed"`.
+
+### Regional repair estimate cutoff check
+
+Nine matched one-year runs held the default repair tiers fixed and compared approving flagged estimates with skipping estimates over 25% or 10% of a car's current retail value. All used the same factory and auction sourcing with advertising and in-house lending off.
+
+| Estimate policy | Average plans skipped | Average sales | Average net recon cash cost | Average ending equity |
+| --- | ---: | ---: | ---: | ---: |
+| Approve flagged estimates | 0 | 1,086 | $34k | $1.577M |
+| Skip above 25% | 24 | 1,006 | $16k | $1.548M |
+| Skip above 10% | 39 | 976 | $9k | $1.513M |
+
+The 10% cutoff lowered ending equity in every matched seed. The 25% cutoff finished ahead in one of three. Approving the estimates finished about $29k above the 25% cutoff and $64k above the 10% cutoff in average ending equity. All nine runs passed, exact approval-control checkpoints were reproduced, and the tests used the normal Skip Repairs command. Run the comparison with `PLAYTHROUGH=1` and `dotnet test --filter Regional_one_year_recon_cutoff_comparison --logger "console;verbosity=detailed"`.

@@ -269,20 +269,40 @@ public class PlaythroughReport(ITestOutputHelper output)
             factoryOrders: true, auctionBid: DefaultBidPct, reconPreset: preset);
     }
 
+    [Theory]
+    [InlineData(17UL, null)]
+    [InlineData(17UL, 10)]
+    [InlineData(17UL, 25)]
+    [InlineData(29UL, null)]
+    [InlineData(29UL, 10)]
+    [InlineData(29UL, 25)]
+    [InlineData(47UL, null)]
+    [InlineData(47UL, 10)]
+    [InlineData(47UL, 25)]
+    public void Regional_one_year_recon_cutoff_comparison(ulong seed, int? skipOverPercent)
+    {
+        RunPlaythrough("regional_late", seed, months: 12, budgetAware: false,
+            factoryOrders: true, auctionBid: DefaultBidPct, skipReconOverPercent: skipOverPercent);
+    }
+
     private void RunPlaythrough(string scenario, ulong seed, int months, bool budgetAware,
         double? storeLoanApr = null, int downPercent = 20, bool sellNotes = false, bool factoryOrders = false,
         double? markup = null, double? auctionBid = null, int? factoryStockTarget = null, int monthsBeforeAdvertising = 0,
-        ReconPreset? reconPreset = null, params MarketingCampaignKind[] campaigns)
+        ReconPreset? reconPreset = null, int? skipReconOverPercent = null, params MarketingCampaignKind[] campaigns)
     {
         if (Environment.GetEnvironmentVariable("PLAYTHROUGH") != "1") return;
         var sim = PlayableScenarios.Create(TestContent.Database, scenario, seed);
         int daysPerMonth = sim.Calendar.DaysPerMonth;
         if (markup is double pricePolicy)
             Assert.True(new SetDefaultMarkupCommand(pricePolicy).Execute(sim).Succeeded);
-        if (reconPreset is { } preset)
+        if (reconPreset is not null || skipReconOverPercent is not null)
         {
             foreach (var rule in sim.State.ReconPolicies.Rules)
-                Assert.True(new SetReconPolicyCommand(rule.Band, preset, rule.EnableAutoCutoff, rule.AutoCutoffMaxPctOfRetail).Execute(sim).Succeeded);
+            {
+                double cutoff = skipReconOverPercent is int percent ? percent / 100.0 : rule.AutoCutoffMaxPctOfRetail;
+                Assert.True(new SetReconPolicyCommand(rule.Band, reconPreset ?? rule.Preset,
+                    skipReconOverPercent is not null || rule.EnableAutoCutoff, cutoff).Execute(sim).Succeeded);
+            }
         }
         if (storeLoanApr is double apr)
         {
@@ -295,7 +315,7 @@ public class PlaythroughReport(ITestOutputHelper output)
         sim.DrainEvents([]);
         var events = new List<SimEvent>();
         var leftReasons = new SortedDictionary<string, int>();
-        int sold = 0, bought = 0, ordered = 0, quits = 0, reconditioned = 0;
+        int sold = 0, bought = 0, ordered = 0, quits = 0, reconditioned = 0, skippedRepairs = 0;
         int factoryTarget = factoryStockTarget ?? (factoryOrders ? sim.Cars.Values.Count(car => car.IsFactoryNew) : 0);
         int factorySaleDayTotal = 0, peakFactorySaleStock = 0;
         long soldProfit = 0, startEquity = Equity(sim);
@@ -309,6 +329,7 @@ public class PlaythroughReport(ITestOutputHelper output)
         if (budgetAware) strategy += ", buy within shopper budgets";
         if (factoryOrders) strategy += $", replenish up to {factoryTarget} new cars";
         strategy += reconPreset is { } repairPolicy ? $", recon {repairPolicy} in all bands" : ", default recon by price band";
+        if (skipReconOverPercent is int limit) strategy += $", skip repair estimates above {limit}% of retail guide";
         foreach (var advertising in campaigns)
             strategy += $", {CitySystem.CampaignSpec(advertising).Name} from month {monthsBeforeAdvertising + 1}";
         string lendingPolicy = storeLoanApr is double rate ? $"Fair credit or better, {downPercent}% down, {rate:P0} APR" : "store lending off";
@@ -341,7 +362,8 @@ public class PlaythroughReport(ITestOutputHelper output)
             }
             if (factoryOrders && sim.Calendar.IsAuctionDay(sim.Today))
                 OrderFactoryStock(sim, factoryTarget, Do);
-            OwnerTurn(sim, Do, AllRoles, budgetAware, bidPct: bid, markup: markup ?? TestMarkup);
+            OwnerTurn(sim, Do, AllRoles, budgetAware, bidPct: bid, markup: markup ?? TestMarkup,
+                skipFlaggedRepairs: skipReconOverPercent is not null);
             events.Clear();
             for (int tick = 0; tick < SimTime.TicksPerDay; tick++)
             {
@@ -357,6 +379,7 @@ public class PlaythroughReport(ITestOutputHelper output)
                     case AuctionWon: bought++; break;
                     case CarAcquired { How: "factory delivery" }: ordered++; break;
                     case ReconFinished: reconditioned++; break;
+                    case BulkActionFinished { Action: BulkAction.SkipRepairs } skip: skippedRepairs += skip.Done; break;
                     case StaffLeft { Quit: true }: quits++; break;
                     case CustomerLeft { Bought: false } left: leftReasons[left.Reason] = leftReasons.GetValueOrDefault(left.Reason) + 1; break;
                     case WentBankrupt: output.WriteLine($"  Day {sim.Today}: BANKRUPT"); break;
@@ -405,6 +428,8 @@ public class PlaythroughReport(ITestOutputHelper output)
         long reconSpend = -sim.Ledger.Entries.Where(entry => entry.Category == LedgerCategory.Recon).Sum(entry => entry.Amount);
         long comebackSpend = -sim.Ledger.Entries.Where(entry => entry.Category == LedgerCategory.Comebacks).Sum(entry => entry.Amount);
         output.WriteLine($"  repairs: {reconditioned} recon jobs completed, {reconSpend:N0} net recon cash cost, {comebackSpend:N0} comeback cash cost");
+        if (skipReconOverPercent is not null)
+            output.WriteLine($"  repairs skipped at approval: {skippedRepairs}");
         if (factoryStockTarget is not null)
             output.WriteLine($"  new cars for sale: average {factorySaleDayTotal / (double)(months * daysPerMonth):F1}, peak {peakFactorySaleStock}");
         if (factoryOrders) Assert.True(ordered > 0);
@@ -654,7 +679,7 @@ public class PlaythroughReport(ITestOutputHelper output)
     }
 
     private static void OwnerTurn(Simulation sim, Action<ISimCommand> issue, string[] roles, bool budgetAware = false,
-        double? bidPct = null, bool expand = false, double markup = TestMarkup)
+        double? bidPct = null, bool expand = false, double markup = TestMarkup, bool skipFlaggedRepairs = false)
     {
         var rules = sim.State.Rules;
         if (rules.Bankrupt) return;
@@ -710,7 +735,16 @@ public class PlaythroughReport(ITestOutputHelper output)
         {
             var unchecked_ = stock.Where(c => c.Status == CarStatus.OnStall && !c.ReconInspected).Take(2).Select(c => c.Id).ToList();
             if (unchecked_.Count > 0) issue(new SendCarsToReconCommand(unchecked_));
-            issue(new ApproveReconPlansCommand(stock.Where(c => c.ActiveReconPlan is not null).Select(c => c.Id).ToList()));
+            if (skipFlaggedRepairs)
+            {
+                var flagged = stock.Where(c => c.ActiveReconPlan is { AwaitingApproval: true } && sim.CanSkipRepairs(c))
+                    .Select(c => c.Id).ToList();
+                if (flagged.Count > 0) issue(new SkipRepairsOnCarsCommand(flagged));
+            }
+            else
+            {
+                issue(new ApproveReconPlansCommand(stock.Where(c => c.ActiveReconPlan is not null).Select(c => c.Id).ToList()));
+            }
         }
     }
 
