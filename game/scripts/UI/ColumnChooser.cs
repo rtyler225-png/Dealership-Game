@@ -27,6 +27,7 @@ public sealed class ColumnChooser
     private readonly List<Def> _shown = [];
     private readonly HashSet<string> _chosen = [];
     private readonly Dictionary<string, int> _widths = [];
+    private readonly Dictionary<string, string> _displayTitles = [];
     private readonly List<string> _order = [];
     private readonly ColorRect _dropMarker;
     private int _dragColumn = -1, _startWidth;
@@ -75,6 +76,7 @@ public sealed class ColumnChooser
         _chosen.Clear();
         _widths.Clear();
         _order.Clear();
+        _displayTitles.Clear();
         LoadChoice();
         Apply();
     }
@@ -93,6 +95,18 @@ public sealed class ColumnChooser
     public int Slot(string title) => _shown.FindIndex(d => d.Title == title);
 
     public int Slot(int column) => Slot(_defs[column].Title);
+
+    /// <summary>Updates a changing display title without changing its saved column preference key.</summary>
+    public void SetDisplayTitle(int column, string title)
+    {
+        string key = _defs[column].Title;
+        if (DisplayTitle(key) == title) return;
+        _displayTitles[key] = title;
+        int slot = Slot(key);
+        if (slot >= 0) _tree.SetColumnTitle(slot, title);
+    }
+
+    private string DisplayTitle(string key) => _displayTitles.GetValueOrDefault(key, key);
 
     public int LogicalColumn(int slot)
     {
@@ -149,7 +163,7 @@ public sealed class ColumnChooser
         for (int i = 0; i < _shown.Count; i++)
         {
             var def = _shown[i];
-            _tree.SetColumnTitle(i, def.Title);
+            _tree.SetColumnTitle(i, DisplayTitle(def.Title));
             _tree.SetColumnClipContent(i, true);
             _tree.SetColumnExpand(i, def == _defs[_expandColumn] && !_widths.ContainsKey(def.Title));
             _tree.SetColumnCustomMinimumWidth(i, _widths.GetValueOrDefault(def.Title, def.Width));
@@ -314,7 +328,7 @@ public sealed class ColumnChooser
         {
             var def = _defs[i];
             bool on = _chosen.Contains(def.Title);
-            options.Add(new ContextOption((on ? "✓  " : "      ") + def.Title, () =>
+            options.Add(new ContextOption((on ? "✓  " : "      ") + DisplayTitle(def.Title), () =>
             {
                 if (!_chosen.Remove(def.Title)) _chosen.Add(def.Title);
                 RefreshLayout();

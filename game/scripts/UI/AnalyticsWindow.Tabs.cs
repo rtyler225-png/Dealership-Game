@@ -24,6 +24,7 @@ public sealed partial class AnalyticsWindow
     private int _sheetMonths = 6;
     private Button _sheetPnlBtn = null!, _sheetCashBtn = null!, _sheet6Btn = null!, _sheet12Btn = null!;
     private Tree _sheetTree = null!;
+    private ColumnChooser _sheetColumns = null!;
     private Label _sheetHint = null!;
     private StackedBalanceBarControl _balanceBar = null!;
     private MonthlySpreadsheet? _lastSpreadsheet;
@@ -264,17 +265,9 @@ public sealed partial class AnalyticsWindow
         });
 
         _sheetHint = Ui.Label(string.Empty, UiTheme.Muted, 13);
-        _sheetTree = new Tree
-        {
-            HideRoot = true,
-            ColumnTitlesVisible = true,
-            SelectMode = Tree.SelectModeEnum.Row,
-            CustomMinimumSize = new Vector2(900, 290),
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            SizeFlagsVertical = SizeFlags.ExpandFill,
-            AllowSearch = false,
-            ScrollHorizontalEnabled = true,
-        };
+        _sheetTree = Ui.DataList("analytics-financial", ["Category"], [210], new Vector2(900, 290),
+            () => { Invalidate(); Refresh(); }, out _sheetColumns);
+        _sheetTree.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _balanceBar = Ui.Explain(new StackedBalanceBarControl(), NetWorthExplanation);
 
         var content = Ui.Column(8,
@@ -299,51 +292,37 @@ public sealed partial class AnalyticsWindow
             : "Monthly P&L recognizes car profit on disposal/sale day; cash balance & net worth show month-end snapshots.";
 
         int monthCols = sheet.MonthHeaders.Count;
-        int totalCols = 1 + monthCols + 2; // Category + Months + Total + Share %
-        _sheetTree.Clear();
-        _sheetTree.Columns = totalCols;
-        _sheetTree.SetColumnTitle(0, "Category");
-        _sheetTree.SetColumnExpand(0, true);
-        _sheetTree.SetColumnCustomMinimumWidth(0, 210);
-        _sheetTree.SetColumnTitleAlignment(0, HorizontalAlignment.Left);
-
+        string[] columnKeys = ["Category", .. Enumerable.Range(1, monthCols).Select(i => $"Month {i}"), "Total", "Share %"];
+        int[] widths = [210, .. Enumerable.Repeat(92, monthCols), 102, 72];
+        _sheetColumns.SetLayout($"analytics-financial-{monthCols}", columnKeys, widths);
         for (int m = 0; m < monthCols; m++)
+            _sheetColumns.SetDisplayTitle(m + 1, sheet.MonthHeaders[m]);
+
+        var position = Ui.CaptureListPosition(_sheetTree);
+        _sheetTree.Clear();
+        for (int col = 1; col < columnKeys.Length; col++)
         {
-            int c = 1 + m;
-            _sheetTree.SetColumnTitle(c, sheet.MonthHeaders[m]);
-            _sheetTree.SetColumnExpand(c, false);
-            _sheetTree.SetColumnCustomMinimumWidth(c, 92);
-            _sheetTree.SetColumnTitleAlignment(c, HorizontalAlignment.Right);
+            int slot = _sheetColumns.Slot(col);
+            if (slot >= 0) _sheetTree.SetColumnTitleAlignment(slot, HorizontalAlignment.Right);
         }
-
-        _sheetTree.SetColumnTitle(1 + monthCols, "Total");
-        _sheetTree.SetColumnExpand(1 + monthCols, false);
-        _sheetTree.SetColumnCustomMinimumWidth(1 + monthCols, 102);
-        _sheetTree.SetColumnTitleAlignment(1 + monthCols, HorizontalAlignment.Right);
-
-        _sheetTree.SetColumnTitle(2 + monthCols, "Share %");
-        _sheetTree.SetColumnExpand(2 + monthCols, false);
-        _sheetTree.SetColumnCustomMinimumWidth(2 + monthCols, 72);
-        _sheetTree.SetColumnTitleAlignment(2 + monthCols, HorizontalAlignment.Right);
 
         var root = _sheetTree.CreateItem();
         foreach (var row in sheet.Rows)
         {
             var item = _sheetTree.CreateItem(root);
-            item.SetText(0, row.Label);
-            item.SetCustomColor(0, row.IsSummary ? UiTheme.Accent : UiTheme.TextPrimary);
-            if (row.IsSummary) item.SetCustomBgColor(0, UiTheme.Raised with { A = 0.5f });
+            item.SetMetadata(0, row.Label);
+            _sheetColumns.Set(item, 0, row.Label, row.IsSummary ? UiTheme.Accent : UiTheme.TextPrimary);
 
             void SetNum(int col, long val)
             {
+                int slot = _sheetColumns.Slot(col);
+                if (slot < 0) return;
                 string txt = row.IsCount ? val.ToString("N0", Ui.Culture) : Ui.SignedMoney(val);
-                item.SetText(col, txt);
-                item.SetTextAlignment(col, HorizontalAlignment.Right);
+                item.SetTextAlignment(slot, HorizontalAlignment.Right);
                 var clr = row.IsCount
                     ? UiTheme.TextPrimary
                     : val > 0 ? UiTheme.Positive : val < 0 ? UiTheme.Negative : UiTheme.Muted;
-                item.SetCustomColor(col, clr);
-                if (row.IsSummary) item.SetCustomBgColor(col, UiTheme.Raised with { A = 0.5f });
+                _sheetColumns.Set(item, col, txt, clr, sortValue: val);
             }
 
             for (int m = 0; m < monthCols; m++)
@@ -353,11 +332,15 @@ public sealed partial class AnalyticsWindow
             SetNum(1 + monthCols, row.Total);
 
             int shareCol = 2 + monthCols;
-            item.SetText(shareCol, row.SharePct is { } pct ? $"{pct:0.0}%" : string.Empty);
-            item.SetTextAlignment(shareCol, HorizontalAlignment.Right);
-            item.SetCustomColor(shareCol, UiTheme.Muted);
-            if (row.IsSummary) item.SetCustomBgColor(shareCol, UiTheme.Raised with { A = 0.5f });
+            int shareSlot = _sheetColumns.Slot(shareCol);
+            if (shareSlot >= 0 && row.SharePct is { } pct)
+            {
+                _sheetColumns.Set(item, shareCol, $"{pct:0.0}%", UiTheme.Muted, sortValue: pct);
+                item.SetTextAlignment(shareSlot, HorizontalAlignment.Right);
+            }
         }
+        Ui.RestoreTableSelection(_sheetTree);
+        Ui.RestoreListPosition(_sheetTree, position);
 
         _balanceBar.SetBalance(balance);
     }

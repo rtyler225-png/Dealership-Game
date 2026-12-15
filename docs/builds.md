@@ -2482,3 +2482,9 @@ Three extensions kept both campaigns active from month seven through year six, p
 Money now asks for the amount and repayment term when opening a bank loan. The quote uses the previous default rate, and loan details keep the original purpose for existing contracts.
 
 The solution built cleanly and 43 bank-loan, store-loan, and save tests passed. Headless Regional took a $10,000 bank loan at the quoted 11.9% APR. A second Regional UI check verified one-point mouse and keyboard steps, five-point Shift steps, and a typed 27.5% in-house APR.
+
+## Build 190 - Add table controls to the Financial Sheet
+
+The Analytics Financial Sheet now supports Ctrl+A, Ctrl-click and Shift-click selection, and the same column resizing, ordering, and visibility controls as the game’s other shared tables. Amounts and percentages sort by value. Month headers keep their calendar dates and use stable positions to store column preferences. Copy TSV still exports the full sheet.
+
+Headless Regional verified all-row, toggle, and range selection in Staff and Analytics. The Financial Sheet test dragged Total from 102 to 144 pixels, hid Share %, sorted the signed amounts, and checked that the column choices survived a restart. The solution built cleanly and all seven Analytics tests passed.
