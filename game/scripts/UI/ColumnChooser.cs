@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using DealershipTycoon.Game.Core;
 using Godot;
 
@@ -12,6 +13,7 @@ public sealed class ColumnChooser
 {
     private const string Path = "user://columns.cfg";
     private const int MinWidth = 56, MaxWidth = 1200, DragThreshold = 4, ResizeGrip = 6;
+    private static readonly ConditionalWeakTable<Tree, ColumnChooser> Attached = new();
 
     /// <summary>A column the list can show. <paramref name="ByValue"/> sorts it by the number in the row's metadata.</summary>
     public sealed record Def(string Title, int Width, bool Default = true, string? Tip = null, bool ByValue = false, bool Wrap = false);
@@ -51,6 +53,7 @@ public sealed class ColumnChooser
     public static ColumnChooser Attach(Tree tree, string key, IReadOnlyList<Def> defs, Action changed)
     {
         var chooser = new ColumnChooser(tree, key, defs, changed);
+        Attached.Add(tree, chooser);
         chooser.LoadChoice();
         chooser.Apply();
         tree.GuiInput += chooser.ResizeOnDrag;
@@ -88,6 +91,8 @@ public sealed class ColumnChooser
     public string Signature => string.Join(',', _shown.Select(d => d.Title));
 
     public int PreferredWidth => Ui.ListWidth(_shown.Select(d => _widths.GetValueOrDefault(d.Title, d.Width)));
+
+    internal static int PreferredWidthFor(Tree tree) => Attached.TryGetValue(tree, out var chooser) ? chooser.PreferredWidth : 0;
 
     public bool Shown(string title) => _shown.Any(d => d.Title == title);
 

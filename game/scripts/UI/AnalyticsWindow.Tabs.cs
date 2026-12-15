@@ -254,8 +254,8 @@ public sealed partial class AnalyticsWindow
         _sheet6Btn = UiTheme.Tab(new Button { Text = "6 Months", ButtonGroup = spanGroup });
         _sheet12Btn = UiTheme.Tab(new Button { Text = "12 Months", ButtonGroup = spanGroup });
         _sheet6Btn.SetPressedNoSignal(true);
-        _sheet6Btn.Pressed += () => { _sheetMonths = 6; Invalidate(); Refresh(); };
-        _sheet12Btn.Pressed += () => { _sheetMonths = 12; Invalidate(); Refresh(); };
+        _sheet6Btn.Pressed += () => { _sheetMonths = 6; Invalidate(); Refresh(); FitVisibleTableColumns(); };
+        _sheet12Btn.Pressed += () => { _sheetMonths = 12; Invalidate(); Refresh(); FitVisibleTableColumns(); };
 
         var copyBtn = Ui.Button("Copy TSV (Excel / Sheets)", () =>
         {

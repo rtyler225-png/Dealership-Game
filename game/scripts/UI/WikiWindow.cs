@@ -16,6 +16,7 @@ public partial class WikiWindow : HudWindow
     private RichTextLabel _articleTitle = null!, _page = null!;
     private ScrollContainer _articleScroll = null!;
     private Control _sidebar = null!, _comparisonFilters = null!, _yearFilter = null!, _figure = null!, _carPreview = null!;
+    private HSplitContainer _databaseSplit = null!;
     private Label _figureCaption = null!;
     private OptionButton _categoryPicker = null!, _maker = null!, _body = null!, _production = null!, _peopleRole = null!;
     private LineEdit _search = null!, _wikiSearch = null!;
@@ -61,7 +62,8 @@ public partial class WikiWindow : HudWindow
 
         _sidebar = BuildDatabase();
         var article = BuildArticle();
-        Body.AddChild(Ui.SplitPanes(_sidebar, article, fixedPane: _sidebar, preferredWidth: 700));
+        _databaseSplit = Ui.SplitPanes(_sidebar, article, fixedPane: _sidebar, preferredWidth: 700);
+        Body.AddChild(_databaseSplit);
         SetDatabaseVisible(false);
 
         session.WikiPageRequested += address => { session.ShowWindow("catalog"); Navigate(address); };
@@ -231,6 +233,14 @@ public partial class WikiWindow : HudWindow
     {
         _sidebar.Visible = visible;
         _databaseToggle.Text = visible ? "Hide database" : "Show database";
+        if (visible) FitDatabaseColumns();
+    }
+
+    private void FitDatabaseColumns()
+    {
+        if (Ui.SplitHasBeenDragged(_databaseSplit)) return;
+        _databaseSplit.SplitOffsets = [Math.Max(700, _columns.PreferredWidth + 20)];
+        FitVisibleTableColumns();
     }
 
     private static string Metadata(OptionButton picker) => picker.Selected >= 0 ? picker.GetItemMetadata(picker.Selected).AsString() : "";
@@ -283,6 +293,7 @@ public partial class WikiWindow : HudWindow
         _history.Push(Capture()); _category = category; _categoryPicker.Select((int)category);
         SetDatabaseVisible(true);
         _sort = 0; _descending = category == WikiCategory.WorldLog; ResetFilters();
+        FitDatabaseColumns();
     }
     private void Navigate(string address)
     {

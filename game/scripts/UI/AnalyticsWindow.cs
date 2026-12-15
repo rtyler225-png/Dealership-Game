@@ -87,7 +87,7 @@ public sealed partial class AnalyticsWindow : HudWindow
         _tabs.AddChild(BuildSalesFunnelTab());
         _tabs.AddChild(BuildCreditStaffTab());
         _tabs.AddChild(BuildCityDemographicsTab());
-        _tabs.TabChanged += _ => Refresh();
+        _tabs.TabChanged += _ => { Refresh(); FitVisibleTableColumns(); };
         Body.AddChild(_tabs);
 
         session.SimulationReplaced += () =>

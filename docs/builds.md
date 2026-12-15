@@ -2488,3 +2488,9 @@ The solution built cleanly and 43 bank-loan, store-loan, and save tests passed. 
 The Analytics Financial Sheet now supports Ctrl+A, Ctrl-click and Shift-click selection, and the same column resizing, ordering, and visibility controls as the game’s other shared tables. Amounts and percentages sort by value. Month headers keep their calendar dates and use stable positions to store column preferences. Copy TSV still exports the full sheet.
 
 Headless Regional verified all-row, toggle, and range selection in Staff and Analytics. The Financial Sheet test dragged Total from 102 to 144 pixels, hid Share %, sorted the signed amounts, and checked that the column choices survived a restart. The solution built cleanly and all seven Analytics tests passed.
+
+## Build 191 - Fit table columns when opening windows
+
+Windows with configurable tables now widen on opening when their visible columns need more room, up to the available viewport width. Analytics also fits the columns when changing tabs or the sheet’s month range. The Wiki sizes its database pane around the chosen columns. Dragging a divider or resizing a window takes precedence over automatic sizing.
+
+Headless Regional opened a 762-pixel Staff table and a 1,056-pixel Wiki table using saved wider columns. Divider drags widened Staff’s table by 85 pixels and gave the Wiki article 90 extra pixels. Hiding and reopening the database preserved the dragged position. The solution built cleanly and 16 Analytics and Wiki tests passed.

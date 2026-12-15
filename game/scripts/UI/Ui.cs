@@ -276,6 +276,10 @@ public static class Ui
             AllowDetailsToWrap(child, paneMinimum);
     }
 
+    private const string DraggedSplitMeta = "player_resized_split";
+
+    internal static bool SplitHasBeenDragged(HSplitContainer split) => split.HasMeta(DraggedSplitMeta);
+
     /// <summary>A two-pane layout whose divider stops at the panes' minimum sizes.</summary>
     public static HSplitContainer SplitPanes(Control left, Control right, Control fixedPane, float preferredWidth)
     {
@@ -287,6 +291,7 @@ public static class Ui
         split.AddChild(left);
         split.AddChild(right);
         split.SplitOffsets = [Mathf.RoundToInt(left == fixedPane ? preferredWidth : -preferredWidth)];
+        split.Dragged += _ => split.SetMeta(DraggedSplitMeta, true);
         foreach (var dragArea in split.GetDragAreaControls())
             dragArea.TooltipText = "Drag to resize the panels";
         return split;
@@ -728,7 +733,33 @@ public abstract partial class HudWindow : PanelContainer
                 float desiredWidth = Math.Max(Size.X, _defaultMinimum.X + extraWidth);
                 Size = Size with { X = Math.Min(desiredWidth, GetViewportRect().Size.X - 20) };
             }
+            FitVisibleTableColumns();
         }
+    }
+
+    protected void FitVisibleTableColumns() => Callable.From(() =>
+    {
+        if (!GodotObject.IsInstanceValid(this) || !IsVisibleInTree() || Minimized || _preferredSize is not null) return;
+
+        float shortfall = TableWidthShortfall(Body);
+        float maxWidth = GetViewportRect().Size.X - 16;
+        float width = Math.Min(Size.X + shortfall, maxWidth);
+        if (width <= Size.X + 1) return;
+        Size = Size with { X = width };
+        FitAfterViewportChange();
+    }).CallDeferred();
+
+    private static float TableWidthShortfall(Control control)
+    {
+        if (!control.IsVisibleInTree()) return 0;
+        if (control is HSplitContainer split && Ui.SplitHasBeenDragged(split)) return 0;
+        if (control is Tree tree)
+            return Math.Max(0, ColumnChooser.PreferredWidthFor(tree) - tree.Size.X);
+
+        float shortfall = 0;
+        foreach (var child in control.GetChildren().OfType<Control>())
+            shortfall = Math.Max(shortfall, TableWidthShortfall(child));
+        return shortfall;
     }
 
     public override void _Process(double delta)
