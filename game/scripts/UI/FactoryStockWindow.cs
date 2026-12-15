@@ -53,8 +53,10 @@ public partial class FactoryStockWindow : HudWindow
         _orderControls = Ui.Column(6, Ui.Row(8, _qtyLabel, _count, _order, _clear), _orderStatus);
         Body.AddChild(_orderControls);
 
-        _list = Ui.DataList("factory", ["Model", "Suits", "Sticker", "Unit cost", "Qty"], [222, 115, 80, 92, 42],
-            new Vector2(620, 350), () => { _key = ""; Refresh(); }, out _columns);
+        string[] headings = ["Model", "Suits", "Sticker", "Unit cost", "Qty"];
+        int[] widths = [222, 115, 80, 92, 42];
+        _list = Ui.List(headings, widths, new Vector2(620, 350));
+        _columns = ColumnChooser.Attach(_list, "factory", headings, widths, () => { _key = ""; Refresh(); });
         _list.SizeFlagsVertical = SizeFlags.ExpandFill;
         _pick = new MultiPick<string>(_list, row => row.GetMetadata(0).AsString(), id => _items.ContainsKey(id), () => _items.Keys);
         _pick.Changed += OnPickChanged;
@@ -174,7 +176,6 @@ public partial class FactoryStockWindow : HudWindow
                 _columns.Set(item, 3, Ui.Money(invoice + OrderNewCarCommand.DeliveryFee), sortValue: invoice + OrderNewCarCommand.DeliveryFee);
                 if (spec.Id == _selected) item.Select(0);
             }
-            Ui.RestoreTableSelection(_list);
             _pick.RestoreRows();
             SyncCount();
         }

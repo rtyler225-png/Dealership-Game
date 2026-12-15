@@ -2494,3 +2494,9 @@ Headless Regional verified all-row, toggle, and range selection in Staff and Ana
 Windows with configurable tables now widen on opening when their visible columns need more room, up to the available viewport width. Analytics also fits the columns when changing tabs or the sheet’s month range. The Wiki sizes its database pane around the chosen columns. Dragging a divider or resizing a window takes precedence over automatic sizing.
 
 Headless Regional opened a 762-pixel Staff table and a 1,056-pixel Wiki table using saved wider columns. Divider drags widened Staff’s table by 85 pixels and gave the Wiki article 90 extra pixels. Hiding and reopening the database preserved the dragged position. The solution built cleanly and 16 Analytics and Wiki tests passed.
+
+## Build 192 - Keep blank cells at the end of table sorts
+
+The shared sorter leaves blank and dash cells at the bottom in either direction, including cells with a hidden numeric value. Changing a cell also clears any previous numeric key when the new value has none. Multi-column sort markers handle double-digit ranks, and text with long runs of digits compares numerically without overflowing.
+
+Factory orders now use one selection for both row highlighting and quantity changes. Headless Regional verified Ctrl+A across 65 trims, Ctrl-click to remove one, and Shift-click to set quantities across three. It also verified ascending and descending Staff Analytics gross profit with six numeric values and nine blanks. The solution built cleanly and 33 focused tests passed.

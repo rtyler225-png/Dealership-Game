@@ -151,7 +151,9 @@ public sealed class ColumnChooser
         if (_shown[slot].Wrap) item.SetAutowrapMode(slot, TextServer.AutowrapMode.WordSmart);
         if (color is { } c) item.SetCustomColor(slot, c);
         if (tip is not null) item.SetTooltipText(slot, tip);
-        if (sortValue is { } value) item.SetMeta($"sort_value_{slot}", value);
+        string sortKey = $"sort_value_{slot}";
+        if (sortValue is { } value) item.SetMeta(sortKey, value);
+        else if (item.HasMeta(sortKey)) item.RemoveMeta(sortKey);
     }
 
     private void Apply()

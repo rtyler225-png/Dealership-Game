@@ -14,7 +14,7 @@ public partial class ListSorter : Node
     private const string Up = " ▲", Down = " ▼";
 
     private static readonly Regex Number = new(@"^[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:\s*(?:%|x|mi))?$", RegexOptions.Compiled);
-    private static readonly Regex Marker = new(@"( ▲| ▼)\d?$", RegexOptions.Compiled);
+    private static readonly Regex Marker = new(@"( ▲| ▼)\d*$", RegexOptions.Compiled);
 
     /// <summary>Each row's place in the list's own order.</summary>
     private readonly Dictionary<ulong, int> _own = [];
@@ -183,17 +183,15 @@ public partial class ListSorter : Node
     /// <summary>Kind 0 is a number, 1 is words, 2 is empty.</summary>
     private (int Kind, double Value, string Text) Key(TreeItem row, int column)
     {
+        string text = row.GetText(column).Trim();
+        if (text is "" or "-" or "—")
+            return (2, 0, string.Empty);
+
         string key = $"sort_value_{column}";
         if (row.HasMeta(key) || _tree.HasMeta(key))
         {
             var data = row.HasMeta(key) ? row.GetMeta(key) : row.GetMetadata(column);
             if (data.VariantType is Variant.Type.Int or Variant.Type.Float) return (0, data.AsDouble(), string.Empty);
-        }
-
-        string text = row.GetText(column).Trim();
-        if (text is "" or "-" or "—")
-        {
-            return (2, 0, string.Empty);
         }
 
         string number = text.Replace("$", string.Empty).Replace('−', '-');
@@ -210,10 +208,15 @@ public partial class ListSorter : Node
         {
             if (char.IsAsciiDigit(a[i]) && char.IsAsciiDigit(b[j]))
             {
-                long x = 0, y = 0;
-                while (i < a.Length && char.IsAsciiDigit(a[i])) x = x * 10 + (a[i++] - '0');
-                while (j < b.Length && char.IsAsciiDigit(b[j])) y = y * 10 + (b[j++] - '0');
-                if (x != y) return x.CompareTo(y);
+                while (i < a.Length && a[i] == '0') i++;
+                while (j < b.Length && b[j] == '0') j++;
+                int fromA = i, fromB = j;
+                while (i < a.Length && char.IsAsciiDigit(a[i])) i++;
+                while (j < b.Length && char.IsAsciiDigit(b[j])) j++;
+                int length = (i - fromA).CompareTo(j - fromB);
+                if (length != 0) return length;
+                int digits = a.AsSpan(fromA, i - fromA).SequenceCompareTo(b.AsSpan(fromB, j - fromB));
+                if (digits != 0) return digits;
                 continue;
             }
 
