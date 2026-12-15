@@ -22,7 +22,7 @@ public partial class WikiWindow : HudWindow
     private LineEdit _search = null!, _wikiSearch = null!;
     private SpinBox _from = null!, _to = null!;
     private Label _results = null!;
-    private Button _back = null!, _databaseToggle = null!, _previous = null!, _next = null!;
+    private Button _back = null!, _databaseToggle = null!, _previous = null!, _next = null!, _copyPicked = null!;
     private readonly Stack<ViewState> _history = new();
     private readonly Dictionary<string, TreeItem> _items = [];
     private string _address = "home", _articleText = "", _signature = "", _makersKey = "";
@@ -123,6 +123,16 @@ public partial class WikiWindow : HudWindow
             () => { _signature = ""; Refresh(); });
         _picks = new MultiPick<string>(_table, row => row.GetMetadata(0).AsString(), _ => true,
             () => _matchingRows.Select(row => row.Address));
+        _picks.Changed += RefreshCopyButton;
+        _table.GuiInput += input =>
+        {
+            if (input is InputEventKey { Pressed: true, Echo: false, AltPressed: false, Keycode: Key.C } key
+                && (key.CtrlPressed || key.MetaPressed))
+            {
+                CopyPickedRows();
+                _table.AcceptEvent();
+            }
+        };
         _table.ColumnTitleClicked += (col, button) =>
         {
             if (button != (long)MouseButton.Left) return;
@@ -147,7 +157,9 @@ public partial class WikiWindow : HudWindow
         _results.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _previous = Ui.Button("Previous", () => { _pageIndex = Math.Max(0, _pageIndex - 1); _signature = ""; Refresh(); });
         _next = Ui.Button("Next", () => { _pageIndex++; _signature = ""; Refresh(); });
-        content.AddChild(Ui.Row(6, _results, _previous, _next));
+        _copyPicked = Ui.Button("Copy selected", CopyPickedRows, "Copy selected rows as TSV (Ctrl+C)");
+        _copyPicked.Disabled = true;
+        content.AddChild(Ui.Row(6, _results, _copyPicked, _previous, _next));
         return sidebar;
     }
 
@@ -244,6 +256,23 @@ public partial class WikiWindow : HudWindow
     }
 
     private static string Metadata(OptionButton picker) => picker.Selected >= 0 ? picker.GetItemMetadata(picker.Selected).AsString() : "";
+
+    private void RefreshCopyButton()
+    {
+        int count = _matchingRows.Count(row => _picks.Picked.Contains(row.Address));
+        _copyPicked.Disabled = count == 0;
+        _copyPicked.Text = count == 0 ? "Copy selected" : $"Copy selected ({count:N0})";
+    }
+
+    private void CopyPickedRows()
+    {
+        var rows = _matchingRows.Where(row => _picks.Picked.Contains(row.Address)).ToArray();
+        if (rows.Length == 0) return;
+
+        int[] columns = Enumerable.Range(0, _table.Columns).Select(_columns.LogicalColumn).ToArray();
+        DisplayServer.ClipboardSet(WikiDatabase.RowsToTsv(_category, rows, columns));
+        _session.Notify($"Copied {rows.Length:N0} selected Wiki rows.");
+    }
 
     private void OpenRowMenu(string address, Vector2 position)
     {
@@ -383,6 +412,7 @@ public partial class WikiWindow : HudWindow
             (int)_from.Value, (int)_to.Value, _sort, _descending, Metadata(_peopleRole));
         var rows = new WikiDatabase(sim).Query(query);
         _matchingRows = rows;
+        RefreshCopyButton();
         int pages = Math.Max(1, (rows.Count + PageSize - 1) / PageSize); _pageIndex = Math.Clamp(_pageIndex, 0, pages - 1);
         var shown = rows.Skip(_pageIndex * PageSize).Take(PageSize).ToList();
         string signature = $"{_category}|{_sort}|{_descending}|{_pageIndex}|" + string.Join('|', shown.Select(r => r.Address + string.Join('~', r.Cells)));

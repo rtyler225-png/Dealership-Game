@@ -2506,3 +2506,9 @@ Factory orders now use one selection for both row highlighting and quantity chan
 The Wiki’s Problems column distinguishes an unchecked car from one inspected with no problems found. Known counts sort numerically in either direction and unchecked cars stay at the bottom. The query uses only defects known to the dealer.
 
 The Regional regression covers unchecked, zero, one, and two known problems. Headless Regional verified both sort directions on the first page, with 63 known counts followed by 37 unchecked cars. The solution built cleanly and 35 Wiki, Analytics, and inventory tests passed.
+
+## Build 194 - Copy selected Wiki database rows
+
+The Wiki database shows a count on Copy selected whenever rows are selected. Ctrl+A selects every filtered match across pages, and Ctrl+C or Copy selected copies those rows as TSV. The export follows the current sort order and includes only the columns shown, in their current order.
+
+Headless Regional selected all 1,139 model-year rows, checked that selection survived paging, and invoked Ctrl+C. The TSV regression checks reordered columns and rows spanning a page boundary. The solution built cleanly and 18 Wiki and Analytics tests passed.

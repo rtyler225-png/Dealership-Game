@@ -54,6 +54,15 @@ public sealed class WikiDatabase(Simulation sim)
     public static bool HasProduction(WikiCategory c) => c is WikiCategory.Models or WikiCategory.Makers or WikiCategory.Engines or WikiCategory.Transmissions or WikiCategory.Chassis;
     public static bool HasYears(WikiCategory c) => c is not (WikiCategory.Staff or WikiCategory.People or WikiCategory.Parts or WikiCategory.Markets);
     public static bool HasPeopleRole(WikiCategory c) => c == WikiCategory.People;
+
+    public static string RowsToTsv(WikiCategory category, IEnumerable<WikiRow> rows, IReadOnlyList<int> columns)
+    {
+        var titles = Columns(category);
+        string Line(IReadOnlyList<string> cells) => string.Join('\t', columns.Select(column =>
+            cells[column].Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ')));
+        return string.Join('\n', rows.Select(row => Line(row.Cells)).Prepend(Line(titles)));
+    }
+
     public bool IsCurrent(int lastYear, string makerId) => lastYear >= Year && !(Catalog.FindManufacturer(makerId)?.DefunctYear <= Year);
     private string Maker(string id) => Catalog.FindManufacturer(id)?.Name ?? "";
     private string ModelName(VehicleModel model) => Catalog.GenerationsOf(model).Count(m => m.FirstYear <= Year) > 1

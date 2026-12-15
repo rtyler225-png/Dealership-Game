@@ -14,6 +14,18 @@ namespace DealershipTycoon.Sim.Tests;
 public class WikiDatabaseTests
 {
     [Fact]
+    public void Regional_wiki_export_keeps_query_order_and_the_chosen_columns_across_pages()
+    {
+        var sim = PlayableScenarios.Create(TestContent.Database, "regional_late", seed: 17);
+        var rows = new WikiDatabase(sim).Query(new(WikiCategory.ModelYears, SortColumn: 5, Descending: true));
+        var selected = rows.Skip(90).Take(25).ToArray();
+        Assert.Equal(25, selected.Length);
+        var lines = WikiDatabase.RowsToTsv(WikiCategory.ModelYears, selected, [0, 5, 2]).Split('\n');
+        Assert.Equal("Model / trim\tNew price\tYear", lines[0]);
+        Assert.Equal(selected.Select(row => $"{row.Cells[0]}\t{row.Cells[5]}\t{row.Cells[2]}"), lines.Skip(1));
+    }
+
+    [Fact]
     public void Regional_vehicle_problem_sort_keeps_unchecked_cars_below_known_counts()
     {
         var sim = PlayableScenarios.Create(TestContent.Database, "regional_late", seed: 17);
