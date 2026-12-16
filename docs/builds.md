@@ -2520,7 +2520,19 @@ Growth fell in all eight openings at month three and six of eight at month six. 
 
 Three separate one-year runs on seeds 17, 29 and 47 showed why the first eight results need qualification. Seed 17 rose from 83.5% to 92.2% growth at six months. Across all eleven seeds, mean six-month growth fell from 84.6% to 78.8% and the number reaching 90% fell from four to one. The three one-year runs averaged $1.899M closing equity versus $1.829M with immediate reach. Seed 17 gained $286,086 at year end while seeds 29 and 47 lost $42,546 and $34,986 respectively.
 
-All eleven cases passed, including spend checks. The eight shorter runs reproduced all 48 monthly checkpoints on repeat. Run with `PLAYTHROUGH=1` and `dotnet test --filter Regional_ad_ramp --logger "console;verbosity=detailed"`. The live settings remain unchanged.
+The follow-up ran both schedules through month twelve for all eleven seeds. Each owner paid $23,520 for the year. The 22 runs reproduced all 168 earlier monthly checkpoints for cash, equity, sales and auction purchases.
+
+| Eleven-seed average | Immediate reach | Three-month buildup |
+| --- | ---: | ---: |
+| Equity at six months | $1,384,785 | $1,340,863 |
+| Equity gained in months 7–12 | $480,570 | $543,219 |
+| Year-end equity | $1,865,356 | $1,884,081 |
+| Year-end cash | $1,693,728 | $1,710,068 |
+| Annual sales | 1,215 | 1,224 |
+
+The slower start cost about $44k in average equity at six months. By year end, gradual reach was ahead by $18,725 on average but behind in six of eleven pairs. The median paired difference was −$6,104. Without seed 17, the average difference was −$8,011. The evidence suggests a slower opening with similar annual earnings, with no consistent advantage for either schedule.
+
+All eleven paired tests passed, including spend checks. Run with `PLAYTHROUGH=1` and `dotnet test --filter Regional_ad_ramp --logger "console;verbosity=detailed"`. The live settings remain unchanged.
 
 #### Audience overlap experiment
 

@@ -375,22 +375,23 @@ public class PlaythroughReport(ITestOutputHelper output)
     }
 
     [Theory]
-    [InlineData(101UL, 6)]
-    [InlineData(102UL, 6)]
-    [InlineData(103UL, 6)]
-    [InlineData(104UL, 6)]
-    [InlineData(105UL, 6)]
-    [InlineData(106UL, 6)]
-    [InlineData(107UL, 6)]
-    [InlineData(108UL, 6)]
-    [InlineData(17UL, 12)]
-    [InlineData(29UL, 12)]
-    [InlineData(47UL, 12)]
-    public void Regional_ad_ramp(ulong seed, int months)
+    [InlineData(101UL)]
+    [InlineData(102UL)]
+    [InlineData(103UL)]
+    [InlineData(104UL)]
+    [InlineData(105UL)]
+    [InlineData(106UL)]
+    [InlineData(107UL)]
+    [InlineData(108UL)]
+    [InlineData(17UL)]
+    [InlineData(29UL)]
+    [InlineData(47UL)]
+    public void Regional_ad_ramp(ulong seed)
     {
-        RunPlaythrough("regional_late", seed, months, budgetAware: false,
-            storeLoanApr: 0.24, downPercent: 35, factoryOrders: true, auctionBid: DefaultBidPct,
-            adRampMonths: 3, campaigns: [MarketingCampaignKind.HighwayBillboard, MarketingCampaignKind.RadioNewspaper]);
+        foreach (int rampMonths in new[] { 0, 3 })
+            RunPlaythrough("regional_late", seed, months: 12, budgetAware: false,
+                storeLoanApr: 0.24, downPercent: 35, factoryOrders: true, auctionBid: DefaultBidPct,
+                adRampMonths: rampMonths, campaigns: [MarketingCampaignKind.HighwayBillboard, MarketingCampaignKind.RadioNewspaper]);
     }
 
     private void RunPlaythrough(string scenario, ulong seed, int months, bool budgetAware,
