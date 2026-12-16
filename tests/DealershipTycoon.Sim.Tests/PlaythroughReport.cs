@@ -285,10 +285,24 @@ public class PlaythroughReport(ITestOutputHelper output)
             factoryOrders: true, auctionBid: DefaultBidPct, skipReconOverPercent: skipOverPercent);
     }
 
+    [Theory]
+    [InlineData(17UL, 0)]
+    [InlineData(17UL, 25)]
+    [InlineData(29UL, 0)]
+    [InlineData(29UL, 25)]
+    [InlineData(47UL, 0)]
+    [InlineData(47UL, 25)]
+    public void Regional_one_year_selective_recon(ulong seed, int minReturnPercent)
+    {
+        RunPlaythrough("regional_late", seed, months: 12, budgetAware: false,
+            factoryOrders: true, auctionBid: DefaultBidPct, minFlaggedRepairReturnPercent: minReturnPercent);
+    }
+
     private void RunPlaythrough(string scenario, ulong seed, int months, bool budgetAware,
         double? storeLoanApr = null, int downPercent = 20, bool sellNotes = false, bool factoryOrders = false,
         double? markup = null, double? auctionBid = null, int? factoryStockTarget = null, int monthsBeforeAdvertising = 0,
-        ReconPreset? reconPreset = null, int? skipReconOverPercent = null, params MarketingCampaignKind[] campaigns)
+        ReconPreset? reconPreset = null, int? skipReconOverPercent = null, int? minFlaggedRepairReturnPercent = null,
+        params MarketingCampaignKind[] campaigns)
     {
         if (Environment.GetEnvironmentVariable("PLAYTHROUGH") != "1") return;
         var sim = PlayableScenarios.Create(TestContent.Database, scenario, seed);
@@ -316,6 +330,7 @@ public class PlaythroughReport(ITestOutputHelper output)
         var events = new List<SimEvent>();
         var leftReasons = new SortedDictionary<string, int>();
         int sold = 0, bought = 0, ordered = 0, quits = 0, reconditioned = 0, skippedRepairs = 0;
+        int approvedFlaggedRepairs = 0, removedRepairItems = 0;
         int factoryTarget = factoryStockTarget ?? (factoryOrders ? sim.Cars.Values.Count(car => car.IsFactoryNew) : 0);
         int factorySaleDayTotal = 0, peakFactorySaleStock = 0;
         long soldProfit = 0, startEquity = Equity(sim);
@@ -330,6 +345,7 @@ public class PlaythroughReport(ITestOutputHelper output)
         if (factoryOrders) strategy += $", replenish up to {factoryTarget} new cars";
         strategy += reconPreset is { } repairPolicy ? $", recon {repairPolicy} in all bands" : ", default recon by price band";
         if (skipReconOverPercent is int limit) strategy += $", skip repair estimates above {limit}% of retail guide";
+        if (minFlaggedRepairReturnPercent is int minReturn) strategy += $", trim flagged plans below {minReturn}% projected return";
         foreach (var advertising in campaigns)
             strategy += $", {CitySystem.CampaignSpec(advertising).Name} from month {monthsBeforeAdvertising + 1}";
         string lendingPolicy = storeLoanApr is double rate ? $"Fair credit or better, {downPercent}% down, {rate:P0} APR" : "store lending off";
@@ -340,6 +356,8 @@ public class PlaythroughReport(ITestOutputHelper output)
         void Do(ISimCommand command)
         {
             var result = command.Execute(sim);
+            if (result.Succeeded && command is SetReconPartTierCommand { Tier: RepairTier.Skip }) removedRepairItems++;
+            if (result.Succeeded && command is ApproveReconPlanCommand) approvedFlaggedRepairs++;
             if (!result.Succeeded)
             {
                 string name = command.GetType().Name;
@@ -363,7 +381,7 @@ public class PlaythroughReport(ITestOutputHelper output)
             if (factoryOrders && sim.Calendar.IsAuctionDay(sim.Today))
                 OrderFactoryStock(sim, factoryTarget, Do);
             OwnerTurn(sim, Do, AllRoles, budgetAware, bidPct: bid, markup: markup ?? TestMarkup,
-                skipFlaggedRepairs: skipReconOverPercent is not null);
+                skipFlaggedRepairs: skipReconOverPercent is not null, minFlaggedRepairReturnPercent: minFlaggedRepairReturnPercent);
             events.Clear();
             for (int tick = 0; tick < SimTime.TicksPerDay; tick++)
             {
@@ -428,8 +446,13 @@ public class PlaythroughReport(ITestOutputHelper output)
         long reconSpend = -sim.Ledger.Entries.Where(entry => entry.Category == LedgerCategory.Recon).Sum(entry => entry.Amount);
         long comebackSpend = -sim.Ledger.Entries.Where(entry => entry.Category == LedgerCategory.Comebacks).Sum(entry => entry.Amount);
         output.WriteLine($"  repairs: {reconditioned} recon jobs completed, {reconSpend:N0} net recon cash cost, {comebackSpend:N0} comeback cash cost");
-        if (skipReconOverPercent is not null)
+        if (skipReconOverPercent is not null || minFlaggedRepairReturnPercent is not null)
             output.WriteLine($"  repairs skipped at approval: {skippedRepairs}");
+        if (minFlaggedRepairReturnPercent is not null)
+        {
+            Assert.True(approvedFlaggedRepairs + skippedRepairs > 0);
+            output.WriteLine($"  flagged plans approved: {approvedFlaggedRepairs}, parts removed from flagged plans: {removedRepairItems}");
+        }
         if (factoryStockTarget is not null)
             output.WriteLine($"  new cars for sale: average {factorySaleDayTotal / (double)(months * daysPerMonth):F1}, peak {peakFactorySaleStock}");
         if (factoryOrders) Assert.True(ordered > 0);
@@ -679,7 +702,8 @@ public class PlaythroughReport(ITestOutputHelper output)
     }
 
     private static void OwnerTurn(Simulation sim, Action<ISimCommand> issue, string[] roles, bool budgetAware = false,
-        double? bidPct = null, bool expand = false, double markup = TestMarkup, bool skipFlaggedRepairs = false)
+        double? bidPct = null, bool expand = false, double markup = TestMarkup, bool skipFlaggedRepairs = false,
+        int? minFlaggedRepairReturnPercent = null)
     {
         var rules = sim.State.Rules;
         if (rules.Bankrupt) return;
@@ -735,7 +759,12 @@ public class PlaythroughReport(ITestOutputHelper output)
         {
             var unchecked_ = stock.Where(c => c.Status == CarStatus.OnStall && !c.ReconInspected).Take(2).Select(c => c.Id).ToList();
             if (unchecked_.Count > 0) issue(new SendCarsToReconCommand(unchecked_));
-            if (skipFlaggedRepairs)
+            if (minFlaggedRepairReturnPercent is int minReturn)
+            {
+                foreach (var car in stock.Where(c => c.ActiveReconPlan is { AwaitingApproval: true } && sim.CanSkipRepairs(c)))
+                    TrimRepairPlan(sim, car, issue, minReturn);
+            }
+            else if (skipFlaggedRepairs)
             {
                 var flagged = stock.Where(c => c.ActiveReconPlan is { AwaitingApproval: true } && sim.CanSkipRepairs(c))
                     .Select(c => c.Id).ToList();
@@ -746,6 +775,22 @@ public class PlaythroughReport(ITestOutputHelper output)
                 issue(new ApproveReconPlansCommand(stock.Where(c => c.ActiveReconPlan is not null).Select(c => c.Id).ToList()));
             }
         }
+    }
+
+    private static void TrimRepairPlan(Simulation sim, Car car, Action<ISimCommand> issue, int minReturnPercent)
+    {
+        var plan = car.ActiveReconPlan!;
+        foreach (var item in plan.Items.Where(item => !item.Completed && item.Tier != RepairTier.Skip)
+                     .OrderByDescending(item => item.EstimatedCost))
+        {
+            if (plan.EstimatedTotalCost * (100L + minReturnPercent) <= sim.Guide.ProjectedGain(car, plan) * 100L) break;
+            issue(new SetReconPartTierCommand(car.Id, item.PartId, RepairTier.Skip));
+        }
+
+        if (plan.Items.All(item => item.Completed || item.Tier == RepairTier.Skip))
+            issue(new SkipRepairsOnCarsCommand([car.Id]));
+        else
+            issue(new ApproveReconPlanCommand(car.Id));
     }
 
     private static void AssertSane(Simulation sim, string scenario, int day)

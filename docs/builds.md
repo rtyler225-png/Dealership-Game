@@ -2536,3 +2536,15 @@ Nine matched one-year runs held the default repair tiers fixed and compared appr
 | Skip above 10% | 39 | 976 | $9k | $1.513M |
 
 The 10% cutoff lowered ending equity in every matched seed. The 25% cutoff finished ahead in one of three. Approving the estimates finished about $29k above the 25% cutoff and $64k above the 10% cutoff in average ending equity. All nine runs passed, exact approval-control checkpoints were reproduced, and the tests used the normal Skip Repairs command. Run the comparison with `PLAYTHROUGH=1` and `dotnet test --filter Regional_one_year_recon_cutoff_comparison --logger "console;verbosity=detailed"`.
+
+### Regional selective repair check
+
+Six one-year runs used the same sourcing and default repair tiers. For estimates flagged above 25% of retail, the owner removed the most expensive remaining part until the projected retail gain covered either 100% or 125% of estimated cost. The projection uses the shop's public guide and does not guarantee a sale price.
+
+| Seed | Break-even equity | 25% return equity | Parts removed at 25% | Change in sales |
+| --- | ---: | ---: | ---: | ---: |
+| 17 | $1,655,929 | $1,655,929 | 0 | 0 |
+| 29 | $1,476,258 | $1,462,367 | 2 | −31 |
+| 47 | $1,598,947 | $1,636,129 | 1 | +51 |
+
+All 65 flagged plans met break-even without edits and reproduced the approve-all results. The stricter rule removed three parts across the three runs and skipped no whole plans. Average equity rose $7,764 (0.49%), with the entire net gain coming from seed 47. The mixed results give little reason to change the default policy. All six runs passed with `PLAYTHROUGH=1` and `dotnet test --filter Regional_one_year_selective_recon --logger "console;verbosity=detailed"`.
