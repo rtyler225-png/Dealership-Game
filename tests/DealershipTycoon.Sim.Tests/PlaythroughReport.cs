@@ -341,6 +341,23 @@ public class PlaythroughReport(ITestOutputHelper output)
             experimentalAdMultiplier: 1 + boost, campaigns: [billboard, radio]);
     }
 
+    [Theory]
+    [InlineData(101UL)]
+    [InlineData(102UL)]
+    [InlineData(103UL)]
+    [InlineData(104UL)]
+    [InlineData(105UL)]
+    [InlineData(106UL)]
+    [InlineData(107UL)]
+    [InlineData(108UL)]
+    public void Regional_six_month_opening_comparison(ulong seed)
+    {
+        RunPlaythrough("regional_late", seed, months: 6, budgetAware: false, auctionBid: DefaultBidPct);
+        RunPlaythrough("regional_late", seed, months: 6, budgetAware: false,
+            storeLoanApr: 0.24, downPercent: 35, factoryOrders: true, auctionBid: DefaultBidPct,
+            campaigns: [MarketingCampaignKind.HighwayBillboard, MarketingCampaignKind.RadioNewspaper]);
+    }
+
     private void RunPlaythrough(string scenario, ulong seed, int months, bool budgetAware,
         double? storeLoanApr = null, int downPercent = 20, bool sellNotes = false, bool factoryOrders = false,
         double? markup = null, double? auctionBid = null, int? factoryStockTarget = null, int monthsBeforeAdvertising = 0,
@@ -515,7 +532,7 @@ public class PlaythroughReport(ITestOutputHelper output)
             Assert.NotEmpty(loans);
             output.WriteLine($"  store loans: {loans.Count} written, {loans.Count(l => l.Status == LoanStatus.PaidOff)} paid off, "
                 + $"{loans.Count(l => l.Status == LoanStatus.Repossessed)} repossessed, {loans.Count(l => l.Status == LoanStatus.Lost)} lost, "
-                + $"{loans.Count(l => l.Status == LoanStatus.Sold)} notes sold, {loans.Sum(l => l.Owed):N0} receivable at year-end");
+                + $"{loans.Count(l => l.Status == LoanStatus.Sold)} notes sold, {loans.Sum(l => l.Owed):N0} receivable after {months} months");
             long defaultWriteOffs = -sim.Ledger.Disposals.Where(d => d.Kind == DisposalKind.WriteOff && !d.IsNoteSale).Sum(d => d.Profit);
             output.WriteLine($"  store loan default write-offs: {defaultWriteOffs:N0} net of recovered cars");
             if (sellNotes)
@@ -536,7 +553,9 @@ public class PlaythroughReport(ITestOutputHelper output)
             output.WriteLine($"  refused {name} x{count}: {firstReason[name]}");
         }
 
-        if (scenario == "regional_late" && months == 6 && bid == DefaultBidPct)
+        // The opening growth range is calibrated for the auction-only owner.
+        if (scenario == "regional_late" && months == 6 && bid == DefaultBidPct
+            && !factoryOrders && storeLoanApr is null && campaigns.Length == 0)
         {
             Assert.False(sim.State.Rules.Bankrupt);
             Assert.InRange(growth, 0.25, 0.65);

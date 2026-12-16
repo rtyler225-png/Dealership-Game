@@ -2469,6 +2469,25 @@ Both campaigns improved ending equity in every matched run after paying for the 
 
 ### Regional advertising with factory stock and store loans
 
+#### Six-month opening check on fresh seeds
+
+Eight consecutive seeds started with $750,000 equity, a 110% auction bid cap and 8% markup. The combined strategy also replenished up to 24 factory-new cars, ran both continuous ads from opening and offered Fair credit or better financing at 35% down and 24% APR. Both strategies used the live Regional settings.
+
+| Seed | Auction-only growth | Combined growth | Combined ending equity | Outstanding store loans |
+| --- | ---: | ---: | ---: | ---: |
+| 101 | 37.6% | 67.6% | $1,256,661 | $74,754 |
+| 102 | 49.9% | 80.5% | $1,354,002 | $75,032 |
+| 103 | 52.4% | 81.0% | $1,357,505 | $63,802 |
+| 104 | 44.1% | 80.7% | $1,355,531 | $71,469 |
+| 105 | 58.2% | 100.0% | $1,500,081 | $92,887 |
+| 106 | 48.4% | 92.2% | $1,441,450 | $71,414 |
+| 107 | 61.1% | 95.2% | $1,463,776 | $90,075 |
+| 108 | 48.3% | 79.6% | $1,347,213 | $70,764 |
+
+Mean growth was 50.0% with auctions alone and 84.6% with the combined strategy. Three combined runs reached at least 90% growth. Seed 105 doubled by $81, closing with $1,311,705 cash and $1,515,496 Analytics net worth. Equity includes outstanding store loans at book value. This comparison measures the full strategy together and cannot isolate the effect of any single choice.
+
+All eight paired tests passed. The 25–65% growth check applies to auction-only runs. Combined runs check solvency, factory deliveries, lending and ad spend without imposing a growth ceiling. Reproduce with `PLAYTHROUGH=1` and `dotnet test --filter Regional_six_month_opening_comparison --logger "console;verbosity=detailed"`.
+
 #### Audience overlap experiment
 
 In six one-year simulations, both campaigns ran from opening with factory restocking, 35% down and 24% APR for Fair credit or better. The test assumed half the billboard audience already saw Radio & Newspaper. This reduced the combined arrival bonus from 39% to 31.5% only in the experimental runs. Campaign costs ($23,520 per year), sentiment and mood effects stayed the same.
