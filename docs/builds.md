@@ -2469,6 +2469,17 @@ Both campaigns improved ending equity in every matched run after paying for the 
 
 ### Regional advertising with factory stock and store loans
 
+Three further one-year runs with both ads active and lending disabled complete the comparison below. Each row averages seeds 17, 29 and 47 with $750k opening equity, a target of 24 new cars, 110% auction bids and 8% markup. The ads ran from opening whenever enabled.
+
+| Both ads | Store loans | Six-month sales | Six-month equity growth | Year-end equity | Year-end cash |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Off | Off | 562 | 53.2% | $1.577M | $1.466M |
+| Off | On | 585 | 62.2% | $1.725M | $1.552M |
+| On | Off | 682 | 76.1% | $1.802M | $1.698M |
+| On | On | 715 | 84.7% | $1.829M | $1.676M |
+
+Advertising added about 23 percentage points of early growth with or without lending. With both ads running, lending added 8.6 points and took the fastest seed (47) from 81.6% to 91.3% growth. By year end, lending alongside both ads added $28k in average equity but left $22k less cash. If the opening pace needs revisiting, test Regional advertising first. These three seeds provide limited evidence for changing lending terms. All three new cases passed, including the $23,520 ad spend check. Reproduce with `PLAYTHROUGH=1` and `dotnet test --filter Regional_one_year_both_ads_without_lending --logger "console;verbosity=detailed"`.
+
 Six matched one-year runs compared both continuous campaigns with advertising off. Both groups targeted 24 new cars and offered in-house financing at Fair credit or better, 35% down, and 24% APR. Running both ads cost $23,520 per year. Six-month equity growth rose from 52.3–70.6% without ads to 79.4–91.3% with ads. The advertised strategy gained $635k in the first half and $444k in the second half on average.
 
 The two ads raised average year-end equity from $1.725M to $1.829M after advertising costs and increased average sales from 1,146 to 1,234. Individual equity differences ranged from −$22k to +$181k. One aggressive run approached a six-month doubling under the existing Regional setting. All six cases passed and the controls matched earlier checkpoints. Run them with `PLAYTHROUGH=1` and `dotnet test --filter Regional_one_year_advertising_with_factory_and_lending --logger "console;verbosity=detailed"`.

@@ -225,6 +225,17 @@ public class PlaythroughReport(ITestOutputHelper output)
     }
 
     [Theory]
+    [InlineData(17UL)]
+    [InlineData(29UL)]
+    [InlineData(47UL)]
+    public void Regional_one_year_both_ads_without_lending(ulong seed)
+    {
+        RunPlaythrough("regional_late", seed, months: 12, budgetAware: false,
+            factoryOrders: true, auctionBid: DefaultBidPct,
+            campaigns: [MarketingCampaignKind.HighwayBillboard, MarketingCampaignKind.RadioNewspaper]);
+    }
+
+    [Theory]
     [InlineData(17UL, null)]
     [InlineData(17UL, 0)]
     [InlineData(17UL, 6)]
