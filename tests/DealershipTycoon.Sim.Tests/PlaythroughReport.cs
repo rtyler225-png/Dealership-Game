@@ -236,6 +236,20 @@ public class PlaythroughReport(ITestOutputHelper output)
     }
 
     [Theory]
+    [InlineData(17UL, MarketingCampaignKind.HighwayBillboard)]
+    [InlineData(17UL, MarketingCampaignKind.RadioNewspaper)]
+    [InlineData(29UL, MarketingCampaignKind.HighwayBillboard)]
+    [InlineData(29UL, MarketingCampaignKind.RadioNewspaper)]
+    [InlineData(47UL, MarketingCampaignKind.HighwayBillboard)]
+    [InlineData(47UL, MarketingCampaignKind.RadioNewspaper)]
+    public void Regional_one_year_single_ad_with_lending(ulong seed, MarketingCampaignKind campaign)
+    {
+        RunPlaythrough("regional_late", seed, months: 12, budgetAware: false,
+            storeLoanApr: 0.24, downPercent: 35, factoryOrders: true, auctionBid: DefaultBidPct,
+            campaigns: [campaign]);
+    }
+
+    [Theory]
     [InlineData(17UL, null)]
     [InlineData(17UL, 0)]
     [InlineData(17UL, 6)]

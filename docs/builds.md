@@ -2469,6 +2469,17 @@ Both campaigns improved ending equity in every matched run after paying for the 
 
 ### Regional advertising with factory stock and store loans
 
+With lending enabled (Fair credit or better, 35% down, 24% APR), six single-campaign runs filled in the middle two rows below. The controls use the same seeds 17, 29 and 47 and the same factory and auction restocking. All campaigns started on opening day.
+
+| Campaign | Annual spend | Mean six-month growth | Six-month range | Mean six-month sales | Mean year-end equity |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| None | $0 | 62.2% | 52.3–70.6% | 585 | $1.725M |
+| Highway Billboard | $8,160 | 68.0% | 58.1–73.8% | 632 | $1.761M |
+| Radio & Newspaper | $15,360 | 74.6% | 63.5–81.6% | 639 | $1.771M |
+| Both | $23,520 | 84.7% | 79.4–91.3% | 715 | $1.829M |
+
+Both campaigns together beat either single campaign at six months in every seed. The billboard alone kept growth below 74% across these runs and finished about $36k ahead of no advertising on average. All three advertising strategies trailed no advertising at year end on seed 17. The sample supports testing overlap between campaigns if Regional needs a slower opening. The current arrival calculation adds 15% and 24% before traffic limits. All six new cases passed, including spending checks, with `PLAYTHROUGH=1` and `dotnet test --filter Regional_one_year_single_ad_with_lending --logger "console;verbosity=detailed"`.
+
 Three further one-year runs with both ads active and lending disabled complete the comparison below. Each row averages seeds 17, 29 and 47 with $750k opening equity, a target of 24 new cars, 110% auction bids and 8% markup. The ads ran from opening whenever enabled.
 
 | Both ads | Store loans | Six-month sales | Six-month equity growth | Year-end equity | Year-end cash |
