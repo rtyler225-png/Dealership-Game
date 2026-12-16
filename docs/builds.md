@@ -2469,6 +2469,20 @@ Both campaigns improved ending equity in every matched run after paying for the 
 
 ### Regional advertising with factory stock and store loans
 
+#### Audience overlap experiment
+
+In six one-year simulations, both campaigns ran from opening with factory restocking, 35% down and 24% APR for Fair credit or better. The test assumed half the billboard audience already saw Radio & Newspaper. This reduced the combined arrival bonus from 39% to 31.5% only in the experimental runs. Campaign costs ($23,520 per year), sentiment and mood effects stayed the same.
+
+| Seed | Current six-month growth | With overlap | Change in year-end equity |
+| --- | ---: | ---: | ---: |
+| 17 | 83.5% | 82.1% | +$52,965 |
+| 29 | 79.4% | 73.4% | −$24,239 |
+| 47 | 91.3% | 92.2% | +$124,179 |
+
+Mean six-month growth fell from 84.7% to 82.6%, but the fastest opening got faster. Mean year-end equity rose from $1.829M to $1.880M. These three seeds give little support for using this adjustment to prevent near-doubling. The live settings remain unchanged. All six cases passed and all 36 monthly control rows matched the original runs. Reproduce with `PLAYTHROUGH=1` and `dotnet test --filter Regional_one_year_ad_overlap --logger "console;verbosity=detailed"`.
+
+#### Individual campaign comparison
+
 With lending enabled (Fair credit or better, 35% down, 24% APR), six single-campaign runs filled in the middle two rows below. The controls use the same seeds 17, 29 and 47 and the same factory and auction restocking. All campaigns started on opening day.
 
 | Campaign | Annual spend | Mean six-month growth | Six-month range | Mean six-month sales | Mean year-end equity |

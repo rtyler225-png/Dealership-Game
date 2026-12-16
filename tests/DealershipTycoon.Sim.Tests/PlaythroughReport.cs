@@ -323,11 +323,29 @@ public class PlaythroughReport(ITestOutputHelper output)
             factoryOrders: true, auctionBid: DefaultBidPct, minFlaggedRepairReturnPercent: minReturnPercent);
     }
 
+    [Theory]
+    [InlineData(17UL, 0)]
+    [InlineData(17UL, 50)]
+    [InlineData(29UL, 0)]
+    [InlineData(29UL, 50)]
+    [InlineData(47UL, 0)]
+    [InlineData(47UL, 50)]
+    public void Regional_one_year_ad_overlap(ulong seed, int overlapPercent)
+    {
+        var billboard = MarketingCampaignKind.HighwayBillboard;
+        var radio = MarketingCampaignKind.RadioNewspaper;
+        double boost = CitySystem.CampaignSpec(billboard).ArrivalBoost * (1 - overlapPercent / 100.0)
+            + CitySystem.CampaignSpec(radio).ArrivalBoost;
+        RunPlaythrough("regional_late", seed, months: 12, budgetAware: false,
+            storeLoanApr: 0.24, downPercent: 35, factoryOrders: true, auctionBid: DefaultBidPct,
+            experimentalAdMultiplier: 1 + boost, campaigns: [billboard, radio]);
+    }
+
     private void RunPlaythrough(string scenario, ulong seed, int months, bool budgetAware,
         double? storeLoanApr = null, int downPercent = 20, bool sellNotes = false, bool factoryOrders = false,
         double? markup = null, double? auctionBid = null, int? factoryStockTarget = null, int monthsBeforeAdvertising = 0,
         ReconPreset? reconPreset = null, int? skipReconOverPercent = null, int? minFlaggedRepairReturnPercent = null,
-        params MarketingCampaignKind[] campaigns)
+        double? experimentalAdMultiplier = null, params MarketingCampaignKind[] campaigns)
     {
         if (Environment.GetEnvironmentVariable("PLAYTHROUGH") != "1") return;
         var sim = PlayableScenarios.Create(TestContent.Database, scenario, seed);
@@ -371,6 +389,7 @@ public class PlaythroughReport(ITestOutputHelper output)
         strategy += reconPreset is { } repairPolicy ? $", recon {repairPolicy} in all bands" : ", default recon by price band";
         if (skipReconOverPercent is int limit) strategy += $", skip repair estimates above {limit}% of retail guide";
         if (minFlaggedRepairReturnPercent is int minReturn) strategy += $", trim flagged plans below {minReturn}% projected return";
+        if (experimentalAdMultiplier is double factor) strategy += $", experimental ad lift {factor - 1:P1}";
         foreach (var advertising in campaigns)
             strategy += $", {CitySystem.CampaignSpec(advertising).Name} from month {monthsBeforeAdvertising + 1}";
         string lendingPolicy = storeLoanApr is double rate ? $"Fair credit or better, {downPercent}% down, {rate:P0} APR" : "store lending off";
@@ -410,6 +429,10 @@ public class PlaythroughReport(ITestOutputHelper output)
             events.Clear();
             for (int tick = 0; tick < SimTime.TicksPerDay; tick++)
             {
+                // The city rebuilds its cache after sales and at day boundaries. Only the
+                // overlap experiment replaces the arrival factor, leaving fees and mood intact.
+                if (experimentalAdMultiplier is double multiplier)
+                    sim.State.City.CachedCampaignArrivalBoost = multiplier;
                 sim.Tick();
                 sim.DrainEvents(events);
             }
