@@ -40,6 +40,24 @@ Each row compares the same dealership in years five and six. The change in annua
 
 Percentage growth slowed in 11 of 15 careers. In 2 of those, the dealership still added more equity in dollars. Sales rose in 6 of the 6 careers with larger dollar gains. The five strategies reuse the same three seeds, so these counts describe the sample only.
 
+## Advertising with held cars inspected first
+
+All three schedules prioritize the oldest held cars and skip queued or ineligible inspections. Each owner uses factory orders and lending. The billboard and radio campaigns run at full reach from the indicated start. The table averages the same three seeds as the six-year careers above.
+
+| Ad start | Six-month growth | Year 1 equity | Year 5 growth | Year 6 growth | Year 6 sales | Year 6 equity |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| No ads | 59.8% | $1,807,841 | 21.6% | 15.4% | 1,447 | $7,920,113 |
+| Opening day | 89.1% | $2,167,868 | 20.8% | 15.1% | 1,522 | $9,025,255 |
+| Month seven | 59.8% | $1,969,445 | 22.4% | 16.3% | 1,574 | $8,984,736 |
+
+| Seed | Six-month growth with immediate ads | Six-month growth with delayed ads | Year 6 equity difference, delayed minus immediate ($) |
+| ---: | ---: | ---: | ---: |
+| 17 | 96.5% | 69.7% | -235,836 |
+| 29 | 75.9% | 52.3% | +142,493 |
+| 47 | 95.0% | 57.5% | -28,214 |
+
+Delaying both campaigns changed mean closing equity by -40,519 dollars (-0.45%). These are player choices under the same Regional tuning.
+
 ## Advertising from opening
 
 Both schedules use factory orders and lending. Gradual reach is experimental. It builds to the full traffic bonus by day 24 at the same daily cost.
@@ -67,7 +85,7 @@ The filter runs only Regional. Leave BID_PCT unset for the default auction bid.
 
 ```powershell
 $env:PLAYTHROUGH = '1'
-dotnet test tests/DealershipTycoon.Sim.Tests -c Release --filter "Regional_six_year_|Regional_ad_ramp" --logger "console;verbosity=detailed" | Set-Content -Encoding utf8 regional.test.log
+dotnet test tests/DealershipTycoon.Sim.Tests -c Release --filter "Regional_six_year_|Regional_ad_ramp|Regional_held_stock_ad_timing" --logger "console;verbosity=detailed" | Set-Content -Encoding utf8 regional.test.log
 python tools/regional_balance.py regional.test.log
 ```
 

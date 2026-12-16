@@ -306,6 +306,25 @@ public class PlaythroughReport(ITestOutputHelper output)
 
     [Theory]
     [InlineData(17UL, null)]
+    [InlineData(17UL, 0)]
+    [InlineData(17UL, 6)]
+    [InlineData(29UL, null)]
+    [InlineData(29UL, 0)]
+    [InlineData(29UL, 6)]
+    [InlineData(47UL, null)]
+    [InlineData(47UL, 0)]
+    [InlineData(47UL, 6)]
+    public void Regional_held_stock_ad_timing(ulong seed, int? monthsBeforeAdvertising)
+    {
+        RunPlaythrough("regional_late", seed, months: RegionalCareerMonths, budgetAware: false,
+            storeLoanApr: 0.24, downPercent: 35, factoryOrders: true, auctionBid: DefaultBidPct,
+            inspections: InspectionPolicy.Filter | InspectionPolicy.HeldFirst,
+            monthsBeforeAdvertising: monthsBeforeAdvertising ?? 0,
+            campaigns: monthsBeforeAdvertising is null ? [] : [MarketingCampaignKind.HighwayBillboard, MarketingCampaignKind.RadioNewspaper]);
+    }
+
+    [Theory]
+    [InlineData(17UL, null)]
     [InlineData(17UL, ReconPreset.QuickFlip)]
     [InlineData(17UL, ReconPreset.QualityBulletproof)]
     [InlineData(29UL, null)]
