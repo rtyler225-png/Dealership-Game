@@ -433,6 +433,9 @@ public class PlaythroughReport(ITestOutputHelper output)
         long previousYearEquity = startEquity;
         long previousYearNetWorth = DealershipAnalytics.BuildBalanceSheet(sim).NetWorth;
         int previousYearSales = 0;
+        int yearArrivals = 0, yearStock = 0, yearTrades = 0, previousYearPurchases = 0;
+        long previousYearProfit = 0;
+        double yearConfidence = 0;
         long lowestClosingCash = sim.Ledger.Cash;
         long peakClosingFloorplan = sim.Ledger.FloorplanBalance;
         double bid = auctionBid ?? BidPct;
@@ -502,6 +505,8 @@ public class PlaythroughReport(ITestOutputHelper output)
             {
                 switch (e)
                 {
+                    case CustomerArrived: yearArrivals++; break;
+                    case CarAcquired { How: "trade-in" }: yearTrades++; break;
                     case CarSold s: sold++; soldProfit += s.Profit; break;
                     case AuctionWon: bought++; break;
                     case CarAcquired { How: "factory delivery" }: ordered++; break;
@@ -523,7 +528,13 @@ public class PlaythroughReport(ITestOutputHelper output)
                 peakFactorySaleStock = Math.Max(peakFactorySaleStock, newCarsForSale);
             }
             int daysPlayed = day + 1;
-            if (months == RegionalCareerMonths && daysPlayed % (12 * daysPerMonth) == 0)
+            int daysPerYear = 12 * daysPerMonth;
+            if (months == RegionalCareerMonths)
+            {
+                yearStock += sim.Cars.Values.Count(car => sim.IsForSale(car));
+                yearConfidence += sim.State.Market.ConsumerConfidence;
+            }
+            if (months == RegionalCareerMonths && daysPlayed % daysPerYear == 0)
             {
                 long equity = Equity(sim);
                 long gain = equity - previousYearEquity;
@@ -532,6 +543,16 @@ public class PlaythroughReport(ITestOutputHelper output)
                 string financing = storeLoanApr is null ? "" : $", {sim.Loans.Sum(loan => loan.Owed):N0} receivable";
                 output.WriteLine($"  year {daysPlayed / (12 * daysPerMonth)}: equity {equity:N0}, gain {gain:N0} ({gain / (double)previousYearEquity:P1}), {sold - previousYearSales} sold, cash {sim.Ledger.Cash:N0}{financing}");
                 output.WriteLine($"    Analytics net worth {netWorth:N0}, gain {netWorthGain:N0} ({netWorthGain / (double)previousYearNetWorth:P1})");
+                int yearSales = sold - previousYearSales;
+                output.WriteLine($"    {yearArrivals} arrivals, {yearSales / (double)Math.Max(1, yearArrivals):P2} sales per arrival, "
+                    + $"{yearStock / (double)daysPerYear:F1} cars for sale at close on average, "
+                    + $"{bought - previousYearPurchases} auction wins, {yearTrades} trade-ins, "
+                    + $"{(soldProfit - previousYearProfit) / Math.Max(1, yearSales):N0} average sale profit, "
+                    + $"{yearConfidence / daysPerYear:F3} average consumer confidence");
+                yearArrivals = yearStock = yearTrades = 0;
+                yearConfidence = 0;
+                previousYearPurchases = bought;
+                previousYearProfit = soldProfit;
                 previousYearEquity = equity;
                 previousYearNetWorth = netWorth;
                 previousYearSales = sold;

@@ -2503,6 +2503,20 @@ Removing both ads had the largest effect in every seed, lowering ending equity b
 
 All nine runs passed. Use `PLAYTHROUGH=1` and `dotnet test --filter Regional_six_month_opening_without_each_strategy --logger "console;verbosity=detailed"` to reproduce them.
 
+#### Regional auction-only rebound in year six
+
+Three six-year replays at 110% auction bids and 8% markup measured actual arrivals, sales per arrival and the daily closing count of cars available for sale. Each cell shows year five followed by year six. All three replays matched their original cash, equity, sales and sourcing checkpoints.
+
+| Seed | Arrivals | Sales per arrival | Sales | Cars for sale at close | Auction wins | Trade-ins | Average sale profit |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 17 | 1,356 → 1,408 | 29.79% → 34.16% | 404 → 481 | 5.7 → 7.5 | 178 → 242 | 247 → 263 | $975 → $940 |
+| 29 | 1,393 → 1,672 | 30.37% → 38.04% | 423 → 636 | 6.0 → 9.6 | 198 → 311 | 241 → 352 | $804 → $808 |
+| 47 | 1,399 → 1,304 | 30.52% → 34.05% | 427 → 444 | 7.6 → 7.3 | 196 → 176 | 249 → 294 | $1,054 → $1,055 |
+
+Seed 29 added 213 sales while its annual equity gain rose from $131,443 to $298,111. Multiplying the change in arrivals by the mean of the two conversion rates accounts for about 95 additional sales. The change in conversion at the mean arrival count accounts for the other 118. This arithmetic does not establish what caused either change. Consumer confidence averaged 0.981 in year five and 0.887 in year six across all three seeds.
+
+The scripted owner had 128 sale spaces but averaged fewer than ten cars available at close in both years on all three seeds. Closing stock excludes vehicles held off sale and does not measure daytime availability. Reproduce with `PLAYTHROUGH=1` and `dotnet test --filter Regional_six_year_growth_validation --logger "console;verbosity=detailed"`.
+
 #### Gradual advertising reach
 
 The test owner started both campaigns on day one and paid the full $245 per day. Only the traffic bonus changed. It started at 1/24 of the combined 39% bonus and grew by the same amount each day until reaching full strength on day 24. Sentiment, mood, stock orders and loan policy stayed the same. This experiment runs only in the test harness.
