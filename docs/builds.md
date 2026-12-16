@@ -2517,6 +2517,28 @@ Seed 29 added 213 sales while its annual equity gain rose from $131,443 to $298,
 
 The scripted owner had 128 sale spaces but averaged fewer than ten cars available at close in both years on all three seeds. Closing stock excludes vehicles held off sale and does not measure daytime availability. Reproduce with `PLAYTHROUGH=1` and `dotnet test --filter Regional_six_year_growth_validation --logger "console;verbosity=detailed"`.
 
+#### Regional stock available during opening hours
+
+The six-year auction-only controls sampled stock on the hour while open. Each seed had 820 samples in year six. Cars in repair or awaiting repair count separately from other cars held off sale. The age column counts the subset of those other held cars owned for at least one game year.
+
+| Seed | For sale | In repair or queue | Held outside repair | Held and aged | Auction lots selected | Skipped for space |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 17 | 8.8 | 3.6 | 106.8 | 86.8 | 326 | 4,330 |
+| 29 | 11.4 | 2.7 | 103.5 | 79.7 | 403 | 4,253 |
+| 47 | 8.3 | 2.6 | 111.6 | 87.5 | 228 | 4,428 |
+
+The scripted owner subtracts every owned non-service car from the 128 sale spaces before bidding. Across 13,968 year-six offers, the script passed over 13,011 because it had filled that allowance. None reached the cash check and failed it. The shop queue accounted for fewer than four cars on average in each run. All 90 previous output lines matched the three earlier traffic replays.
+
+Three more auction-only careers gave the oldest held cars priority among uninspected cars on stalls. The owner also filtered out cars awaiting repair and cars the shop could no longer help. Both scripts selected at most two cars per day. This compares the combined selection changes. The number of successful inspections can differ.
+
+| Seed | Six-month growth | Year 6 cars for sale | Year 6 in repair or queue | Year 6 sales | Year 6 equity gain | Closing equity |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 17 | 57.1% | 26.6 | 50.3 | 1,094 | $760,125 | $6,320,885 |
+| 29 | 36.3% | 55.1 | 14.2 | 1,355 | $820,569 | $5,426,827 |
+| 47 | 54.3% | 71.2 | 14.0 | 1,428 | $1,158,209 | $7,496,710 |
+
+Mean year-six sales increased from 520 to 1,292 and mean closing equity from $2.746M to $6.415M. Percentage growth slowed in every priority run from year five to six. The lower auction-only baseline therefore depends heavily on the scripted owner's inspection choices. All three priority runs passed. Use `PLAYTHROUGH=1` and `dotnet test --filter Regional_held_stock_inspection_priority --logger "console;verbosity=detailed"` for this comparison.
+
 #### Gradual advertising reach
 
 The test owner started both campaigns on day one and paid the full $245 per day. Only the traffic bonus changed. It started at 1/24 of the combined 39% bonus and grew by the same amount each day until reaching full strength on day 24. Sentiment, mood, stock orders and loan policy stayed the same. This experiment runs only in the test harness.

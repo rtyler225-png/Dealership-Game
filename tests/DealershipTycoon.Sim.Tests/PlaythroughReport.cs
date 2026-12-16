@@ -135,6 +135,16 @@ public class PlaythroughReport(ITestOutputHelper output)
     [InlineData(17UL)]
     [InlineData(29UL)]
     [InlineData(47UL)]
+    public void Regional_held_stock_inspection_priority(ulong seed)
+    {
+        RunPlaythrough("regional_late", seed, months: RegionalCareerMonths, budgetAware: false,
+            auctionBid: DefaultBidPct, heldFirst: true);
+    }
+
+    [Theory]
+    [InlineData(17UL)]
+    [InlineData(29UL)]
+    [InlineData(47UL)]
     public void Regional_six_year_factory_restocking_with_store_loans(ulong seed)
     {
         RunPlaythrough("regional_late", seed, months: RegionalCareerMonths, budgetAware: false,
@@ -398,7 +408,8 @@ public class PlaythroughReport(ITestOutputHelper output)
         double? storeLoanApr = null, int downPercent = 20, bool sellNotes = false, bool factoryOrders = false,
         double? markup = null, double? auctionBid = null, int? factoryStockTarget = null, int monthsBeforeAdvertising = 0,
         ReconPreset? reconPreset = null, int? skipReconOverPercent = null, int? minFlaggedRepairReturnPercent = null,
-        double? experimentalAdMultiplier = null, int adRampMonths = 0, params MarketingCampaignKind[] campaigns)
+        double? experimentalAdMultiplier = null, int adRampMonths = 0, bool heldFirst = false,
+        params MarketingCampaignKind[] campaigns)
     {
         if (Environment.GetEnvironmentVariable("PLAYTHROUGH") != "1") return;
         var sim = PlayableScenarios.Create(TestContent.Database, scenario, seed);
@@ -434,6 +445,7 @@ public class PlaythroughReport(ITestOutputHelper output)
         long previousYearNetWorth = DealershipAnalytics.BuildBalanceSheet(sim).NetWorth;
         int previousYearSales = 0;
         int yearArrivals = 0, yearStock = 0, yearTrades = 0, previousYearPurchases = 0;
+        var inventory = months == RegionalCareerMonths ? new InventoryReport() : null;
         long previousYearProfit = 0;
         double yearConfidence = 0;
         long lowestClosingCash = sim.Ledger.Cash;
@@ -441,6 +453,7 @@ public class PlaythroughReport(ITestOutputHelper output)
         double bid = auctionBid ?? BidPct;
         string strategy = $"auction bid {bid:P0} of wholesale";
         if (budgetAware) strategy += ", buy within shopper budgets";
+        if (heldFirst) strategy += ", inspect oldest eligible held cars first";
         if (factoryOrders) strategy += $", replenish up to {factoryTarget} new cars";
         strategy += reconPreset is { } repairPolicy ? $", recon {repairPolicy} in all bands" : ", default recon by price band";
         if (skipReconOverPercent is int limit) strategy += $", skip repair estimates above {limit}% of retail guide";
@@ -482,7 +495,8 @@ public class PlaythroughReport(ITestOutputHelper output)
             if (factoryOrders && sim.Calendar.IsAuctionDay(sim.Today))
                 OrderFactoryStock(sim, factoryTarget, Do);
             OwnerTurn(sim, Do, AllRoles, budgetAware, bidPct: bid, markup: markup ?? TestMarkup,
-                skipFlaggedRepairs: skipReconOverPercent is not null, minFlaggedRepairReturnPercent: minFlaggedRepairReturnPercent);
+                skipFlaggedRepairs: skipReconOverPercent is not null, minFlaggedRepairReturnPercent: minFlaggedRepairReturnPercent,
+                inventory: inventory, heldFirst: heldFirst);
             double? dailyAdMultiplier = experimentalAdMultiplier;
             int campaignDay = day - monthsBeforeAdvertising * daysPerMonth + 1;
             if (adRampMonths > 0 && campaignDay > 0)
@@ -497,6 +511,8 @@ public class PlaythroughReport(ITestOutputHelper output)
                 // ad experiments replace the arrival factor, leaving fees and mood intact.
                 if (dailyAdMultiplier is double multiplier)
                     sim.State.City.CachedCampaignArrivalBoost = multiplier;
+                if (inventory is not null && sim.Clock.Tick % SimTime.TicksPerHour == 0 && sim.IsStoreOpen)
+                    inventory.Sample(sim);
                 sim.Tick();
                 sim.DrainEvents(events);
             }
@@ -550,6 +566,8 @@ public class PlaythroughReport(ITestOutputHelper output)
                     + $"{(soldProfit - previousYearProfit) / Math.Max(1, yearSales):N0} average sale profit, "
                     + $"{yearConfidence / daysPerYear:F3} average consumer confidence");
                 yearArrivals = yearStock = yearTrades = 0;
+                output.WriteLine(inventory!.Summary());
+                inventory = new InventoryReport();
                 yearConfidence = 0;
                 previousYearPurchases = bought;
                 previousYearProfit = soldProfit;
@@ -833,9 +851,47 @@ public class PlaythroughReport(ITestOutputHelper output)
         foreach (var reason in refusals.Keys) output.WriteLine("  parking refused: " + reason);
     }
 
+    private sealed class InventoryReport
+    {
+        public int Offers, Selected, NoRoom, OverBudget, AboveShopperBudget;
+        private int samples, available, empty, repair, held, agedHeld, inspectedHeld, other;
+
+        public void Sample(Simulation sim)
+        {
+            samples++;
+            int before = available;
+            foreach (var car in sim.Cars.Values)
+            {
+                if (car.IsServiceVehicle) continue;
+                if (sim.IsForSale(car)) available++;
+                else if (sim.IsAwaitingRepair(car) || car.Status is CarStatus.InRecon or CarStatus.Sublet) repair++;
+                else if (car.HeldOffSale)
+                {
+                    held++;
+                    if (car.DaysInStock(sim.Today) >= sim.Calendar.DaysPerMonth * 12) agedHeld++;
+                    if (car.ReconInspected) inspectedHeld++;
+                }
+                else other++;
+            }
+            if (before == available) empty++;
+        }
+
+        public string Summary()
+        {
+            Assert.True(samples > 0);
+            Assert.Equal(Offers, Selected + NoRoom + OverBudget + AboveShopperBudget);
+            double Avg(int total) => total / (double)samples;
+            return $"    {samples} open-hour samples, {empty} empty, averages: {Avg(available):F1} for sale, "
+                + $"{Avg(repair):F1} in repair or queue, {Avg(held):F1} held outside repair "
+                + $"({Avg(agedHeld):F1} aged a year, {Avg(inspectedHeld):F1} inspected), {Avg(other):F1} other; "
+                + $"auction lots: {Offers} open, {Selected} selected, {NoRoom} no room, {OverBudget} over budget, "
+                + $"{AboveShopperBudget} above shopper budget";
+        }
+    }
+
     private static void OwnerTurn(Simulation sim, Action<ISimCommand> issue, string[] roles, bool budgetAware = false,
         double? bidPct = null, bool expand = false, double markup = TestMarkup, bool skipFlaggedRepairs = false,
-        int? minFlaggedRepairReturnPercent = null)
+        int? minFlaggedRepairReturnPercent = null, InventoryReport? inventory = null, bool heldFirst = false)
     {
         var rules = sim.State.Rules;
         if (rules.Bankrupt) return;
@@ -860,17 +916,32 @@ public class PlaythroughReport(ITestOutputHelper output)
             foreach (var lot in lots)
             {
                 long price = sim.Guide.AuctionWholesale(sim.FindAnyCar(lot.CarId)!);
-                if (pick.Count >= room || price > budget) continue;
+                if (inventory is not null) inventory.Offers++;
+                if (pick.Count >= room)
+                {
+                    if (inventory is not null) inventory.NoRoom++;
+                    continue;
+                }
+                if (price > budget)
+                {
+                    if (inventory is not null) inventory.OverBudget++;
+                    continue;
+                }
                 if (budgetAware)
                 {
                     var lotCar = sim.FindAnyCar(lot.CarId)!;
-                    if (sim.Guide.BuyerValue(lotCar) * (1 + markup) > sim.TypicalBudgetFor(sim.Guide.SegmentIdFor(lotCar))) continue;
+                    if (sim.Guide.BuyerValue(lotCar) * (1 + markup) > sim.TypicalBudgetFor(sim.Guide.SegmentIdFor(lotCar)))
+                    {
+                        if (inventory is not null) inventory.AboveShopperBudget++;
+                        continue;
+                    }
                 }
 
                 pick.Add(lot.Id);
                 budget -= price;
             }
 
+            if (inventory is not null) inventory.Selected += pick.Count;
             if (pick.Count > 0) issue(new PlaceBidsCommand(pick, bidPct ?? BidPct));
         }
 
@@ -889,7 +960,11 @@ public class PlaythroughReport(ITestOutputHelper output)
 
         if (sim.CanRecon)
         {
-            var unchecked_ = stock.Where(c => c.Status == CarStatus.OnStall && !c.ReconInspected).Take(2).Select(c => c.Id).ToList();
+            var candidates = stock.Where(c => c.Status == CarStatus.OnStall && !c.ReconInspected);
+            if (heldFirst)
+                candidates = candidates.Where(c => !sim.IsAwaitingRepair(c) && sim.ShopCouldHelp(c))
+                    .OrderByDescending(c => c.HeldOffSale).ThenBy(c => c.AcquiredDay);
+            var unchecked_ = candidates.Take(2).Select(c => c.Id).ToList();
             if (unchecked_.Count > 0) issue(new SendCarsToReconCommand(unchecked_));
             if (minFlaggedRepairReturnPercent is int minReturn)
             {

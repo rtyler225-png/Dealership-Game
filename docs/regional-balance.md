@@ -4,6 +4,8 @@ All careers start with $750,000 equity, 110% auction bids and 8% markup. Invento
 
 ## Six-year careers
 
+These runs use the original inspection order. [Prioritizing held cars](builds.md#regional-stock-available-during-opening-hours) substantially changed the auction-only results in a separate test.
+
 Each row starts with auctions and adds only the choices listed. Factory orders target 24 new cars. Lending requires Fair credit or better and 35% down at 24% APR. Rates average the individual annual returns on seeds 17, 29 and 47.
 
 | Strategy | Y1 | Y2 | Y3 | Y4 | Y5 | Y6 | Y5 gain | Y6 gain | Closing equity |
