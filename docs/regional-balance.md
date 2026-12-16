@@ -14,6 +14,30 @@ Each row starts with auctions and adds only the choices listed. Factory orders t
 | + factory and lending | 130.0% | 46.1% | 25.1% | 20.7% | 14.7% | 12.0% | $562,252 | $518,619 | $4,894,341 |
 | + factory, lending and ads from month 7 | 148.1% | 41.0% | 23.2% | 19.7% | 15.3% | 13.1% | $582,892 | $583,950 | $5,045,376 |
 
+### Did growth keep slowing?
+
+Each row compares the same dealership in years five and six. The change in annual gain is the difference between the two dollar gains.
+
+| Strategy | Seed | Y5 growth | Y6 growth | Change in annual gain ($) | Y5 sales | Y6 sales |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Auctions | 17 | 8.1% | 9.6% | +51,869 | 404 | 481 |
+| Auctions | 29 | 6.3% | 13.4% | +166,668 | 423 | 636 |
+| Auctions | 47 | 9.5% | 8.5% | -4,711 | 427 | 444 |
+| + lending | 17 | 8.6% | 9.5% | +41,705 | 439 | 471 |
+| + lending | 29 | 11.5% | 7.5% | -63,022 | 488 | 469 |
+| + lending | 47 | 10.3% | 8.3% | -32,740 | 502 | 452 |
+| + factory | 17 | 16.3% | 11.8% | -93,428 | 694 | 729 |
+| + factory | 29 | 17.1% | 13.0% | -57,191 | 755 | 753 |
+| + factory | 47 | 17.9% | 11.7% | -153,353 | 790 | 710 |
+| + factory and lending | 17 | 15.8% | 11.3% | -109,574 | 734 | 681 |
+| + factory and lending | 29 | 13.6% | 13.8% | +70,733 | 673 | 769 |
+| + factory and lending | 47 | 14.6% | 10.8% | -92,060 | 705 | 708 |
+| + factory, lending and ads from month 7 | 17 | 13.9% | 12.7% | +24,479 | 703 | 760 |
+| + factory, lending and ads from month 7 | 29 | 18.6% | 13.9% | -68,470 | 790 | 776 |
+| + factory, lending and ads from month 7 | 47 | 13.4% | 12.8% | +47,165 | 737 | 815 |
+
+Percentage growth slowed in 11 of 15 careers. In 2 of those, the dealership still added more equity in dollars. Sales rose in 6 of the 6 careers with larger dollar gains. The five strategies reuse the same three seeds, so these counts describe the sample only.
+
 ## Advertising from opening
 
 Both schedules use factory orders and lending. Gradual reach is experimental. It builds to the full traffic bonus by day 24 at the same daily cost.
