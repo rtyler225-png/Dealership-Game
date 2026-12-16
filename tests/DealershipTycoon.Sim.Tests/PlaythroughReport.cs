@@ -374,11 +374,30 @@ public class PlaythroughReport(ITestOutputHelper output)
             storeLoanApr: 0.24, downPercent: 35, factoryOrders: true, auctionBid: DefaultBidPct);
     }
 
+    [Theory]
+    [InlineData(101UL, 6)]
+    [InlineData(102UL, 6)]
+    [InlineData(103UL, 6)]
+    [InlineData(104UL, 6)]
+    [InlineData(105UL, 6)]
+    [InlineData(106UL, 6)]
+    [InlineData(107UL, 6)]
+    [InlineData(108UL, 6)]
+    [InlineData(17UL, 12)]
+    [InlineData(29UL, 12)]
+    [InlineData(47UL, 12)]
+    public void Regional_ad_ramp(ulong seed, int months)
+    {
+        RunPlaythrough("regional_late", seed, months, budgetAware: false,
+            storeLoanApr: 0.24, downPercent: 35, factoryOrders: true, auctionBid: DefaultBidPct,
+            adRampMonths: 3, campaigns: [MarketingCampaignKind.HighwayBillboard, MarketingCampaignKind.RadioNewspaper]);
+    }
+
     private void RunPlaythrough(string scenario, ulong seed, int months, bool budgetAware,
         double? storeLoanApr = null, int downPercent = 20, bool sellNotes = false, bool factoryOrders = false,
         double? markup = null, double? auctionBid = null, int? factoryStockTarget = null, int monthsBeforeAdvertising = 0,
         ReconPreset? reconPreset = null, int? skipReconOverPercent = null, int? minFlaggedRepairReturnPercent = null,
-        double? experimentalAdMultiplier = null, params MarketingCampaignKind[] campaigns)
+        double? experimentalAdMultiplier = null, int adRampMonths = 0, params MarketingCampaignKind[] campaigns)
     {
         if (Environment.GetEnvironmentVariable("PLAYTHROUGH") != "1") return;
         var sim = PlayableScenarios.Create(TestContent.Database, scenario, seed);
@@ -423,6 +442,7 @@ public class PlaythroughReport(ITestOutputHelper output)
         if (skipReconOverPercent is int limit) strategy += $", skip repair estimates above {limit}% of retail guide";
         if (minFlaggedRepairReturnPercent is int minReturn) strategy += $", trim flagged plans below {minReturn}% projected return";
         if (experimentalAdMultiplier is double factor) strategy += $", experimental ad lift {factor - 1:P1}";
+        if (adRampMonths > 0) strategy += $", experimental linear ad ramp over {adRampMonths} months";
         foreach (var advertising in campaigns)
             strategy += $", {CitySystem.CampaignSpec(advertising).Name} from month {monthsBeforeAdvertising + 1}";
         string lendingPolicy = storeLoanApr is double rate ? $"Fair credit or better, {downPercent}% down, {rate:P0} APR" : "store lending off";
@@ -459,12 +479,19 @@ public class PlaythroughReport(ITestOutputHelper output)
                 OrderFactoryStock(sim, factoryTarget, Do);
             OwnerTurn(sim, Do, AllRoles, budgetAware, bidPct: bid, markup: markup ?? TestMarkup,
                 skipFlaggedRepairs: skipReconOverPercent is not null, minFlaggedRepairReturnPercent: minFlaggedRepairReturnPercent);
+            double? dailyAdMultiplier = experimentalAdMultiplier;
+            int campaignDay = day - monthsBeforeAdvertising * daysPerMonth + 1;
+            if (adRampMonths > 0 && campaignDay > 0)
+            {
+                double reach = Math.Min(1.0, campaignDay / (double)(adRampMonths * daysPerMonth));
+                dailyAdMultiplier = 1 + reach * campaigns.Sum(kind => CitySystem.CampaignSpec(kind).ArrivalBoost);
+            }
             events.Clear();
             for (int tick = 0; tick < SimTime.TicksPerDay; tick++)
             {
                 // The city rebuilds its cache after sales and at day boundaries. Only the
-                // overlap experiment replaces the arrival factor, leaving fees and mood intact.
-                if (experimentalAdMultiplier is double multiplier)
+                // ad experiments replace the arrival factor, leaving fees and mood intact.
+                if (dailyAdMultiplier is double multiplier)
                     sim.State.City.CachedCampaignArrivalBoost = multiplier;
                 sim.Tick();
                 sim.DrainEvents(events);

@@ -2503,6 +2503,25 @@ Removing both ads had the largest effect in every seed, lowering ending equity b
 
 All nine runs passed. Use `PLAYTHROUGH=1` and `dotnet test --filter Regional_six_month_opening_without_each_strategy --logger "console;verbosity=detailed"` to reproduce them.
 
+#### Gradual advertising reach
+
+The test owner started both campaigns on day one and paid the full $245 per day. Only the traffic bonus changed. It started at 1/24 of the combined 39% bonus and grew by the same amount each day until reaching full strength on day 24. Sentiment, mood, stock orders and loan policy stayed the same. This experiment runs only in the test harness.
+
+| Seeds 101–108 | Immediate reach | Three-month buildup |
+| --- | ---: | ---: |
+| Mean growth at month three | 36.3% | 27.5% |
+| Mean growth at month six | 84.6% | 77.7% |
+| Highest growth at month six | 100.0% | 88.4% |
+| Runs reaching 90% growth | 3 of 8 | 0 of 8 |
+| Mean sales by month six | 693 | 658 |
+| Mean cash at month six | $1,200,135 | $1,155,289 |
+
+Growth fell in all eight openings at month three and six of eight at month six. The largest dollar reduction came on seed 108 ($98,348), which had originally grown 79.6%. Slower reach also affects openings that were already below 90%.
+
+Three separate one-year runs on seeds 17, 29 and 47 showed why the first eight results need qualification. Seed 17 rose from 83.5% to 92.2% growth at six months. Across all eleven seeds, mean six-month growth fell from 84.6% to 78.8% and the number reaching 90% fell from four to one. The three one-year runs averaged $1.899M closing equity versus $1.829M with immediate reach. Seed 17 gained $286,086 at year end while seeds 29 and 47 lost $42,546 and $34,986 respectively.
+
+All eleven cases passed, including spend checks. The eight shorter runs reproduced all 48 monthly checkpoints on repeat. Run with `PLAYTHROUGH=1` and `dotnet test --filter Regional_ad_ramp --logger "console;verbosity=detailed"`. The live settings remain unchanged.
+
 #### Audience overlap experiment
 
 In six one-year simulations, both campaigns ran from opening with factory restocking, 35% down and 24% APR for Fair credit or better. The test assumed half the billboard audience already saw Radio & Newspaper. This reduced the combined arrival bonus from 39% to 31.5% only in the experimental runs. Campaign costs ($23,520 per year), sentiment and mood effects stayed the same.
