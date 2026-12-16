@@ -62,6 +62,15 @@ Delaying both campaigns changed mean closing equity by -40,519 dollars (-0.45%).
 
 Both schedules use factory orders and lending. Gradual reach is experimental. It builds to the full traffic bonus by day 24 at the same daily cost.
 
+| Inspection order | Ad reach | Mean six-month growth | Peak growth | At least 90% | Mean year-end equity |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Original | Immediate | 84.6% | 100.0% | 4 of 11 | $1,865,356 |
+| Original | Gradual | 78.8% | 92.2% | 1 of 11 | $1,884,081 |
+| Held cars first | Immediate | 89.0% | 104.7% | 5 of 11 | $2,217,596 |
+| Held cars first | Gradual | 82.3% | 96.0% | 3 of 11 | $2,153,347 |
+
+### Original inspection order
+
 | Seed | Immediate at 6 months | Gradual at 6 months | Immediate at 1 year | Gradual at 1 year | Difference ($) |
 | ---: | ---: | ---: | ---: | ---: | ---: |
 | 17 | 83.5% | 92.2% | $1,802,585 | $2,088,671 | +286,086 |
@@ -78,6 +87,24 @@ Both schedules use factory orders and lending. Gradual reach is experimental. It
 
 At six months, 4 immediate and 1 gradual openings reached 90% growth. Gradual reach finished ahead in 5 of 11 pairs. The mean year-end difference was +18,725 dollars and the median was -6,104 dollars.
 
+### Held cars first
+
+| Seed | Immediate at 6 months | Gradual at 6 months | Immediate at 1 year | Gradual at 1 year | Difference ($) |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 17 | 96.5% | 90.7% | $2,292,966 | $2,277,125 | -15,841 |
+| 29 | 75.9% | 70.0% | $1,958,138 | $1,930,696 | -27,442 |
+| 47 | 95.0% | 89.2% | $2,252,501 | $2,178,121 | -74,380 |
+| 101 | 84.9% | 74.8% | $2,112,055 | $2,014,248 | -97,807 |
+| 102 | 78.9% | 73.1% | $2,176,482 | $2,120,399 | -56,083 |
+| 103 | 91.4% | 82.3% | $2,211,588 | $2,169,919 | -41,669 |
+| 104 | 87.2% | 80.7% | $2,236,278 | $2,113,490 | -122,788 |
+| 105 | 104.7% | 96.0% | $2,403,432 | $2,330,915 | -72,517 |
+| 106 | 89.8% | 78.9% | $2,246,727 | $2,122,176 | -124,551 |
+| 107 | 97.9% | 94.7% | $2,420,300 | $2,284,145 | -136,155 |
+| 108 | 76.5% | 74.6% | $2,083,091 | $2,145,582 | +62,491 |
+
+At six months, 5 immediate and 3 gradual openings reached 90% growth. Gradual reach finished ahead in 1 of 11 pairs. The mean year-end difference was -64,249 dollars and the median was -72,517 dollars.
+
 ## Reproduce the comparison
 
 Run from the repository root in PowerShell with English test output and US number formatting.
@@ -85,7 +112,7 @@ The filter runs only Regional. Leave BID_PCT unset for the default auction bid.
 
 ```powershell
 $env:PLAYTHROUGH = '1'
-dotnet test tests/DealershipTycoon.Sim.Tests -c Release --filter "Regional_six_year_|Regional_ad_ramp|Regional_held_stock_ad_timing" --logger "console;verbosity=detailed" | Set-Content -Encoding utf8 regional.test.log
+dotnet test tests/DealershipTycoon.Sim.Tests -c Release --filter "Regional_six_year_|Regional_ad_ramp|Regional_held_stock_ad_timing|Regional_held_stock_ad_ramp" --logger "console;verbosity=detailed" | Set-Content -Encoding utf8 regional.test.log
 python tools/regional_balance.py regional.test.log
 ```
 
