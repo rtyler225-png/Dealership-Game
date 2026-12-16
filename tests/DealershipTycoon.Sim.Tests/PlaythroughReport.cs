@@ -358,6 +358,22 @@ public class PlaythroughReport(ITestOutputHelper output)
             campaigns: [MarketingCampaignKind.HighwayBillboard, MarketingCampaignKind.RadioNewspaper]);
     }
 
+    // Replay the fastest combined openings with one decision removed at a time.
+    [Theory]
+    [InlineData(105UL)]
+    [InlineData(106UL)]
+    [InlineData(107UL)]
+    public void Regional_six_month_opening_without_each_strategy(ulong seed)
+    {
+        MarketingCampaignKind[] ads = [MarketingCampaignKind.HighwayBillboard, MarketingCampaignKind.RadioNewspaper];
+        RunPlaythrough("regional_late", seed, months: 6, budgetAware: false,
+            storeLoanApr: 0.24, downPercent: 35, auctionBid: DefaultBidPct, campaigns: ads);
+        RunPlaythrough("regional_late", seed, months: 6, budgetAware: false,
+            factoryOrders: true, auctionBid: DefaultBidPct, campaigns: ads);
+        RunPlaythrough("regional_late", seed, months: 6, budgetAware: false,
+            storeLoanApr: 0.24, downPercent: 35, factoryOrders: true, auctionBid: DefaultBidPct);
+    }
+
     private void RunPlaythrough(string scenario, ulong seed, int months, bool budgetAware,
         double? storeLoanApr = null, int downPercent = 20, bool sellNotes = false, bool factoryOrders = false,
         double? markup = null, double? auctionBid = null, int? factoryStockTarget = null, int monthsBeforeAdvertising = 0,
