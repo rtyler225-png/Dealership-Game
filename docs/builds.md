@@ -2539,6 +2539,21 @@ Three more auction-only careers gave the oldest held cars priority among uninspe
 
 Mean year-six sales increased from 520 to 1,292 and mean closing equity from $2.746M to $6.415M. Percentage growth slowed in every priority run from year five to six. The lower auction-only baseline therefore depends heavily on the scripted owner's inspection choices. All three priority runs passed. Use `PLAYTHROUGH=1` and `dotnet test --filter Regional_held_stock_inspection_priority --logger "console;verbosity=detailed"` for this comparison.
 
+#### Separating inspection order from filtering
+
+Six more Regional auction-only careers isolated the two changes above. Filtering excludes cars awaiting repair or with no further work the shop can identify. Priority sorts held cars first, then by oldest acquisition date within each group. All policies start with uninspected cars on stalls and select at most two per day. Each row averages seeds 17, 29 and 47. Repair jobs cover all six years. Availability and sales cover year six.
+
+| Inspection policy | First six months growth | Repair jobs | Cars for sale | Sales | Closing equity |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original | 47.4% | 1,013 | 9.5 | 520 | $2.746M |
+| Filter only | 48.4% | 1,148 | 9.3 | 488 | $2.874M |
+| Priority only | 49.8% | 875 | 26.2 | 1,004 | $5.506M |
+| Filter and priority | 49.2% | 1,102 | 51.0 | 1,292 | $6.415M |
+
+Priority alone added $2.41M–$2.96M in closing equity versus the original on every seed despite completing fewer jobs. Filtering alone left an average of 87.6 cars aged at least one year held outside repair in year six. Both priority policies reduced that average to 0.0. Adding filtering to priority raised closing equity another $487k–$1.50M. A balance check based solely on the original owner understates the returns available through active inventory management.
+
+All six additional careers passed. Run with `PLAYTHROUGH=1` and `dotnet test --filter Regional_inspection_selection_comparison --logger "console;verbosity=detailed"`. These are test-owner choices only.
+
 #### Gradual advertising reach
 
 The test owner started both campaigns on day one and paid the full $245 per day. Only the traffic bonus changed. It started at 1/24 of the combined 39% bonus and grew by the same amount each day until reaching full strength on day 24. Sentiment, mood, stock orders and loan policy stayed the same. This experiment runs only in the test harness.

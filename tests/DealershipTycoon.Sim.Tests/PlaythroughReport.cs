@@ -138,7 +138,23 @@ public class PlaythroughReport(ITestOutputHelper output)
     public void Regional_held_stock_inspection_priority(ulong seed)
     {
         RunPlaythrough("regional_late", seed, months: RegionalCareerMonths, budgetAware: false,
-            auctionBid: DefaultBidPct, heldFirst: true);
+            auctionBid: DefaultBidPct, inspections: InspectionPolicy.Filter | InspectionPolicy.HeldFirst);
+    }
+
+    [Flags]
+    public enum InspectionPolicy { Original = 0, Filter = 1, HeldFirst = 2 }
+
+    [Theory]
+    [InlineData(17UL, InspectionPolicy.Filter)]
+    [InlineData(29UL, InspectionPolicy.Filter)]
+    [InlineData(47UL, InspectionPolicy.Filter)]
+    [InlineData(17UL, InspectionPolicy.HeldFirst)]
+    [InlineData(29UL, InspectionPolicy.HeldFirst)]
+    [InlineData(47UL, InspectionPolicy.HeldFirst)]
+    public void Regional_inspection_selection_comparison(ulong seed, InspectionPolicy policy)
+    {
+        RunPlaythrough("regional_late", seed, months: RegionalCareerMonths, budgetAware: false,
+            auctionBid: DefaultBidPct, inspections: policy);
     }
 
     [Theory]
@@ -408,7 +424,7 @@ public class PlaythroughReport(ITestOutputHelper output)
         double? storeLoanApr = null, int downPercent = 20, bool sellNotes = false, bool factoryOrders = false,
         double? markup = null, double? auctionBid = null, int? factoryStockTarget = null, int monthsBeforeAdvertising = 0,
         ReconPreset? reconPreset = null, int? skipReconOverPercent = null, int? minFlaggedRepairReturnPercent = null,
-        double? experimentalAdMultiplier = null, int adRampMonths = 0, bool heldFirst = false,
+        double? experimentalAdMultiplier = null, int adRampMonths = 0, InspectionPolicy inspections = InspectionPolicy.Original,
         params MarketingCampaignKind[] campaigns)
     {
         if (Environment.GetEnvironmentVariable("PLAYTHROUGH") != "1") return;
@@ -453,7 +469,8 @@ public class PlaythroughReport(ITestOutputHelper output)
         double bid = auctionBid ?? BidPct;
         string strategy = $"auction bid {bid:P0} of wholesale";
         if (budgetAware) strategy += ", buy within shopper budgets";
-        if (heldFirst) strategy += ", inspect oldest eligible held cars first";
+        if (inspections.HasFlag(InspectionPolicy.Filter)) strategy += ", skip queued or unhelpful inspections";
+        if (inspections.HasFlag(InspectionPolicy.HeldFirst)) strategy += ", inspect oldest held cars first";
         if (factoryOrders) strategy += $", replenish up to {factoryTarget} new cars";
         strategy += reconPreset is { } repairPolicy ? $", recon {repairPolicy} in all bands" : ", default recon by price band";
         if (skipReconOverPercent is int limit) strategy += $", skip repair estimates above {limit}% of retail guide";
@@ -496,7 +513,7 @@ public class PlaythroughReport(ITestOutputHelper output)
                 OrderFactoryStock(sim, factoryTarget, Do);
             OwnerTurn(sim, Do, AllRoles, budgetAware, bidPct: bid, markup: markup ?? TestMarkup,
                 skipFlaggedRepairs: skipReconOverPercent is not null, minFlaggedRepairReturnPercent: minFlaggedRepairReturnPercent,
-                inventory: inventory, heldFirst: heldFirst);
+                inventory: inventory, inspections: inspections);
             double? dailyAdMultiplier = experimentalAdMultiplier;
             int campaignDay = day - monthsBeforeAdvertising * daysPerMonth + 1;
             if (adRampMonths > 0 && campaignDay > 0)
@@ -891,7 +908,8 @@ public class PlaythroughReport(ITestOutputHelper output)
 
     private static void OwnerTurn(Simulation sim, Action<ISimCommand> issue, string[] roles, bool budgetAware = false,
         double? bidPct = null, bool expand = false, double markup = TestMarkup, bool skipFlaggedRepairs = false,
-        int? minFlaggedRepairReturnPercent = null, InventoryReport? inventory = null, bool heldFirst = false)
+        int? minFlaggedRepairReturnPercent = null, InventoryReport? inventory = null,
+        InspectionPolicy inspections = InspectionPolicy.Original)
     {
         var rules = sim.State.Rules;
         if (rules.Bankrupt) return;
@@ -961,9 +979,10 @@ public class PlaythroughReport(ITestOutputHelper output)
         if (sim.CanRecon)
         {
             var candidates = stock.Where(c => c.Status == CarStatus.OnStall && !c.ReconInspected);
-            if (heldFirst)
-                candidates = candidates.Where(c => !sim.IsAwaitingRepair(c) && sim.ShopCouldHelp(c))
-                    .OrderByDescending(c => c.HeldOffSale).ThenBy(c => c.AcquiredDay);
+            if (inspections.HasFlag(InspectionPolicy.Filter))
+                candidates = candidates.Where(c => !sim.IsAwaitingRepair(c) && sim.ShopCouldHelp(c));
+            if (inspections.HasFlag(InspectionPolicy.HeldFirst))
+                candidates = candidates.OrderByDescending(c => c.HeldOffSale).ThenBy(c => c.AcquiredDay);
             var unchecked_ = candidates.Take(2).Select(c => c.Id).ToList();
             if (unchecked_.Count > 0) issue(new SendCarsToReconCommand(unchecked_));
             if (minFlaggedRepairReturnPercent is int minReturn)
