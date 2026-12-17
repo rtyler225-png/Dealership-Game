@@ -337,7 +337,7 @@ public partial class AuctionWindow : HudWindow
 
     private void BuildDetails()
     {
-        _lotTitle = Ui.Label(string.Empty, UiTheme.Accent, 18);
+        _lotTitle = Ui.Text(string.Empty, 120, UiTheme.Accent, 18);
         _lotTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _lotWiki = Ui.Button("Wiki", () =>
         {
@@ -348,6 +348,11 @@ public partial class AuctionWindow : HudWindow
         _picture = new CarSideView { CustomMinimumSize = new Vector2(0, 84) };
         Ui.OnDoubleClick(_picture, _ => { if (FindLot(_selectedLotId) is { } lot) _session.LocateCar(lot.CarId); });
         var facts = Ui.Facts(out _lotFacts, "VIN", "Suits", "Prior owners", "Dealers usually pay", "Guide price", "Est. spread", "Bidding opens at");
+        foreach (var value in _lotFacts.Values)
+        {
+            value.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            value.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        }
         _lotHistory = Ui.Text(string.Empty, Width, UiTheme.Muted, 12);
         _problems = Ui.Text(string.Empty, Width, null, 13);
 

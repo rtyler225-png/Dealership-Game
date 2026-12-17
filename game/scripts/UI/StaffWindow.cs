@@ -41,7 +41,8 @@ public partial class StaffWindow : HudWindow
         Ui.OnRowDoubleClick(_list, id => _session.LocateStaff(id.AsInt32()));
         session.StaffRequested += id => { ShowPerson(id); session.ShowWindow("staff"); };
         session.StaffCandidatesRequested += () => { ShowCandidates(); session.ShowWindow("staff"); };
-        _name = Ui.Label("", UiTheme.Accent, 20);
+        _name = Ui.Text("", 120, UiTheme.Accent, 20);
+        _name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _role = Ui.Text("", 370, null, 14);
         _advice = Ui.Text("", 340, null, 14);
         _interview = UiTheme.Primary(Ui.Button("Interview candidate", () => _session.Issue(new InterviewCandidateCommand(_selected)),
@@ -79,7 +80,7 @@ public partial class StaffWindow : HudWindow
         _needsBox = needsGrid;
         // Skill, traits and history are always on show: a hiring choice is made from them.
         var details = Ui.Column(8, Ui.Row(8, _name, _actions), _role, _skill, _skillBar, _xpLabel, _subSkills, _specialty, UiTheme.Caption("Personality"), _traitBox,
-            Ui.Callout(_advice, UiTheme.Accent), Ui.Row(8, _interview, _hire, _wiki), UiTheme.Caption("Experience"), _history, _needsBox, _workRecord);
+            Ui.Callout(_advice, UiTheme.Accent), Ui.WrappingRow(8, _interview, _hire, _wiki), UiTheme.Caption("Experience"), _history, _needsBox, _workRecord);
         Body.AddChild(Ui.ListAndDetails(Ui.Column(8, _mode, _list), details, 405, 470));
         Body.AddChild(Ui.Text("New people apply on auction days; a bigger lot and more cars sold bring more of them. Employees need a restroom and a break room to stay productive and grow more skilled as they work.", 940, UiTheme.Muted, 13));
     }

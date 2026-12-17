@@ -51,6 +51,15 @@ public static class Ui
         return row;
     }
 
+    public static HFlowContainer WrappingRow(int separation, params Control[] children)
+    {
+        var row = new HFlowContainer();
+        row.AddThemeConstantOverride("h_separation", separation);
+        row.AddThemeConstantOverride("v_separation", separation);
+        foreach (var child in children) row.AddChild(child);
+        return row;
+    }
+
     public static VBoxContainer Column(int separation, params Control[] children)
     {
         var column = new VBoxContainer();
@@ -168,6 +177,29 @@ public static class Ui
         if (!TableSelections.TryGetValue(tree, out var selection)) return;
         if (clear) selection.Set([]);
         else selection.RestoreRows();
+    }
+
+    // The active row drives detail buttons. Multi-selection is independent of it.
+    public static Action PreserveTableState(Tree tree)
+    {
+        var selected = tree.GetSelected()?.GetMetadata(0) ?? default;
+        var position = CaptureListPosition(tree);
+        return () =>
+        {
+            FindListRow(tree, selected)?.Select(0);
+            RestoreTableSelection(tree);
+            RestoreListPosition(tree, position);
+        };
+    }
+
+    public static void ResetTableSelections(Node parent)
+    {
+        foreach (var tree in parent.FindChildren("*", "Tree", true, false).OfType<Tree>())
+        {
+            if (!TableSelections.TryGetValue(tree, out var selection)) continue;
+            tree.DeselectAll();
+            selection.Set([]);
+        }
     }
 
     // Room for the tree's frame, row indentation, and vertical scrollbar.
@@ -341,7 +373,13 @@ public static class Ui
     {
         if (key.VariantType == Variant.Type.Nil) return null;
         for (var row = tree.GetRoot()?.GetFirstChild(); row is not null; row = row.GetNext())
-            if (row.GetMetadata(0).Equals(key)) return row;
+        {
+            var id = row.GetMetadata(0);
+            if (id.VariantType != key.VariantType) continue;
+            // Rebuilding a Tree creates fresh native strings for the same database IDs.
+            if (id.VariantType == Variant.Type.String ? id.AsString() == key.AsString() : id.Equals(key))
+                return row;
+        }
         return null;
     }
 
@@ -456,6 +494,7 @@ public abstract partial class HudWindow : PanelContainer
     private Vector2 _defaultMinimum;
     private Vector2 _expandedSize;
     private Vector2? _preferredSize;
+    private Vector2 _unclampedSize;
     private ScrollContainer _bodyViewport = null!;
     private Control _resizeGrip = null!;
     private HSeparator _separator = null!;
@@ -627,6 +666,8 @@ public abstract partial class HudWindow : PanelContainer
         var limit = viewport - new Vector2(16, Hud.DockHeight + 16);
         if (Minimized)
         {
+            CustomMinimumSize = new Vector2(Math.Min(_expandedSize.X, limit.X), 0);
+            ResetSize();
             Position = Position.Clamp(Vector2.Zero, (limit - Size).Max(Vector2.Zero));
             return;
         }
@@ -637,7 +678,9 @@ public abstract partial class HudWindow : PanelContainer
         {
             Detach();
             EnableBodyScroll();
-            FitResizedPanel(_preferredSize ?? Size);
+            // A temporary viewport limit must not become the player's preferred window size.
+            _unclampedSize = _unclampedSize.Max(Size);
+            FitResizedPanel(_preferredSize ?? _unclampedSize);
             return;
         }
 
@@ -724,17 +767,15 @@ public abstract partial class HudWindow : PanelContainer
     {
         Visible = true;
         Focused?.Invoke();
-        if (!Minimized)
+        if (Minimized) SetMinimized(false);
+        else Refresh();
+        float extraWidth = ExtraOpeningWidth;
+        if (_preferredSize is null && extraWidth > 0)
         {
-            Refresh();
-            float extraWidth = ExtraOpeningWidth;
-            if (_preferredSize is null && extraWidth > 0)
-            {
-                float desiredWidth = Math.Max(Size.X, _defaultMinimum.X + extraWidth);
-                Size = Size with { X = Math.Min(desiredWidth, GetViewportRect().Size.X - 20) };
-            }
-            FitVisibleTableColumns();
+            float desiredWidth = Math.Max(Size.X, _defaultMinimum.X + extraWidth);
+            Size = Size with { X = Math.Min(desiredWidth, GetViewportRect().Size.X - 20) };
         }
+        FitVisibleTableColumns();
     }
 
     protected void FitVisibleTableColumns() => Callable.From(() =>
@@ -752,7 +793,21 @@ public abstract partial class HudWindow : PanelContainer
     private static float TableWidthShortfall(Control control)
     {
         if (!control.IsVisibleInTree()) return 0;
-        if (control is HSplitContainer split && Ui.SplitHasBeenDragged(split)) return 0;
+        if (control is HSplitContainer split)
+        {
+            if (Ui.SplitHasBeenDragged(split)) return 0;
+            var panes = split.GetChildren().OfType<Control>().Where(c => c.Visible).ToArray();
+            if (panes.Length == 2)
+            {
+                float left = TableWidthShortfall(panes[0]);
+                float right = TableWidthShortfall(panes[1]);
+                // Money and Trading history also put tables in the fixed details pane.
+                // Growing the window alone only gives the extra space to the left pane.
+                if (right > 0 && panes[1] is ScrollContainer && panes[1].SizeFlagsHorizontal == SizeFlags.Fill)
+                    split.SplitOffsets = [-Mathf.CeilToInt(panes[1].Size.X + right)];
+                return left + right;
+            }
+        }
         if (control is Tree tree)
             return Math.Max(0, ColumnChooser.PreferredWidthFor(tree) - tree.Size.X);
 

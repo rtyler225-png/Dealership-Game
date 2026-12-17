@@ -2700,3 +2700,14 @@ Six one-year runs used the same sourcing and default repair tiers. For estimates
 | 47 | $1,598,947 | $1,636,129 | 1 | +51 |
 
 All 65 flagged plans met break-even without edits and reproduced the approve-all results. The stricter rule removed three parts across the three runs and skipped no whole plans. Average equity rose $7,764 (0.49%), with the entire net gain coming from seed 47. The mixed results give little reason to change the default policy. All six runs passed with `PLAYTHROUGH=1` and `dotnet test --filter Regional_one_year_selective_recon --logger "console;verbosity=detailed"`.
+
+## Build 195 - Management windows and playability audit
+
+- Windows recover their previous dimensions when the UI scale returns to normal. Closing a rolled-up window and reopening it shows its contents. Money and Desk fit saved column widths on both sides of the divider where space permits. Manually dragged dividers and window sizes take priority.
+- Staff hiring actions and auction details wrap. Marketing buttons stack, and Controls explains selection, column adjustment, dividers and number shortcuts.
+- Ctrl+A can select the single visible data table in the front window without a preliminary click. Text fields retain their shortcuts. In a view with multiple tables, focus the intended one first.
+- Analytics keeps selections and scroll anchors across refreshes. District rows have unique IDs, and the deal ledger tracks the original transaction through filtering. Loading a save clears stale table picks. The camera edge-pan setting stays synchronized between Settings and the game menu.
+
+Run `./tools/ui_audit.ps1` from PowerShell on Windows. The runner builds the game and uses an isolated folder under `build/ui-audit/` for settings, logs and saves. The headless check opens a seeded Regional scenario with a week of loan history. It checks the main menu, 16 management windows, all 15 Wiki categories, saved column widths, UI scaling, ultrawide layout, keyboard selection, hiring, Build/Live switching and save/load. Some actions use control signals directly. The checks measure layout and behavior and do not assess rendered artwork or physical mouse feel.
+
+The audit passed with 450 checks and again with 441. The count includes individual rows and visible controls. All 791 simulation tests outside PerformanceSoakTests and ScenarioEconomyBalanceReport passed with the default test environment. Separate headless input checks covered dragging Staff and Wiki dividers, resizing and hiding financial columns, sorting, range selection, factory quantities, borrowing, APR entry and Wiki selection across pages. Deal, trade-in and repair previews also fit at 100% and 120% UI scale. No simulation tuning changed.

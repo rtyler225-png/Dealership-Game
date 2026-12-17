@@ -57,7 +57,7 @@ public sealed partial class DeskWindow : HudWindow
         BuildWorkPage();
         BuildHistoryPage();
         BuildSalesPage();
-        _pages.TabChanged += _ => Refresh();
+        _pages.TabChanged += _ => { Refresh(); FitVisibleTableColumns(); };
         session.SalesFloorRequested += personId =>
         {
             ShowSalesFloor(personId);

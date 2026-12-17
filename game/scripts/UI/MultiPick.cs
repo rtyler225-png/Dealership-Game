@@ -1,4 +1,5 @@
 using Godot;
+using System.Runtime.CompilerServices;
 
 namespace DealershipTycoon.Game.UI;
 
@@ -10,6 +11,22 @@ namespace DealershipTycoon.Game.UI;
 public sealed class MultiPick(Tree tree, Func<int, bool> pickable)
     : MultiPick<int>(tree, row => row.GetMetadata(0).AsInt32(), pickable)
 {
+    internal static readonly ConditionalWeakTable<Tree, Action> SelectAll = new();
+
+    internal static bool SelectOnlyTable(Control window)
+    {
+        Tree? target = null;
+        foreach (var list in window.FindChildren("*", "Tree", true, false).OfType<Tree>())
+        {
+            if (!list.IsVisibleInTree() || !SelectAll.TryGetValue(list, out _)) continue;
+            if (target is not null) return false; // Multiple lists need an explicit focus.
+            target = list;
+        }
+        if (target is null || !SelectAll.TryGetValue(target, out var select)) return false;
+        target.GrabFocus();
+        select();
+        return true;
+    }
 }
 
 public class MultiPick<T> where T : notnull
@@ -28,6 +45,7 @@ public class MultiPick<T> where T : notnull
         _id = id;
         _pickable = pickable;
         _all = all;
+        MultiPick.SelectAll.Add(tree, SelectRows);
         tree.GuiInput += OnInput;
     }
 
@@ -124,12 +142,14 @@ public class MultiPick<T> where T : notnull
         }
     }
 
+    private void SelectRows() => Set(_all?.Invoke() ?? RowIds());
+
     private void OnInput(InputEvent @event)
     {
         if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.A, AltPressed: false } key
             && (key.CtrlPressed || key.MetaPressed))
         {
-            Set(_all?.Invoke() ?? RowIds());
+            SelectRows();
             _tree.AcceptEvent();
             return;
         }

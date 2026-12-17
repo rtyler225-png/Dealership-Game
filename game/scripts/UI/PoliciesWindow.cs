@@ -317,7 +317,8 @@ public partial class PoliciesWindow : HudWindow
                 _session.Issue(new StartCampaignCommand(MarketingCampaignKind.DistrictFlyers, distId));
             }
         }, "Boost shopper turnout and goodwill specifically in the chosen district for 7 days.");
-        marketing.AddChild(Ui.Row(6, _btnBillboard, _btnRadio));
+        marketing.AddChild(_btnBillboard);
+        marketing.AddChild(_btnRadio);
         marketing.AddChild(_btnBlowout);
         marketing.AddChild(Ui.Row(8, Ui.Label("District:"), _flyerDistrict, _btnFlyers));
         marketing.AddChild(Ui.Button("Open City & Demographics charts", () => _session.FollowLink("policies", "analytics", () => _session.ShowAnalyticsTab(4))));

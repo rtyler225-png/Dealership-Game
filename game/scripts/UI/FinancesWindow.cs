@@ -155,7 +155,12 @@ public partial class FinancesWindow : HudWindow
         Page("Store policies", Ui.Label("Store policies", UiTheme.Accent, 20),
             Ui.Text("Trade-ins, the Buyers Guide, store loan terms, new arrivals and default repairs now have their own window.", 650, null, 14),
             Ui.Button("Open Store policies", () => _session.FollowLink("finances", "policies", () => _session.ShowWindow("policies")), "Rules for the whole store (P)"));
-        void ShowPage(string title) { _activePage = title; foreach (var page in pages) page.Value.Visible = page.Key == title; }
+        void ShowPage(string title)
+        {
+            _activePage = title;
+            foreach (var page in pages) page.Value.Visible = page.Key == title;
+            if (IsVisibleInTree()) FitVisibleTableColumns();
+        }
         topics.ItemSelected += () => { if (topics.GetSelected() is { } item) ShowPage(item.GetMetadata(0).AsString()); };
         void OpenPage(string title)
         {
@@ -560,6 +565,9 @@ public partial class GameMenuWindow : HudWindow
         Body.AddChild(Ui.Button("Controls (F1)", () => session.RequestWindow("controls"), "Every key and mouse control"));
         var edgePan = new CheckBox { Text = "Pan when the mouse touches the window edge", FocusMode = FocusModeEnum.None, ButtonPressed = GameSettings.EdgePan };
         edgePan.Toggled += on => GameSettings.EdgePan = on;
+        void SyncEdgePan() => edgePan.SetPressedNoSignal(GameSettings.EdgePan);
+        edgePan.TreeEntered += () => GameSettings.Changed += SyncEdgePan;
+        edgePan.TreeExiting += () => GameSettings.Changed -= SyncEdgePan;
         Body.AddChild(edgePan);
     }
 

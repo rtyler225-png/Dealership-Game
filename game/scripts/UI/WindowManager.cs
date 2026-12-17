@@ -57,7 +57,11 @@ public partial class WindowManager : Control
         session.LinkedWindowRequested += FollowLink;
         session.MapFocusPoint = OpenMapPoint;
         session.DealRequested += OpenDeal;
-        session.SimulationReplaced += CloseAll;
+        session.SimulationReplaced += () =>
+        {
+            CloseAll();
+            Ui.ResetTableSelections(this);
+        };
         session.ModeChanged += () =>
         {
             if (session.Mode == InteractionMode.Build)
@@ -197,6 +201,9 @@ public partial class WindowManager : Control
 
     private void BringToFront(HudWindow window)
     {
+        if (_stack.LastOrDefault() is { } previous && previous != window
+            && GetViewport().GuiGetFocusOwner() is { } focus && previous.IsAncestorOf(focus))
+            focus.ReleaseFocus();
         _stack.Remove(window);
         _stack.Add(window);
         window.MoveToFront();
@@ -436,6 +443,15 @@ public partial class WindowManager : Control
     {
         if (@event.IsEcho() || @event is not InputEventKey { Pressed: true } key)
         {
+            return;
+        }
+
+        if ((key.CtrlPressed || key.MetaPressed) && !key.AltPressed
+            && (key.Keycode == Key.A || key.PhysicalKeycode == Key.A)
+            && GetViewport().GuiGetFocusOwner() is not (LineEdit or TextEdit)
+            && _stack.LastOrDefault() is { Minimized: false } front && MultiPick.SelectOnlyTable(front))
+        {
+            GetViewport().SetInputAsHandled();
             return;
         }
 

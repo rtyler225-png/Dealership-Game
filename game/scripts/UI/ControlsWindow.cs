@@ -47,7 +47,12 @@ public partial class ControlsWindow : HudWindow
             ("O", "Dealership Desk and recent trading"),
             ("I  U  K  H  F  Y  P  C  M", "Cars, Auction, Repairs, Staff, Money, Analytics, Policies, Wiki, Market"),
             ("Ctrl+F in Cars or Auction", "Search the list"),
-            ("Ctrl+A in Cars, Auction or Factory", "Pick every row shown"),
+            ("Ctrl+A in a table", "Select all matching rows"),
+            ("Ctrl-click / Shift-click", "Toggle one row / select a range"),
+            ("Drag a column title / edge", "Move / resize a column"),
+            ("Right-click a column title", "Choose visible columns"),
+            ("Drag a divider", "Resize adjacent panels"),
+            ("↑ / ↓ in a number field", "Change by 1, or by 5 with Shift"),
             ("Esc", "Close the front window, or open the Menu"),
             ("Ctrl+X", "Close every window"),
             ("Drag a title bar", "Move a window; – rolls it up, double-click too"),
@@ -85,9 +90,10 @@ public partial class ControlsWindow : HudWindow
             foreach (var (keys, action) in rows)
             {
                 var keyLabel = Ui.Label(keys, UiTheme.Accent, 14);
-                keyLabel.CustomMinimumSize = new Vector2(150, 0);
+                keyLabel.CustomMinimumSize = new Vector2(205, 0);
+                keyLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
                 grid.AddChild(keyLabel);
-                grid.AddChild(Ui.Label(action, null, 14));
+                grid.AddChild(Ui.Text(action, 355, null, 14));
             }
 
             (i < 4 ? left : right).AddChild(Ui.Column(3, Ui.Label(group, UiTheme.Muted, 14), grid));

@@ -434,7 +434,8 @@ public sealed partial class AnalyticsWindow
         else
         {
             int idx = item.GetMetadata(0).AsInt32();
-            var d = idx >= 0 && idx < _lastDeals.Count ? _lastDeals[idx] : null;
+            var ledger = _session.Sim.Ledger.Disposals;
+            var d = idx >= 0 && idx < ledger.Count ? ledger[idx] : null;
             _selectedDealBuyerId = d is { BuyerPersonId: > 0 } && _session.Sim.State.PeopleRegistry.ContainsKey(d.BuyerPersonId) ? d.BuyerPersonId : 0;
             _selectedDealModelId = d?.ModelId ?? string.Empty;
         }
@@ -462,6 +463,7 @@ public sealed partial class AnalyticsWindow
                 s.TotalProfit >= 0 ? UiTheme.Positive : UiTheme.Negative)).ToList(),
             "Sell or stock cars to compare vehicle segments.");
 
+        var restoreSegments = Ui.PreserveTableState(_segmentTree);
         _segmentTree.Clear();
         var sRoot = _segmentTree.CreateItem();
         for (int i = 0; i < segments.Count; i++)
@@ -480,30 +482,34 @@ public sealed partial class AnalyticsWindow
             _segmentCols.Set(item, 8, r.InStockNow.ToString(CultureInfo.InvariantCulture), sortValue: r.InStockNow);
         }
 
+        restoreSegments();
         int filterIdx = _dealFilter.Selected;
         string query = _dealSearch.Text.Trim();
-        var filtered = sim.Ledger.Disposals
+        // Use the append-only ledger index so a new sale or filter cannot retarget a selection.
+        var ledger = sim.Ledger.Disposals;
+        var indices = Enumerable.Range(0, ledger.Count)
             .Reverse()
-            .Where(d => filterIdx switch
+            .Where(i => filterIdx switch
             {
-                1 => d.Kind == DisposalKind.Retail,
-                2 => d.Kind == DisposalKind.Retail && d.OnStoreLoan,
-                3 => d.Kind is DisposalKind.Wholesale or DisposalKind.Auction or DisposalKind.Returned,
-                4 => d.Kind is DisposalKind.Stolen or DisposalKind.WriteOff,
+                1 => ledger[i].Kind == DisposalKind.Retail,
+                2 => ledger[i].Kind == DisposalKind.Retail && ledger[i].OnStoreLoan,
+                3 => ledger[i].Kind is DisposalKind.Wholesale or DisposalKind.Auction or DisposalKind.Returned,
+                4 => ledger[i].Kind is DisposalKind.Stolen or DisposalKind.WriteOff,
                 _ => true,
             })
-            .Where(d => string.IsNullOrEmpty(query)
-                        || d.Description.Contains(query, StringComparison.OrdinalIgnoreCase)
-                        || d.BuyerName.Contains(query, StringComparison.OrdinalIgnoreCase))
+            .Where(i => string.IsNullOrEmpty(query)
+                        || ledger[i].Description.Contains(query, StringComparison.OrdinalIgnoreCase)
+                        || ledger[i].BuyerName.Contains(query, StringComparison.OrdinalIgnoreCase))
             .Take(200)
             .ToList();
-        _lastDeals = filtered;
+        _lastDeals = indices.Select(i => ledger[i]).ToList();
 
+        var restoreDeals = Ui.PreserveTableState(_dealTree);
         _dealTree.Clear();
         var dRoot = _dealTree.CreateItem();
-        for (int i = 0; i < filtered.Count; i++)
+        foreach (int i in indices)
         {
-            var d = filtered[i];
+            var d = ledger[i];
             var item = _dealTree.CreateItem(dRoot);
             item.SetMetadata(0, i);
             string date = sim.Calendar.DateOf(d.DayIndex).FormatCompact(sim.Calendar.DaysPerMonth);
@@ -531,6 +537,7 @@ public sealed partial class AnalyticsWindow
             _dealCols.Set(item, 6, Ui.Money(d.Invested), sortValue: d.Invested);
             _dealCols.Set(item, 7, Ui.SignedMoney(d.Profit), d.Profit >= 0 ? UiTheme.Positive : UiTheme.Negative, sortValue: d.Profit);
         }
+        restoreDeals();
         OnDealSelected();
     }
 
@@ -678,6 +685,7 @@ public sealed partial class AnalyticsWindow
 
         var staffRows = DealershipAnalytics.BuildStaffPerformance(sim);
         _lastStaff = staffRows;
+        var restoreStaff = Ui.PreserveTableState(_staffTree);
         _staffTree.Clear();
         var root = _staffTree.CreateItem();
         foreach (var s in staffRows)
@@ -696,6 +704,7 @@ public sealed partial class AnalyticsWindow
                 s.EstNetContribution >= 0 ? UiTheme.Positive : UiTheme.Muted, sortValue: s.EstNetContribution);
             _staffCols.Set(item, 9, $"{s.LowestNeed:0}%", UiTheme.Rate(s.LowestNeed / 100.0), sortValue: s.LowestNeed);
         }
+        restoreStaff();
         OnStaffSelected();
     }
 
@@ -956,11 +965,13 @@ public sealed partial class AnalyticsWindow
         // Districts Table
         var districts = CityAnalytics.BuildDistrictTable(sim);
         _lastDistricts = districts;
+        var restoreDistricts = Ui.PreserveTableState(_districtTree);
         _districtTree.Clear();
         var dRoot = _districtTree.CreateItem();
         foreach (var d in districts)
         {
             var item = _districtTree.CreateItem(dRoot);
+            item.SetMetadata(0, d.DistrictId);
             string title = d.IsHomeDistrict ? d.Name + " ★" : d.Name;
             _districtCols.Set(item, 0, title, d.IsHomeDistrict ? UiTheme.Accent : UiTheme.TextPrimary);
             _districtCols.Set(item, 1, d.Archetype);
@@ -977,6 +988,7 @@ public sealed partial class AnalyticsWindow
             _districtCols.Set(item, 10, Ui.Money(d.TaxGenerated), sortValue: d.TaxGenerated);
         }
 
+        restoreDistricts();
         // Citizens Cohort Table
         int distFilterIdx = _cityDistrictFilter.Selected;
         string? filterDistrictId = distFilterIdx > 0 && distFilterIdx - 1 < sim.City.Districts.Count
@@ -1002,6 +1014,7 @@ public sealed partial class AnalyticsWindow
             .ToList();
         _lastCitizens = citizens;
 
+        var restoreCitizens = Ui.PreserveTableState(_citizenTree);
         _citizenTree.Clear();
         var cRoot = _citizenTree.CreateItem();
         foreach (var c in citizens)
@@ -1037,6 +1050,7 @@ public sealed partial class AnalyticsWindow
                 mood >= 10 ? UiTheme.Positive : mood <= -10 ? UiTheme.Negative : UiTheme.TextPrimary,
                 sortValue: mood);
         }
+        restoreCitizens();
         OnCitizenSelected();
     }
 

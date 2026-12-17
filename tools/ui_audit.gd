@@ -1,0 +1,316 @@
+extends SceneTree
+# Run via tools/ui_audit.ps1 with disposable settings, checkpoints and column preferences.
+
+var failures := 0
+var checks := 0
+
+func _initialize():
+	run.call_deferred()
+
+func wait_frames(n):
+	for i in n:
+		await process_frame
+
+func inspect_panel(column, page):
+	await wait_frames(6)
+	var panel = column.get_parent()
+	var screen = root.get_visible_rect().size
+	var title = column.get_child(0).get_child(0).text
+	var issues = []
+	var bounds = panel.get_global_rect()
+	if bounds.position.x < -1 or bounds.position.y < -1 or bounds.end.x > screen.x + 1 or bounds.end.y > screen.y - 67:
+		issues.append(["bounds", bounds])
+	for sc in panel.find_children("*", "ScrollContainer", true, false):
+		if sc.is_visible_in_tree() and sc.get_child_count() and (sc.get_h_scroll_bar().visible or sc.get_child(0).size.x > sc.size.x + 1):
+			issues.append(["scroll", sc.get_child(0).get_class(), sc.size.x, sc.get_h_scroll_bar().max_value])
+	for tree in panel.find_children("*", "Tree", true, false):
+		if not tree.is_visible_in_tree(): continue
+		var width = 0
+		for c in tree.columns: width += tree.get_column_width(c)
+		var bar = tree.get_children(true).filter(func(x): return x is HScrollBar and x.visible)
+		if width > tree.size.x or bar.size():
+			issues.append(["table", tree.get_column_title(0), tree.size.x, width])
+	checks += 1
+	if issues.size():
+		failures += 1
+		print("AUDIT ", title, " ", page, " ", issues)
+
+func check_edges():
+	var screen = root.get_visible_rect()
+	for item in root.find_children("*", "Control", true, false):
+		if not item.is_visible_in_tree() or not (item is Button or item is Label or item is LineEdit): continue
+		var parent = item.get_parent()
+		var clipped = false
+		while parent is Control:
+			if parent is ScrollContainer:
+				clipped = true
+				break
+			parent = parent.get_parent()
+		if not clipped and not screen.grow(2).encloses(item.get_global_rect()):
+			failures += 1
+			print("AUDIT edge ", item.text.left(65), " ", item.get_global_rect())
+
+func verify(ok, label):
+	checks += 1
+	if not ok:
+		failures += 1
+		print("AUDIT failed ", label)
+
+func key(code, ctrl := false):
+	for down in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.physical_keycode = code
+		event.pressed = down
+		event.ctrl_pressed = ctrl
+		root.push_input(event, true)
+	await wait_frames(5)
+
+func visible_button(caption):
+	for b in root.find_children("*", "Button", true, false):
+		if b.is_visible_in_tree() and b.text == caption:
+			return b
+	return null
+
+func panel_named(title):
+	for grip in root.find_children("ResizeGrip", "Control", true, false):
+		var column = grip.get_parent()
+		if column.get_child(0).get_child(0).text == title:
+			return column
+	return null
+
+func exercise():
+	root.gui_release_focus()
+	await key(KEY_X, true)
+	var staff = panel_named("Staff")
+	verify(not staff.is_visible_in_tree(), "close all")
+	await key(KEY_H)
+	verify(staff.is_visible_in_tree(), "open Staff")
+	await key(KEY_A, true)
+	var tree = staff.find_children("*", "Tree", true, false)[0]
+	var rows = tree.get_root().get_children()
+	var count = rows.filter(func(row): return is_equal_approx(row.get_custom_bg_color(0).a, 0.22)).size()
+	verify(count == rows.size() and count > 0, "select all immediately after opening Staff")
+	staff.get_child(0).get_child(2).pressed.emit()
+	await wait_frames(4)
+	verify(not staff.get_child(2).visible, "roll up")
+	await key(KEY_ESCAPE)
+	await key(KEY_H)
+	verify(staff.get_child(2).is_visible_in_tree(), "reopen rolled-up Staff")
+	var staff_mode = staff.find_children("*", "OptionButton", true, false)[0]
+	staff_mode.select(1)
+	staff_mode.item_selected.emit(1)
+	await wait_frames(5)
+	var interview = visible_button("Interview candidate")
+	verify(interview != null, "applicant interview available")
+	if interview:
+		var applicant = tree.get_selected().get_text(0)
+		interview.pressed.emit()
+		await create_timer(0.4).timeout
+		verify(not interview.is_visible_in_tree(), "interview reveals applicant skills")
+		visible_button("Hire this person").pressed.emit()
+		await create_timer(0.4).timeout
+		staff_mode.select(0)
+		staff_mode.item_selected.emit(0)
+		await wait_frames(5)
+		var roster = tree.get_root().get_children()
+		verify(roster.any(func(r): return r.get_text(0) == applicant), "hired candidate joins roster")
+		verify(roster.size() == count + 1, "roster updates after hiring")
+	await key(KEY_Y)
+	var report = panel_named("Analytics & Reports")
+	var tabs = report.find_children("*", "TabContainer", true, false)[0]
+	tabs.current_tab = 2
+	await wait_frames(6)
+	var deals = tabs.find_children("*", "Tree", true, false).filter(func(t): return t.get_column_title(0) == "Date")[0]
+	var target = deals.get_root().get_child(5)
+	var target_id = target.get_metadata(0)
+	target.select(0)
+	var search = tabs.find_children("*", "LineEdit", true, false).filter(func(e): return e.placeholder_text.begins_with("Search car"))[0]
+	search.text = target.get_text(2)
+	search.text_changed.emit(search.text)
+	await wait_frames(6)
+	verify(deals.get_selected() != null and deals.get_selected().get_metadata(0) == target_id, "same sale after filtering")
+	tabs.current_tab = 4
+	await wait_frames(6)
+	var districts = null
+	for list in report.find_children("*", "Tree", true, false):
+		if list.is_visible_in_tree() and list.get_column_title(0) == "District":
+			districts = list
+			break
+	verify(districts != null, "district report")
+	if districts:
+		var ids := {}
+		for row in districts.get_root().get_children():
+			ids[row.get_metadata(0)] = true
+		verify(not ids.has(null) and ids.size() == districts.get_root().get_child_count(), "district IDs")
+		districts.grab_focus()
+		districts.get_root().get_first_child().select(0)
+		await key(KEY_A, true)
+		tabs.current_tab = 0
+		await wait_frames(5)
+		tabs.current_tab = 4
+		await wait_frames(6)
+		for row in districts.get_root().get_children():
+			verify(is_equal_approx(row.get_custom_bg_color(0).a, 0.22), "district selection after refresh")
+		verify(districts.get_selected() != null, "active district after refresh")
+	await key(KEY_I)
+	await key(KEY_F, true)
+	var edit = root.gui_get_focus_owner()
+	verify(edit is LineEdit, "search Cars")
+	if edit is LineEdit:
+		edit.text = "find"
+		await key(KEY_A, true)
+		verify(edit.get_selected_text() == "find", "search field keeps Ctrl+A")
+		edit.release_focus()
+	await key(KEY_X, true)
+	await key(KEY_B)
+	verify(visible_button("BUILD").button_pressed, "enter Build")
+	check_edges()
+	await key(KEY_B)
+	verify(visible_button("LIVE").button_pressed, "return to Live")
+	await key(KEY_ESCAPE)
+	var save = visible_button("Save game")
+	verify(save != null, "open game menu")
+	if save:
+		var menu_pan = panel_named("Game").find_children("*", "CheckBox", true, false)[0]
+		visible_button("Settings").pressed.emit()
+		await wait_frames(5)
+		var setting = panel_named("Settings").find_children("*", "CheckBox", true, false).filter(func(b): return b.text == menu_pan.text)[0]
+		setting.button_pressed = not setting.button_pressed
+		verify(menu_pan.button_pressed == setting.button_pressed, "sync camera setting")
+		await key(KEY_ESCAPE)
+		save.pressed.emit()
+		await wait_frames(6)
+		var field = panel_named("Save game").find_children("*", "LineEdit", true, false)[0]
+		field.text = "bad/name"
+		field.text_changed.emit(field.text)
+		verify(visible_button("Save").disabled, "invalid save name")
+		field.text = "UI audit"
+		field.text_changed.emit(field.text)
+		visible_button("Save").pressed.emit()
+		await wait_frames(6)
+		verify(FileAccess.file_exists("user://saves/UI audit.json"), "manual save")
+	await key(KEY_X, true)
+	await key(KEY_F5)
+	verify(FileAccess.file_exists("user://saves/quicksave.json"), "quicksave")
+	await key(KEY_H)
+	await key(KEY_F9)
+	verify(not staff.is_visible_in_tree(), "quickload replaces session")
+	await key(KEY_H)
+	verify(tree.get_root().get_child_count() == count + 1, "quickload restores hire")
+	for row in tree.get_root().get_children():
+		verify(not is_equal_approx(row.get_custom_bg_color(0).a, 0.22), "clear selections on load")
+
+func run():
+	if not OS.get_user_data_dir().replace("\\", "/").contains("/build/ui-audit/"):
+		push_error("Run with isolated APPDATA under build/ui-audit.")
+		quit(1)
+		return
+	var config = ConfigFile.new()
+	config.set_value("widths:desk-transactions", "Car%20or%20payment", 370)
+	config.set_value("widths:desk-days", "Day", 240)
+	config.set_value("widths:store-loans", "Buyer", 310)
+	config.set_value("widths:comebacks", "Incident", 660)
+	config.save("user://columns.cfg")
+	root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
+	change_scene_to_file("res://scenes/FrontEnd.tscn")
+	await wait_frames(12)
+	root.content_scale_factor = 1.2
+	for group in ["New Game", "Load Game", "Settings", "Scenarios"]:
+		verify(visible_button(group) != null, group)
+		for button in root.find_children("*", "Button", true, false):
+			if button.text == group:
+				button.pressed.emit()
+				await wait_frames(8)
+				check_edges()
+				for sc in root.find_children("*", "ScrollContainer", true, false):
+					if sc.get_child_count(): verify(sc.get_child(0).get_combined_minimum_size().x <= sc.size.x, group)
+				break
+	root.content_scale_factor = 1.0
+	var scenario = root.find_children("*", "OptionButton", true, false).filter(func(o): return o.is_visible_in_tree())[0]
+	scenario.select(2)
+	scenario.item_selected.emit(2)
+	var start = visible_button("Play Regional Auto Center")
+	verify(start != null, "choose Regional")
+	var seed_box = root.find_children("*", "LineEdit", true, false).filter(func(e): return e.placeholder_text.begins_with("World seed"))[0]
+	seed_box.text = "invalid"
+	start.pressed.emit()
+	await wait_frames(4)
+	verify(current_scene.scene_file_path.ends_with("FrontEnd.tscn"), "reject invalid seed")
+	seed_box.text = "17"
+	start.pressed.emit()
+	await wait_frames(45)
+	verify(current_scene.scene_file_path.ends_with("Main.tscn"), "start career")
+	# Headless Godot defaults to a square display. Match the logical canvas for
+	# 16:9 at 100%, 120% and 80%, ultrawide at 100%, then restore normal size.
+	for display in [[1600, 1.0], [1600, 1.2], [1600, 0.8], [2150, 1.0], [1600, 1.0]]:
+		root.content_scale_size = Vector2i(display[0], 900)
+		root.content_scale_factor = display[1]
+		await wait_frames(12)
+		check_edges()
+		print("SCREEN ", root.get_visible_rect())
+		var opened = 0
+		for grip in root.find_children("ResizeGrip", "Control", true, false):
+			if not grip.is_visible_in_tree(): continue
+			opened += 1
+			var col = grip.get_parent()
+			var title = col.get_child(0).get_child(0).text
+			await inspect_panel(col, "initial")
+			for tabs in col.find_children("*", "TabContainer", true, false):
+				for i in tabs.get_tab_count():
+					tabs.current_tab = i
+					await inspect_panel(col, tabs.get_tab_title(i))
+					if title == "Analytics & Reports":
+						for t in tabs.find_children("*", "Tree", true, false):
+							if t.is_visible_in_tree() and t.get_root() and t.get_root().get_first_child():
+								t.get_root().get_first_child().select(0)
+								t.item_selected.emit()
+								verify(t.get_selected() != null, t.get_column_title(0))
+						await inspect_panel(col, tabs.get_tab_title(i) + " selected")
+				tabs.current_tab = 0
+			if display == [1600, 1.0] and title in ["Your cars", "Auction", "Repairs", "Factory orders and franchises", "Staff"]:
+				var grid = col.find_children("*", "Tree", true, false)[0]
+				if grid.is_visible_in_tree() and grid.get_root():
+					var total = grid.get_root().get_child_count()
+					for n in [0, total >> 1, total - 1]:
+						if n < 0 or n >= total: continue
+						var row = grid.get_root().get_child(n)
+						row.select(0)
+						grid.item_selected.emit()
+						await inspect_panel(col, "row " + str(n))
+					for b in col.find_children("*", "Button", true, false):
+						if b.is_visible_in_tree() and b.text.begins_with("â–¸"):
+							b.pressed.emit()
+							await inspect_panel(col, b.text)
+					grid.grab_focus()
+					await key(KEY_A, true)
+					await inspect_panel(col, "bulk")
+			if title == "Money":
+				var topics = col.find_children("*", "Tree", true, false)[0]
+				for item in topics.get_root().get_children():
+					item.select(0)
+					await inspect_panel(col, item.get_text(0))
+				topics.get_root().get_first_child().select(0)
+			for button in col.find_children("*", "Button", true, false):
+				if not button.is_visible_in_tree(): continue
+				if (title == "Store policies" and button.button_group) or button.text in ["Parts and stock", "Car prices", "Show database", "Hide database"]:
+					button.emit_signal("pressed")
+					await inspect_panel(col, button.text)
+			if title == "World Wiki":
+				var picker = col.find_children("*", "OptionButton", true, false)[0]
+				for i in picker.item_count:
+					picker.select(i)
+					picker.item_selected.emit(i)
+					await inspect_panel(col, picker.text)
+			if title == "Staff":
+				var mode = col.find_children("*", "OptionButton", true, false)[0]
+				for i in [1, 0]:
+					mode.select(i)
+					mode.item_selected.emit(i)
+					await inspect_panel(col, mode.text)
+		verify(opened == 16, "all windows open")
+	await exercise()
+	print("CHECKS ", checks, " failures ", failures)
+	current_scene.queue_free()
+	await create_timer(0.1).timeout
+	quit(0 if failures == 0 else 1)
