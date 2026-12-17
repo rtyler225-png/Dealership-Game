@@ -437,6 +437,15 @@ public class PlaythroughReport(ITestOutputHelper output)
     public void Regional_held_stock_six_month_reach(ulong seed) =>
         CompareAdReach(seed, InspectionPolicy.Filter | InspectionPolicy.HeldFirst, 6);
 
+    // Separate from the seeds used to choose the six-month schedule.
+    public static TheoryData<ulong> AdvertisingHoldoutSeeds => new()
+        { 201UL, 202UL, 203UL, 204UL, 205UL, 206UL, 207UL, 208UL, 209UL, 210UL, 211UL, 212UL };
+
+    [Theory]
+    [MemberData(nameof(AdvertisingHoldoutSeeds))]
+    public void Regional_advertising_holdout(ulong seed) =>
+        CompareAdReach(seed, InspectionPolicy.Filter | InspectionPolicy.HeldFirst, 0, 6);
+
     private void CompareAdReach(ulong seed, InspectionPolicy inspections, params int[] schedules)
     {
         foreach (int rampMonths in schedules)

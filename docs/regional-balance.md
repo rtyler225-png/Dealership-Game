@@ -124,6 +124,31 @@ At six months, 5 immediate and 3 gradual openings reached 90% growth. Gradual re
 
 At six months, 5 immediate and 0 gradual openings reached 90% growth. Gradual reach finished ahead in 0 of 11 pairs. The mean year-end difference was -110,507 dollars and the median was -109,944 dollars.
 
+### Six-month buildup on fresh seeds
+
+These seeds were reserved for testing after the initial schedule comparison. Both groups inspected held cars first and paid the full advertising cost from opening.
+
+| Seed | Immediate at 6 months | Gradual at 6 months | Immediate at 1 year | Gradual at 1 year | Difference ($) |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 201 | 90.8% | 87.9% | $2,418,228 | $2,273,580 | -144,648 |
+| 202 | 89.7% | 75.0% | $2,181,271 | $2,092,955 | -88,316 |
+| 203 | 81.3% | 72.4% | $2,033,980 | $1,986,199 | -47,781 |
+| 204 | 97.8% | 81.4% | $2,356,777 | $2,214,943 | -141,834 |
+| 205 | 82.7% | 78.0% | $2,254,077 | $2,125,656 | -128,421 |
+| 206 | 73.4% | 60.3% | $1,974,167 | $1,914,280 | -59,887 |
+| 207 | 63.7% | 64.2% | $1,898,541 | $1,960,609 | +62,068 |
+| 208 | 89.96% | 74.1% | $2,247,540 | $2,036,097 | -211,443 |
+| 209 | 85.3% | 75.9% | $2,171,255 | $2,100,898 | -70,357 |
+| 210 | 92.4% | 75.7% | $2,255,010 | $2,122,652 | -132,358 |
+| 211 | 82.9% | 66.8% | $2,163,996 | $2,045,420 | -118,576 |
+| 212 | 96.9% | 84.2% | $2,293,267 | $2,157,424 | -135,843 |
+
+At six months, 4 immediate and 0 gradual openings reached 90% growth. Gradual reach finished ahead in 1 of 12 pairs. The mean year-end difference was -101,450 dollars and the median was -123,498 dollars.
+
+Immediate reach averaged 85.6% growth at six months, peaked at 97.8% and closed year one at $2,187,342 on average.
+
+The six-month buildup averaged 74.7% growth at six months, peaked at 87.9% and closed year one at $2,085,893 on average.
+
 ## Reproduce the comparison
 
 Run from the repository root in PowerShell with English test output and US number formatting.
@@ -131,7 +156,7 @@ The filter runs only Regional. Leave BID_PCT unset for the default auction bid.
 
 ```powershell
 $env:PLAYTHROUGH = '1'
-dotnet test tests/DealershipTycoon.Sim.Tests -c Release --filter "Regional_six_year_|Regional_ad_ramp|Regional_held_stock_ad_timing|Regional_held_stock_ad_ramp|Regional_held_stock_six_month_reach" --logger "console;verbosity=detailed" | Set-Content -Encoding utf8 regional.test.log
+dotnet test tests/DealershipTycoon.Sim.Tests -c Release --filter "Regional_six_year_|Regional_ad_ramp|Regional_held_stock_ad_timing|Regional_held_stock_ad_ramp|Regional_held_stock_six_month_reach|Regional_advertising_holdout" --logger "console;verbosity=detailed" | Set-Content -Encoding utf8 regional.test.log
 python tools/regional_balance.py regional.test.log
 ```
 
