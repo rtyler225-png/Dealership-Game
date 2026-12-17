@@ -21,8 +21,9 @@ ORIGINAL = "Regional_ad_ramp"
 PRIORITY = "Regional_held_stock_ad_ramp"
 SLOW = "Regional_held_stock_six_month_reach"
 HOLDOUT = "Regional_advertising_holdout"
+LONG_REACH = "Regional_six_year_gradual_reach"
 HOLDOUT_SEEDS = range(201, 213)
-RAMP_MONTHS = {ORIGINAL: 3, PRIORITY: 3, SLOW: 6, HOLDOUT: 6}
+RAMP_MONTHS = {ORIGINAL: 3, PRIORITY: 3, SLOW: 6, HOLDOUT: 6, LONG_REACH: 6}
 SCHEDULES = {"null": "No ads", "0": "Opening day", "6": "Month seven"}
 
 
@@ -66,7 +67,7 @@ def read_runs(paths):
                     ad_month = 7
                 if name == TIMING:
                     ad_month = None if schedule == "null" else int(schedule) + 1
-                priority = name in (TIMING, PRIORITY, SLOW, HOLDOUT)
+                priority = name in (TIMING, PRIORITY, SLOW, HOLDOUT, LONG_REACH)
                 if (("inspect oldest held cars first" in header) != priority
                         or ("skip queued" in header) != priority
                         or ("experimental" in header) != (variant is True)):
@@ -88,7 +89,7 @@ def read_runs(paths):
                     raise ValueError(f"Missing checkpoint or unexpected opening in {key}")
                 equity = [int(result[1])]
                 sales = []
-                if name in CAREERS or name == TIMING:
+                if name in CAREERS or name in (TIMING, LONG_REACH):
                     for year, value, gain, sold in years:
                         if int(year) != len(equity) or int(value) - equity[-1] != int(gain):
                             raise ValueError(f"Inconsistent year {year} in {key}")
@@ -108,24 +109,31 @@ def read_runs(paths):
                 runs[key] = Run(days[48], equity, sales)
     expected = {(name, s, False) for name in CAREERS for s in SEEDS}
     expected.update((ORIGINAL, s, ramp) for s in AD_SEEDS for ramp in (False, True))
-    if any(key[0] in (PRIORITY, SLOW) for key in runs):
+    included = {key[0] for key in runs}
+    if LONG_REACH in included:
+        expected.update((LONG_REACH, s, True) for s in SEEDS)
+        included.update((TIMING, SLOW))
+    if PRIORITY in included or SLOW in included:
         expected.update((PRIORITY, s, ramp) for s in AD_SEEDS for ramp in (False, True))
-    if any(key[0] == SLOW for key in runs):
+    if SLOW in included:
         expected.update((SLOW, s, True) for s in AD_SEEDS)
-    if any(key[0] == HOLDOUT for key in runs):
+    if HOLDOUT in included:
         expected.update((HOLDOUT, s, ramp) for s in HOLDOUT_SEEDS for ramp in (False, True))
-    if any(key[0] == TIMING for key in runs):
+    if TIMING in included:
         expected.update((TIMING, s, schedule) for s in SEEDS for schedule in SCHEDULES)
     if expected != runs.keys():
         raise ValueError(f"Missing or unexpected runs {expected.symmetric_difference(runs)}")
     for seed in SEEDS:
         if (TIMING, seed, "6") in runs and runs[TIMING, seed, "6"].midyear != runs[TIMING, seed, "null"].midyear:
             raise ValueError(f"Equity diverged before advertising started for seed {seed}")
-        career = runs.get((TIMING, seed, "0"))
-        opening = runs.get((PRIORITY, seed, False))
-        if career and opening and (career.midyear != opening.midyear or career.equity[1] != opening.equity[1]
-                                  or career.sales[0] != opening.sales[0]):
-            raise ValueError(f"Opening differs from six-year career for seed {seed}")
+        for career_key, opening_key in (
+            ((TIMING, seed, "0"), (PRIORITY, seed, False)),
+            ((LONG_REACH, seed, True), (SLOW, seed, True)),
+        ):
+            career, opening = runs.get(career_key), runs.get(opening_key)
+            if career and opening and (career.midyear != opening.midyear or career.equity[1] != opening.equity[1]
+                                       or career.sales[0] != opening.sales[0]):
+                raise ValueError(f"Opening differs from six-year career for {career_key}")
     return runs
 
 
@@ -179,6 +187,27 @@ def ad_timing(runs):
     delayed = mean(runs[TIMING, s, "6"].equity[-1] for s in SEEDS)
     print(f"\nDelaying both campaigns changed mean closing equity by {delayed - immediate:+,.0f} dollars "
           f"({delayed / immediate - 1:+.2%}). These are player choices under the same Regional tuning.")
+    if (LONG_REACH, SEEDS[0], True) in runs:
+        gradual_careers(runs)
+
+
+def gradual_careers(runs):
+    print("\n### Six-year experiment with gradually increasing reach\n")
+    print("The experimental owner pays for both campaigns from day one. Their traffic bonus reaches "
+          "full strength on day 48. Differences compare mean closing equity with each control on the "
+          "same three seeds. Positive values favor gradual reach.\n")
+    print("| Year | Mean equity | Annual gain | Growth | Versus immediate ($) | Versus month seven ($) |")
+    print("| ---: | ---: | ---: | ---: | ---: | ---: |")
+    group = [runs[LONG_REACH, s, True].equity for s in SEEDS]
+    for y in range(1, 7):
+        closing = mean(e[y] for e in group)
+        gain = mean(e[y] - e[y - 1] for e in group)
+        rate = mean(e[y] / e[y - 1] - 1 for e in group)
+        immediate, delayed = [mean(runs[TIMING, s, start].equity[y] for s in SEEDS) for start in ("0", "6")]
+        print(f"| {y} | ${closing:,.0f} | ${gain:,.0f} | {rate:.1%} | {closing - immediate:+,.0f} | {closing - delayed:+,.0f} |")
+    deltas = [runs[LONG_REACH, s, True].equity[-1] - runs[TIMING, s, "0"].equity[-1] for s in SEEDS]
+    print(f"\nYear-six differences against immediate reach ranged from {min(deltas):+,} to {max(deltas):+,} dollars. "
+          f"Gradual reach finished ahead in {sum(d > 0 for d in deltas)} of {len(SEEDS)} careers.")
 
 
 def report(runs):

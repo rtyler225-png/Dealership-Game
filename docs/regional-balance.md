@@ -58,6 +58,21 @@ All three schedules prioritize the oldest held cars and skip queued or ineligibl
 
 Delaying both campaigns changed mean closing equity by -40,519 dollars (-0.45%). These are player choices under the same Regional tuning.
 
+### Six-year experiment with gradually increasing reach
+
+The experimental owner pays for both campaigns from day one. Their traffic bonus reaches full strength on day 48. Differences compare mean closing equity with each control on the same three seeds. Positive values favor gradual reach.
+
+| Year | Mean equity | Annual gain | Growth | Versus immediate ($) | Versus month seven ($) |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | $2,052,028 | $1,302,028 | 173.6% | -115,840 | +82,584 |
+| 2 | $3,626,318 | $1,574,290 | 76.6% | -162,348 | -13,640 |
+| 3 | $4,897,308 | $1,270,990 | 34.9% | -234,191 | -160,085 |
+| 4 | $6,245,333 | $1,348,025 | 27.5% | -246,644 | -74,307 |
+| 5 | $7,580,677 | $1,335,343 | 21.3% | -258,159 | -148,469 |
+| 6 | $8,707,054 | $1,126,377 | 15.1% | -318,201 | -277,682 |
+
+Year-six differences against immediate reach ranged from -501,766 to -152,737 dollars. Gradual reach finished ahead in 0 of 3 careers.
+
 ## Advertising from opening
 
 All schedules use factory orders and lending. The experimental campaigns build to the full traffic bonus by day 24 or 48 at the same daily cost.

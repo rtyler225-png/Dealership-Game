@@ -437,6 +437,18 @@ public class PlaythroughReport(ITestOutputHelper output)
     public void Regional_held_stock_six_month_reach(ulong seed) =>
         CompareAdReach(seed, InspectionPolicy.Filter | InspectionPolicy.HeldFirst, 6);
 
+    [Theory]
+    [InlineData(17UL)]
+    [InlineData(29UL)]
+    [InlineData(47UL)]
+    public void Regional_six_year_gradual_reach(ulong seed)
+    {
+        RunPlaythrough("regional_late", seed, months: RegionalCareerMonths, budgetAware: false,
+            storeLoanApr: 0.24, downPercent: 35, factoryOrders: true, auctionBid: DefaultBidPct,
+            inspections: InspectionPolicy.Filter | InspectionPolicy.HeldFirst, adRampMonths: 6,
+            campaigns: [MarketingCampaignKind.HighwayBillboard, MarketingCampaignKind.RadioNewspaper]);
+    }
+
     // Separate from the seeds used to choose the six-month schedule.
     public static TheoryData<ulong> AdvertisingHoldoutSeeds => new()
         { 201UL, 202UL, 203UL, 204UL, 205UL, 206UL, 207UL, 208UL, 209UL, 210UL, 211UL, 212UL };
