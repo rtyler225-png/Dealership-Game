@@ -19,6 +19,7 @@ AD_SEEDS = (*SEEDS, *range(101, 109))
 TIMING = "Regional_held_stock_ad_timing"
 ORIGINAL = "Regional_ad_ramp"
 PRIORITY = "Regional_held_stock_ad_ramp"
+SLOW = "Regional_held_stock_six_month_reach"
 SCHEDULES = {"null": "No ads", "0": "Opening day", "6": "Month seven"}
 
 
@@ -37,7 +38,7 @@ def read_runs(paths):
             raise ValueError(f"{path} is incomplete or failed")
         for case in re.split(r"(?m)^ +Passed .*?PlaythroughReport\.", log)[1:]:
             name = case.split("(", 1)[0]
-            if name not in CAREERS and name not in (ORIGINAL, PRIORITY, TIMING):
+            if name not in CAREERS and name not in (ORIGINAL, PRIORITY, TIMING, SLOW):
                 continue
             if name == TIMING:
                 timing = re.search(r"monthsBeforeAdvertising: (null|0|6)\)", case.splitlines()[0])
@@ -47,20 +48,21 @@ def read_runs(paths):
             for run in case.split("== regional_late seed ")[1:]:
                 header = run.splitlines()[0]
                 seed = int(header.split(",")[0])
-                variant = schedule if name == TIMING else "experimental linear ad ramp over 3 months" in header
+                months = 6 if name == SLOW else 3
+                variant = schedule if name == TIMING else f"experimental linear ad ramp over {months} months" in header
                 key = (name, seed, variant)
                 if key in runs:
                     raise ValueError(f"Duplicate run {key}")
                 if "auction bid 110%" not in header or "8% markup" not in header:
                     raise ValueError(f"Unexpected bid or markup in {header}")
-                factory = "factory" in name or name in (ORIGINAL, PRIORITY, TIMING)
+                factory = "factory" in name or name in (ORIGINAL, PRIORITY, TIMING, SLOW)
                 lending = name not in ("Regional_six_year_growth_validation",
                                        "Regional_six_year_factory_restocking_without_store_loans")
-                ad_month = {ORIGINAL: 1, PRIORITY: 1,
+                ad_month = {ORIGINAL: 1, PRIORITY: 1, SLOW: 1,
                             "Regional_six_year_delayed_advertising_with_factory_and_lending": 7}.get(name)
                 if name == TIMING:
                     ad_month = None if schedule == "null" else int(schedule) + 1
-                priority = name in (TIMING, PRIORITY)
+                priority = name in (TIMING, PRIORITY, SLOW)
                 if (("inspect oldest held cars first" in header) != priority
                         or ("skip queued" in header) != priority
                         or ("experimental" in header) != (variant is True)):
@@ -102,8 +104,10 @@ def read_runs(paths):
                 runs[key] = Run(days[48], equity, sales)
     expected = {(name, s, False) for name in CAREERS for s in SEEDS}
     expected.update((ORIGINAL, s, ramp) for s in AD_SEEDS for ramp in (False, True))
-    if any(key[0] == PRIORITY for key in runs):
+    if any(key[0] in (PRIORITY, SLOW) for key in runs):
         expected.update((PRIORITY, s, ramp) for s in AD_SEEDS for ramp in (False, True))
+    if any(key[0] == SLOW for key in runs):
+        expected.update((SLOW, s, True) for s in AD_SEEDS)
     if any(key[0] == TIMING for key in runs):
         expected.update((TIMING, s, schedule) for s in SEEDS for schedule in SCHEDULES)
     if expected != runs.keys():
@@ -194,13 +198,15 @@ def report(runs):
     if (TIMING, SEEDS[0], "0") in runs:
         ad_timing(runs)
     print("\n## Advertising from opening\n")
-    print("Both schedules use factory orders and lending. Gradual reach is experimental. "
-          "It builds to the full traffic bonus by day 24 at the same daily cost.\n")
+    print("All schedules use factory orders and lending. The experimental campaigns build to the full "
+          "traffic bonus by day 24 or 48 at the same daily cost.\n")
     if (PRIORITY, SEEDS[0], False) in runs:
         print("| Inspection order | Ad reach | Mean six-month growth | Peak growth | At least 90% | Mean year-end equity |")
         print("| --- | --- | ---: | ---: | ---: | ---: |")
-        for name, policy in ((ORIGINAL, "Original"), (PRIORITY, "Held cars first")):
-            for ramp, label in ((False, "Immediate"), (True, "Gradual")):
+        for name, policy in ((ORIGINAL, "Original"), (PRIORITY, "Held cars first"), (SLOW, "Held cars first")):
+            for ramp, label in ((False, "Immediate"), (True, "Six months" if name == SLOW else "Three months")):
+                if (name, SEEDS[0], ramp) not in runs:
+                    continue
                 group = [runs[name, s, ramp] for s in AD_SEEDS]
                 growth = [r.midyear / r.equity[0] - 1 for r in group]
                 count = sum(r.midyear * 10 >= r.equity[0] * 19 for r in group)
@@ -208,18 +214,21 @@ def report(runs):
                       f"{count} of {len(group)} | ${mean(r.equity[-1] for r in group):,.0f} |")
     for name, heading in ((ORIGINAL, "Original inspection order"), (PRIORITY, "Held cars first")):
         if (name, SEEDS[0], False) in runs:
-            print(f"\n### {heading}\n")
+            print(f"\n### {heading} with three-month buildup\n")
             reach_pairs(runs, name)
+    if (SLOW, SEEDS[0], True) in runs:
+        print("\n### Held cars first with six-month buildup\n")
+        reach_pairs(runs, PRIORITY, SLOW)
     print_reproduction()
 
 
-def reach_pairs(runs, name):
+def reach_pairs(runs, name, gradual=None):
     print("| Seed | Immediate at 6 months | Gradual at 6 months | Immediate at 1 year | Gradual at 1 year | Difference ($) |")
     print("| ---: | ---: | ---: | ---: | ---: | ---: |")
     differences = []
     counts = [0, 0]
     for seed in AD_SEEDS:
-        pair = [runs[name, seed, ramp] for ramp in (False, True)]
+        pair = [runs[name, seed, False], runs[gradual or name, seed, True]]
         growth = [run.midyear / run.equity[0] - 1 for run in pair]
         for i, run in enumerate(pair):
             counts[i] += run.midyear * 10 >= run.equity[0] * 19
@@ -241,7 +250,7 @@ The filter runs only Regional. Leave BID_PCT unset for the default auction bid.
 
 ```powershell
 $env:PLAYTHROUGH = '1'
-dotnet test tests/DealershipTycoon.Sim.Tests -c Release --filter "Regional_six_year_|Regional_ad_ramp|Regional_held_stock_ad_timing|Regional_held_stock_ad_ramp" --logger "console;verbosity=detailed" | Set-Content -Encoding utf8 regional.test.log
+dotnet test tests/DealershipTycoon.Sim.Tests -c Release --filter "Regional_six_year_|Regional_ad_ramp|Regional_held_stock_ad_timing|Regional_held_stock_ad_ramp|Regional_held_stock_six_month_reach" --logger "console;verbosity=detailed" | Set-Content -Encoding utf8 regional.test.log
 python tools/regional_balance.py regional.test.log
 ```
 

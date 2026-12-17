@@ -425,16 +425,21 @@ public class PlaythroughReport(ITestOutputHelper output)
     [Theory]
     [MemberData(nameof(AdvertisingSeeds))]
     public void Regional_ad_ramp(ulong seed) =>
-        CompareAdReach(seed, InspectionPolicy.Original);
+        CompareAdReach(seed, InspectionPolicy.Original, 0, 3);
 
     [Theory]
     [MemberData(nameof(AdvertisingSeeds))]
     public void Regional_held_stock_ad_ramp(ulong seed) =>
-        CompareAdReach(seed, InspectionPolicy.Filter | InspectionPolicy.HeldFirst);
+        CompareAdReach(seed, InspectionPolicy.Filter | InspectionPolicy.HeldFirst, 0, 3);
 
-    private void CompareAdReach(ulong seed, InspectionPolicy inspections)
+    [Theory]
+    [MemberData(nameof(AdvertisingSeeds))]
+    public void Regional_held_stock_six_month_reach(ulong seed) =>
+        CompareAdReach(seed, InspectionPolicy.Filter | InspectionPolicy.HeldFirst, 6);
+
+    private void CompareAdReach(ulong seed, InspectionPolicy inspections, params int[] schedules)
     {
-        foreach (int rampMonths in new[] { 0, 3 })
+        foreach (int rampMonths in schedules)
             RunPlaythrough("regional_late", seed, months: 12, budgetAware: false,
                 storeLoanApr: 0.24, downPercent: 35, factoryOrders: true, auctionBid: DefaultBidPct,
                 inspections: inspections, adRampMonths: rampMonths,

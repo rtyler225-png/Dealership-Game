@@ -60,16 +60,17 @@ Delaying both campaigns changed mean closing equity by -40,519 dollars (-0.45%).
 
 ## Advertising from opening
 
-Both schedules use factory orders and lending. Gradual reach is experimental. It builds to the full traffic bonus by day 24 at the same daily cost.
+All schedules use factory orders and lending. The experimental campaigns build to the full traffic bonus by day 24 or 48 at the same daily cost.
 
 | Inspection order | Ad reach | Mean six-month growth | Peak growth | At least 90% | Mean year-end equity |
 | --- | --- | ---: | ---: | ---: | ---: |
 | Original | Immediate | 84.6% | 100.0% | 4 of 11 | $1,865,356 |
-| Original | Gradual | 78.8% | 92.2% | 1 of 11 | $1,884,081 |
+| Original | Three months | 78.8% | 92.2% | 1 of 11 | $1,884,081 |
 | Held cars first | Immediate | 89.0% | 104.7% | 5 of 11 | $2,217,596 |
-| Held cars first | Gradual | 82.3% | 96.0% | 3 of 11 | $2,153,347 |
+| Held cars first | Three months | 82.3% | 96.0% | 3 of 11 | $2,153,347 |
+| Held cars first | Six months | 75.2% | 86.6% | 0 of 11 | $2,107,089 |
 
-### Original inspection order
+### Original inspection order with three-month buildup
 
 | Seed | Immediate at 6 months | Gradual at 6 months | Immediate at 1 year | Gradual at 1 year | Difference ($) |
 | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -87,7 +88,7 @@ Both schedules use factory orders and lending. Gradual reach is experimental. It
 
 At six months, 4 immediate and 1 gradual openings reached 90% growth. Gradual reach finished ahead in 5 of 11 pairs. The mean year-end difference was +18,725 dollars and the median was -6,104 dollars.
 
-### Held cars first
+### Held cars first with three-month buildup
 
 | Seed | Immediate at 6 months | Gradual at 6 months | Immediate at 1 year | Gradual at 1 year | Difference ($) |
 | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -105,6 +106,24 @@ At six months, 4 immediate and 1 gradual openings reached 90% growth. Gradual re
 
 At six months, 5 immediate and 3 gradual openings reached 90% growth. Gradual reach finished ahead in 1 of 11 pairs. The mean year-end difference was -64,249 dollars and the median was -72,517 dollars.
 
+### Held cars first with six-month buildup
+
+| Seed | Immediate at 6 months | Gradual at 6 months | Immediate at 1 year | Gradual at 1 year | Difference ($) |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 17 | 96.5% | 82.7% | $2,292,966 | $2,167,966 | -125,000 |
+| 29 | 75.9% | 65.2% | $1,958,138 | $1,840,369 | -117,769 |
+| 47 | 95.0% | 81.2% | $2,252,501 | $2,147,750 | -104,751 |
+| 101 | 84.9% | 66.5% | $2,112,055 | $2,002,111 | -109,944 |
+| 102 | 78.9% | 69.4% | $2,176,482 | $2,069,271 | -107,211 |
+| 103 | 91.4% | 79.4% | $2,211,588 | $2,124,712 | -86,876 |
+| 104 | 87.2% | 67.8% | $2,236,278 | $2,085,544 | -150,734 |
+| 105 | 104.7% | 86.6% | $2,403,432 | $2,250,670 | -152,762 |
+| 106 | 89.8% | 80.1% | $2,246,727 | $2,160,808 | -85,919 |
+| 107 | 97.9% | 77.4% | $2,420,300 | $2,262,439 | -157,861 |
+| 108 | 76.5% | 70.9% | $2,083,091 | $2,066,336 | -16,755 |
+
+At six months, 5 immediate and 0 gradual openings reached 90% growth. Gradual reach finished ahead in 0 of 11 pairs. The mean year-end difference was -110,507 dollars and the median was -109,944 dollars.
+
 ## Reproduce the comparison
 
 Run from the repository root in PowerShell with English test output and US number formatting.
@@ -112,7 +131,7 @@ The filter runs only Regional. Leave BID_PCT unset for the default auction bid.
 
 ```powershell
 $env:PLAYTHROUGH = '1'
-dotnet test tests/DealershipTycoon.Sim.Tests -c Release --filter "Regional_six_year_|Regional_ad_ramp|Regional_held_stock_ad_timing|Regional_held_stock_ad_ramp" --logger "console;verbosity=detailed" | Set-Content -Encoding utf8 regional.test.log
+dotnet test tests/DealershipTycoon.Sim.Tests -c Release --filter "Regional_six_year_|Regional_ad_ramp|Regional_held_stock_ad_timing|Regional_held_stock_ad_ramp|Regional_held_stock_six_month_reach" --logger "console;verbosity=detailed" | Set-Content -Encoding utf8 regional.test.log
 python tools/regional_balance.py regional.test.log
 ```
 
