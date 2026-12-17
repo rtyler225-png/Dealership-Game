@@ -55,6 +55,9 @@ class Run:
     average_profit: int | None = None
     write_offs: int | None = None
     towing: int | None = None
+    loans_written: int = 0
+    arrivals: tuple[int, ...] = ()
+    available: tuple[float, ...] = ()
 
     @property
     def analytics_midyear(self):
@@ -167,13 +170,27 @@ def read_runs(paths):
                     if not profit:
                         raise ValueError(f"Missing sale profit in {key}")
                     runs[key].average_profit = int(profit[1])
+                    traffic = re.findall(
+                        r"year (\d+): equity .*\n +Analytics net worth .*\n"
+                        r" +(\d+) arrivals ([\d.]+)% sales per arrival .*\n"
+                        r" +\d+ open-hour samples \d+ empty averages: ([\d.]+) for sale", data)
+                    if [int(t[0]) for t in traffic] != list(range(1, 7)):
+                        raise ValueError(f"Missing annual traffic or inventory in {key}")
+                    for sold, (_, visits, rate, _) in zip(sales, traffic):
+                        if int(visits) <= 0 or abs(100 * sold / int(visits) - float(rate)) > 0.005001:
+                            raise ValueError(f"Inconsistent sales per arrival in {key}")
+                    runs[key].arrivals = tuple(int(t[1]) for t in traffic)
+                    runs[key].available = tuple(float(t[3]) for t in traffic)
                     if lending:
                         losses = re.search(r"store loan default write-offs: (-?\d+) net of recovered cars", data)
                         fees = re.search(r"money by category: .*Repossession -(\d+)", data)
-                        loans = re.search(r"(\d+) repossessed (\d+) lost 0 notes sold (\d+) receivable after 72 months", data)
-                        if (not loans or not losses or int(loans[3]) != runs[key].receivable or
-                                (not fees and int(loans[1]) + int(loans[2]) > 0)):
+                        loans = re.search(r"store loans: (\d+) written (\d+) paid off (\d+) repossessed "
+                                          r"(\d+) lost 0 notes sold (\d+) receivable after 72 months", data)
+                        if (not loans or not losses or int(loans[5]) != runs[key].receivable or
+                                not sum(map(int, loans.groups()[1:4])) <= int(loans[1]) <= sum(sales) or
+                                (not fees and int(loans[3]) + int(loans[4]) > 0)):
                             raise ValueError(f"Missing or inconsistent loan losses in {key}")
+                        runs[key].loans_written = int(loans[1])
                         runs[key].write_offs = int(losses[1])
                         runs[key].towing = int(fees[1]) if fees else 0
     expected = {(name, s, False) for name in CAREERS for s in SEEDS}
@@ -304,25 +321,49 @@ def profit_bounds(run):
 
 
 def lending_outcomes(runs):
+    pairs = [(label, seed, runs[before, seed, False], runs[after, seed, variant])
+             for label, before, after, variant in (("Auctions", COMBINED, LENDING_ONLY, False),
+                                                   ("With factory", FACTORY_ONLY, TIMING, "null"))
+             for seed in SEEDS]
     print("\n### How did lending affect sales and credit losses?\n")
     print("Each row compares six years with and without lending. Sales and profit per car cover "
           "all vehicles sold. Sale profit includes contracted finance charges before defaults. "
           "Write-offs already credit the value of recovered cars. Towing is a separate expense.\n")
     print("| Stock | Seed | Sales change | Profit per sale change ($) | Total sale profit change ($) | Net write-offs | Towing | Equity change ($) |")
     print("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
-    for label, before, after in (("Auctions", COMBINED, LENDING_ONLY), ("With factory", FACTORY_ONLY, TIMING)):
-        for seed in SEEDS:
-            base = runs[before, seed, False]
-            loan = runs[after, seed, "null" if after == TIMING else False]
-            base_min, base_max = profit_bounds(base)
-            loan_min, loan_max = profit_bounds(loan)
-            print(f"| {label} | {seed} | {sum(loan.sales) - sum(base.sales):+,} | "
-                  f"{loan.average_profit - base.average_profit:+,} | {loan_min - base_max:+,} to "
-                  f"{loan_max - base_min:+,} | ${loan.write_offs:,} | "
-                  f"${loan.towing:,} | {loan.equity[-1] - base.equity[-1]:+,} |")
+    for label, seed, base, loan in pairs:
+        base_min, base_max = profit_bounds(base)
+        loan_min, loan_max = profit_bounds(loan)
+        print(f"| {label} | {seed} | {sum(loan.sales) - sum(base.sales):+,} | "
+              f"{loan.average_profit - base.average_profit:+,} | {loan_min - base_max:+,} to "
+              f"{loan_max - base_min:+,} | ${loan.write_offs:,} | "
+              f"${loan.towing:,} | {loan.equity[-1] - base.equity[-1]:+,} |")
     print("\nThe ranges account for the test log truncating average profit per sale to whole dollars. "
           "Equity also reflects expenses and changes in unsold stock. The comparisons include "
           "changes in inventory and customer traffic, so they cannot isolate the cause of a sales change.")
+    print("\n### Did lending bring in more shoppers?\n")
+    print("Offering loans attracts additional shoppers, including some who fail the credit or down "
+          "payment checks. The rates divide six years of sales by all arrivals. Each new store loan "
+          "counts as one sale, even if the borrower later defaults.\n")
+    print("| Stock | Seed | Extra arrivals | Sales per arrival without lending | With lending | Store loan sales | Change in other sales | Net sales change |")
+    print("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
+    for label, seed, base, loan in pairs:
+        visits, visits_with_lending = sum(base.arrivals), sum(loan.arrivals)
+        change = sum(loan.sales) - sum(base.sales)
+        print(f"| {label} | {seed} | {visits_with_lending - visits:+,} | {sum(base.sales) / visits:.2%} | "
+              f"{sum(loan.sales) / visits_with_lending:.2%} | {loan.loans_written:,} | "
+              f"{change - loan.loans_written:+,} | {change:+,} |")
+
+    label, seed, base, loan = min(pairs, key=lambda p: sum(p[3].sales) - sum(p[2].sales))
+    print(f"\n**{label}, seed {seed}** had the worst sales result relative to its control. "
+          "Stock figures average cars available for sale during opening hours. "
+          "These comparisons cannot track whether individual buyers switched to financing.\n")
+    print("| Year | Arrivals without lending | With lending | Stock without lending | With lending | Sales without lending | With lending | Sales change |")
+    print("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
+    for i in range(6):
+        print(f"| {i+1} | {base.arrivals[i]:,} | {loan.arrivals[i]:,} | "
+              f"{base.available[i]:.1f} | {loan.available[i]:.1f} | {base.sales[i]:,} | "
+              f"{loan.sales[i]:,} | {loan.sales[i] - base.sales[i]:+,} |")
 
 
 def ad_timing(runs):

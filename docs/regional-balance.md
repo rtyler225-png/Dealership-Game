@@ -97,6 +97,30 @@ Each row compares six years with and without lending. Sales and profit per car c
 
 The ranges account for the test log truncating average profit per sale to whole dollars. Equity also reflects expenses and changes in unsold stock. The comparisons include changes in inventory and customer traffic, so they cannot isolate the cause of a sales change.
 
+### Did lending bring in more shoppers?
+
+Offering loans attracts additional shoppers, including some who fail the credit or down payment checks. The rates divide six years of sales by all arrivals. Each new store loan counts as one sale, even if the borrower later defaults.
+
+| Stock | Seed | Extra arrivals | Sales per arrival without lending | With lending | Store loan sales | Change in other sales | Net sales change |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Auctions | 17 | +6,669 | 40.73% | 27.83% | 579 | -1,088 | -509 |
+| Auctions | 29 | +9,924 | 37.84% | 26.05% | 728 | -570 | +158 |
+| Auctions | 47 | +9,889 | 41.40% | 27.78% | 694 | -687 | +7 |
+| With factory | 17 | +10,545 | 40.87% | 26.23% | 684 | -1,015 | -331 |
+| With factory | 29 | +11,490 | 39.41% | 26.37% | 720 | -541 | +179 |
+| With factory | 47 | +11,530 | 41.39% | 27.64% | 710 | -351 | +359 |
+
+**Auctions, seed 17** had the worst sales result relative to its control. Stock figures average cars available for sale during opening hours. These comparisons cannot track whether individual buyers switched to financing.
+
+| Year | Arrivals without lending | With lending | Stock without lending | With lending | Sales without lending | With lending | Sales change |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 3,242 | 5,009 | 82.5 | 77.5 | 1,358 | 1,427 | +69 |
+| 2 | 3,613 | 4,754 | 44.0 | 27.4 | 1,478 | 1,289 | -189 |
+| 3 | 2,955 | 3,985 | 26.4 | 21.9 | 1,166 | 1,091 | -75 |
+| 4 | 2,936 | 4,097 | 25.5 | 22.2 | 1,212 | 1,153 | -59 |
+| 5 | 2,936 | 3,552 | 26.9 | 16.7 | 1,156 | 964 | -192 |
+| 6 | 2,643 | 3,597 | 26.6 | 21.3 | 1,094 | 1,031 | -63 |
+
 ## Advertising with held cars inspected first
 
 All three schedules prioritize the oldest held cars and skip queued or ineligible inspections. Each owner uses factory orders and lending. The billboard and radio campaigns run at full reach from the indicated start. The table averages the same three seeds as the six-year careers above.
