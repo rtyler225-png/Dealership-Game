@@ -32,6 +32,7 @@ class Run:
     midyear: int
     equity: list[int]  # Opening equity followed by annual closing balances.
     sales: list[int]
+    analytics_midyear: int | None
 
 
 def read_runs(paths):
@@ -106,7 +107,11 @@ def read_runs(paths):
                     raise ValueError(f"Annual sales do not match total sales in {key}")
                 if equity[-1] != int(result[2]):
                     raise ValueError(f"Closing equity mismatch in {key}")
-                runs[key] = Run(days[48], equity, sales)
+                net_worth = re.search(r"day +48:.*\n +Analytics net worth (\d+)", data)
+                if name in RAMP_MONTHS and (not net_worth or
+                        "opening: equity 750000 Analytics net worth 750000" not in data):
+                    raise ValueError(f"Missing Analytics checkpoint or unexpected opening net worth in {key}")
+                runs[key] = Run(days[48], equity, sales, int(net_worth[1]) if net_worth else None)
     expected = {(name, s, False) for name in CAREERS for s in SEEDS}
     expected.update((ORIGINAL, s, ramp) for s in AD_SEEDS for ramp in (False, True))
     included = {key[0] for key in runs}
@@ -131,7 +136,8 @@ def read_runs(paths):
             ((LONG_REACH, seed, True), (SLOW, seed, True)),
         ):
             career, opening = runs.get(career_key), runs.get(opening_key)
-            if career and opening and (career.midyear != opening.midyear or career.equity[1] != opening.equity[1]
+            if career and opening and (career.midyear != opening.midyear or career.analytics_midyear != opening.analytics_midyear
+                                       or career.equity[1] != opening.equity[1]
                                        or career.sales[0] != opening.sales[0]):
                 raise ValueError(f"Opening differs from six-year career for {career_key}")
     return runs
@@ -210,6 +216,38 @@ def gradual_careers(runs):
           f"Gradual reach finished ahead in {sum(d > 0 for d in deltas)} of {len(SEEDS)} careers.")
 
 
+def analytics_growth(runs):
+    print("\n### What players see at six months\n")
+    print("Analytics values unsold inventory at total invested cost, including buyer fees, interest and repairs. "
+          "The equity figures elsewhere in this report use purchase cost. Both start at $750,000. "
+          "The counts below use unrounded values. Each group uses the same held-first inspection policy.\n")
+    print("| Seeds | Reach | Mean equity growth | Mean Analytics growth | Peak Analytics growth | Equity 90%+ | Analytics 90%+ | Analytics 100%+ |")
+    print("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |")
+    crossings = []
+    for label, seeds, immediate, gradual in (("Initial", AD_SEEDS, PRIORITY, SLOW),
+                                             ("Fresh", HOLDOUT_SEEDS, HOLDOUT, HOLDOUT)):
+        if (gradual, seeds[0], True) not in runs:
+            continue
+        for name, ramp, reach in ((immediate, False, "Immediate"), (gradual, True, "Six months")):
+            group = [runs[name, s, ramp] for s in seeds]
+            equity = [r.midyear for r in group]
+            worth = [r.analytics_midyear for r in group]
+            n = len(group)
+            for seed, run in zip(seeds, group):
+                if run.midyear < 1425000 <= run.analytics_midyear:
+                    crossings.append((seed, reach, run))
+            print(f"| {label} | {reach} | {mean(equity) / 750000 - 1:.1%} | {mean(worth) / 750000 - 1:.1%} | "
+                  f"{max(worth) / 750000 - 1:.1%} | {sum(x >= 1425000 for x in equity)}/{n} | "
+                  f"{sum(x >= 1425000 for x in worth)}/{n} | {sum(x >= 1500000 for x in worth)}/{n} |")
+    if crossings:
+        print("\nThese openings reached 90% growth in Analytics while remaining below 90% on purchase cost.\n")
+        print("| Seed | Reach | Purchase-cost equity | Analytics net worth | Analytics growth |")
+        print("| ---: | --- | ---: | ---: | ---: |")
+        for seed, reach, run in crossings:
+            print(f"| {seed} | {reach} | ${run.midyear:,} | ${run.analytics_midyear:,} | "
+                  f"{run.analytics_midyear / run.equity[0] - 1:.2%} |")
+
+
 def report(runs):
     print("# Regional balance\n")
     print("All careers start with $750,000 equity, 110% auction bids and 8% markup. "
@@ -247,6 +285,8 @@ def report(runs):
                 count = sum(r.midyear * 10 >= r.equity[0] * 19 for r in group)
                 print(f"| {policy} | {label} | {mean(growth):.1%} | {max(growth):.1%} | "
                       f"{count} of {len(group)} | ${mean(r.equity[-1] for r in group):,.0f} |")
+    if (SLOW, SEEDS[0], True) in runs or (HOLDOUT, HOLDOUT_SEEDS[0], True) in runs:
+        analytics_growth(runs)
     for name, heading in ((ORIGINAL, "Original inspection order"), (PRIORITY, "Held cars first")):
         if (name, SEEDS[0], False) in runs:
             print(f"\n### {heading} with three-month buildup\n")

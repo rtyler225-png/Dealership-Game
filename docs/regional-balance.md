@@ -85,6 +85,27 @@ All schedules use factory orders and lending. The experimental campaigns build t
 | Held cars first | Three months | 82.3% | 96.0% | 3 of 11 | $2,153,347 |
 | Held cars first | Six months | 75.2% | 86.6% | 0 of 11 | $2,107,089 |
 
+### What players see at six months
+
+Analytics values unsold inventory at total invested cost, including buyer fees, interest and repairs. The equity figures elsewhere in this report use purchase cost. Both start at $750,000. The counts below use unrounded values. Each group uses the same held-first inspection policy.
+
+| Seeds | Reach | Mean equity growth | Mean Analytics growth | Peak Analytics growth | Equity 90%+ | Analytics 90%+ | Analytics 100%+ |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Initial | Immediate | 89.0% | 91.3% | 107.1% | 5/11 | 7/11 | 2/11 |
+| Initial | Six months | 75.2% | 77.4% | 88.7% | 0/11 | 0/11 | 0/11 |
+| Fresh | Immediate | 85.6% | 88.2% | 100.4% | 4/12 | 6/12 | 1/12 |
+| Fresh | Six months | 74.7% | 77.4% | 91.0% | 0/12 | 1/12 | 0/12 |
+
+These openings reached 90% growth in Analytics while remaining below 90% on purchase cost.
+
+| Seed | Reach | Purchase-cost equity | Analytics net worth | Analytics growth |
+| ---: | --- | ---: | ---: | ---: |
+| 104 | Immediate | $1,403,769 | $1,426,243 | 90.17% |
+| 106 | Immediate | $1,423,550 | $1,435,201 | 91.36% |
+| 202 | Immediate | $1,422,921 | $1,442,514 | 92.34% |
+| 208 | Immediate | $1,424,732 | $1,449,777 | 93.30% |
+| 201 | Six months | $1,409,365 | $1,432,331 | 90.98% |
+
 ### Original inspection order with three-month buildup
 
 | Seed | Immediate at 6 months | Gradual at 6 months | Immediate at 1 year | Gradual at 1 year | Difference ($) |
