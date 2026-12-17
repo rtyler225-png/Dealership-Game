@@ -106,6 +106,19 @@ These openings reached 90% growth in Analytics while remaining below 90% on purc
 | 208 | Immediate | $1,424,732 | $1,449,777 | 93.30% |
 | 201 | Six months | $1,409,365 | $1,432,331 | 90.98% |
 
+### When did net worth double?
+
+These 23 matched pairs use held-first inspections. The first month-end at or above $1.5 million in Analytics counts as a doubling. The logs do not show the exact day.
+
+| First month-end at twice opening net worth | Immediate | Six-month buildup |
+| --- | ---: | ---: |
+| Month 6 | 3 | 0 |
+| Month 7 | 12 | 3 |
+| Month 8 | 7 | 16 |
+| Month 9 | 1 | 4 |
+
+Both schedules reached the milestone in 23 pairs. With gradual reach, 17 reached it later, 6 in the same month and 0 earlier. The median change was +1 month.
+
 ### Original inspection order with three-month buildup
 
 | Seed | Immediate at 6 months | Gradual at 6 months | Immediate at 1 year | Gradual at 1 year | Difference ($) |

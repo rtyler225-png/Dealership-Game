@@ -32,7 +32,18 @@ class Run:
     midyear: int
     equity: list[int]  # Opening equity followed by annual closing balances.
     sales: list[int]
-    analytics_midyear: int | None
+    analytics_by_day: dict[int, int]
+
+    @property
+    def analytics_midyear(self):
+        return self.analytics_by_day.get(48)
+
+    def first_double_month(self):
+        """First month-end at twice opening net worth in a complete one-year run."""
+        for month in range(1, 13):
+            if self.analytics_by_day[8 * month] >= 2 * self.equity[0]:
+                return month
+        return None
 
 
 def read_runs(paths):
@@ -107,11 +118,13 @@ def read_runs(paths):
                     raise ValueError(f"Annual sales do not match total sales in {key}")
                 if equity[-1] != int(result[2]):
                     raise ValueError(f"Closing equity mismatch in {key}")
-                net_worth = re.search(r"day +48:.*\n +Analytics net worth (\d+)", data)
-                if name in RAMP_MONTHS and (not net_worth or
-                        "opening: equity 750000 Analytics net worth 750000" not in data):
-                    raise ValueError(f"Missing Analytics checkpoint or unexpected opening net worth in {key}")
-                runs[key] = Run(days[48], equity, sales, int(net_worth[1]) if net_worth else None)
+                checkpoints = re.findall(r"day +(\d+):.*\n +Analytics net worth (-?\d+)", data)
+                if name in RAMP_MONTHS:
+                    required = [48] if name == LONG_REACH else list(range(8, 97, 8))
+                    if ([int(day) for day, _ in checkpoints] != required or
+                            "opening: equity 750000 Analytics net worth 750000" not in data):
+                        raise ValueError(f"Unexpected Analytics checkpoints or opening net worth in {key}")
+                runs[key] = Run(days[48], equity, sales, {int(day): int(value) for day, value in checkpoints})
     expected = {(name, s, False) for name in CAREERS for s in SEEDS}
     expected.update((ORIGINAL, s, ramp) for s in AD_SEEDS for ramp in (False, True))
     included = {key[0] for key in runs}
@@ -224,10 +237,12 @@ def analytics_growth(runs):
     print("| Seeds | Reach | Mean equity growth | Mean Analytics growth | Peak Analytics growth | Equity 90%+ | Analytics 90%+ | Analytics 100%+ |")
     print("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |")
     crossings = []
+    pairs = []
     for label, seeds, immediate, gradual in (("Initial", AD_SEEDS, PRIORITY, SLOW),
                                              ("Fresh", HOLDOUT_SEEDS, HOLDOUT, HOLDOUT)):
         if (gradual, seeds[0], True) not in runs:
             continue
+        pairs.extend((runs[immediate, s, False], runs[gradual, s, True]) for s in seeds)
         for name, ramp, reach in ((immediate, False, "Immediate"), (gradual, True, "Six months")):
             group = [runs[name, s, ramp] for s in seeds]
             equity = [r.midyear for r in group]
@@ -246,6 +261,28 @@ def analytics_growth(runs):
         for seed, reach, run in crossings:
             print(f"| {seed} | {reach} | ${run.midyear:,} | ${run.analytics_midyear:,} | "
                   f"{run.analytics_midyear / run.equity[0] - 1:.2%} |")
+    doubling_times(pairs)
+
+
+def doubling_times(pairs):
+    print("\n### When did net worth double?\n")
+    print(f"These {len(pairs)} matched pairs use held-first inspections. The first month-end at or above "
+          "$1.5 million in Analytics counts as a doubling. The logs do not show the exact day.\n")
+    times = [(a.first_double_month(), b.first_double_month()) for a, b in pairs]
+    print("| First month-end at twice opening net worth | Immediate | Six-month buildup |")
+    print("| --- | ---: | ---: |")
+    for month in [*range(1, 13), None]:
+        counts = [sum(pair[i] == month for pair in times) for i in (0, 1)]
+        if any(counts):
+            label = f"Month {month}" if month else "Not reached in year one"
+            print(f"| {label} | {counts[0]} | {counts[1]} |")
+    changes = [b - a for a, b in times if a is not None and b is not None]
+    if changes:
+        shift = median(changes)
+        unit = "month" if abs(shift) == 1 else "months"
+        print(f"\nBoth schedules reached the milestone in {len(changes)} pairs. With gradual reach, "
+              f"{sum(d > 0 for d in changes)} reached it later, {changes.count(0)} in the same month "
+              f"and {sum(d < 0 for d in changes)} earlier. The median change was {shift:+g} {unit}.")
 
 
 def report(runs):
