@@ -64,9 +64,9 @@ All four owners filter inspections and prioritize held cars. None buys ads. Fact
 
 Annual percentage growth slowed from year five to year six in 12 of 12 careers.
 
-Analytics values inventory at total invested cost. Both equity measures include unpaid loan principal. Cash excludes those future collections. These are year-six closing averages.
+Analytics values inventory at total invested cost. Both equity measures include outstanding loan balances, including finance charges. Cash excludes those future collections. These are year-six closing averages.
 
-| Strategy | Cash | Loan principal outstanding | Analytics net worth |
+| Strategy | Cash | Loan balance outstanding | Analytics net worth |
 | --- | ---: | ---: | ---: |
 | Auctions | $6,279,156 | $0 | $6,424,810 |
 | + lending | $6,396,872 | $28,885 | $6,562,579 |
@@ -81,6 +81,21 @@ Each difference below compares purchase-cost equity for the same seed after six 
 | Add lending with factory orders | +109,912 | +358,642 | +869,935 | +446,163 |
 | Add factory orders to auctions | +1,539,316 | +1,428,554 | +209,557 | +1,059,142 |
 | Add factory orders with lending | +1,966,256 | +1,272,126 | +859,360 | +1,365,914 |
+
+### How did lending affect sales and credit losses?
+
+Each row compares six years with and without lending. Sales and profit per car cover all vehicles sold. Sale profit includes contracted finance charges before defaults. Write-offs already credit the value of recovered cars. Towing is a separate expense.
+
+| Stock | Seed | Sales change | Profit per sale change ($) | Total sale profit change ($) | Net write-offs | Towing | Equity change ($) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Auctions | 17 | -509 | +34 | -244,872 to -230,455 | $71,186 | $19,200 | -317,028 |
+| Auctions | 29 | +158 | +59 | +583,361 to +599,089 | $60,728 | $23,100 | +515,070 |
+| Auctions | 47 | +7 | +42 | +348,706 to +365,371 | $78,534 | $24,900 | +220,132 |
+| With factory | 17 | -331 | +62 | +180,005 to +196,958 | $119,351 | $25,200 | +109,912 |
+| With factory | 29 | +179 | +34 | +446,894 to +464,305 | $76,005 | $22,200 | +358,642 |
+| With factory | 47 | +359 | +77 | +1,030,608 to +1,047,987 | $105,157 | $24,900 | +869,935 |
+
+The ranges account for the test log truncating average profit per sale to whole dollars. Equity also reflects expenses and changes in unsold stock. The comparisons include changes in inventory and customer traffic, so they cannot isolate the cause of a sales change.
 
 ## Advertising with held cars inspected first
 

@@ -52,6 +52,9 @@ class Run:
     closing_cash: int | None = None
     closing_worth: int | None = None
     receivable: int | None = None
+    average_profit: int | None = None
+    write_offs: int | None = None
+    towing: int | None = None
 
     @property
     def analytics_midyear(self):
@@ -160,6 +163,19 @@ def read_runs(paths):
                     runs[key].closing_cash = int(closing[1])
                     runs[key].receivable = int(closing[2] or 0)
                     runs[key].closing_worth = int(closing[3])
+                    profit = re.search(r"sold \(avg profit (-?\d+)\)", data)
+                    if not profit:
+                        raise ValueError(f"Missing sale profit in {key}")
+                    runs[key].average_profit = int(profit[1])
+                    if lending:
+                        losses = re.search(r"store loan default write-offs: (-?\d+) net of recovered cars", data)
+                        fees = re.search(r"money by category: .*Repossession -(\d+)", data)
+                        loans = re.search(r"(\d+) repossessed (\d+) lost 0 notes sold (\d+) receivable after 72 months", data)
+                        if (not loans or not losses or int(loans[3]) != runs[key].receivable or
+                                (not fees and int(loans[1]) + int(loans[2]) > 0)):
+                            raise ValueError(f"Missing or inconsistent loan losses in {key}")
+                        runs[key].write_offs = int(losses[1])
+                        runs[key].towing = int(fees[1]) if fees else 0
     expected = {(name, s, False) for name in CAREERS for s in SEEDS}
     expected.update((ORIGINAL, s, ramp) for s in AD_SEEDS for ramp in (False, True))
     included = {key[0] for key in runs}
@@ -253,9 +269,10 @@ def managed_growth(runs):
     print(f"\nAnnual percentage growth slowed from year five to year six in {slower} of "
           f"{len(MANAGED) * len(SEEDS)} careers.")
 
-    print("\nAnalytics values inventory at total invested cost. Both equity measures include unpaid "
-          "loan principal. Cash excludes those future collections. These are year-six closing averages.\n")
-    print("| Strategy | Cash | Loan principal outstanding | Analytics net worth |")
+    print("\nAnalytics values inventory at total invested cost. Both equity measures include outstanding "
+          "loan balances, including finance charges. Cash excludes those future collections. "
+          "These are year-six closing averages.\n")
+    print("| Strategy | Cash | Loan balance outstanding | Analytics net worth |")
     print("| --- | ---: | ---: | ---: |")
     for (name, variant), label in MANAGED.items():
         group = [runs[name, s, variant] for s in SEEDS]
@@ -274,6 +291,38 @@ def managed_growth(runs):
         diffs = [runs[after, s, "null" if after == TIMING else False].equity[-1]
                  - runs[before, s, False].equity[-1] for s in SEEDS]
         print(f"| {label} |", " | ".join(f"{v:+,.0f}" for v in [*diffs, mean(diffs)]), "|")
+    lending_outcomes(runs)
+
+
+def profit_bounds(run):
+    """Recover the possible integer totals from C# division toward zero."""
+    count = sum(run.sales)
+    truncated = run.average_profit * count
+    remainder = max(0, count - 1)
+    return (truncated - (remainder if truncated <= 0 else 0),
+            truncated + (remainder if truncated >= 0 else 0))
+
+
+def lending_outcomes(runs):
+    print("\n### How did lending affect sales and credit losses?\n")
+    print("Each row compares six years with and without lending. Sales and profit per car cover "
+          "all vehicles sold. Sale profit includes contracted finance charges before defaults. "
+          "Write-offs already credit the value of recovered cars. Towing is a separate expense.\n")
+    print("| Stock | Seed | Sales change | Profit per sale change ($) | Total sale profit change ($) | Net write-offs | Towing | Equity change ($) |")
+    print("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
+    for label, before, after in (("Auctions", COMBINED, LENDING_ONLY), ("With factory", FACTORY_ONLY, TIMING)):
+        for seed in SEEDS:
+            base = runs[before, seed, False]
+            loan = runs[after, seed, "null" if after == TIMING else False]
+            base_min, base_max = profit_bounds(base)
+            loan_min, loan_max = profit_bounds(loan)
+            print(f"| {label} | {seed} | {sum(loan.sales) - sum(base.sales):+,} | "
+                  f"{loan.average_profit - base.average_profit:+,} | {loan_min - base_max:+,} to "
+                  f"{loan_max - base_min:+,} | ${loan.write_offs:,} | "
+                  f"${loan.towing:,} | {loan.equity[-1] - base.equity[-1]:+,} |")
+    print("\nThe ranges account for the test log truncating average profit per sale to whole dollars. "
+          "Equity also reflects expenses and changes in unsold stock. The comparisons include "
+          "changes in inventory and customer traffic, so they cannot isolate the cause of a sales change.")
 
 
 def ad_timing(runs):
