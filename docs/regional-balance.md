@@ -110,6 +110,19 @@ Offering loans attracts additional shoppers, including some who fail the credit 
 | With factory | 29 | +11,490 | 39.41% | 26.37% | 720 | -541 | +179 |
 | With factory | 47 | +11,530 | 41.39% | 27.64% | 710 | -351 | +359 |
 
+### How did lending affect stock during opening hours?
+
+Each row subtracts the dealership without lending from its matched lending run. Inventory differences average six annual means with equal weight. Repair counts include cars awaiting work, in the shop or sent out for repair. The held column excludes those cars. The sales column totals all six years.
+
+| Stock | Seed | Cars for sale | In or awaiting repair | Held outside repair | Sales change |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Auctions | 17 | -7.5 | +20.9 | -13.9 | -509 |
+| Auctions | 29 | -9.8 | +1.9 | +5.5 | +158 |
+| Auctions | 47 | -20.8 | +14.6 | +3.5 | +7 |
+| With factory | 17 | -13.2 | +21.5 | -9.7 | -331 |
+| With factory | 29 | -25.4 | +11.6 | +10.9 | +179 |
+| With factory | 47 | -10.0 | +4.8 | +2.4 | +359 |
+
 **Auctions, seed 17** had the worst sales result relative to its control. Stock figures average cars available for sale during opening hours. These comparisons cannot track whether individual buyers switched to financing.
 
 | Year | Arrivals without lending | With lending | Stock without lending | With lending | Sales without lending | With lending | Sales change |

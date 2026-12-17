@@ -2,6 +2,7 @@
 
 import argparse
 from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 import re
 from statistics import mean, median
@@ -57,7 +58,9 @@ class Run:
     towing: int | None = None
     loans_written: int = 0
     arrivals: tuple[int, ...] = ()
-    available: tuple[float, ...] = ()
+    available: tuple[Decimal, ...] = ()
+    repair: tuple[Decimal, ...] = ()
+    held: tuple[Decimal, ...] = ()
 
     @property
     def analytics_midyear(self):
@@ -173,14 +176,17 @@ def read_runs(paths):
                     traffic = re.findall(
                         r"year (\d+): equity .*\n +Analytics net worth .*\n"
                         r" +(\d+) arrivals ([\d.]+)% sales per arrival .*\n"
-                        r" +\d+ open-hour samples \d+ empty averages: ([\d.]+) for sale", data)
+                        r" +[1-9]\d* open-hour samples \d+ empty averages: ([\d.]+) for sale "
+                        r"([\d.]+) in repair or queue ([\d.]+) held outside repair", data)
                     if [int(t[0]) for t in traffic] != list(range(1, 7)):
                         raise ValueError(f"Missing annual traffic or inventory in {key}")
-                    for sold, (_, visits, rate, _) in zip(sales, traffic):
+                    for sold, (_, visits, rate, _, _, _) in zip(sales, traffic):
                         if int(visits) <= 0 or abs(100 * sold / int(visits) - float(rate)) > 0.005001:
                             raise ValueError(f"Inconsistent sales per arrival in {key}")
                     runs[key].arrivals = tuple(int(t[1]) for t in traffic)
-                    runs[key].available = tuple(float(t[3]) for t in traffic)
+                    runs[key].available = tuple(Decimal(t[3]) for t in traffic)
+                    runs[key].repair = tuple(Decimal(t[4]) for t in traffic)
+                    runs[key].held = tuple(Decimal(t[5]) for t in traffic)
                     if lending:
                         losses = re.search(r"store loan default write-offs: (-?\d+) net of recovered cars", data)
                         fees = re.search(r"money by category: .*Repossession -(\d+)", data)
@@ -353,6 +359,19 @@ def lending_outcomes(runs):
         print(f"| {label} | {seed} | {visits_with_lending - visits:+,} | {sum(base.sales) / visits:.2%} | "
               f"{sum(loan.sales) / visits_with_lending:.2%} | {loan.loans_written:,} | "
               f"{change - loan.loans_written:+,} | {change:+,} |")
+
+    print("\n### How did lending affect stock during opening hours?\n")
+    print("Each row subtracts the dealership without lending from its matched lending run. "
+          "Inventory differences average six annual means with equal weight. Repair counts include "
+          "cars awaiting work, in the shop or sent out for repair. The held column excludes those cars. "
+          "The sales column totals all six years.\n")
+    print("| Stock | Seed | Cars for sale | In or awaiting repair | Held outside repair | Sales change |")
+    print("| --- | ---: | ---: | ---: | ---: | ---: |")
+    for label, seed, base, loan in pairs:
+        stock = [mean(b - a for a, b in zip(left, right)) for left, right in
+                 ((base.available, loan.available), (base.repair, loan.repair), (base.held, loan.held))]
+        print(f"| {label} | {seed} | {stock[0]:+.1f} | {stock[1]:+.1f} | {stock[2]:+.1f} | "
+              f"{sum(loan.sales) - sum(base.sales):+,} |")
 
     label, seed, base, loan = min(pairs, key=lambda p: sum(p[3].sales) - sum(p[2].sales))
     print(f"\n**{label}, seed {seed}** had the worst sales result relative to its control. "
