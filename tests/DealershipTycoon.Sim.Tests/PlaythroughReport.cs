@@ -145,6 +145,28 @@ public class PlaythroughReport(ITestOutputHelper output)
     public enum InspectionPolicy { Original = 0, Filter = 1, HeldFirst = 2 }
 
     [Theory]
+    [InlineData(17UL)]
+    [InlineData(29UL)]
+    [InlineData(47UL)]
+    public void Regional_held_stock_factory_only(ulong seed)
+    {
+        RunPlaythrough("regional_late", seed, months: RegionalCareerMonths, budgetAware: false,
+            factoryOrders: true, auctionBid: DefaultBidPct,
+            inspections: InspectionPolicy.Filter | InspectionPolicy.HeldFirst);
+    }
+
+    [Theory]
+    [InlineData(17UL)]
+    [InlineData(29UL)]
+    [InlineData(47UL)]
+    public void Regional_held_stock_lending_only(ulong seed)
+    {
+        RunPlaythrough("regional_late", seed, months: RegionalCareerMonths, budgetAware: false,
+            storeLoanApr: 0.24, downPercent: 35, auctionBid: DefaultBidPct,
+            inspections: InspectionPolicy.Filter | InspectionPolicy.HeldFirst);
+    }
+
+    [Theory]
     [InlineData(17UL, InspectionPolicy.Filter)]
     [InlineData(29UL, InspectionPolicy.Filter)]
     [InlineData(47UL, InspectionPolicy.Filter)]

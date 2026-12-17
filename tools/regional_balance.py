@@ -19,6 +19,14 @@ AD_SEEDS = (*SEEDS, *range(101, 109))
 TIMING = "Regional_held_stock_ad_timing"
 SELECTION = "Regional_inspection_selection_comparison"
 COMBINED = "Regional_held_stock_inspection_priority"
+FACTORY_ONLY = "Regional_held_stock_factory_only"
+LENDING_ONLY = "Regional_held_stock_lending_only"
+MANAGED = {
+    (COMBINED, False): "Auctions",
+    (LENDING_ONLY, False): "+ lending",
+    (FACTORY_ONLY, False): "+ factory",
+    (TIMING, "null"): "+ factory and lending",
+}
 INSPECTIONS = {
     ("Regional_six_year_growth_validation", False): "Original",
     (SELECTION, "Filter"): "Filter only",
@@ -41,6 +49,9 @@ class Run:
     equity: list[int]  # Opening equity followed by annual closing balances.
     sales: list[int]
     analytics_by_day: dict[int, int]
+    closing_cash: int | None = None
+    closing_worth: int | None = None
+    receivable: int | None = None
 
     @property
     def analytics_midyear(self):
@@ -62,7 +73,8 @@ def read_runs(paths):
             raise ValueError(f"{path} is incomplete or failed")
         for case in re.split(r"(?m)^ +Passed .*?PlaythroughReport\.", log)[1:]:
             name = case.split("(", 1)[0]
-            if name not in CAREERS and name not in RAMP_MONTHS and name not in (TIMING, SELECTION, COMBINED):
+            managed = name in (TIMING, COMBINED, FACTORY_ONLY, LENDING_ONLY)
+            if name not in CAREERS and name not in RAMP_MONTHS and not managed and name != SELECTION:
                 continue
             if name == TIMING:
                 timing = re.search(r"monthsBeforeAdvertising: (null|0|6)\)", case.splitlines()[0])
@@ -85,14 +97,14 @@ def read_runs(paths):
                 if "auction bid 110%" not in header or "8% markup" not in header:
                     raise ValueError(f"Unexpected bid or markup in {header}")
                 factory = "factory" in name or name in RAMP_MONTHS or name == TIMING
-                lending = name not in (SELECTION, COMBINED, "Regional_six_year_growth_validation",
+                lending = name not in (SELECTION, COMBINED, FACTORY_ONLY, "Regional_six_year_growth_validation",
                                        "Regional_six_year_factory_restocking_without_store_loans")
                 ad_month = 1 if name in RAMP_MONTHS else None
                 if name == "Regional_six_year_delayed_advertising_with_factory_and_lending":
                     ad_month = 7
                 if name == TIMING:
                     ad_month = None if schedule == "null" else int(schedule) + 1
-                both = name in (TIMING, PRIORITY, SLOW, HOLDOUT, LONG_REACH, COMBINED)
+                both = managed or name in (PRIORITY, SLOW, HOLDOUT, LONG_REACH)
                 # Early combined-policy logs used one phrase for both flags.
                 legacy = "inspect oldest eligible held cars first" in header
                 if ((legacy or "inspect oldest held cars first" in header) != (both or variant == "HeldFirst")
@@ -116,7 +128,7 @@ def read_runs(paths):
                     raise ValueError(f"Missing checkpoint or unexpected opening in {key}")
                 equity = [int(result[1])]
                 sales = []
-                if name in CAREERS or name in (TIMING, LONG_REACH, SELECTION, COMBINED):
+                if name in CAREERS or managed or name in (LONG_REACH, SELECTION):
                     for year, value, gain, sold in years:
                         if int(year) != len(equity) or int(value) - equity[-1] != int(gain):
                             raise ValueError(f"Inconsistent year {year} in {key}")
@@ -140,9 +152,19 @@ def read_runs(paths):
                             "opening: equity 750000 Analytics net worth 750000" not in data):
                         raise ValueError(f"Unexpected Analytics checkpoints or opening net worth in {key}")
                 runs[key] = Run(days[48], equity, sales, {int(day): int(value) for day, value in checkpoints})
+                if (name, variant) in MANAGED:
+                    closing = re.search(r"year 6: equity .* sold cash (-?\d+)(?: (\d+) receivable)?\n"
+                                        r" +Analytics net worth (-?\d+)", data)
+                    if not closing or (closing[2] is not None) != lending:
+                        raise ValueError(f"Missing or inconsistent closing balances in {key}")
+                    runs[key].closing_cash = int(closing[1])
+                    runs[key].receivable = int(closing[2] or 0)
+                    runs[key].closing_worth = int(closing[3])
     expected = {(name, s, False) for name in CAREERS for s in SEEDS}
     expected.update((ORIGINAL, s, ramp) for s in AD_SEEDS for ramp in (False, True))
     included = {key[0] for key in runs}
+    if included.intersection((FACTORY_ONLY, LENDING_ONLY)):
+        expected.update((name, s, variant) for name, variant in MANAGED for s in SEEDS)
     if included.intersection((SELECTION, COMBINED)):
         expected.update((name, s, policy) for name, policy in INSPECTIONS for s in SEEDS)
     if LONG_REACH in included:
@@ -211,6 +233,47 @@ def inspection_growth(runs):
         group = [runs[name, s, policy].equity for s in SEEDS]
         slower = sum(e[6] * e[4] < e[5] ** 2 for e in group)
         equity_row(label, group, f" {slower} of {len(group)} |")
+
+
+def managed_growth(runs):
+    print("\n### What do factory orders and lending add with held cars inspected first?\n")
+    print("All four owners filter inspections and prioritize held cars. None buys ads. "
+          "Factory orders target 24 new cars. Store loans require Fair credit or better "
+          "and 35% down at 24% APR. Each row averages seeds 17, 29 and 47.\n")
+    print("| Strategy | First six months | Y1 | Y2 | Y3 | Y4 | Y5 | Y6 | Y5 gain | Y6 gain | Closing equity |")
+    print("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
+    slower = 0
+    for (name, variant), label in MANAGED.items():
+        group = [runs[name, s, variant] for s in SEEDS]
+        opening = mean(r.midyear / r.equity[0] - 1 for r in group)
+        balances = [r.equity for r in group]
+        slower += sum(e[6] * e[4] < e[5] ** 2 for e in balances)
+        equity_row(f"{label} | {opening:.1%}", balances)
+
+    print(f"\nAnnual percentage growth slowed from year five to year six in {slower} of "
+          f"{len(MANAGED) * len(SEEDS)} careers.")
+
+    print("\nAnalytics values inventory at total invested cost. Both equity measures include unpaid "
+          "loan principal. Cash excludes those future collections. These are year-six closing averages.\n")
+    print("| Strategy | Cash | Loan principal outstanding | Analytics net worth |")
+    print("| --- | ---: | ---: | ---: |")
+    for (name, variant), label in MANAGED.items():
+        group = [runs[name, s, variant] for s in SEEDS]
+        print(f"| {label} | ${mean(r.closing_cash for r in group):,.0f} | "
+              f"${mean(r.receivable for r in group):,.0f} | ${mean(r.closing_worth for r in group):,.0f} |")
+
+    print("\nEach difference below compares purchase-cost equity for the same seed after six years.\n")
+    print("| Change | " + " | ".join(f"Seed {s} ($)" for s in SEEDS) + " | Mean ($) |")
+    print("| --- |" + " ---: |" * (len(SEEDS) + 1))
+    for label, before, after in (
+        ("Add lending to auctions", COMBINED, LENDING_ONLY),
+        ("Add lending with factory orders", FACTORY_ONLY, TIMING),
+        ("Add factory orders to auctions", COMBINED, FACTORY_ONLY),
+        ("Add factory orders with lending", LENDING_ONLY, TIMING),
+    ):
+        diffs = [runs[after, s, "null" if after == TIMING else False].equity[-1]
+                 - runs[before, s, False].equity[-1] for s in SEEDS]
+        print(f"| {label} |", " | ".join(f"{v:+,.0f}" for v in [*diffs, mean(diffs)]), "|")
 
 
 def ad_timing(runs):
@@ -342,6 +405,8 @@ def report(runs):
     year_six(runs)
     if (COMBINED, SEEDS[0], False) in runs:
         inspection_growth(runs)
+    if (FACTORY_ONLY, SEEDS[0], False) in runs:
+        managed_growth(runs)
     if (TIMING, SEEDS[0], "0") in runs:
         ad_timing(runs)
     print("\n## Advertising from opening\n")

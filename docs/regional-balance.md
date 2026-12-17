@@ -51,6 +51,37 @@ These auction-only owners select up to two cars per day. Filtering skips cars aw
 | Held first only | 123.8% | 63.5% | 26.0% | 19.4% | 17.9% | 13.2% | $733,330 | $638,524 | $5,506,459 | 3 of 3 |
 | Held first and filter | 118.6% | 68.4% | 33.1% | 23.5% | 21.0% | 16.6% | $954,827 | $912,968 | $6,414,807 | 3 of 3 |
 
+### What do factory orders and lending add with held cars inspected first?
+
+All four owners filter inspections and prioritize held cars. None buys ads. Factory orders target 24 new cars. Store loans require Fair credit or better and 35% down at 24% APR. Each row averages seeds 17, 29 and 47.
+
+| Strategy | First six months | Y1 | Y2 | Y3 | Y4 | Y5 | Y6 | Y5 gain | Y6 gain | Closing equity |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Auctions | 49.2% | 118.6% | 68.4% | 33.1% | 23.5% | 21.0% | 16.6% | $954,827 | $912,968 | $6,414,807 |
+| + lending | 59.6% | 138.1% | 65.5% | 30.9% | 25.6% | 17.3% | 14.5% | $844,642 | $833,944 | $6,554,199 |
+| + factory | 51.7% | 125.3% | 75.7% | 39.2% | 27.5% | 22.7% | 15.7% | $1,192,745 | $1,013,304 | $7,473,950 |
+| + factory and lending | 59.8% | 141.0% | 76.5% | 39.1% | 27.1% | 21.6% | 15.4% | $1,220,776 | $1,057,803 | $7,920,113 |
+
+Annual percentage growth slowed from year five to year six in 12 of 12 careers.
+
+Analytics values inventory at total invested cost. Both equity measures include unpaid loan principal. Cash excludes those future collections. These are year-six closing averages.
+
+| Strategy | Cash | Loan principal outstanding | Analytics net worth |
+| --- | ---: | ---: | ---: |
+| Auctions | $6,279,156 | $0 | $6,424,810 |
+| + lending | $6,396,872 | $28,885 | $6,562,579 |
+| + factory | $7,302,440 | $0 | $7,500,238 |
+| + factory and lending | $7,746,479 | $36,486 | $7,944,214 |
+
+Each difference below compares purchase-cost equity for the same seed after six years.
+
+| Change | Seed 17 ($) | Seed 29 ($) | Seed 47 ($) | Mean ($) |
+| --- | ---: | ---: | ---: | ---: |
+| Add lending to auctions | -317,028 | +515,070 | +220,132 | +139,391 |
+| Add lending with factory orders | +109,912 | +358,642 | +869,935 | +446,163 |
+| Add factory orders to auctions | +1,539,316 | +1,428,554 | +209,557 | +1,059,142 |
+| Add factory orders with lending | +1,966,256 | +1,272,126 | +859,360 | +1,365,914 |
+
 ## Advertising with held cars inspected first
 
 All three schedules prioritize the oldest held cars and skip queued or ineligible inspections. Each owner uses factory orders and lending. The billboard and radio campaigns run at full reach from the indicated start. The table averages the same three seeds as the six-year careers above.
