@@ -40,6 +40,17 @@ Each row compares the same dealership in years five and six. The change in annua
 
 Percentage growth slowed in 11 of 15 careers. In 2 of those, the dealership still added more equity in dollars. Sales rose in 6 of the 6 careers with larger dollar gains. The five strategies reuse the same three seeds, so these counts describe the sample only.
 
+### Does inspection order change the slowdown?
+
+These auction-only owners select up to two cars per day. Filtering skips cars awaiting repair or with no further work the shop can identify. Held-first owners prioritize the oldest cars held off sale. Each row averages the same three seeds. The last column counts individual careers where the percentage return fell from year five to year six.
+
+| Inspections | Y1 | Y2 | Y3 | Y4 | Y5 | Y6 | Y5 gain | Y6 gain | Closing equity | Slower in Y6 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original | 100.4% | 25.6% | 11.6% | 9.2% | 8.0% | 10.5% | $185,621 | $256,896 | $2,746,359 | 1 of 3 |
+| Filter only | 102.3% | 24.7% | 12.0% | 10.4% | 10.8% | 10.6% | $255,149 | $272,080 | $2,874,449 | 1 of 3 |
+| Held first only | 123.8% | 63.5% | 26.0% | 19.4% | 17.9% | 13.2% | $733,330 | $638,524 | $5,506,459 | 3 of 3 |
+| Held first and filter | 118.6% | 68.4% | 33.1% | 23.5% | 21.0% | 16.6% | $954,827 | $912,968 | $6,414,807 | 3 of 3 |
+
 ## Advertising with held cars inspected first
 
 All three schedules prioritize the oldest held cars and skip queued or ineligible inspections. Each owner uses factory orders and lending. The billboard and radio campaigns run at full reach from the indicated start. The table averages the same three seeds as the six-year careers above.
@@ -205,7 +216,7 @@ The filter runs only Regional. Leave BID_PCT unset for the default auction bid.
 
 ```powershell
 $env:PLAYTHROUGH = '1'
-dotnet test tests/DealershipTycoon.Sim.Tests -c Release --filter "Regional_six_year_|Regional_ad_ramp|Regional_held_stock_ad_timing|Regional_held_stock_ad_ramp|Regional_held_stock_six_month_reach|Regional_advertising_holdout" --logger "console;verbosity=detailed" | Set-Content -Encoding utf8 regional.test.log
+dotnet test tests/DealershipTycoon.Sim.Tests -c Release --filter "Regional_six_year_|Regional_ad_ramp|Regional_held_stock_|Regional_inspection_selection_comparison|Regional_advertising_holdout" --logger "console;verbosity=detailed" | Set-Content -Encoding utf8 regional.test.log
 python tools/regional_balance.py regional.test.log
 ```
 

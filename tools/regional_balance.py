@@ -17,6 +17,14 @@ CAREERS = {
 SEEDS = (17, 29, 47)
 AD_SEEDS = (*SEEDS, *range(101, 109))
 TIMING = "Regional_held_stock_ad_timing"
+SELECTION = "Regional_inspection_selection_comparison"
+COMBINED = "Regional_held_stock_inspection_priority"
+INSPECTIONS = {
+    ("Regional_six_year_growth_validation", False): "Original",
+    (SELECTION, "Filter"): "Filter only",
+    (SELECTION, "HeldFirst"): "Held first only",
+    (COMBINED, False): "Held first and filter",
+}
 ORIGINAL = "Regional_ad_ramp"
 PRIORITY = "Regional_held_stock_ad_ramp"
 SLOW = "Regional_held_stock_six_month_reach"
@@ -54,7 +62,7 @@ def read_runs(paths):
             raise ValueError(f"{path} is incomplete or failed")
         for case in re.split(r"(?m)^ +Passed .*?PlaythroughReport\.", log)[1:]:
             name = case.split("(", 1)[0]
-            if name not in CAREERS and name not in RAMP_MONTHS and name != TIMING:
+            if name not in CAREERS and name not in RAMP_MONTHS and name not in (TIMING, SELECTION, COMBINED):
                 continue
             if name == TIMING:
                 timing = re.search(r"monthsBeforeAdvertising: (null|0|6)\)", case.splitlines()[0])
@@ -66,22 +74,29 @@ def read_runs(paths):
                 seed = int(header.split(",")[0])
                 ramp = name in RAMP_MONTHS and f"experimental linear ad ramp over {RAMP_MONTHS[name]} months" in header
                 variant = schedule if name == TIMING else ramp
+                if name == SELECTION:
+                    policy = re.search(r"policy: (Filter|HeldFirst)\)", case.splitlines()[0])
+                    if not policy:
+                        raise ValueError(f"Unknown inspection policy in {path}")
+                    variant = policy[1]
                 key = (name, seed, variant)
                 if key in runs:
                     raise ValueError(f"Duplicate run {key}")
                 if "auction bid 110%" not in header or "8% markup" not in header:
                     raise ValueError(f"Unexpected bid or markup in {header}")
                 factory = "factory" in name or name in RAMP_MONTHS or name == TIMING
-                lending = name not in ("Regional_six_year_growth_validation",
+                lending = name not in (SELECTION, COMBINED, "Regional_six_year_growth_validation",
                                        "Regional_six_year_factory_restocking_without_store_loans")
                 ad_month = 1 if name in RAMP_MONTHS else None
                 if name == "Regional_six_year_delayed_advertising_with_factory_and_lending":
                     ad_month = 7
                 if name == TIMING:
                     ad_month = None if schedule == "null" else int(schedule) + 1
-                priority = name in (TIMING, PRIORITY, SLOW, HOLDOUT, LONG_REACH)
-                if (("inspect oldest held cars first" in header) != priority
-                        or ("skip queued" in header) != priority
+                both = name in (TIMING, PRIORITY, SLOW, HOLDOUT, LONG_REACH, COMBINED)
+                # Early combined-policy logs used one phrase for both flags.
+                legacy = "inspect oldest eligible held cars first" in header
+                if ((legacy or "inspect oldest held cars first" in header) != (both or variant == "HeldFirst")
+                        or (legacy or "skip queued" in header) != (both or variant == "Filter")
                         or ("experimental" in header) != (variant is True)):
                     raise ValueError(f"Unexpected inspection or advertising policy in {header}")
                 if factory != ("replenish up to 24 new cars" in header) or (
@@ -101,7 +116,7 @@ def read_runs(paths):
                     raise ValueError(f"Missing checkpoint or unexpected opening in {key}")
                 equity = [int(result[1])]
                 sales = []
-                if name in CAREERS or name in (TIMING, LONG_REACH):
+                if name in CAREERS or name in (TIMING, LONG_REACH, SELECTION, COMBINED):
                     for year, value, gain, sold in years:
                         if int(year) != len(equity) or int(value) - equity[-1] != int(gain):
                             raise ValueError(f"Inconsistent year {year} in {key}")
@@ -128,6 +143,8 @@ def read_runs(paths):
     expected = {(name, s, False) for name in CAREERS for s in SEEDS}
     expected.update((ORIGINAL, s, ramp) for s in AD_SEEDS for ramp in (False, True))
     included = {key[0] for key in runs}
+    if included.intersection((SELECTION, COMBINED)):
+        expected.update((name, s, policy) for name, policy in INSPECTIONS for s in SEEDS)
     if LONG_REACH in included:
         expected.update((LONG_REACH, s, True) for s in SEEDS)
         included.update((TIMING, SLOW))
@@ -180,6 +197,20 @@ def year_six(runs):
           f"In {both} of those, the dealership still added more equity in dollars. "
           f"Sales rose in {more_sales} of the {larger} careers with larger dollar gains. "
           "The five strategies reuse the same three seeds, so these counts describe the sample only.")
+
+
+def inspection_growth(runs):
+    print("\n### Does inspection order change the slowdown?\n")
+    print("These auction-only owners select up to two cars per day. Filtering skips cars awaiting repair "
+          "or with no further work the shop can identify. Held-first owners prioritize the oldest cars "
+          "held off sale. Each row averages the same three seeds. The last column counts individual "
+          "careers where the percentage return fell from year five to year six.\n")
+    print("| Inspections | Y1 | Y2 | Y3 | Y4 | Y5 | Y6 | Y5 gain | Y6 gain | Closing equity | Slower in Y6 |")
+    print("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
+    for (name, policy), label in INSPECTIONS.items():
+        group = [runs[name, s, policy].equity for s in SEEDS]
+        slower = sum(e[6] * e[4] < e[5] ** 2 for e in group)
+        equity_row(label, group, f" {slower} of {len(group)} |")
 
 
 def ad_timing(runs):
@@ -285,6 +316,13 @@ def doubling_times(pairs):
               f"and {sum(d < 0 for d in changes)} earlier. The median change was {shift:+g} {unit}.")
 
 
+def equity_row(label, group, suffix=""):
+    rates = [mean(e[y] / e[y - 1] - 1 for e in group) for y in range(1, 7)]
+    gains = [mean(e[y] - e[y - 1] for e in group) for y in (5, 6)]
+    print("|", label, "|", " | ".join(f"{r:.1%}" for r in rates),
+          "|", " | ".join(f"${v:,.0f}" for v in [*gains, mean(e[-1] for e in group)]), "|" + suffix)
+
+
 def report(runs):
     print("# Regional balance\n")
     print("All careers start with $750,000 equity, 110% auction bids and 8% markup. "
@@ -299,12 +337,11 @@ def report(runs):
     print("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
     for name, label in CAREERS.items():
         group = [runs[name, s, False].equity for s in SEEDS]
-        rates = [mean(e[y] / e[y - 1] - 1 for e in group) for y in range(1, 7)]
-        gains = [mean(e[y] - e[y - 1] for e in group) for y in (5, 6)]
-        print("|", label, "|", " | ".join(f"{r:.1%}" for r in rates),
-              "|", " | ".join(f"${v:,.0f}" for v in [*gains, mean(e[-1] for e in group)]), "|")
+        equity_row(label, group)
 
     year_six(runs)
+    if (COMBINED, SEEDS[0], False) in runs:
+        inspection_growth(runs)
     if (TIMING, SEEDS[0], "0") in runs:
         ad_timing(runs)
     print("\n## Advertising from opening\n")
@@ -374,7 +411,7 @@ The filter runs only Regional. Leave BID_PCT unset for the default auction bid.
 
 ```powershell
 $env:PLAYTHROUGH = '1'
-dotnet test tests/DealershipTycoon.Sim.Tests -c Release --filter "Regional_six_year_|Regional_ad_ramp|Regional_held_stock_ad_timing|Regional_held_stock_ad_ramp|Regional_held_stock_six_month_reach|Regional_advertising_holdout" --logger "console;verbosity=detailed" | Set-Content -Encoding utf8 regional.test.log
+dotnet test tests/DealershipTycoon.Sim.Tests -c Release --filter "Regional_six_year_|Regional_ad_ramp|Regional_held_stock_|Regional_inspection_selection_comparison|Regional_advertising_holdout" --logger "console;verbosity=detailed" | Set-Content -Encoding utf8 regional.test.log
 python tools/regional_balance.py regional.test.log
 ```
 
