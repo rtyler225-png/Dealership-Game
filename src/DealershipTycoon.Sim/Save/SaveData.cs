@@ -9,7 +9,7 @@ namespace DealershipTycoon.Sim.Save;
 public sealed record SaveData
 {
     public const string FormatId = "dealership-tycoon-save";
-    public const int CurrentVersion = 43;
+    public const int CurrentVersion = 44;
 
     /// <summary>Saves older than this can't be migrated (prototype builds changed the format freely).</summary>
     public const int OldestSupportedVersion = 7;
@@ -45,7 +45,8 @@ public sealed record RulesSave(bool Sandbox, bool Bankrupt, bool EverSandbox = f
     bool LendingEnabled = false, string WeakestCredit = "Fair", int MinDownPercent = Systems.StoreLoans.DefaultDownPercent, bool OwnsTowTruck = false,
     int TradeInOfferPercent = Simulation.DefaultTradeInOfferPercent, int TradeInMinCondition = 0,
     int TradeInMaxMiles = 0, bool RefuseUpsideDownTradeIns = false, string? FranchiseMakerId = null, int FranchiseEndsDay = 0,
-    double? StoreLoanApr = null, double? DefaultMarkup = null, Inventory.MarkdownPolicy? Markdowns = null);
+    double? StoreLoanApr = null, double? DefaultMarkup = null, Inventory.MarkdownPolicy? Markdowns = null,
+    Inventory.AuctionBuyingRule? AuctionBuying = null);
 
 public sealed record LedgerSave
 {

@@ -214,6 +214,8 @@ public sealed record PlaceBidsCommand(IReadOnlyList<int> LotIds, double PctOfDea
     /// <summary>Public estimates only. Retail already accounts for known problems.</summary>
     public (long Bid, string? Block) Quote(Simulation sim, AuctionLot lot, Car car, long spent = 0)
     {
+        if (sim.State.Rules.AuctionBuying.Block(lot, car, sim.Clock.CurrentDate.Year) is { } reason)
+            return (0, reason);
         long bid = MaxBidFor(sim.Guide.AuctionWholesale(car), PctOfDealerPrice);
         if (bid < lot.OpeningBid) return (0, "Max bid below opening price.");
         if (MinimumGross > 0)

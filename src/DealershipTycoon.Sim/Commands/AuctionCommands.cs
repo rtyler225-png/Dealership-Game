@@ -1,5 +1,15 @@
 namespace DealershipTycoon.Sim.Commands;
 
+public sealed record SetAuctionBuyingRuleCommand(Inventory.AuctionBuyingRule Rule) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        if (!Rule.Valid) return CommandResult.Fail("Check the auction age, mileage and grade limits.");
+        sim.State.Rules.AuctionBuying = Rule;
+        return CommandResult.Ok;
+    }
+}
+
 // The live auction. The auction screen starts a lot, sends a beat every quarter of a real second while it runs,
 // and the player's bids, jump bids and drop-outs. Commands keep it replayable: same seed, same commands, same sale.
 

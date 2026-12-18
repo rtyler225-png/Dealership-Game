@@ -163,6 +163,37 @@ func exercise():
 		var markdown = visible_button("Automatically lower prices on aging used cars")
 		verify(markdown != null, "automatic markdown control")
 		if markdown: markdown.button_pressed = true
+	var buying = visible_button("Buying")
+	verify(buying != null, "buying policies available")
+	if buying:
+		buying.pressed.emit()
+		await wait_frames(6)
+		var criteria = visible_button("Apply criteria to batch bids")
+		var inspected = visible_button("Require inspection")
+		verify(criteria != null and not criteria.button_pressed and inspected != null, "buying criteria default off")
+		if criteria and inspected:
+			criteria.button_pressed = true
+			inspected.button_pressed = true
+			await key(KEY_U)
+			await create_timer(0.4).timeout
+			var house = panel_named("Auction")
+			var pending = house.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree() and b.text.begins_with("Pick for inspection ("))
+			verify(pending.size() == 1 and not pending[0].disabled, "uninspected candidates")
+			if pending and not pending[0].disabled:
+				pending[0].pressed.emit()
+				await inspect_panel(house, "inspection required")
+				var bid = visible_button("Bid on eligible cars")
+				verify(bid != null and bid.disabled, "ineligible before inspection")
+				var inspect = house.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree() and b.text.begins_with("Inspect:"))
+				verify(inspect.size() == 1, "individual report available")
+				if inspect:
+					inspect[0].pressed.emit()
+					await create_timer(0.5).timeout
+					var matches = house.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree() and b.text.begins_with("Pick matches ("))
+					verify(matches.size() == 1 and not matches[0].disabled, "inspected car now matches")
+					if matches:
+						matches[0].pressed.emit()
+						await inspect_panel(house, "pick matches")
 	await key(KEY_I)
 	var inventory = panel_named("Your cars").find_children("*", "Tree", true, false)[0]
 	var protect = null
@@ -219,6 +250,7 @@ func exercise():
 	verify(FileAccess.file_exists("user://saves/quicksave.json"), "quicksave")
 	var saved = JSON.parse_string(FileAccess.get_file_as_string("user://saves/quicksave.json"))
 	if saved is Dictionary:
+		verify(saved.rules.auctionBuying.enabled and saved.rules.auctionBuying.requireInspection, "save buying criteria")
 		verify(saved.rules.markdowns.enabled, "save markdown policy")
 		verify(saved.extra.cars.any(func(c): return c.id == protected_id and not c.isFactoryNew and c.get("skipMarkdowns", false)), "save protected used car")
 	else:

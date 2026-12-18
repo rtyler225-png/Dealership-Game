@@ -53,6 +53,7 @@ public static class SaveSerializer
                         $"The save is from an older prototype build (save format {version}) and can't be loaded by this one.");
                 }
 
+                // v43 -> v44: batch buying criteria start disabled in older careers.
                 // v42 -> v43: jobs without an assigned mechanic remain open to the whole shop.
                 // v41 -> v42: missing markdown rules load disabled, leaving all stickers unchanged.
                 // v33 -> v34: persistent PeopleRegistry (ages, occupations, incomes, credit, ownership history) & car TitleHistory.

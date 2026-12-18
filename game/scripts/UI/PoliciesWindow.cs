@@ -58,6 +58,10 @@ public partial class PoliciesWindow : HudWindow
     private Button _inspectTruck = null!;
     private OptionButton _standard = null!;
     private OptionButton _problems = null!;
+    private CheckBox _useBuyingRule = null!, _requireInspection = null!, _avoidProblems = null!;
+    private SpinBox _auctionAge = null!, _auctionMiles = null!;
+    private OptionButton _auctionGrade = null!;
+    private Label _auctionPreview = null!;
     private VBoxContainer _repairsBox = null!;
     private string _repairsSignature = "__init__";
     private Label _marketingSummary = null!;
@@ -301,7 +305,7 @@ public partial class PoliciesWindow : HudWindow
             "See every loan, who is paying and who is behind"));
 
         // New arrivals.
-        var arrivalsBody = Page("Buying", "Which cars go straight on sale when they arrive");
+        var arrivalsBody = Page("Buying", "Auction buying criteria and which arrivals go straight on sale");
         _standard = new OptionButton { FocusMode = FocusModeEnum.None };
         foreach (var (min, label) in Standards) _standard.AddItem(min == 0 ? label : $"{label} ({min}+)");
         _standard.ItemSelected += _ => SetStandard();
@@ -313,6 +317,33 @@ public partial class PoliciesWindow : HudWindow
         arrivalsBody.AddChild(Ui.Row(8, Ui.Label("Put on sale if"), _standard, _problems));
         arrivalsBody.AddChild(Ui.Text("Cars below this are held off sale when they arrive (including trade-ins). They go on sale by themselves once repairs "
             + "bring them up to it, or put them on sale yourself. Factory-new cars always go on sale.", 620, UiTheme.Muted, 13));
+        arrivalsBody.AddChild(new HSeparator());
+        arrivalsBody.AddChild(Ui.Label("Auction buying criteria", UiTheme.Accent, 16));
+        _useBuyingRule = new CheckBox { Text = "Apply criteria to batch bids" };
+        _auctionAge = Field(150, "years");
+        _auctionAge.MinValue = 0;
+        _auctionMiles = Field(9_999_999, "mi");
+        _auctionMiles.MinValue = 0;
+        _auctionMiles.CustomMinimumSize = new Vector2(140, 0);
+        _auctionGrade = new OptionButton();
+        _auctionGrade.AddItem("Any grade", 0);
+        for (int half = 2; half <= 10; half++)
+            _auctionGrade.AddItem((half / 2.0).ToString("0.0", Ui.Culture) + " or higher", half);
+        _requireInspection = new CheckBox { Text = "Require inspection" };
+        _avoidProblems = new CheckBox { Text = "Exclude known problems and symptoms" };
+        _auctionPreview = Ui.Text("", 600, UiTheme.Accent, 14);
+        arrivalsBody.AddChild(_useBuyingRule);
+        arrivalsBody.AddChild(Ui.WrappingRow(8, Ui.Label("Max age"), _auctionAge, Ui.Label("Max displayed mileage"), _auctionMiles));
+        arrivalsBody.AddChild(Ui.WrappingRow(8, Ui.Label("Auction grade"), _auctionGrade, _requireInspection));
+        arrivalsBody.AddChild(_avoidProblems);
+        arrivalsBody.AddChild(Ui.Text("Zero removes an age or mileage limit. Five-digit odometers can roll over. Live bids and individual max bids remain manual. Inspections cost extra.", 600, UiTheme.Muted, 13));
+        arrivalsBody.AddChild(_auctionPreview);
+        arrivalsBody.AddChild(Ui.Button("Open Auction", () => session.FollowLink("policies", "auction", () => session.ShowWindow("auction"))));
+        foreach (var toggle in new[] { _useBuyingRule, _requireInspection, _avoidProblems })
+            toggle.Toggled += _ => IssueBuyingRule();
+        _auctionGrade.ItemSelected += _ => IssueBuyingRule();
+        _auctionAge.ValueChanged += _ => IssueBuyingRule();
+        _auctionMiles.ValueChanged += _ => IssueBuyingRule();
 
         // Default repairs.
         var repairs = Page("Repairs", "The repair approach and spending limits new repair plans start from");
@@ -371,12 +402,22 @@ public partial class PoliciesWindow : HudWindow
 
     private void CommitInputs()
     {
-        foreach (var box in new[] { _offer, _goodwill, _defaultMarkup, _minDown, _storeApr, _startAge, _interval, _cutPercent, _minimumGross })
+        foreach (var box in new[] { _offer, _goodwill, _defaultMarkup, _minDown, _storeApr, _startAge, _interval, _cutPercent, _minimumGross, _auctionAge, _auctionMiles })
         {
             if (!box.GetLineEdit().HasFocus()) continue;
             box.Apply();
             box.GetLineEdit().ReleaseFocus();
         }
+    }
+
+    private void IssueBuyingRule()
+    {
+        if (_applying) return;
+        _session.Issue(new SetAuctionBuyingRuleCommand(new AuctionBuyingRule(_useBuyingRule.ButtonPressed,
+            (int)_auctionAge.Value, (int)_auctionMiles.Value, _auctionGrade.GetSelectedId() / 2.0,
+            _requireInspection.ButtonPressed, _avoidProblems.ButtonPressed)));
+        _session.Sim.ProcessCommands();
+        Refresh();
     }
 
     private void IssueMarkdownPolicy()
@@ -482,6 +523,27 @@ public partial class PoliciesWindow : HudWindow
         int shown = Array.FindLastIndex(Standards, s => s.Min <= rules.MinSaleCondition);
         if (!_standard.GetPopup().Visible) _standard.Select(Math.Max(0, shown));
         if (!_problems.GetPopup().Visible) _problems.Select(rules.HoldKnownProblems ? 1 : 0);
+        var buying = rules.AuctionBuying;
+        _useBuyingRule.SetPressedNoSignal(buying.Enabled);
+        _requireInspection.SetPressedNoSignal(buying.RequireInspection);
+        _avoidProblems.SetPressedNoSignal(buying.AvoidProblems);
+        if (!_auctionAge.GetLineEdit().HasFocus()) _auctionAge.SetValueNoSignal(buying.MaxAge);
+        if (!_auctionMiles.GetLineEdit().HasFocus()) _auctionMiles.SetValueNoSignal(buying.MaxMiles);
+        if (!_auctionGrade.GetPopup().Visible) _auctionGrade.Select(_auctionGrade.GetItemIndex((int)(2 * buying.MinGrade)));
+        if (_auctionPreview.IsVisibleInTree())
+        {
+            var previewRule = buying with { Enabled = true };
+            int matches = 0, pending = 0;
+            foreach (var lot in sim.State.Auction.Lots)
+            {
+                if (lot.Status != LotStatus.Open || sim.FindAnyCar(lot.CarId) is not { } car
+                    || previewRule.Block(lot, car, sim.Clock.CurrentDate.Year, beforeInspection: true) is not null) continue;
+                if (buying.RequireInspection && !lot.Inspected) pending++;
+                else matches++;
+            }
+            _auctionPreview.Text = (buying.Enabled ? "Current auction" : "If enabled") +
+                $" · {matches} match now · {pending} need inspection. Bid limits apply separately.";
+        }
         RefreshRepairs();
         RefreshMarketing(sim);
     }

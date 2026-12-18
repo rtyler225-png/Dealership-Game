@@ -2755,3 +2755,13 @@ Bids follow the displayed order. Each win uses the actual hammer price and buyer
 The preview uses opening bids to estimate how many cars you can afford and shows the most you could spend. If the bid cap falls below the opening price or a limit prevents a purchase, the lot stays open. Scenario tuning and save format are unchanged.
 
 Verified a clean solution build, 70 targeted tests, and 469 headless UI checks. A separate playtest selected 12 lots with a $20,000 budget and a one-car limit. One purchase settled at $9,425 plus a $200 fee. The other 11 lots remained open. The panel fit at 100% and 120% scale.
+
+## Build 201 - Reusable auction buying criteria
+
+Open Store policies > Buying or use Buying criteria in Auction. Set maximum age in model years, maximum displayed mileage and minimum auction grade. You can require an inspection and exclude known defects or observed symptoms. Zero removes an age or mileage limit. The policy previews matches across the current open auction before bid limits.
+
+Enable Apply criteria to batch bids to enforce these choices. Pick matches selects eligible open cars within the current search. Pick for inspection selects candidates that meet the other criteria and still need an inspection. Picking spends nothing. Review the inspection price and request reports, then pick matches again. Reports can reveal problems that rule a car out. A single match can use the batch controls.
+
+Batch bids recheck each lot at submission and leave skipped lots open. Individual max bids and live bidding remain manual. The optional Grade column uses the public auction grade. Mileage uses the displayed odometer, including possible rollovers. Save format 44 stores the criteria by career and loads older saves with criteria disabled. Scenario tuning is unchanged.
+
+The solution built cleanly. All 123 targeted tests and 478 headless UI checks passed, including inspection gating, candidate selection, save compatibility and quicksave verification.

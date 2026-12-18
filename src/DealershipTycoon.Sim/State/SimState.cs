@@ -43,6 +43,7 @@ public sealed class GameRules
     public BuyersGuide DefaultBuyersGuide { get; internal set; } = BuyersGuide.AsIs;
 
     public MarkdownPolicy Markdowns { get; internal set; } = new();
+    public AuctionBuyingRule AuctionBuying { get; internal set; } = new();
 
     /// <summary>Store policy: default markup over retail guide applied to newly acquired cars (null uses balance default).</summary>
     public double? DefaultMarkup { get; internal set; }

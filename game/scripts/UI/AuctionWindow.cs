@@ -31,6 +31,7 @@ public partial class AuctionWindow : HudWindow
         new("Est. gross", 102, false, "Retail guide less the batch maximum and buyer fee. Excludes future costs.", true),
         new("Miles", 76, false, "Miles on the odometer.", true),
         new("Year", 50, false, "Model year.", true),
+        new("Grade", 78, false, "Public auction grade out of five.", true),
         new("Buyers", 90, false, "The kind of shopper it suits."),
         new("Body", 90, false, "Body style."),
     ];
@@ -91,6 +92,7 @@ public partial class AuctionWindow : HudWindow
     private int _selectedLotId;
     private string _signature = string.Empty;
     private LineEdit _search = null!;
+    private Button _pickMatches = null!, _pickPending = null!, _buyingSettings = null!;
     private readonly HashSet<int> _shown = [];
     private int? _shownWeek;
     private bool _suppressSelect;
@@ -166,7 +168,13 @@ public partial class AuctionWindow : HudWindow
             Refresh();
         };
         _search.TextSubmitted += _ => _search.ReleaseFocus();
-        var left = Ui.Column(6, _search, picks, _tree, BuildBulk(), rules);
+        _pickMatches = SmallGhost("Pick matches", () => PickCriteria(false),
+            "Select visible open lots that meet your buying criteria. Bid and spending limits apply separately.");
+        _pickPending = SmallGhost("Pick for inspection", () => PickCriteria(true),
+            "Select visible candidates needing an inspection. Review the cost before you inspect them.");
+        _buyingSettings = SmallGhost("Buying criteria", () => session.FollowLink("auction", "policies", () => session.ShowPoliciesTab("Buying")),
+            "Set age, mileage, grade and inspection requirements for batch bidding.");
+        var left = Ui.Column(6, Ui.Row(6, _search, _pickMatches, _pickPending, _buyingSettings), picks, _tree, BuildBulk(), rules);
 
         BuildDetails();
         BuildBlock();
@@ -309,6 +317,28 @@ public partial class AuctionWindow : HudWindow
             .Select(l => l.Id));
     }
 
+    private IEnumerable<int> CriteriaLots(bool pending)
+    {
+        var sim = _session.Sim;
+        var rule = sim.State.Rules.AuctionBuying;
+        foreach (var lot in sim.State.Auction.Lots)
+        {
+            if (lot.Status != LotStatus.Open || !_shown.Contains(lot.Id) || sim.FindAnyCar(lot.CarId) is not { } car) continue;
+            if (pending != (rule.RequireInspection && !lot.Inspected)) continue;
+            if (rule.Block(lot, car, sim.Clock.CurrentDate.Year, beforeInspection: true) is null) yield return lot.Id;
+        }
+    }
+
+    private void PickCriteria(bool pending)
+    {
+        var ids = CriteriaLots(pending).ToArray();
+        _pick.Set(ids);
+        if (ids.Length == 0) return;
+        int first = PickedOpen().First().Id;
+        SelectLot(first);
+        Ui.RevealListRow(_tree, first);
+    }
+
     /// <summary>Why the store can't bid on anything right now, or null.</summary>
     private static string? CantBid(DealershipTycoon.Sim.Simulation sim) =>
         sim.State.Rules.Bankrupt ? "The bank has stopped lending you money for cars."
@@ -325,8 +355,8 @@ public partial class AuctionWindow : HudWindow
     {
         var lots = PickedOpen();
         _pick.Picked.IntersectWith(lots.Select(l => l.Id));
-        _bulk.Visible = lots.Count >= 2;
-        if (lots.Count < 2)
+        _bulk.Visible = lots.Count >= 2 || lots.Count == 1 && sim.State.Rules.AuctionBuying.Enabled;
+        if (!_bulk.Visible)
         {
             return;
         }
@@ -693,13 +723,6 @@ public partial class AuctionWindow : HudWindow
             return;
         }
 
-        if (_devPick && sim.State.Auction.Lots.Any(l => l.Status == LotStatus.Open))
-        {
-            _devPick = false; // dev: pick every car so the bulk bid panel shows
-            PickWhere(_ => true);
-            return;
-        }
-
         var house = sim.State.Auction;
         var balance = _session.Content.Balance.Auction;
         int daysToAuction = sim.DaysUntilNextAuction();
@@ -731,7 +754,8 @@ public partial class AuctionWindow : HudWindow
             return;
         }
 
-        string signature = $"{house.ListDay}|{_columns.Signature}|" + string.Join(';', house.Lots.Select(l => $"{l.Id}{l.Status}{l.Inspected}"));
+        var buying = sim.State.Rules.AuctionBuying;
+        string signature = $"{house.ListDay}|{sim.Clock.CurrentDate.Year}|{buying}|{_columns.Signature}|" + string.Join(';', house.Lots.Select(l => $"{l.Id}{l.Status}{l.Inspected}"));
         if (signature != _signature)
         {
             var position = _shownWeek == house.ListDay ? Ui.CaptureListPosition(_tree) : default;
@@ -747,6 +771,24 @@ public partial class AuctionWindow : HudWindow
             }
         }
         SelectListRow();
+
+        if (_devPick && open > 0)
+        {
+            _devPick = false;
+            PickWhere(_ => true);
+        }
+        _buyingSettings.Text = buying.Enabled ? "Criteria on" : "Buying criteria";
+        _pickMatches.Visible = buying.Enabled;
+        _pickPending.Visible = buying.Enabled && buying.RequireInspection;
+        if (buying.Enabled)
+        {
+            int matches = CriteriaLots(false).Count();
+            int pending = buying.RequireInspection ? CriteriaLots(true).Count() : 0;
+            _pickMatches.Text = $"Pick matches ({matches})";
+            _pickMatches.Disabled = matches == 0;
+            _pickPending.Text = $"Pick for inspection ({pending})";
+            _pickPending.Disabled = pending == 0;
+        }
 
         var run = sim.LiveAuction;
         RefreshBulk(sim, run is { Finished: false });
@@ -993,6 +1035,7 @@ public partial class AuctionWindow : HudWindow
             _columns.Set(item, "Dealers pay", Ui.Money(sim.Guide.AuctionWholesale(car)));
             _columns.Set(item, "Miles", car.DisplayedMileage.ToString("N0", Ui.Culture), null, null, car.DisplayedMileage);
             _columns.Set(item, "Year", car.Year.ToString(), null, null, car.Year);
+            _columns.Set(item, "Grade", lot.Grade.ToString("0.0", Ui.Culture), sortValue: lot.Grade);
             _columns.Set(item, "Buyers", _session.Content.Segments.TryGet(sim.Guide.SegmentIdFor(car), out var segment) ? segment.Name : "-");
             _columns.Set(item, "Body", _session.Content.BodyTypes.TryGet(sim.GetModelInfo(car.ModelId).BodyType, out var body) ? body.Name : "-");
             (string status, Color color) = lot.Status switch
