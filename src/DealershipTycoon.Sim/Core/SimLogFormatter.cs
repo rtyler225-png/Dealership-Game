@@ -66,6 +66,7 @@ public static class SimLogFormatter
         or SetTradeInTermsCommand
         or SetTradeInPolicyCommand
         or SetSalesPolicyCommand
+        or SetMarkdownPolicyCommand
         or SetDefaultMarkupCommand
         or SetLendingPolicyCommand
         or SetStoreLoanAprCommand

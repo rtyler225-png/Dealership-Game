@@ -153,7 +153,31 @@ func exercise():
 		for row in districts.get_root().get_children():
 			verify(is_equal_approx(row.get_custom_bg_color(0).a, 0.22), "district selection after refresh")
 		verify(districts.get_selected() != null, "active district after refresh")
+	await key(KEY_X, true)
+	await key(KEY_P)
+	var selling = visible_button("Selling")
+	verify(selling != null, "selling policies available")
+	if selling:
+		selling.pressed.emit()
+		await wait_frames(5)
+		var markdown = visible_button("Automatically lower prices on aging used cars")
+		verify(markdown != null, "automatic markdown control")
+		if markdown: markdown.button_pressed = true
 	await key(KEY_I)
+	var inventory = panel_named("Your cars").find_children("*", "Tree", true, false)[0]
+	var protect = null
+	var protected_id = -1
+	# The seeded lot includes factory-new cars, which never get this option.
+	for item in inventory.get_root().get_children():
+		item.select(0)
+		inventory.item_selected.emit()
+		await create_timer(0.4).timeout
+		protect = visible_button("Skip automatic price cuts")
+		if protect:
+			protected_id = item.get_metadata(0)
+			break
+	verify(protect != null, "individual price protection")
+	if protect: protect.button_pressed = true
 	await key(KEY_F, true)
 	var edit = root.gui_get_focus_owner()
 	verify(edit is LineEdit, "search Cars")
@@ -193,6 +217,12 @@ func exercise():
 	await key(KEY_X, true)
 	await key(KEY_F5)
 	verify(FileAccess.file_exists("user://saves/quicksave.json"), "quicksave")
+	var saved = JSON.parse_string(FileAccess.get_file_as_string("user://saves/quicksave.json"))
+	if saved is Dictionary:
+		verify(saved.rules.markdowns.enabled, "save markdown policy")
+		verify(saved.extra.cars.any(func(c): return c.id == protected_id and not c.isFactoryNew and c.get("skipMarkdowns", false)), "save protected used car")
+	else:
+		verify(false, "read quicksave")
 	await key(KEY_H)
 	await key(KEY_F9)
 	verify(not staff.is_visible_in_tree(), "quickload replaces session")
@@ -296,6 +326,17 @@ func run():
 				if (title == "Store policies" and button.button_group) or button.text in ["Parts and stock", "Car prices", "Show database", "Hide database"]:
 					button.emit_signal("pressed")
 					await inspect_panel(col, button.text)
+					if title == "Store policies" and button.text == "Selling":
+						var toggle = visible_button("Automatically lower prices on aging used cars")
+						var sections = col.find_children("*", "Button", true, false).filter(func(b): return b.text.ends_with("Markdown schedule and profit protection"))
+						verify(toggle != null and not toggle.button_pressed and sections.size() == 1, "markdowns start disabled")
+						if toggle and sections.size() == 1:
+							sections[0].pressed.emit()
+							toggle.button_pressed = true
+							await inspect_panel(col, "markdowns enabled")
+							verify(col.find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree() and l.text.begins_with("Next midnight")), "markdown preview")
+							toggle.button_pressed = false
+							sections[0].pressed.emit()
 			if title == "World Wiki":
 				var picker = col.find_children("*", "OptionButton", true, false)[0]
 				for i in picker.item_count:

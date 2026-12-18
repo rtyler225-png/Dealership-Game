@@ -22,6 +22,8 @@ public sealed record CarWholesaled(long Tick, int CarId, string Description, lon
 /// <summary>A car reached the aged threshold in balance.json.</summary>
 public sealed record CarAged(long Tick, int CarId, int Days) : SimEvent(Tick);
 
+public sealed record StockMarkedDown(long Tick, int Count, long Reduction) : SimEvent(Tick);
+
 /// <summary>A car was stolen off the lot overnight. <paramref name="Invested"/> is what the store had put into it.</summary>
 public sealed record CarStolen(long Tick, int CarId, string Description, long Invested) : SimEvent(Tick);
 

@@ -4,6 +4,27 @@ using DealershipTycoon.Sim.Systems;
 
 namespace DealershipTycoon.Sim.Commands;
 
+public sealed record SetSkipMarkdownsCommand(int CarId, bool Skip) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        if (sim.FindCar(CarId) is not { IsFactoryNew: false, IsServiceVehicle: false } car)
+            return CommandResult.Fail("Choose a used car in stock.");
+        car.SkipMarkdowns = Skip;
+        return CommandResult.Ok;
+    }
+}
+
+public sealed record SetMarkdownPolicyCommand(MarkdownPolicy Policy) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        if (!Policy.Valid) return CommandResult.Fail("Check the markdown age, interval, percentage and gross profit.");
+        sim.State.Rules.Markdowns = Policy;
+        return CommandResult.Ok;
+    }
+}
+
 /// <summary>Sets one car's Buyers Guide: As Is or the store's 30-day warranty.</summary>
 public sealed record SetBuyersGuideCommand(int CarId, BuyersGuide Guide) : ISimCommand
 {

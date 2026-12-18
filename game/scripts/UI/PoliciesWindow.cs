@@ -37,6 +37,9 @@ public partial class PoliciesWindow : HudWindow
     private CheckBox _refuseUpsideDown = null!;
     private OptionButton _defaultGuide = null!;
     private SpinBox _defaultMarkup = null!;
+    private CheckBox _autoMarkdown = null!;
+    private SpinBox _startAge = null!, _interval = null!, _cutPercent = null!, _minimumGross = null!;
+    private Label _markdownPreview = null!;
     private SpinBox _goodwill = null!;
     private CheckBox _lending = null!;
     private OptionButton _weakest = null!;
@@ -145,6 +148,26 @@ public partial class PoliciesWindow : HudWindow
         selling.AddChild(Ui.Label("Default pricing", UiTheme.Accent, 16));
         selling.AddChild(Ui.Row(8, Ui.Label("Price new arrivals at guide +"), _defaultMarkup, applyAllBtn));
         selling.AddChild(Ui.Text("Applies automatically to new auction buys, trade-ins and repossessed cars as they arrive.", 620, UiTheme.Muted, 13));
+        _autoMarkdown = new CheckBox { Text = "Automatically lower prices on aging used cars" };
+        selling.AddChild(_autoMarkdown);
+        selling.AddChild(Ui.Section("Markdown schedule and profit protection", false, out var schedule));
+        SpinBox Field(int max, string suffix) => new NumberBox
+        {
+            MinValue = 1, MaxValue = max, Suffix = suffix, SelectAllOnFocus = true,
+            CustomMinimumSize = new Vector2(110, 0),
+        };
+        _startAge = Field(3650, "days");
+        _interval = Field(365, "days");
+        _cutPercent = Field(100, "%");
+        _minimumGross = Ui.MoneyBox(0, 1_000_000, 500, allowGreater: false);
+        schedule.AddChild(Ui.WrappingRow(6, Ui.Label("First cut after"), _startAge, Ui.Label("then every"), _interval));
+        schedule.AddChild(Ui.WrappingRow(6, Ui.Label("Cut sticker by"), _cutPercent, Ui.Label("Minimum gross"), _minimumGross));
+        _markdownPreview = Ui.Text("", 580, UiTheme.Accent, 14);
+        schedule.AddChild(_markdownPreview);
+        schedule.AddChild(Ui.Text("At midnight, only used cars on display and for sale qualify. Active deals skip that review. Missed cuts never stack. Gross is the price less purchase cost, auction fees, repairs and interest. From the first review age, staff respect this minimum unless the posted price is already lower.", 580, UiTheme.Muted, 13));
+        _autoMarkdown.Toggled += _ => IssueMarkdownPolicy();
+        foreach (var box in new[] { _startAge, _interval, _cutPercent, _minimumGross })
+            box.ValueChanged += _ => IssueMarkdownPolicy();
         selling.AddChild(new HSeparator());
         selling.AddChild(Ui.Label("Comebacks", UiTheme.Accent, 16));
         selling.AddChild(Ui.Row(8, Ui.Label("Help As Is buyers who come back with repairs up to"), _goodwill));
@@ -348,12 +371,21 @@ public partial class PoliciesWindow : HudWindow
 
     private void CommitInputs()
     {
-        foreach (var box in new[] { _offer, _goodwill, _defaultMarkup, _minDown, _storeApr })
+        foreach (var box in new[] { _offer, _goodwill, _defaultMarkup, _minDown, _storeApr, _startAge, _interval, _cutPercent, _minimumGross })
         {
             if (!box.GetLineEdit().HasFocus()) continue;
             box.Apply();
             box.GetLineEdit().ReleaseFocus();
         }
+    }
+
+    private void IssueMarkdownPolicy()
+    {
+        if (_applying) return;
+        _session.Issue(new SetMarkdownPolicyCommand(new MarkdownPolicy(_autoMarkdown.ButtonPressed,
+            (int)_startAge.Value, (int)_interval.Value, (int)_cutPercent.Value, (long)_minimumGross.Value)));
+        _session.Sim.ProcessCommands();
+        Refresh();
     }
 
     private void IssueTradeTerms(bool applyPending = true)
@@ -395,6 +427,19 @@ public partial class PoliciesWindow : HudWindow
         }
 
         _lending.SetPressedNoSignal(rules.LendingEnabled);
+        var markdown = rules.Markdowns;
+        _autoMarkdown.SetPressedNoSignal(markdown.Enabled);
+        if (!_startAge.GetLineEdit().HasFocus()) _startAge.SetValueNoSignal(markdown.StartDays);
+        if (!_interval.GetLineEdit().HasFocus()) _interval.SetValueNoSignal(markdown.IntervalDays);
+        if (!_cutPercent.GetLineEdit().HasFocus()) _cutPercent.SetValueNoSignal(markdown.CutPercent);
+        if (!_minimumGross.GetLineEdit().HasFocus()) _minimumGross.SetValueNoSignal(markdown.MinimumGross);
+        if (_markdownPreview.IsVisibleInTree())
+        {
+            int day = sim.Clock.Tick % DealershipTycoon.Sim.Core.SimTime.TicksPerDay == 0 ? sim.Today : sim.Today + 1;
+            var preview = sim.PreviewMarkdowns(day);
+            _markdownPreview.Text = (markdown.Enabled ? "Next midnight" : "If enabled") +
+                $" at current costs and availability, {preview.Count} used {(preview.Count == 1 ? "car" : "cars")} would drop by {Ui.Money(preview.Reduction)} in total.";
+        }
         if (!_goodwill.GetLineEdit().HasFocus() && !_defaultGuide.GetPopup().Visible)
         {
             _defaultGuide.Select(_defaultGuide.GetItemIndex((int)rules.DefaultBuyersGuide));

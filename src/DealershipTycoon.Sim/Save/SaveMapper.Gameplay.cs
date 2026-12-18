@@ -338,6 +338,7 @@ public sealed record CarSave
     public long StickerPrice { get; init; }
     public long PricedAtValue { get; init; }
     public bool HeldOffSale { get; init; }
+    public bool SkipMarkdowns { get; init; }
     public bool HeldForStandard { get; init; }
     public bool IsTradeIn { get; init; }
     public bool IsServiceVehicle { get; init; }
@@ -988,6 +989,7 @@ internal static partial class SaveMapper
         StickerPrice = car.StickerPrice,
         PricedAtValue = car.PricedAtValue,
         HeldOffSale = car.HeldOffSale,
+        SkipMarkdowns = car.SkipMarkdowns,
         HeldForStandard = car.HeldForStandard,
         IsTradeIn = car.IsTradeIn,
         IsServiceVehicle = car.IsServiceVehicle,
@@ -1045,6 +1047,7 @@ internal static partial class SaveMapper
             StickerPrice = save.StickerPrice,
             PricedAtValue = Math.Max(0, save.PricedAtValue),
             HeldOffSale = save.HeldOffSale,
+            SkipMarkdowns = save.SkipMarkdowns,
             HeldForStandard = save.HeldForStandard,
             IsTradeIn = save.IsTradeIn,
             IsServiceVehicle = save.IsServiceVehicle,

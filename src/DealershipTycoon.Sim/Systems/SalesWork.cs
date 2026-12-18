@@ -422,7 +422,7 @@ internal static class SalesWork
         // A posted price under cost is an owner-approved markdown. Staff can sell at that
         // price, with no further discount below it.
         long floor = Math.Min(car.StickerPrice,
-            (long)Math.Max(car.TotalInvested + 100, car.StickerPrice * (1 - content.Balance.Staff.MaxDiscount)));
+            (long)Math.Max(car.TotalInvested + sim.State.Rules.Markdowns.StaffMargin(car, sim.Today), car.StickerPrice * (1 - content.Balance.Staff.MaxDiscount)));
         if (effectiveMax < floor)
         {
             return (false, 0, "Couldn't agree on a price");

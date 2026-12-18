@@ -53,6 +53,7 @@ public static class SaveSerializer
                         $"The save is from an older prototype build (save format {version}) and can't be loaded by this one.");
                 }
 
+                // v41 -> v42: missing markdown rules load disabled, leaving all stickers unchanged.
                 // v33 -> v34: persistent PeopleRegistry (ages, occupations, incomes, credit, ownership history) & car TitleHistory.
                 // v32 -> v33: business credit score, fixed-term bank loans, and numeric customer credit scores.
                 // v31 -> v32: real owned tow truck vehicle (`IsServiceVehicle`, `ServiceRole`) stored as a Car.

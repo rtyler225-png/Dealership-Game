@@ -64,6 +64,7 @@ public partial class CarDetails : VBoxContainer
 
     // Price.
     private SpinBox _sticker = null!;
+    private CheckBox _skipMarkdowns = null!;
     private HBoxContainer _nudges = null!;
     private HBoxContainer _guideRow = null!;
     private Button _asIs = null!, _warranty = null!;
@@ -180,6 +181,17 @@ public partial class CarDetails : VBoxContainer
             }
         };
         AddChild(Ui.Row(10, Ui.Term("Asking price"), _sticker));
+        _skipMarkdowns = new CheckBox
+        {
+            Text = "Skip automatic price cuts",
+            TooltipText = "Keep this car out of scheduled markdowns. Staff still follow the store's negotiation limits.",
+        };
+        _skipMarkdowns.Toggled += skip =>
+        {
+            _session.Issue(new SetSkipMarkdownsCommand(_priceCar, skip));
+            _session.Sim.ProcessCommands();
+        };
+        AddChild(_skipMarkdowns);
         _nudges = Ui.Row(4,
             Ui.Button("-500", () => Nudge(-500), "Lower the asking price by $500"),
             Ui.Button("-100", () => Nudge(-100), "Lower the asking price by $100"),
@@ -410,6 +422,8 @@ public partial class CarDetails : VBoxContainer
         ShowPrice(car);
         bool service = car.IsServiceVehicle;
         _sticker.GetParent<Control>().Visible = !service;
+        _skipMarkdowns.Visible = !service && !car.IsFactoryNew && (_session.Sim.State.Rules.Markdowns.Enabled || car.SkipMarkdowns);
+        _skipMarkdowns.SetPressedNoSignal(car.SkipMarkdowns);
         _asIs.Visible = _warranty.Visible = !service && !car.IsFactoryNew;
         _guideRow.Visible = !service;
         _asIs.Modulate = car.BuyersGuide == BuyersGuide.AsIs ? UiTheme.Accent : Colors.White;

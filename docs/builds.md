@@ -2717,3 +2717,15 @@ The audit passed with 450 checks and again with 441. The count includes individu
 Repairs shows numbered waiting positions and days on lot. Select waiting cars with Ctrl-click or Shift-click, then choose Front, Earlier, Later or Back. Groups retain line order even when the table is sorted. Oldest stock first rearranges only the selected positions, keeping ties stable. Ctrl+A includes every waiting job. Assigned work and plans already underway keep their places.
 
 The existing save format records the new order. The solution built cleanly, 46 repair-related tests passed, and the headless UI audit passed 441 checks. A separate headless mouse test moved the second waiting car to first and verified its selection survived.
+
+## Build 197 - Automatic markdowns on used cars
+
+Open Store policies > Selling > Markdown schedule and profit protection. The default schedule starts after 30 days on the lot, then cuts 3% of the current sticker every 7 days down to $500 above total invested. Change all four settings before enabling automatic cuts. The preview estimates the next midnight using current availability and costs. Actual cuts happen after overnight interest posts. A notification reports the total reduction.
+
+Only used cars available for sale on display qualify. Cars in a deal, held off sale, away or waiting on repairs miss that review. There is no catch-up discount. In Cars, check Skip automatic price cuts to protect an individual sticker. The exception survives a save and resets if the car is repossessed.
+
+Gross uses purchase price, auction buyer fees, reconditioning and interest. It excludes overhead and future expenses. Once used stock reaches the review age, staff also respect the configured minimum and their existing negotiation limits, including on protected cars. A lower posted price takes precedence and staff cannot discount it further. The policy never raises a sticker.
+
+Save format 42 adds the schedule and individual exceptions. Earlier saves load with automation disabled. Existing scenario tuning is unchanged.
+
+Verified with a clean solution build, 802 simulation tests excluding PerformanceSoakTests and ScenarioEconomyBalanceReport, and 461 headless UI checks including the saved policy and protected used car.

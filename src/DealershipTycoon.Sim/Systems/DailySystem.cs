@@ -59,6 +59,7 @@ internal sealed class DailySystem : ISimSystem
         long upkeep = ChargeUpkeep(sim);
         long wages = StaffPayroll.PayDay(sim);
         TickLotDegradation(sim);
+        sim.ApplyScheduledMarkdowns();
         FlagAgedCars(sim);
         Unlocks.CheckDaily(sim);
         Comebacks.CheckDaily(sim);
