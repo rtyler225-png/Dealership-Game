@@ -121,6 +121,33 @@ public sealed partial class Simulation
 
     private int FirstWaitingRepairIndex() => State.MutableReconQueue.FindIndex(UnstartedRepair);
 
+    internal void RemoveEmployee(StaffMember staff)
+    {
+        State.MutableStaff.Remove(staff);
+        if (staff.Role != "recon_tech") return;
+        foreach (var car in Cars.Values.Where(c => c.RepairMechanicId == staff.Id))
+            car.RepairMechanicId = null;
+    }
+
+    public bool CanAssignRepairMechanic(Car car) => IsAwaitingRepair(car)
+        && !CarOnLift.Values.Contains(car.Id) && ReconWorker(car.Id) is null;
+
+    internal CommandResult AssignRepairMechanic(IReadOnlyList<int> ids, int? staffId)
+    {
+        if (staffId is { } id && FindStaff(id) is not { Role: "recon_tech" })
+            return CommandResult.Fail("Choose a mechanic on your staff.");
+        if (ids.Count == 0) return CommandResult.Fail("Choose a repair first.");
+        var jobs = new List<Car>();
+        foreach (int carId in ids.Distinct())
+        {
+            if (FindCar(carId) is not { } car || !CanAssignRepairMechanic(car))
+                return CommandResult.Fail("The shop changed. Only jobs without a mechanic already working on them can be assigned.");
+            jobs.Add(car);
+        }
+        foreach (var car in jobs) car.RepairMechanicId = staffId;
+        return CommandResult.Ok;
+    }
+
     public bool CanPrioritizeRepair(Car car) => CanPullFromRepairLine(car)
         && State.ReconQueue[FirstWaitingRepairIndex()] != car.Id;
 
@@ -180,6 +207,7 @@ public sealed partial class Simulation
         }
 
         car.DeepTeardownRequested = false;
+        car.RepairMechanicId = null;
         State.MutableReconQueue.Remove(car.Id);
         MoveToFittingSpace(car);
         return CommandResult.Ok;
@@ -407,6 +435,7 @@ public sealed partial class Simulation
     /// <summary>Takes a car out of any porter or recon work (it's being sold or wholesaled).</summary>
     internal void ReleaseCarFromWork(Car car)
     {
+        car.RepairMechanicId = null;
         car.ReconStep = null;
         car.ReconTicksLeft = 0;
         _porterJobs.RemoveAll(j => j.CarId == car.Id);
@@ -473,15 +502,17 @@ public sealed partial class Simulation
                 continue;
             }
 
+            var reserved = FindCar(carId)?.RepairMechanicId is { } id ? FindStaff(id) : null;
             var waiting = capacity.UsableLifts == 0 ? ReconStage.NoBay
                 : capacity.Mechanics == 0 ? ReconStage.NoTech
                 : !IsStoreOpen ? ReconStage.AfterHours
                 : capacity.OnShift == 0 ? ReconStage.NoTechOnShift
                 : FindCar(carId) is { } car && !CanTakeIntoShop(car) ? ReconStage.WaitingForCar
                 : capacity.FreeLifts == 0 ? ReconStage.WaitingForLift
+                : reserved is not null && FindPerson(reserved.PersonId)?.Staff?.Task != StaffTask.Idle ? ReconStage.WaitingForAssignedTech
                 : capacity.Idle == 0 ? ReconStage.WaitingForTech
                 : ReconStage.Waiting;
-            result.Add(new ReconStatus(carId, waiting, 0, null, null, 0));
+            result.Add(new ReconStatus(carId, waiting, 0, reserved?.Name, null, 0));
         }
 
         return result;
@@ -495,7 +526,7 @@ public sealed partial class Simulation
         var mind = ReconWorker(car.Id);
         long labor = Systems.ReconWork.LaborLeft(this, car, mind);
         bool running = mind?.Task is StaffTask.Inspecting or StaffTask.Repairing or StaffTask.Detailing;
-        return new(labor, !car.ReconInspected && car.ActiveReconPlan is null, mind is not null,
+        return new(labor, !car.ReconInspected && car.ActiveReconPlan is null, mind is not null || car.RepairMechanicId.HasValue,
             running && IsStoreOpen ? ProjectShopFinish(labor) : null);
     }
 
@@ -522,6 +553,7 @@ public sealed partial class Simulation
     internal void ReturnFromRecon(Car car)
     {
         State.MutableReconQueue.Remove(car.Id);
+        if (car.ActiveReconPlan is null) car.RepairMechanicId = null;
         if (World.FindStall(car.StallId) is { } stall && stall.CarId == car.Id)
         {
             // It goes on to the kind of space that suits it now, freeing a repair space.

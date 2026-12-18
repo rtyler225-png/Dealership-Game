@@ -2737,3 +2737,11 @@ Repairs groups delays by cause and adds a sortable Labor left column. Before dia
 An active job shows its projected finish using the store calendar. A future break, a different technician or another delay can change the estimate. Waiting jobs have no promised finish time. Approvals and parts waits remain visible separately.
 
 The solution built cleanly. All 128 targeted tests and 461 headless UI checks passed. A separate shop preview verified the labor column and horizontal fit at 100% and 120% scale and moved a queued job via mouse input. No change to scenario tuning or save format.
+
+## Build 199 - Reserve repair jobs for a mechanic
+
+Select one or more cars in Repairs and use Assign mechanic. The menu shows specialties, diagnostic and repair skills, and the number of reservations. A dot in Status marks reserved jobs. Hover for the mechanic's name. Any mechanic releases the reservation.
+
+Other mechanics can take later eligible jobs. Reservations stay with the visit through approval, parts delivery and closing. A mechanic already working on a car keeps the job. Cancelling, finishing, subletting or losing the employee frees the reservation. Forecasts use the selected mechanic's skills before work starts.
+
+Save format 43 preserves reservations. Earlier saves keep automatic dispatch. The solution built cleanly and 137 targeted tests and 461 UI checks passed. A separate headless shop test assigned two selected waiting cars, excluded an active job and released both reservations. No scenario tuning changed.

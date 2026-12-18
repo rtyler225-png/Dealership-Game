@@ -42,6 +42,7 @@ public partial class ReconWindow : HudWindow
     private int[] _waiting = [];
     private Button _openStaff = null!, _openBuild = null!, _openParts = null!;
     private Control _queueActions = null!;
+    private Button _assignMechanic = null!;
     private Tree _queue = null!;
     private ColumnChooser _queueColumns = null!;
     private ScrollContainer _detailScroll = null!;
@@ -118,7 +119,9 @@ public partial class ReconWindow : HudWindow
             else session.ShowWindow("staff");
         }));
         _openBuild = Ui.Button("Open Build mode", () => { session.SetMode(InteractionMode.Build); Close(); });
-        var details = Ui.Column(8, Ui.Callout(Ui.Column(6, _progressSummary, _openStaff, _openBuild, _queueActions), UiTheme.Accent), _plansBox);
+        _assignMechanic = Ui.Button("Assign mechanic", OpenMechanics,
+            "Reserve selected jobs for one mechanic. Jobs already in progress stay with their mechanic. Choose Any mechanic to release a reservation.");
+        var details = Ui.Column(8, Ui.Callout(Ui.Column(6, _progressSummary, _assignMechanic, _openStaff, _openBuild, _queueActions), UiTheme.Accent), _plansBox);
         Body.AddChild(Ui.ListAndDetails(Ui.Column(6, _queue, _moveBar), details, 515, 470, out _detailScroll));
         bool settings = OS.GetCmdlineUserArgs().Contains("--shop-settings");
         details.AddChild(Ui.Section("Shop tools and parts stock", settings, out var equipment));
@@ -130,6 +133,37 @@ public partial class ReconWindow : HudWindow
             Ui.Button("Open Policies", () => session.FollowLink("recon", "policies", () => session.ShowPoliciesTab("Repairs")), "Rules for the whole store (P)")));
     }
 
+    private int[] AssignmentTargets()
+    {
+        var sim = _session.Sim;
+        var picked = Ui.TableSelection(_queue).Picked;
+        return _queueItems.Keys.Where(id => picked.Count == 0 ? id == _selectedCar : picked.Contains(id.ToString()))
+            .Where(id => sim.FindCar(id) is { } car && sim.CanAssignRepairMechanic(car)).ToArray();
+    }
+
+    private void OpenMechanics()
+    {
+        var sim = _session.Sim;
+        var ids = AssignmentTargets();
+        if (ids.Length == 0) return;
+        void Assign(int? staffId)
+        {
+            if (_session.Sim != sim) return;
+            _session.Issue(new AssignRepairMechanicCommand(ids, staffId));
+            sim.ProcessCommands();
+            Refresh();
+        }
+        var options = new List<ContextOption> { new("Any mechanic", () => Assign(null)) };
+        foreach (var tech in sim.Staff.Where(s => s.Role == "recon_tech").OrderBy(s => s.Name))
+        {
+            int reserved = sim.Cars.Values.Count(c => c.RepairMechanicId == tech.Id);
+            string specialty = tech.Specialty == StaffSpecialty.None ? "" : $" · {StaffWindow.SpecialtyName(tech)}";
+            options.Add(new($"{tech.Name}{specialty} · Diagnosis {tech.DiagnosticsSkill} · Repairs {tech.RepairSkill} · {reserved} reserved",
+                () => Assign(tech.Id)));
+        }
+        _session.ShowContextMenu(_assignMechanic.GetGlobalRect().Position + new Vector2(0, _assignMechanic.Size.Y), options);
+    }
+
     private int[] PickedJobs()
     {
         var picked = Ui.TableSelection(_queue).Picked;
@@ -138,6 +172,9 @@ public partial class ReconWindow : HudWindow
 
     private void RefreshMoves()
     {
+        int assignable = AssignmentTargets().Length;
+        _assignMechanic.Visible = assignable > 0 && _session.Sim.Staff.Any(s => s.Role == "recon_tech");
+        _assignMechanic.Text = $"Assign mechanic to {assignable} {(assignable == 1 ? "job" : "jobs")}";
         _moveBar.Visible = _waiting.Length > 1;
         if (!_moveBar.Visible) return;
         var jobs = PickedJobs();
@@ -245,6 +282,7 @@ public partial class ReconWindow : HudWindow
                 ReconStage.AfterHours => "waiting for opening",
                 ReconStage.WaitingForLift => "waiting for a lift",
                 ReconStage.WaitingForTech => "waiting for a mechanic",
+                ReconStage.WaitingForAssignedTech => "waiting for their assigned mechanic",
                 ReconStage.WaitingForCar => "unavailable",
                 ReconStage.OnBreak => "paused for a break",
                 _ => null,
@@ -286,7 +324,9 @@ public partial class ReconWindow : HudWindow
                 : byCar.TryGetValue(car.Id, out var status) ? StepText(status) : "Plan ready";
             _queueColumns.Set(item, 0, Ui.ShortCarName(sim.Describe(car), car.Year, car.IsFactoryNew), tip: sim.Describe(car));
             _queueColumns.Wrap(item, 0);
-            _queueColumns.Set(item, 1, ShortStep(step), tip: step);
+            string? mechanic = car.RepairMechanicId is { } id ? sim.FindStaff(id)?.Name : null;
+            _queueColumns.Set(item, 1, mechanic is null ? ShortStep(step) : $"• {ShortStep(step)}",
+                tip: mechanic is null ? step : $"{step} · Reserved for {mechanic}");
             _queueColumns.Set(item, 2, car.ActiveReconPlan is { } plan ? Ui.Money(plan.EstimatedTotalCost)
                 : car.Status == CarStatus.InRecon ? "Inspecting" : "Not known yet");
             _queueColumns.Set(item, 3, positions.TryGetValue(car.Id, out int place) ? place.ToString() : "—",
@@ -317,6 +357,8 @@ public partial class ReconWindow : HudWindow
         if (positions.TryGetValue(_selectedCar, out int positionInLine))
             _progressSummary.Text = $"In line {positionInLine} of {_waiting.Length}. " + _progressSummary.Text;
         if (selectedForecast is not null) _progressSummary.Text += "\n" + ForecastText(selectedForecast);
+        if (selectedCar?.RepairMechanicId is { } reserved && sim.FindStaff(reserved) is { } tech)
+            _progressSummary.Text += $"\nReserved for {tech.Name}. Other mechanics skip this job.";
         RefreshMoves();
         if (_session.Runner.Speed == DealershipTycoon.Sim.Core.GameSpeed.Paused)
             _progressSummary.Text += " Time is paused: press Play to advance work.";
@@ -525,6 +567,7 @@ public partial class ReconWindow : HudWindow
         ReconStage.NoTechOnShift => "No mechanic on shift",
         ReconStage.WaitingForLift => "Waiting for a lift",
         ReconStage.WaitingForTech => "Waiting for a mechanic",
+        ReconStage.WaitingForAssignedTech => "Reserved",
         ReconStage.WaitingForCar => "Car unavailable",
         ReconStage.OnBreak => "Mechanic on break",
         _ => "Ready for assignment",
@@ -538,6 +581,7 @@ public partial class ReconWindow : HudWindow
         ReconStage.NoTechOnShift => "The store is open. Work can start once a mechanic arrives.",
         ReconStage.WaitingForLift => "All usable lifts are occupied or reserved. This car waits until one is free.",
         ReconStage.WaitingForTech => "A lift is free. This car waits until a mechanic is ready to start.",
+        ReconStage.WaitingForAssignedTech => "The assigned mechanic is busy. Choose Any mechanic to let someone else start.",
         ReconStage.WaitingForCar => "Work can start once the car is parked and any sale or test drive is finished.",
         ReconStage.OnBreak => "The mechanic will resume this repair after their break.",
         ReconStage.Waiting => "The car is ready. A mechanic can take it when they reach it in the queue.",

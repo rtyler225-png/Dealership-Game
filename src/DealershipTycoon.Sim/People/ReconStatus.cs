@@ -24,6 +24,7 @@ public enum ReconStage
     WaitingForTech,
     WaitingForCar,
     OnBreak,
+    WaitingForAssignedTech,
 }
 
 public sealed record ReconCapacity(int UsableLifts, int FreeLifts, int Mechanics, int OnShift, int Idle);

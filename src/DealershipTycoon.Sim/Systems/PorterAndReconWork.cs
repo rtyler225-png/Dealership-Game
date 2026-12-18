@@ -139,7 +139,8 @@ internal static class ReconWork
     {
         var busyCars = sim.CarOnLift.Values.ToHashSet();
         var car = sim.State.ReconQueue.Where(id => !busyCars.Contains(id)).Select(sim.FindCar)
-            .FirstOrDefault(c => c is not null && sim.CanTakeIntoShop(c));
+            .FirstOrDefault(c => c is not null && (c.RepairMechanicId is null || c.RepairMechanicId == mind.StaffId)
+                && sim.CanTakeIntoShop(c));
         if (car is null)
         {
             return false;
@@ -522,7 +523,7 @@ internal static class ReconWork
     // Only forecast work that the player knows about. Until assignment use standard labor times.
     internal static long LaborLeft(Simulation sim, Car car, StaffMind? mind)
     {
-        var tech = mind is null ? null : sim.FindStaff(mind.StaffId);
+        var tech = (mind?.StaffId ?? car.RepairMechanicId) is { } techId ? sim.FindStaff(techId) : null;
         double factor = tech is null ? 1 : LaborFactor(tech, tech.WorkSpeed(sim.Content));
         var task = mind?.ResumeTask ?? mind?.Task;
         long Current(string step, long duration)

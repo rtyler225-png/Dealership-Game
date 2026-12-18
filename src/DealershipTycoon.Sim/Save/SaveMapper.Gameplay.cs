@@ -326,6 +326,7 @@ public sealed record CarSave
 
     public string? ReconStep { get; init; }
     public long ReconTicksLeft { get; init; }
+    public int? RepairMechanicId { get; init; }
     public bool DeepTeardownRequested { get; init; }
     public int WaitingForPartsUntilDay { get; init; }
     public string? SubletShopType { get; init; }
@@ -811,6 +812,12 @@ internal static partial class SaveMapper
         // (older saves marked those as in the shop), as does a car marked in recon but not queued.
         state.MutableReconQueue.AddRange(save.ReconQueue.Where(id => state.Cars.TryGetValue(id, out var c)
             && c.Status is CarStatus.InRecon or CarStatus.OnStall or CarStatus.AwaitingStall));
+        foreach (var car in state.Cars.Values)
+        {
+            if (car.RepairMechanicId is { } id && (!state.Staff.Any(s => s.Id == id && s.Role == "recon_tech")
+                || car.ActiveReconPlan is null && !state.ReconQueue.Contains(car.Id)))
+                car.RepairMechanicId = null;
+        }
         foreach (var car in state.Cars.Values.Where(c => c.Status == CarStatus.InRecon
             && (c.ReconStep is null || !state.ReconQueue.Contains(c.Id))))
         {
@@ -959,6 +966,7 @@ internal static partial class SaveMapper
         ShopChecked = car.ShopChecked,
         ReconStep = car.ReconStep,
         ReconTicksLeft = car.ReconTicksLeft,
+        RepairMechanicId = car.RepairMechanicId,
         DeepTeardownRequested = car.DeepTeardownRequested,
         WaitingForPartsUntilDay = car.WaitingForPartsUntilDay,
         SubletShopType = car.SubletShopType,
@@ -1037,6 +1045,7 @@ internal static partial class SaveMapper
                 ?? (save.ReconInspected && save.ReconStep is null ? ShopCheck.Standard : ShopCheck.None),
             ReconStep = save.ReconStep,
             ReconTicksLeft = Math.Max(0, save.ReconTicksLeft),
+            RepairMechanicId = save.RepairMechanicId,
             DeepTeardownRequested = save.DeepTeardownRequested,
             WaitingForPartsUntilDay = save.WaitingForPartsUntilDay,
             SubletShopType = save.SubletShopType,

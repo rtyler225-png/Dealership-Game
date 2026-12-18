@@ -334,7 +334,7 @@ public partial class StaffWindow : HudWindow
         return text;
     }
 
-    private static string SpecialtyName(StaffMember person) => person.Specialty switch
+    internal static string SpecialtyName(StaffMember person) => person.Specialty switch
     {
         StaffSpecialty.None => "None",
         StaffSpecialty.BodyPaint => "Body and paint",

@@ -91,7 +91,7 @@ public sealed record FireCommand(int StaffId) : ISimCommand
             sim.RemovePerson(person);
         }
 
-        sim.State.MutableStaff.Remove(staff);
+        sim.RemoveEmployee(staff);
         sim.Publish(new StaffLeft(sim.Clock.Tick, staff.Id, staff.Name, false, "Let go"));
         return CommandResult.Ok;
     }

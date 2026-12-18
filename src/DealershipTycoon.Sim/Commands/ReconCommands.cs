@@ -8,6 +8,12 @@ public sealed record SendToReconCommand(int CarId, bool DeepTeardown = false) : 
     public CommandResult Execute(Simulation sim) => sim.QueueRecon(CarId, DeepTeardown);
 }
 
+/// <summary>Reserve jobs for one mechanic, or release the reservation with null.</summary>
+public sealed record AssignRepairMechanicCommand(IReadOnlyList<int> CarIds, int? StaffId) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim) => sim.AssignRepairMechanic(CarIds, StaffId);
+}
+
 /// <summary>Moves an unstarted job to the front of the waiting line.</summary>
 public sealed record PrioritizeRepairCommand(int CarId) : ISimCommand
 {

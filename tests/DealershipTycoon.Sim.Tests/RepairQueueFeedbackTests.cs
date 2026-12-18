@@ -5,11 +5,74 @@ using DealershipTycoon.Sim.Events;
 using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.People;
 using DealershipTycoon.Sim.Save;
+using DealershipTycoon.Sim.Systems;
 using DealershipTycoon.Sim.Vehicles;
 
 namespace DealershipTycoon.Sim.Tests;
 public class RepairQueueFeedbackTests
 {
+    [Fact]
+    public void Another_mechanic_can_take_the_next_job_but_cannot_claim_reserved_work()
+    {
+        var sim = TestContent.NewGame(3);
+        DemoSetup.Build(sim);
+        sim.ProcessCommands();
+        var first = Assert.Single(sim.Staff, s => s.Role == "recon_tech");
+        var second = new StaffMember(sim.State.NewId(), "Second", "recon_tech", .95, [], 100);
+        sim.State.MutableStaff.Add(second);
+        var cars = sim.Cars.Values.Where(c => c.Status == CarStatus.OnStall).Take(2).ToArray();
+        foreach (var car in cars) Assert.True(new SendToReconCommand(car.Id, true).Execute(sim).Succeeded);
+        Assert.True(new AssignRepairMechanicCommand([cars[0].Id], second.Id).Execute(sim).Succeeded);
+        Assert.True(sim.ForecastRepair(cars[0]).LaborTicks < sim.ForecastRepair(cars[1]).LaborTicks);
+        StaffSystem.ClockIn(sim, first);
+        var worker = sim.FindPerson(first.PersonId)!;
+        Assert.True(ReconWork.TryStart(sim, worker, worker.Staff!));
+        Assert.Equal(cars[1].Id, Assert.Single(sim.CarOnLift).Value);
+        Assert.False(new AssignRepairMechanicCommand([cars[0].Id, cars[1].Id], null).Execute(sim).Succeeded);
+        Assert.Equal(second.Id, cars[0].RepairMechanicId);
+        Assert.True(new FireCommand(first.Id).Execute(sim).Succeeded);
+        StaffSystem.ClockIn(sim, second);
+        var specialist = sim.FindPerson(second.PersonId)!;
+        Assert.True(ReconWork.TryStart(sim, specialist, specialist.Staff!));
+        Assert.Equal(cars[0].Id, Assert.Single(sim.CarOnLift).Value);
+        Assert.True(new FireCommand(second.Id).Execute(sim).Succeeded);
+        Assert.Null(cars[0].RepairMechanicId);
+        Assert.Empty(sim.CarOnLift);
+    }
+
+    [Fact]
+    public void Reservations_survive_approval_parts_and_reload_and_end_with_the_visit()
+    {
+        var sim = TestContent.NewGame(3);
+        DemoSetup.Build(sim);
+        sim.ProcessCommands();
+        var tech = Assert.Single(sim.Staff, s => s.Role == "recon_tech");
+        var other = sim.Staff.First(s => s.Role != "recon_tech");
+        var cars = sim.Cars.Values.Where(c => c.Status == CarStatus.OnStall).Take(2).ToArray();
+        var ids = cars.Select(c => c.Id).ToArray();
+        Assert.False(new AssignRepairMechanicCommand(ids, tech.Id).Execute(sim).Succeeded);
+        foreach (var car in cars) Assert.True(new SendToReconCommand(car.Id, true).Execute(sim).Succeeded);
+        Assert.False(new AssignRepairMechanicCommand(ids, other.Id).Execute(sim).Succeeded);
+        Assert.True(new AssignRepairMechanicCommand(ids, tech.Id).Execute(sim).Succeeded);
+        cars[0].ActiveReconPlan = new ReconPlan { AwaitingApproval = true };
+        cars[0].ReconInspected = true;
+        sim.ReturnFromRecon(cars[0]);
+        Assert.Equal(tech.Id, cars[0].RepairMechanicId);
+        Assert.True(new ApproveReconPlanCommand(ids[0]).Execute(sim).Succeeded);
+        cars[0].WaitingForPartsUntilDay = sim.Today + 2;
+        sim.ReturnFromRecon(cars[0]);
+        var save = sim.CreateSave();
+        Assert.Equal(SaveData.CurrentVersion, save.Version);
+        var loaded = Simulation.FromSave(sim.Content, SaveSerializer.Deserialize(SaveSerializer.Serialize(save)));
+        Assert.All(ids, id => Assert.Equal(tech.Id, loaded.Cars[id].RepairMechanicId));
+        Assert.True(new AssignRepairMechanicCommand(ids, null).Execute(loaded).Succeeded);
+        Assert.All(ids, id => Assert.Null(loaded.Cars[id].RepairMechanicId));
+        Assert.True(new AssignRepairMechanicCommand(ids, tech.Id).Execute(loaded).Succeeded);
+        Assert.True(loaded.PullFromRepairLine(ids[1]).Succeeded);
+        Assert.True(loaded.SkipRepairs(ids[0]).Succeeded);
+        Assert.All(ids, id => Assert.Null(loaded.Cars[id].RepairMechanicId));
+    }
+
     [Fact]
     public void Forecast_stops_at_diagnosis_and_uses_the_running_or_paused_timer()
     {

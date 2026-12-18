@@ -577,7 +577,7 @@ internal static class StaffPayroll
             staff.BadDays = bad ? staff.BadDays + 1 : Math.Max(0, staff.BadDays - 1);
             if (staff.BadDays >= balance.BadDaysBeforeQuitting)
             {
-                sim.State.MutableStaff.Remove(staff);
+                sim.RemoveEmployee(staff);
                 sim.Publish(new StaffLeft(sim.Clock.Tick, staff.Id, staff.Name, true, "Fed up with working conditions"));
             }
             else if (bad)

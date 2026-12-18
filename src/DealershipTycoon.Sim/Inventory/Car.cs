@@ -211,6 +211,9 @@ public sealed class Car
 
     public long ReconTicksLeft { get; internal set; }
 
+    /// <summary>Owner reservation for this shop visit. Null allows any mechanic.</summary>
+    public int? RepairMechanicId { get; internal set; }
+
     // Legacy stock has no repair plan to retain these totals between assignments.
     internal int ReconDefectsFound { get; set; }
     internal int ReconDefectsFixed { get; set; }
