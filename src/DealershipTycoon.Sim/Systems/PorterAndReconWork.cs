@@ -190,7 +190,7 @@ internal static class ReconWork
             return;
         }
 
-        double skillTime = (1.3 - 0.6 * (staff.RepairSkill / 100.0)) / speed;
+        double skillTime = LaborFactor(staff, speed);
         switch (mind.Task)
         {
             case StaffTask.GoingToLift:
@@ -239,9 +239,8 @@ internal static class ReconWork
                 }
                 else
                 {
-                    double teardownHours = car.DeepTeardownRequested ? 3.0 : 1.0;
-                    StartTimedStep(car, mind, StaffTask.Inspecting, car.DeepTeardownRequested ? "teardown" : "inspection",
-                        now, (long)(SimTime.TicksPerHour * teardownHours * skillTime));
+                    var inspection = Inspection(car, skillTime);
+                    StartTimedStep(car, mind, StaffTask.Inspecting, inspection.Step, now, inspection.Ticks);
                     person.Think(car.DeepTeardownRequested ? "Doing a deep teardown..." : "Let's see what we've got", now + SimTime.TicksPerMinute * 10);
                 }
 
@@ -486,28 +485,75 @@ internal static class ReconWork
     {
         if (mind.MutableRepairsLeft.TryPeek(out string? next))
         {
-            double hours = 0;
-            string step = $"repair:{next}";
-            if (car.ActiveReconPlan?.Items.FirstOrDefault(i => VehicleComponentCatalog.ToContentId(i.PartId) == next) is { } planItem)
+            var repair = Repair(sim, staff, car, next, skillTime);
+            if (repair.Ticks > 0)
             {
-                double specMult = DiagnosticEngine.SpecialtyLaborMultiplier(sim.State.Catalog, staff, car, planItem.PartId);
-                hours = Math.Max(0.25, planItem.LaborHours * specMult);
-                step = $"{step}:{planItem.Tier}";
-            }
-            else if (sim.Content.Defects.TryGet(next, out var def))
-            {
-                hours = def.RepairHours;
-            }
-
-            if (hours > 0)
-            {
-                StartTimedStep(car, mind, StaffTask.Repairing, step, now, (long)(hours * SimTime.TicksPerHour * skillTime));
+                StartTimedStep(car, mind, StaffTask.Repairing, repair.Step, now, repair.Ticks);
                 return;
             }
         }
 
         mind.MutableRepairsLeft.Clear();
-        StartTimedStep(car, mind, StaffTask.Detailing, "cleaning", now, (long)(SimTime.TicksPerMinute * 45 * skillTime));
+        StartTimedStep(car, mind, StaffTask.Detailing, "cleaning", now, CleaningTicks(skillTime));
+    }
+
+    private static double LaborFactor(StaffMember staff, double speed) => (1.3 - 0.6 * (staff.RepairSkill / 100.0)) / speed;
+
+    private static (string Step, long Ticks) Inspection(Car car, double factor) => car.DeepTeardownRequested
+        ? ("teardown", (long)(SimTime.TicksPerHour * 3.0 * factor))
+        : ("inspection", (long)(SimTime.TicksPerHour * factor));
+
+    private static long CleaningTicks(double factor) => (long)(SimTime.TicksPerMinute * 45 * factor);
+
+    private static (string Step, long Ticks) Repair(Simulation sim, StaffMember? staff, Car car, string id, double factor)
+    {
+        string step = $"repair:{id}";
+        double hours;
+        if (car.ActiveReconPlan?.Items.FirstOrDefault(i => VehicleComponentCatalog.ToContentId(i.PartId) == id) is { } item)
+        {
+            double specialty = staff is null ? 1 : DiagnosticEngine.SpecialtyLaborMultiplier(sim.State.Catalog, staff, car, item.PartId);
+            hours = Math.Max(0.25, item.LaborHours * specialty);
+            step += $":{item.Tier}";
+        }
+        else hours = sim.Content.Defects.TryGet(id, out var def) ? def.RepairHours : 0;
+        return (step, (long)(hours * SimTime.TicksPerHour * factor));
+    }
+
+    // Only forecast work that the player knows about. Until assignment use standard labor times.
+    internal static long LaborLeft(Simulation sim, Car car, StaffMind? mind)
+    {
+        var tech = mind is null ? null : sim.FindStaff(mind.StaffId);
+        double factor = tech is null ? 1 : LaborFactor(tech, tech.WorkSpeed(sim.Content));
+        var task = mind?.ResumeTask ?? mind?.Task;
+        long Current(string step, long duration)
+        {
+            if (step != car.ReconStep) return duration;
+            if (mind is not null && task is StaffTask.Inspecting or StaffTask.Repairing or StaffTask.Detailing)
+                return Math.Max(0, mind.ResumeTask is null ? mind.TaskUntil - sim.Clock.Tick : mind.ResumeRemaining);
+            return car.ReconTicksLeft > 0 ? car.ReconTicksLeft : duration;
+        }
+
+        if (!car.ReconInspected && car.ActiveReconPlan is null)
+        {
+            var inspection = Inspection(car, factor);
+            return Current(inspection.Step, inspection.Ticks);
+        }
+
+        long ticks = Current("cleaning", CleaningTicks(factor));
+        if (task == StaffTask.Detailing) return ticks;
+        IEnumerable<string> jobs = task == StaffTask.Repairing ? mind!.RepairsLeft
+            : car.ActiveReconPlan is { } plan
+                ? plan.Items.Where(i => !i.Completed && i.Tier != RepairTier.Skip).Select(i => VehicleComponentCatalog.ToContentId(i.PartId))
+                : car.Defects.Where(d => d.Known).Select(d => d.DefectId);
+        bool first = true;
+        foreach (string id in jobs)
+        {
+            var repair = Repair(sim, tech, car, id, factor);
+            if (repair.Ticks <= 0) break;
+            ticks += first ? Current(repair.Step, repair.Ticks) : repair.Ticks;
+            first = false;
+        }
+        return ticks;
     }
 
     private static void StartTimedStep(Car car, StaffMind mind, StaffTask task, string step, long now, long duration)

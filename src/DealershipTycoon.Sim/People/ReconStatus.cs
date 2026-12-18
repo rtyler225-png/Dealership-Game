@@ -32,3 +32,5 @@ public sealed record ReconCapacity(int UsableLifts, int FreeLifts, int Mechanics
 /// <param name="Repair">The defect being fixed, while repairing.</param>
 /// <param name="RepairsLeft">Repairs left including the current one, while repairing.</param>
 public sealed record ReconStatus(int CarId, ReconStage Stage, double Progress, string? TechName, string? Repair, int RepairsLeft);
+
+public sealed record RepairForecast(long LaborTicks, bool InspectionOnly, bool Assigned, long? FinishTick);

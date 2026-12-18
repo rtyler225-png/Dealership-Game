@@ -1,5 +1,6 @@
 using DealershipTycoon.Game.Core;
 using DealershipTycoon.Sim.Commands;
+using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.People;
 using DealershipTycoon.Sim.Vehicles;
@@ -27,6 +28,7 @@ public partial class ReconWindow : HudWindow
 
     private GameSession _session = null!;
     private Label _summary = null!;
+    private Label _delays = null!;
     private Button _approveAll = null!;
     private Button _pullAll = null!;
     private Label _toolsSummary = null!;
@@ -57,7 +59,7 @@ public partial class ReconWindow : HudWindow
         {
             if (name == "recon") { _selectedCar = session.SelectedCarId; _queueKey = "__init__"; _plansSignature = "__init__"; }
         };
-        BuildFrame("Repairs", new Vector2(1220, 0));
+        BuildFrame("Repairs", new Vector2(1300, 0));
         _summary = Ui.Text("", 740, UiTheme.Muted, 14);
         _summary.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _approveAll = UiTheme.Primary(Ui.Button("", () =>
@@ -71,7 +73,9 @@ public partial class ReconWindow : HudWindow
         _pullAll = Ui.Button("", () => _session.Issue(new PullCarsFromRepairLineCommand(
             _session.Sim.Cars.Values.Where(_session.Sim.CanPullFromRepairLine).Select(c => c.Id).ToList())));
         Body.AddChild(Ui.Row(10, _summary, _pullAll, _approveAll));
-        _queue = Ui.DataList("repairs", ["Car", "Status", "Repair bill", "Line", "Days on lot"], [222, 145, 112, 60, 98],
+        _delays = Ui.Text("", 740, UiTheme.Muted, 13);
+        Body.AddChild(_delays);
+        _queue = Ui.DataList("repairs", ["Car", "Status", "Repair bill", "Line", "Days on lot", "Labor left"], [208, 140, 112, 60, 98, 104],
             new Vector2(560, 430), () => { _queueKey = "__init__"; Refresh(); }, out _queueColumns);
         _queue.ItemSelected += () =>
         {
@@ -210,6 +214,7 @@ public partial class ReconWindow : HudWindow
             _selectedCar = _session.SelectedCarId;
         }
         var statuses = sim.ReconStatuses(out var capacity);
+        var byCar = statuses.ToDictionary(s => s.CarId);
 
         {
             var tools = DealershipTycoon.Sim.Vehicles.DiagnosticEngine.CollectBayToolTags(sim);
@@ -230,6 +235,23 @@ public partial class ReconWindow : HudWindow
         _summary.Text = $"In the shop: {cars.Count(c => c.Status == CarStatus.InRecon)}. In line: {_waiting.Length}. Need your OK: {cars.Count(c => c.ActiveReconPlan?.AwaitingApproval == true)}. "
             + $"Mechanics on shift: {capacity.OnShift}/{capacity.Mechanics}. Free lifts: {capacity.FreeLifts}/{capacity.UsableLifts}.";
         var awaiting = cars.Where(c => c.ActiveReconPlan?.AwaitingApproval == true).ToList();
+        var delays = cars.Select(c => c.ActiveReconPlan?.AwaitingApproval == true ? "pending approval"
+            : c.WaitingForPartsUntilDay > sim.Today ? "waiting for parts"
+            : byCar.GetValueOrDefault(c.Id)?.Stage switch
+            {
+                ReconStage.NoBay => "without a working bay",
+                ReconStage.NoTech => "without a mechanic",
+                ReconStage.NoTechOnShift => "waiting for shift start",
+                ReconStage.AfterHours => "waiting for opening",
+                ReconStage.WaitingForLift => "waiting for a lift",
+                ReconStage.WaitingForTech => "waiting for a mechanic",
+                ReconStage.WaitingForCar => "unavailable",
+                ReconStage.OnBreak => "paused for a break",
+                _ => null,
+            }).Where(reason => reason is not null).GroupBy(reason => reason)
+            .OrderByDescending(group => group.Count()).Select(group => $"{group.Count()} {group.Key}").ToList();
+        _delays.Visible = delays.Count > 0;
+        _delays.Text = string.Join("  ·  ", delays);
         int inLine = _waiting.Length;
         _pullAll.Visible = inLine >= 2;
         _pullAll.Text = $"Take {inLine} out of line";
@@ -255,12 +277,13 @@ public partial class ReconWindow : HudWindow
             Ui.RestoreListPosition(_queue, position);
             _plansSignature = "__init__";
         }
+        RepairForecast? selectedForecast = null;
         foreach (var car in cars)
         {
             var item = _queueItems[car.Id];
             string step = car.ActiveReconPlan?.AwaitingApproval == true ? "Needs your OK"
                 : car.WaitingForPartsUntilDay > sim.Today ? "Waiting for parts"
-                : statuses.FirstOrDefault(st => st.CarId == car.Id) is { } status ? StepText(status) : "Plan ready";
+                : byCar.TryGetValue(car.Id, out var status) ? StepText(status) : "Plan ready";
             _queueColumns.Set(item, 0, Ui.ShortCarName(sim.Describe(car), car.Year, car.IsFactoryNew), tip: sim.Describe(car));
             _queueColumns.Wrap(item, 0);
             _queueColumns.Set(item, 1, ShortStep(step), tip: step);
@@ -270,9 +293,12 @@ public partial class ReconWindow : HudWindow
                 tip: "Position among waiting jobs. Mechanics skip unavailable cars.", sortValue: place);
             int days = car.DaysInStock(sim.Today);
             _queueColumns.Set(item, 4, days.ToString(), sortValue: days);
+            var forecast = sim.ForecastRepair(car);
+            if (car.Id == _selectedCar) selectedForecast = forecast;
+            _queueColumns.Set(item, 5, LaborTime(forecast.LaborTicks), tip: ForecastText(forecast), sortValue: forecast.LaborTicks);
         }
 
-        var selectedStatus = statuses.FirstOrDefault(st => st.CarId == _selectedCar);
+        var selectedStatus = byCar.GetValueOrDefault(_selectedCar);
         var selectedCar = sim.FindCar(_selectedCar);
         int partsDays = (selectedCar?.WaitingForPartsUntilDay ?? 0) - sim.Today;
         bool awaitingApproval = selectedCar?.ActiveReconPlan?.AwaitingApproval == true;
@@ -290,10 +316,29 @@ public partial class ReconWindow : HudWindow
         _queueActions.Visible = selectedCar is not null && sim.CanPullFromRepairLine(selectedCar);
         if (positions.TryGetValue(_selectedCar, out int positionInLine))
             _progressSummary.Text = $"In line {positionInLine} of {_waiting.Length}. " + _progressSummary.Text;
+        if (selectedForecast is not null) _progressSummary.Text += "\n" + ForecastText(selectedForecast);
         RefreshMoves();
         if (_session.Runner.Speed == DealershipTycoon.Sim.Core.GameSpeed.Paused)
             _progressSummary.Text += " Time is paused: press Play to advance work.";
         RefreshPlans();
+    }
+
+    private static string LaborTime(long ticks)
+    {
+        long minutes = (ticks + SimTime.TicksPerMinute - 1) / SimTime.TicksPerMinute;
+        return minutes < 60 ? $"{minutes}m" : $"{minutes / 60}h {minutes % 60:00}m";
+    }
+
+    private string ForecastText(RepairForecast forecast)
+    {
+        string work = forecast.InspectionOnly ? "Inspection only" : "Repairs and cleaning";
+        string duration = LaborTime(forecast.LaborTicks);
+        if (forecast.FinishTick is not { } tick)
+            return $"{work} · {duration} of {(forecast.Assigned ? "remaining" : "standard")} labor, excluding waits.";
+        int days = (int)(tick / SimTime.TicksPerDay) - _session.Sim.Today;
+        string when = days switch { 0 => "today", 1 => "tomorrow", _ => $"in {days} days" };
+        long minutes = tick % SimTime.TicksPerDay / SimTime.TicksPerMinute;
+        return $"{work} · {duration} left. Estimated finish {when} at {minutes / 60:00}:{minutes % 60:00} before any further delays.";
     }
 
     private void RefreshPlans()

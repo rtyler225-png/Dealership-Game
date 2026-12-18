@@ -449,9 +449,7 @@ public sealed partial class Simulation
         var result = new List<ReconStatus>();
         foreach (int carId in State.ReconQueue)
         {
-            var worker = _people.Values.FirstOrDefault(p => p.Staff is { } m && m.CarId == carId
-                && (IsReconTask(m.Task) || IsReconTask(m.ResumeTask)));
-            if (worker?.Staff is { } mind)
+            if (ReconWorker(carId) is { } mind)
             {
                 string? techName = FindStaff(mind.StaffId)?.Name;
                 if (!IsReconTask(mind.Task))
@@ -487,6 +485,34 @@ public sealed partial class Simulation
         }
 
         return result;
+    }
+
+    private StaffMind? ReconWorker(int carId) => _people.Values.FirstOrDefault(p => p.Staff is { } m && m.CarId == carId
+        && (IsReconTask(m.Task) || IsReconTask(m.ResumeTask)))?.Staff;
+
+    public RepairForecast ForecastRepair(Car car)
+    {
+        var mind = ReconWorker(car.Id);
+        long labor = Systems.ReconWork.LaborLeft(this, car, mind);
+        bool running = mind?.Task is StaffTask.Inspecting or StaffTask.Repairing or StaffTask.Detailing;
+        return new(labor, !car.ReconInspected && car.ActiveReconPlan is null, mind is not null,
+            running && IsStoreOpen ? ProjectShopFinish(labor) : null);
+    }
+
+    // Project uninterrupted work only. Waiting, walking, breaks and dispatch cannot be scheduled exactly.
+    internal long ProjectShopFinish(long labor)
+    {
+        var hours = State.StoreHours;
+        for (int day = Today; ; day++)
+        {
+            if (!hours.OpenDays.Contains(Calendar.DayOfWeekOf(day))) continue;
+            long midnight = (long)day * Core.SimTime.TicksPerDay;
+            long start = Math.Max(Clock.Tick, midnight + Core.SimTime.TicksFromMinutes(hours.OpenMinute));
+            long close = midnight + Core.SimTime.TicksFromMinutes(hours.CloseMinute);
+            if (start >= close) continue;
+            if (labor < close - start) return start + labor;
+            labor -= close - start;
+        }
     }
 
     private static bool IsReconTask(StaffTask? task) =>

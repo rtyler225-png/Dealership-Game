@@ -2729,3 +2729,11 @@ Gross uses purchase price, auction buyer fees, reconditioning and interest. It e
 Save format 42 adds the schedule and individual exceptions. Earlier saves load with automation disabled. Existing scenario tuning is unchanged.
 
 Verified with a clean solution build, 802 simulation tests excluding PerformanceSoakTests and ScenarioEconomyBalanceReport, and 461 headless UI checks including the saved policy and protected used car.
+
+## Build 198 - Shop workload and finish estimates
+
+Repairs groups delays by cause and adds a sortable Labor left column. Before diagnosis the estimate covers the inspection or teardown only. Once the findings are available, it includes unfinished repairs and cleaning. Unassigned cars use standard labor times. Assigned work uses the mechanic's speed and specialty, and preserves time already worked.
+
+An active job shows its projected finish using the store calendar. A future break, a different technician or another delay can change the estimate. Waiting jobs have no promised finish time. Approvals and parts waits remain visible separately.
+
+The solution built cleanly. All 128 targeted tests and 461 headless UI checks passed. A separate shop preview verified the labor column and horizontal fit at 100% and 120% scale and moved a queued job via mouse input. No change to scenario tuning or save format.

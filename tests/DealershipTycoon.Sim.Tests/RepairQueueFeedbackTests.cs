@@ -11,6 +11,62 @@ namespace DealershipTycoon.Sim.Tests;
 public class RepairQueueFeedbackTests
 {
     [Fact]
+    public void Forecast_stops_at_diagnosis_and_uses_the_running_or_paused_timer()
+    {
+        var sim = TestContent.NewGame(3);
+        DemoSetup.Build(sim);
+        sim.ProcessCommands();
+        var car = sim.Cars.Values.First(c => c.Status == CarStatus.OnStall);
+        Assert.True(new SendToReconCommand(car.Id, true).Execute(sim).Succeeded);
+        Assert.Equal(new RepairForecast(3 * SimTime.TicksPerHour, true, false, null), sim.ForecastRepair(car));
+        for (int i = 0; i < SimTime.TicksPerDay && car.ReconStep != "teardown"; i++) sim.Tick();
+        var mind = Assert.Single(sim.People.Values, p => p.Staff?.Task == StaffTask.Inspecting).Staff!;
+        var active = sim.ForecastRepair(car);
+        Assert.True(active.InspectionOnly);
+        Assert.Equal(mind.TaskUntil - sim.Clock.Tick, active.LaborTicks);
+        Assert.Equal(mind.TaskUntil, active.FinishTick);
+        sim.Tick();
+        Assert.Equal(active.LaborTicks - 1, sim.ForecastRepair(car).LaborTicks);
+        mind.ResumeTask = mind.Task;
+        mind.Task = StaffTask.UsingNeed;
+        mind.ResumeRemaining = 234;
+        Assert.Equal(new RepairForecast(234, true, true, null), sim.ForecastRepair(car));
+    }
+
+    [Fact]
+    public void Plan_forecast_uses_saved_partial_work_and_excludes_completed_and_skipped_items()
+    {
+        var sim = CustomerTests.StockedLot(1);
+        var car = Assert.Single(sim.Cars.Values);
+        var plan = new ReconPlan { AwaitingApproval = true };
+        plan.MutableItems.Add(new ReconPlanItem(PartId.Tires, RepairTier.Oem, 100, 3, 0));
+        plan.MutableItems.Add(new ReconPlanItem(PartId.Radiator, RepairTier.Skip, 0, 6, 0));
+        plan.MutableItems.Add(new ReconPlanItem(PartId.WaterPump, RepairTier.Oem, 150, 5, 0) { Completed = true });
+        plan.MutableItems.Add(new ReconPlanItem(PartId.StarterMotor, RepairTier.Oem, 120, 1, 0));
+        car.ReconInspected = true;
+        car.ActiveReconPlan = plan;
+        Assert.Equal(new RepairForecast(SimTime.TicksFromMinutes(285), false, false, null), sim.ForecastRepair(car));
+        car.ReconStep = $"repair:{VehicleComponentCatalog.ToContentId(PartId.Tires)}:{RepairTier.Oem}";
+        car.ReconTicksLeft = SimTime.TicksFromMinutes(10);
+        var save = sim.CreateSave();
+        Assert.Equal(SaveData.CurrentVersion, save.Version);
+        var loaded = Simulation.FromSave(sim.Content, SaveSerializer.Deserialize(SaveSerializer.Serialize(save)));
+        Assert.Equal(SimTime.TicksFromMinutes(115), loaded.ForecastRepair(loaded.Cars[car.Id]).LaborTicks);
+    }
+
+    [Fact]
+    public void Finish_projection_skips_nights_and_closed_days()
+    {
+        var sim = TestContent.NewGame(3);
+        int day = sim.Today + 1;
+        Assert.True(new SetStoreHoursCommand(new TimeOnly(9, 0), new TimeOnly(11, 0),
+            [sim.Calendar.DayOfWeekOf(day), sim.Calendar.DayOfWeekOf(day + 3)]).Execute(sim).Succeeded);
+        long nextShift = (long)(day + 3) * SimTime.TicksPerDay + 9 * SimTime.TicksPerHour;
+        Assert.Equal(nextShift, sim.ProjectShopFinish(2 * SimTime.TicksPerHour));
+        Assert.Equal(nextShift + 123, sim.ProjectShopFinish(2 * SimTime.TicksPerHour + 123));
+    }
+
+    [Fact]
     public void A_queue_distinguishes_mechanic_availability_a_reserved_lift_and_a_break()
     {
         var sim = TestContent.NewGame(3);
