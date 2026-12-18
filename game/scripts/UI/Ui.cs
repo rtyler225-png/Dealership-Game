@@ -172,6 +172,9 @@ public static class Ui
         return tree;
     }
 
+    internal static MultiPick<string> TableSelection(Tree tree) =>
+        TableSelections.TryGetValue(tree, out var selection) ? selection : throw new ArgumentException("Expected a DataList.", nameof(tree));
+
     public static void RestoreTableSelection(Tree tree, bool clear = false)
     {
         if (!TableSelections.TryGetValue(tree, out var selection)) return;

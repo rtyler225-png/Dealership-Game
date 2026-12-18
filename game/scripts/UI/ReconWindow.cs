@@ -34,7 +34,10 @@ public partial class ReconWindow : HudWindow
     private string _plansSignature = "__init__";
 
     private Label _progressSummary = null!;
-    private Button _prioritize = null!, _pullOne = null!;
+    private readonly Dictionary<RepairMove, Button> _moves = [];
+    private Label _moveHint = null!;
+    private Control _moveBar = null!;
+    private int[] _waiting = [];
     private Button _openStaff = null!, _openBuild = null!, _openParts = null!;
     private Control _queueActions = null!;
     private Tree _queue = null!;
@@ -54,7 +57,7 @@ public partial class ReconWindow : HudWindow
         {
             if (name == "recon") { _selectedCar = session.SelectedCarId; _queueKey = "__init__"; _plansSignature = "__init__"; }
         };
-        BuildFrame("Repairs", new Vector2(1140, 0));
+        BuildFrame("Repairs", new Vector2(1220, 0));
         _summary = Ui.Text("", 740, UiTheme.Muted, 14);
         _summary.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _approveAll = UiTheme.Primary(Ui.Button("", () =>
@@ -68,7 +71,7 @@ public partial class ReconWindow : HudWindow
         _pullAll = Ui.Button("", () => _session.Issue(new PullCarsFromRepairLineCommand(
             _session.Sim.Cars.Values.Where(_session.Sim.CanPullFromRepairLine).Select(c => c.Id).ToList())));
         Body.AddChild(Ui.Row(10, _summary, _pullAll, _approveAll));
-        _queue = Ui.DataList("repairs", ["Car", "Status", "Repair bill"], [270, 168, 112],
+        _queue = Ui.DataList("repairs", ["Car", "Status", "Repair bill", "Line", "Days on lot"], [222, 145, 112, 60, 98],
             new Vector2(560, 430), () => { _queueKey = "__init__"; Refresh(); }, out _queueColumns);
         _queue.ItemSelected += () =>
         {
@@ -93,11 +96,18 @@ public partial class ReconWindow : HudWindow
         _plansBox = Ui.Column(8);
         _plansBox.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _progressSummary = Ui.Text("", 470, null, 14);
-        _prioritize = Ui.Button("Move to front", () => _session.Issue(new PrioritizeRepairCommand(_selectedCar)),
-            "Make this the next unstarted job. Mechanics keep working on cars already assigned.");
-        _pullOne = Ui.Button("Take out of line", () => _session.Issue(new PullCarsFromRepairLineCommand([_selectedCar])),
-            "Cancel the queued repair so the car can return to stock.");
-        _queueActions = Ui.Row(8, _prioritize, _pullOne);
+        _queueActions = Ui.Button("Take this car out of line", () => _session.Issue(new PullCarsFromRepairLineCommand([_selectedCar])),
+            "Cancel this repair so the car can return to stock.");
+        _moveHint = Ui.Text("", 420, UiTheme.Muted, 13);
+        Button MoveButton(string text, RepairMove move, string tip) =>
+            _moves[move] = Ui.Button(text, () => MoveJobs(move), tip);
+        _moveBar = Ui.Column(4, _moveHint, Ui.WrappingRow(6,
+            MoveButton("Front", RepairMove.Front, "Move selected jobs to the front in line order."),
+            MoveButton("Earlier", RepairMove.Earlier, "Move each selected group up one place."),
+            MoveButton("Later", RepairMove.Later, "Move each selected group down one place."),
+            MoveButton("Back", RepairMove.Back, "Move selected jobs to the back in line order."),
+            MoveButton("Oldest stock first", RepairMove.OldestStockFirst, "Reorder selected places by days on lot. Press Ctrl+A for the entire line.")));
+        Ui.TableSelection(_queue).Changed += RefreshMoves;
         _openStaff = Ui.Button("Open Staff", () => session.FollowLink("recon", "staff", () =>
         {
             if (_openStaffStage == ReconStage.NoTech) session.ShowStaffCandidates();
@@ -105,7 +115,7 @@ public partial class ReconWindow : HudWindow
         }));
         _openBuild = Ui.Button("Open Build mode", () => { session.SetMode(InteractionMode.Build); Close(); });
         var details = Ui.Column(8, Ui.Callout(Ui.Column(6, _progressSummary, _openStaff, _openBuild, _queueActions), UiTheme.Accent), _plansBox);
-        Body.AddChild(Ui.ListAndDetails(_queue, details, 515, 470, out _detailScroll));
+        Body.AddChild(Ui.ListAndDetails(Ui.Column(6, _queue, _moveBar), details, 515, 470, out _detailScroll));
         bool settings = OS.GetCmdlineUserArgs().Contains("--shop-settings");
         details.AddChild(Ui.Section("Shop tools and parts stock", settings, out var equipment));
         _toolsSummary = Ui.Text("", 470, UiTheme.Muted, 13);
@@ -114,6 +124,35 @@ public partial class ReconWindow : HudWindow
         equipment.AddChild(_openParts);
         details.AddChild(Ui.Row(8, Ui.Text("Default repairs and spending limits are in Store policies.", 330, UiTheme.Muted, 13),
             Ui.Button("Open Policies", () => session.FollowLink("recon", "policies", () => session.ShowPoliciesTab("Repairs")), "Rules for the whole store (P)")));
+    }
+
+    private int[] PickedJobs()
+    {
+        var picked = Ui.TableSelection(_queue).Picked;
+        return _waiting.Where(id => picked.Contains(id.ToString())).ToArray();
+    }
+
+    private void RefreshMoves()
+    {
+        _moveBar.Visible = _waiting.Length > 1;
+        if (!_moveBar.Visible) return;
+        var jobs = PickedJobs();
+        int excluded = Ui.TableSelection(_queue).Picked.Count - jobs.Length;
+        _moveHint.Text = jobs.Length == 0 ? "Select waiting cars to change the line. Ctrl+A selects all."
+            : $"{jobs.Length} selected in line. " + (excluded > 0 ? $"{excluded} outside the line excluded." : "Sorting columns only changes the view.");
+        _moves[RepairMove.Front].Disabled = _moves[RepairMove.Earlier].Disabled = _waiting.Take(jobs.Length).SequenceEqual(jobs);
+        _moves[RepairMove.Back].Disabled = _moves[RepairMove.Later].Disabled = _waiting.TakeLast(jobs.Length).SequenceEqual(jobs);
+        _moves[RepairMove.OldestStockFirst].Disabled = jobs.SequenceEqual(jobs.OrderBy(id => _session.Sim.FindCar(id)?.AcquiredDay));
+    }
+
+    private void MoveJobs(RepairMove move)
+    {
+        var jobs = PickedJobs();
+        if (jobs.Length == 0) return;
+        _session.Issue(new MoveRepairsCommand(jobs, move));
+        _session.Sim.ProcessCommands();
+        Refresh();
+        Ui.RevealListRow(_queue, jobs.Contains(_selectedCar) ? _selectedCar : jobs[0]);
     }
 
     public override Action CaptureReturn(int? sourceRow)
@@ -186,10 +225,12 @@ public partial class ReconWindow : HudWindow
             .Concat(sim.Cars.Values.Where(c => c.ActiveReconPlan is not null).Select(c => c.Id))
             .Distinct().Select(sim.FindCar).OfType<Car>()
             .OrderByDescending(c => c.ActiveReconPlan?.AwaitingApproval == true).ToList();
-        _summary.Text = $"In the shop: {cars.Count(c => c.Status == CarStatus.InRecon)}. In line: {cars.Count(c => c.Status != CarStatus.InRecon && sim.State.ReconQueue.Contains(c.Id))}. Need your OK: {cars.Count(c => c.ActiveReconPlan?.AwaitingApproval == true)}. "
+        _waiting = sim.WaitingRepairIds().ToArray();
+        var positions = _waiting.Select((id, i) => (id, place: i + 1)).ToDictionary(x => x.id, x => x.place);
+        _summary.Text = $"In the shop: {cars.Count(c => c.Status == CarStatus.InRecon)}. In line: {_waiting.Length}. Need your OK: {cars.Count(c => c.ActiveReconPlan?.AwaitingApproval == true)}. "
             + $"Mechanics on shift: {capacity.OnShift}/{capacity.Mechanics}. Free lifts: {capacity.FreeLifts}/{capacity.UsableLifts}.";
         var awaiting = cars.Where(c => c.ActiveReconPlan?.AwaitingApproval == true).ToList();
-        int inLine = cars.Count(sim.CanPullFromRepairLine);
+        int inLine = _waiting.Length;
         _pullAll.Visible = inLine >= 2;
         _pullAll.Text = $"Take {inLine} out of line";
         _pullAll.TooltipText = "Cancel the repair on every car still waiting its turn. Cars your mechanics have started on stay in the shop.";
@@ -225,6 +266,10 @@ public partial class ReconWindow : HudWindow
             _queueColumns.Set(item, 1, ShortStep(step), tip: step);
             _queueColumns.Set(item, 2, car.ActiveReconPlan is { } plan ? Ui.Money(plan.EstimatedTotalCost)
                 : car.Status == CarStatus.InRecon ? "Inspecting" : "Not known yet");
+            _queueColumns.Set(item, 3, positions.TryGetValue(car.Id, out int place) ? place.ToString() : "—",
+                tip: "Position among waiting jobs. Mechanics skip unavailable cars.", sortValue: place);
+            int days = car.DaysInStock(sim.Today);
+            _queueColumns.Set(item, 4, days.ToString(), sortValue: days);
         }
 
         var selectedStatus = statuses.FirstOrDefault(st => st.CarId == _selectedCar);
@@ -243,7 +288,9 @@ public partial class ReconWindow : HudWindow
         _openStaff.Visible = stage is ReconStage.NoTech or ReconStage.NoTechOnShift;
         _openBuild.Visible = stage == ReconStage.NoBay;
         _queueActions.Visible = selectedCar is not null && sim.CanPullFromRepairLine(selectedCar);
-        _prioritize.Visible = selectedCar is not null && sim.CanPrioritizeRepair(selectedCar);
+        if (positions.TryGetValue(_selectedCar, out int positionInLine))
+            _progressSummary.Text = $"In line {positionInLine} of {_waiting.Length}. " + _progressSummary.Text;
+        RefreshMoves();
         if (_session.Runner.Speed == DealershipTycoon.Sim.Core.GameSpeed.Paused)
             _progressSummary.Text += " Time is paused: press Play to advance work.";
         RefreshPlans();

@@ -2711,3 +2711,9 @@ All 65 flagged plans met break-even without edits and reproduced the approve-all
 Run `./tools/ui_audit.ps1` from PowerShell on Windows. The runner builds the game and uses an isolated folder under `build/ui-audit/` for settings, logs and saves. The headless check opens a seeded Regional scenario with a week of loan history. It checks the main menu, 16 management windows, all 15 Wiki categories, saved column widths, UI scaling, ultrawide layout, keyboard selection, hiring, Build/Live switching and save/load. Some actions use control signals directly. The checks measure layout and behavior and do not assess rendered artwork or physical mouse feel.
 
 The audit passed with 450 checks and again with 441. The count includes individual rows and visible controls. All 791 simulation tests outside PerformanceSoakTests and ScenarioEconomyBalanceReport passed with the default test environment. Separate headless input checks covered dragging Staff and Wiki dividers, resizing and hiding financial columns, sorting, range selection, factory quantities, borrowing, APR entry and Wiki selection across pages. Deal, trade-in and repair previews also fit at 100% and 120% UI scale. No simulation tuning changed.
+
+## Build 196 - Repair line controls
+
+Repairs shows numbered waiting positions and days on lot. Select waiting cars with Ctrl-click or Shift-click, then choose Front, Earlier, Later or Back. Groups retain line order even when the table is sorted. Oldest stock first rearranges only the selected positions, keeping ties stable. Ctrl+A includes every waiting job. Assigned work and plans already underway keep their places.
+
+The existing save format records the new order. The solution built cleanly, 46 repair-related tests passed, and the headless UI audit passed 441 checks. A separate headless mouse test moved the second waiting car to first and verified its selection survived.

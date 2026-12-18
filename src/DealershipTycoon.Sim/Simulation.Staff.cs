@@ -111,27 +111,59 @@ public sealed partial class Simulation
             or StaffTask.TestDrive or StaffTask.Negotiating or StaffTask.GoingToOffice or StaffTask.Signing } mind && mind.CarId == carId);
 
     /// <summary>True for a car still waiting its turn: queued, and no mechanic has started on it.</summary>
-    public bool CanPullFromRepairLine(Car car) => car.Status != CarStatus.InRecon
-        && State.ReconQueue.Contains(car.Id) && !CarOnLift.Values.Contains(car.Id)
+    public bool CanPullFromRepairLine(Car car) => State.ReconQueue.Contains(car.Id) && UnstartedRepair(car.Id);
+
+    public IEnumerable<int> WaitingRepairIds() => State.ReconQueue.Where(UnstartedRepair);
+
+    private bool UnstartedRepair(int id) => FindCar(id) is { } car && car.Status != CarStatus.InRecon
+        && !CarOnLift.Values.Contains(id)
         && car.ActiveReconPlan is null && car.ReconStep is null;
 
-    private int FirstWaitingRepairIndex() => State.MutableReconQueue.FindIndex(id =>
-        FindCar(id) is { } car && CanPullFromRepairLine(car));
+    private int FirstWaitingRepairIndex() => State.MutableReconQueue.FindIndex(UnstartedRepair);
 
     public bool CanPrioritizeRepair(Car car) => CanPullFromRepairLine(car)
         && State.ReconQueue[FirstWaitingRepairIndex()] != car.Id;
 
-    internal CommandResult PrioritizeRepair(int carId)
+    internal CommandResult MoveRepairs(IReadOnlyList<int> carIds, RepairMove move)
     {
-        if (FindCar(carId) is not { } car || !CanPullFromRepairLine(car))
-            return CommandResult.Fail("Only a car still waiting its turn can move to the front.");
+        var selected = carIds.ToHashSet();
+        if (selected.Count == 0) return CommandResult.Fail("Select a waiting repair first.");
+        var queue = State.MutableReconQueue;
+        var slots = Enumerable.Range(0, queue.Count)
+            .Where(i => UnstartedRepair(queue[i])).ToArray();
+        var jobs = slots.Select(i => queue[i]).ToArray();
+        if (!selected.IsSubsetOf(jobs))
+            return CommandResult.Fail("The repair line changed. Select only jobs that are still waiting.");
 
-        int first = FirstWaitingRepairIndex();
-        if (State.ReconQueue[first] != carId)
+        // Work in dispatch order regardless of the player's table sort or click order.
+        switch (move)
         {
-            State.MutableReconQueue.Remove(carId);
-            State.MutableReconQueue.Insert(first, carId);
+            case RepairMove.Front:
+                jobs = jobs.OrderByDescending(selected.Contains).ToArray();
+                break;
+            case RepairMove.Back:
+                jobs = jobs.OrderBy(selected.Contains).ToArray();
+                break;
+            case RepairMove.Earlier:
+                for (int i = 1; i < jobs.Length; i++)
+                    if (selected.Contains(jobs[i]) && !selected.Contains(jobs[i - 1]))
+                        (jobs[i], jobs[i - 1]) = (jobs[i - 1], jobs[i]);
+                break;
+            case RepairMove.Later:
+                for (int i = jobs.Length - 2; i >= 0; i--)
+                    if (selected.Contains(jobs[i]) && !selected.Contains(jobs[i + 1]))
+                        (jobs[i], jobs[i + 1]) = (jobs[i + 1], jobs[i]);
+                break;
+            case RepairMove.OldestStockFirst:
+                var oldest = jobs.Where(selected.Contains).OrderBy(id => FindCar(id)!.AcquiredDay).ToArray();
+                int next = 0;
+                for (int i = 0; i < jobs.Length; i++)
+                    if (selected.Contains(jobs[i])) jobs[i] = oldest[next++];
+                break;
+            default:
+                return CommandResult.Fail("Unknown repair line action.");
         }
+        for (int i = 0; i < jobs.Length; i++) queue[slots[i]] = jobs[i];
         return CommandResult.Ok;
     }
 

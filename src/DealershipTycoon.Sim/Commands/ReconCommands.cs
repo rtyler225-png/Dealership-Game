@@ -11,7 +11,15 @@ public sealed record SendToReconCommand(int CarId, bool DeepTeardown = false) : 
 /// <summary>Moves an unstarted job to the front of the waiting line.</summary>
 public sealed record PrioritizeRepairCommand(int CarId) : ISimCommand
 {
-    public CommandResult Execute(Simulation sim) => sim.PrioritizeRepair(CarId);
+    public CommandResult Execute(Simulation sim) => sim.MoveRepairs([CarId], RepairMove.Front);
+}
+
+public enum RepairMove { Front, Earlier, Later, Back, OldestStockFirst }
+
+/// <summary>Reorder only the selected waiting jobs, keeping assigned work in its original slots.</summary>
+public sealed record MoveRepairsCommand(IReadOnlyList<int> CarIds, RepairMove Move) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim) => sim.MoveRepairs(CarIds, Move);
 }
 
 /// <summary>

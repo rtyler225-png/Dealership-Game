@@ -127,6 +127,30 @@ public class RepairQueueFeedbackTests
         Assert.All(cars, c => Assert.Equal(CarStatus.OnStall, loaded.FindCar(c.Id)!.Status));
     }
 
+    [Theory]
+    [InlineData(RepairMove.Front, "31", "1302")]
+    [InlineData(RepairMove.Back, "20", "1302")]
+    [InlineData(RepairMove.Earlier, "21", "1203")]
+    [InlineData(RepairMove.Later, "21", "0312")]
+    [InlineData(RepairMove.Earlier, "31", "1032")]
+    [InlineData(RepairMove.Later, "20", "1032")]
+    [InlineData(RepairMove.OldestStockFirst, "320", "2130")]
+    public void Group_moves_preserve_dispatch_order_and_unselected_jobs(RepairMove move, string selection, string expected)
+    {
+        var sim = TestContent.NewGame(3);
+        DemoSetup.Build(sim);
+        sim.ProcessCommands();
+        var cars = sim.Cars.Values.Where(c => c.Status == CarStatus.OnStall).Take(4).ToArray();
+        foreach (var car in cars) Assert.True(new SendToReconCommand(car.Id, true).Execute(sim).Succeeded);
+        cars[0].AcquiredDay = sim.Today;
+        cars[2].AcquiredDay = cars[3].AcquiredDay = sim.Today - 5;
+        int[] Ids(string indexes) => indexes.Select(i => cars[i - '0'].Id).ToArray();
+        Assert.True(new MoveRepairsCommand(Ids(selection), move).Execute(sim).Succeeded);
+        Assert.Equal(Ids(expected), sim.WaitingRepairIds());
+        Assert.False(new MoveRepairsCommand([cars[3].Id, -1], RepairMove.Front).Execute(sim).Succeeded);
+        Assert.Equal(Ids(expected), sim.State.ReconQueue);
+    }
+
     [Fact]
     public void Priority_survives_a_reload_and_does_not_displace_assigned_work()
     {
@@ -140,12 +164,16 @@ public class RepairQueueFeedbackTests
         Assert.True(sim.CanPrioritizeRepair(cars[2]));
         Assert.True(new PrioritizeRepairCommand(cars[2].Id).Execute(sim).Succeeded);
 
-        var loaded = Simulation.FromSave(sim.Content, SaveSerializer.Deserialize(SaveSerializer.Serialize(sim.CreateSave())));
+        var save = sim.CreateSave();
+        Assert.Equal(SaveData.CurrentVersion, save.Version);
+        var loaded = Simulation.FromSave(sim.Content, SaveSerializer.Deserialize(SaveSerializer.Serialize(save)));
         Assert.Equal(new[] { cars[2].Id, cars[0].Id, cars[1].Id, cars[3].Id }, loaded.State.ReconQueue);
         for (int tick = 0; tick < SimTime.TicksPerDay && loaded.CarOnLift.Count == 0; tick++) loaded.Tick();
         var assignment = Assert.Single(loaded.CarOnLift);
         Assert.Equal(cars[2].Id, assignment.Value);
         Assert.False(new PrioritizeRepairCommand(cars[2].Id).Execute(loaded).Succeeded);
+        Assert.False(new MoveRepairsCommand([cars[2].Id, cars[3].Id], RepairMove.Back).Execute(loaded).Succeeded);
+        Assert.Equal(new[] { cars[0].Id, cars[1].Id, cars[3].Id }, loaded.WaitingRepairIds());
         Assert.True(new PrioritizeRepairCommand(cars[3].Id).Execute(loaded).Succeeded);
         Assert.Equal(assignment, Assert.Single(loaded.CarOnLift));
         Assert.Equal(new[] { cars[2].Id, cars[3].Id, cars[0].Id, cars[1].Id }, loaded.State.ReconQueue);
