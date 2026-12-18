@@ -173,7 +173,8 @@ public sealed record ConsignCarsCommand(IReadOnlyList<int> CarIds, bool NoMinimu
 /// pay for that car (1.0 = 100%), rounded to $25. Lots resolve one after another in the order given, so the car loan
 /// can run out partway (those lots are skipped with the reason).
 /// </summary>
-public sealed record PlaceBidsCommand(IReadOnlyList<int> LotIds, double PctOfDealerPrice) : ISimCommand
+public sealed record PlaceBidsCommand(IReadOnlyList<int> LotIds, double PctOfDealerPrice,
+    long Budget = 0, int MaxCars = 0, long MinimumGross = 0) : ISimCommand
 {
     /// <summary>
     /// Where the auction screen starts a max bid. A limit at the dealer price mostly wins the cars other dealers
@@ -188,9 +189,61 @@ public sealed record PlaceBidsCommand(IReadOnlyList<int> LotIds, double PctOfDea
             return CommandResult.Fail("Pick a max bid between 1% and 10,000% of what dealers usually pay.");
         }
 
-        return BulkAction.Run(sim, BulkAction.Bid, LotIds, id => sim.FindLot(id) is { } lot && sim.FindAnyCar(lot.CarId) is { } car
-            ? new PlaceBidCommand(id, MaxBidFor(sim.Guide.AuctionWholesale(car), PctOfDealerPrice)).Execute(sim)
-            : CommandResult.Fail("That lot isn't up for bidding anymore."));
+        if (Budget < 0 || MaxCars < 0 || MinimumGross < 0)
+            return CommandResult.Fail("Purchase limits cannot be negative. Use zero for no limit.");
+
+        int won = 0;
+        long spent = 0;
+        return BulkAction.Run(sim, BulkAction.Bid, LotIds, id =>
+        {
+            if (sim.FindLot(id) is not { Status: LotStatus.Open } lot || sim.FindAnyCar(lot.CarId) is not { } car)
+                return CommandResult.Fail("That lot isn't up for bidding anymore.");
+            if (MaxCars > 0 && won >= MaxCars) return CommandResult.Fail("Purchase count reached.");
+            var quote = Quote(sim, lot, car, spent);
+            if (quote.Block is { } reason) return CommandResult.Fail(reason);
+            var result = new PlaceBidCommand(id, quote.Bid).Execute(sim);
+            if (result.Succeeded && lot.Status == LotStatus.Won)
+            {
+                spent += lot.SoldFor + sim.BuyerFeeFor(lot.SoldFor);
+                won++;
+            }
+            return result;
+        });
+    }
+
+    /// <summary>Public estimates only. Retail already accounts for known problems.</summary>
+    public (long Bid, string? Block) Quote(Simulation sim, AuctionLot lot, Car car, long spent = 0)
+    {
+        long bid = MaxBidFor(sim.Guide.AuctionWholesale(car), PctOfDealerPrice);
+        if (bid < lot.OpeningBid) return (0, "Max bid below opening price.");
+        if (MinimumGross > 0)
+        {
+            bid = LimitHammer(sim, bid, sim.Guide.Retail(car) - MinimumGross);
+            if (bid < lot.OpeningBid) return (0, "Below minimum projected gross.");
+        }
+        if (Budget > 0)
+        {
+            bid = LimitHammer(sim, bid, Budget - spent);
+            if (bid < lot.OpeningBid) return (0, "Not enough batch budget including fees.");
+        }
+        return (bid, null);
+    }
+
+    // Cover every possible settlement up to the ceiling, including jumps between fee bands.
+    internal static long LimitHammer(Simulation sim, long bid, long available)
+    {
+        if (available <= 0) return 0;
+        long start = 1;
+        foreach (var band in sim.Content.Balance.Auction.BuyerFeeBands)
+        {
+            if (band.UpTo < start) continue;
+            long end = Math.Min(bid, band.UpTo);
+            long affordable = available - band.Fee;
+            if (affordable < end) return Math.Max(start - 1, affordable);
+            if (end == bid) return bid;
+            start = end + 1;
+        }
+        return Math.Clamp(available - sim.BuyerFeeFor(bid), start - 1, bid);
     }
 
     /// <summary>The max bid left on a car dealers usually pay <paramref name="dealerPrice"/> for.</summary>

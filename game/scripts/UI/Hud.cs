@@ -696,7 +696,7 @@ public partial class Hud : Control, ISessionView
                 return;
             case AuctionWon won when _inBulk:
                 _bulkWon++;
-                _bulkPrice += won.Price;
+                _bulkPrice += won.Price + _session!.Sim.BuyerFeeFor(won.Price);
                 return;
             case LotInspected inspected when _inBulk:
                 _bulkFlagged += inspected.Found + inspected.SymptomsFound > 0 ? 1 : 0;
@@ -870,7 +870,7 @@ public partial class Hud : Control, ISessionView
             DealershipTycoon.Sim.Commands.BulkAction.Auction => $"Sent {cars} to the next auction.",
             DealershipTycoon.Sim.Commands.BulkAction.Bid => _bulkWon == 0
                 ? $"Left max bids on {cars}: other dealers outbid you on all of them."
-                : $"Left max bids on {cars}: you won {_bulkWon} for {Ui.Money(_bulkPrice)}"
+                : $"Left max bids on {cars}: you won {_bulkWon} for {Ui.Money(_bulkPrice)} including fees"
                   + (done.Done > _bulkWon ? $", other dealers outbid you on {done.Done - _bulkWon}." : "."),
             DealershipTycoon.Sim.Commands.BulkAction.Inspect => $"Inspected {cars}: "
                 + (_bulkFlagged == 0 ? "nothing new turned up." : $"{_bulkFlagged} turned up problems nobody announced. Check them before you bid."),

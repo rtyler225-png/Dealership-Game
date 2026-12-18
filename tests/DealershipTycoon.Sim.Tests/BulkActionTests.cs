@@ -238,6 +238,92 @@ public class BulkActionTests
         Assert.False(new PlaceBidsCommand([1], 200).Execute(TestContent.NewGame()).Succeeded);
     }
 
+    [Theory]
+    [InlineData(74, 0)]
+    [InlineData(1075, 1000)]
+    [InlineData(1100, 1000)]
+    [InlineData(1101, 1001)]
+    [InlineData(3149, 3000)]
+    [InlineData(3151, 3001)]
+    [InlineData(6200, 6000)]
+    [InlineData(6201, 6001)]
+    [InlineData(12000, 10000)]
+    public void Batch_budget_respects_fee_steps(long available, long expected)
+    {
+        var sim = TestContent.NewGame();
+        Assert.Equal(expected, PlaceBidsCommand.LimitHammer(sim, 10_000, available));
+    }
+
+    private static AuctionLot LotWithRival(Simulation sim, int index, long rival, long opening = 500)
+    {
+        var original = sim.State.Auction.Lots[index];
+        var lot = new AuctionLot(original.Id, original.CarId, original.Grade,
+            [new AuctionRival("Dealer", rival, 0.5)], opening);
+        sim.State.Auction.MutableLots[index] = lot;
+        return lot;
+    }
+
+    [Fact]
+    public void Only_wins_use_batch_limits_and_unused_money_flows_to_later_lots()
+    {
+        var sim = TestContent.NewGame();
+        InventoryTests.AddStalls(sim, 5);
+        var lost = LotWithRival(sim, 0, 20_000);
+        var cheap = LotWithRival(sim, 1, 700);
+        var expensive = LotWithRival(sim, 2, 1200, 1150);
+        var final = LotWithRival(sim, 3, 990);
+        var extra = LotWithRival(sim, 4, 700);
+        long cash = sim.Ledger.Cash, loan = sim.Ledger.FloorplanBalance;
+        var order = new PlaceBidsCommand([lost.Id, cheap.Id, cheap.Id, expensive.Id, final.Id, extra.Id], 100, Budget: 1875);
+        Assert.True(order.Execute(sim).Succeeded);
+        Assert.Equal(LotStatus.Lost, lost.Status);
+        Assert.Equal(725, cheap.SoldFor);
+        Assert.Equal(LotStatus.Open, expensive.Status);
+        Assert.Equal(1000, final.SoldFor);
+        Assert.Equal(LotStatus.Open, extra.Status);
+        Assert.Equal(150, cash - sim.Ledger.Cash);
+        Assert.Equal(1725, sim.Ledger.FloorplanBalance - loan);
+        var report = Assert.Single(Drain(sim).OfType<BulkActionFinished>());
+        Assert.Equal(3, report.Done);
+        Assert.Equal(2, report.Skipped.Count);
+    }
+
+    [Fact]
+    public void Purchase_count_follows_display_order_after_losses_and_stops_at_wins()
+    {
+        var sim = TestContent.NewGame();
+        InventoryTests.AddStalls(sim, 4);
+        var later = LotWithRival(sim, 0, 700);
+        var first = LotWithRival(sim, 1, 750);
+        var lost = LotWithRival(sim, 2, 500_000_000);
+        Assert.True(new PlaceBidsCommand([lost.Id, first.Id, later.Id], 10, MaxCars: 1).Execute(sim).Succeeded);
+        Assert.Equal(LotStatus.Lost, lost.Status);
+        Assert.Equal(LotStatus.Won, first.Status);
+        Assert.Equal(LotStatus.Open, later.Status);
+    }
+
+    [Fact]
+    public void Gross_limit_uses_the_public_guide_and_buyer_fee_and_rejects_invalid_limits()
+    {
+        var sim = TestContent.NewGame();
+        InventoryTests.AddStalls(sim, 3);
+        int index = sim.State.Auction.MutableLots.FindIndex(l => sim.Guide.Retail(sim.FindAnyCar(l.CarId)!) > 2000);
+        var lot = LotWithRival(sim, index, 995);
+        var car = sim.FindAnyCar(lot.CarId)!;
+        var order = new PlaceBidsCommand([lot.Id], 10, MinimumGross: sim.Guide.Retail(car) - 1075);
+        Assert.Equal(1000, order.Quote(sim, lot, car).Bid);
+        Assert.Equal(1000, order.Quote(sim, LotWithRival(sim, index, 30_000), car).Bid);
+        sim.State.Auction.MutableLots[index] = lot;
+        Assert.False((order with { MaxCars = -1 }).Execute(sim).Succeeded);
+        Assert.False((order with { Budget = -1 }).Execute(sim).Succeeded);
+        Assert.False((order with { MinimumGross = -1 }).Execute(sim).Succeeded);
+        Assert.True((order with { MinimumGross = long.MaxValue }).Execute(sim).Succeeded);
+        Assert.Equal(LotStatus.Open, lot.Status);
+        Assert.True(order.Execute(sim).Succeeded);
+        Assert.Equal(LotStatus.Won, lot.Status);
+        Assert.Equal(order.MinimumGross, sim.Guide.Retail(car) - car.PurchaseCost - car.AuctionBuyerFee);
+    }
+
     [Fact]
     public void Inspecting_several_lots_charges_each_once_and_skips_ones_already_inspected()
     {

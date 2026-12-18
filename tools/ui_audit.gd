@@ -315,6 +315,26 @@ func run():
 					grid.grab_focus()
 					await key(KEY_A, true)
 					await inspect_panel(col, "bulk")
+					if title == "Auction":
+						var submit = visible_button("Bid on eligible cars")
+						var fields = col.find_children("*", "SpinBox", true, false)
+						var budget = fields.filter(func(f): return f.tooltip_text.begins_with("Total for this batch"))
+						var wins = fields.filter(func(f): return f.tooltip_text.begins_with("Stop after this many"))
+						var gross = fields.filter(func(f): return f.tooltip_text.begins_with("Retail guide minus"))
+						verify(submit != null and budget.size() == 1 and wins.size() == 1 and gross.size() == 1, "batch purchase limits")
+						if submit and budget and wins and gross:
+							budget[0].value = 1
+							await wait_frames(4)
+							verify(submit.disabled, "block budget below buyer fee")
+							budget[0].value = 0
+							gross[0].value = 100000000
+							await wait_frames(4)
+							verify(submit.disabled, "block impossible gross target")
+							gross[0].value = 0
+							wins[0].value = 1
+							await wait_frames(4)
+							verify(not submit.disabled and col.find_children("*", "Label", true, false).any(func(l): return l.text.begins_with("Up to 1 win and")), "preview one affordable purchase")
+							wins[0].value = 0
 			if title == "Money":
 				var topics = col.find_children("*", "Tree", true, false)[0]
 				for item in topics.get_root().get_children():

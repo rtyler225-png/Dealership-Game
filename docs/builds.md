@@ -2745,3 +2745,13 @@ Select one or more cars in Repairs and use Assign mechanic. The menu shows speci
 Other mechanics can take later eligible jobs. Reservations stay with the visit through approval, parts delivery and closing. A mechanic already working on a car keeps the job. Cancelling, finishing, subletting or losing the employee frees the reservation. Forecasts use the selected mechanic's skills before work starts.
 
 Save format 43 preserves reservations. Earlier saves keep automatic dispatch. The solution built cleanly and 137 targeted tests and 461 UI checks passed. A separate headless shop test assigned two selected waiting cars, excluded an active job and released both reservations. No scenario tuning changed.
+
+## Build 200 - Auction purchase limits
+
+Select at least two open lots in Auction to set a budget including buyer fees, a maximum number of purchases and a minimum estimated gross per car. Zero disables each optional limit. Settings apply to each submitted batch and reset on loading a career. The percentage still sets the initial bid ceiling. Single-car and live bidding use their own controls.
+
+Bids follow the displayed order. Each win uses the actual hammer price and buyer fee. Losses use neither money nor a purchase slot. The Bid cap column shows the ceiling before earlier wins use up budget. Hover for the estimated gross or the reason for a skip. Est. gross is also available through the column chooser. The calculation uses the public retail guide less the bid and fee. It excludes future repairs, interest, overhead and separate inspection charges. Rival limits remain hidden.
+
+The preview uses opening bids to estimate how many cars you can afford and shows the most you could spend. If the bid cap falls below the opening price or a limit prevents a purchase, the lot stays open. Scenario tuning and save format are unchanged.
+
+Verified a clean solution build, 70 targeted tests, and 469 headless UI checks. A separate playtest selected 12 lots with a $20,000 budget and a one-car limit. One purchase settled at $9,425 plus a $200 fee. The other 11 lots remained open. The panel fit at 100% and 120% scale.

@@ -27,6 +27,8 @@ public partial class AuctionWindow : HudWindow
         new("Problems", 80, Tip: "Problems you already know about."),
         new("Dealers pay", 100, Tip: "About what a dealer pays for it, so a guide to what bidding is worth."),
         new("Status", 100),
+        new("Bid cap", 96, Tip: "Batch maximum before earlier wins use budget. Hover for the projected gross or the reason a lot is skipped.", ByValue: true),
+        new("Est. gross", 102, false, "Retail guide less the batch maximum and buyer fee. Excludes future costs.", true),
         new("Miles", 76, false, "Miles on the odometer.", true),
         new("Year", 50, false, "Model year.", true),
         new("Buyers", 90, false, "The kind of shopper it suits."),
@@ -39,7 +41,7 @@ public partial class AuctionWindow : HudWindow
     private MultiPick _pick = null!;
     private PanelContainer _bulk = null!;
     private Label _bulkTitle = null!, _bulkTotal = null!;
-    private SpinBox _bulkPct = null!;
+    private SpinBox _bulkPct = null!, _batchBudget = null!, _maxWins = null!, _minGross = null!;
     private Button _bulkBid = null!, _bulkInspect = null!;
     private bool _devPick;
 
@@ -185,6 +187,10 @@ public partial class AuctionWindow : HudWindow
             _search.Text = string.Empty;
             _selectedLotId = _shownResultFor = 0;
             _speedBeforeAuction = null;
+            _batchBudget.SetValueNoSignal(0);
+            _maxWins.SetValueNoSignal(0);
+            _minGross.SetValueNoSignal(0);
+            _bulkPct.SetValueNoSignal(PlaceBidsCommand.DefaultPctOfDealerPrice * 100);
             _pick.Set([]);
         };
     }
@@ -199,7 +205,7 @@ public partial class AuctionWindow : HudWindow
         var sim = _session.Sim;
         int week = sim.State.Auction.ListDay;
         int[] picked = PickedOpen().Select(lot => lot.Id).ToArray();
-        double bulkPct = _bulkPct.Value;
+        var settings = Batch([]);
         double? bid = lotId == _selectedLotId ? _absentee.Value : null;
         float listScroll = _tree.GetScroll().Y;
         string search = _search.Text;
@@ -209,7 +215,10 @@ public partial class AuctionWindow : HudWindow
             if (sim.State.Auction.ListDay != week || FindLot(lotId) is null) return;
             _selectedLotId = lotId;
             _shownResultFor = dismissed;
-            _bulkPct.SetValueNoSignal(bulkPct);
+            _bulkPct.SetValueNoSignal(settings.PctOfDealerPrice * 100);
+            _batchBudget.SetValueNoSignal(settings.Budget);
+            _maxWins.SetValueNoSignal(settings.MaxCars);
+            _minGross.SetValueNoSignal(settings.MinimumGross);
             if (bid is { } amount) _absentee.SetValueNoSignal(amount);
             else if (FindLot(lotId) is { } lot && sim.FindAnyCar(lot.CarId) is { } car)
                 _absentee.SetValueNoSignal(SuggestedMaxBid(sim, car));
@@ -258,21 +267,32 @@ public partial class AuctionWindow : HudWindow
         });
         _bulkTitle = Ui.Label(string.Empty, UiTheme.Accent, 14);
         _bulkTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _bulkPct = new NumberBox { MinValue = 1, MaxValue = 10_000, AllowGreater = true, Value = PlaceBidsCommand.DefaultPctOfDealerPrice * 100, Suffix = "%", SelectAllOnFocus = true, CustomMinimumSize = new Vector2(96, 0) };
-        _bulkPct.ValueChanged += _ => Refresh();
+        _bulkPct = new NumberBox { MinValue = 1, MaxValue = 10_000, Value = PlaceBidsCommand.DefaultPctOfDealerPrice * 100, Suffix = "%", SelectAllOnFocus = true, CustomMinimumSize = new Vector2(96, 0) };
+        _batchBudget = Ui.MoneyBox(0, 1_000_000_000, 0, allowGreater: false);
+        _maxWins = new NumberBox { MinValue = 0, MaxValue = 9999, SelectAllOnFocus = true, CustomMinimumSize = new Vector2(84, 0) };
+        _minGross = Ui.MoneyBox(0, 1_000_000_000, 0, allowGreater: false);
+        _batchBudget.TooltipText = "Total for this batch, including buyer fees. Zero means unlimited. Inspections are separate.";
+        _maxWins.TooltipText = "Stop after this many purchases. Losing bids do not count. Zero means unlimited.";
+        _minGross.TooltipText = "Retail guide minus the winning bid and buyer fee. Excludes future repairs, interest and selling costs. Zero disables this limit.";
+        foreach (var field in new[] { _bulkPct, _batchBudget, _maxWins, _minGross })
+        {
+            field.UpdateOnTextChanged = true;
+            field.ValueChanged += _ => { _signature = string.Empty; Refresh(); };
+        }
         _bulkTotal = Ui.Text(string.Empty, 500, UiTheme.Muted, 13);
         _bulkBid = UiTheme.Primary(Ui.Button(string.Empty, () =>
         {
-            _bulkPct.Apply();
+            foreach (var field in new[] { _bulkPct, _batchBudget, _maxWins, _minGross }) field.Apply();
             var ids = PickedOpen().Select(l => l.Id).ToList();
-            _session.Issue(new PlaceBidsCommand(ids, _bulkPct.Value / 100.0));
+            _session.Issue(Batch(ids));
             _session.Sim.ProcessCommands();
             _pick.Set([]);
             Refresh();
         }));
         var column = Ui.Column(6,
             Ui.Row(8, _bulkTitle, SmallGhost("Clear", () => PickWhere(_ => false), "Clear the picked cars")),
-            Ui.Row(6, Ui.Label("Max bid on each:"), _bulkPct, Ui.Label("of what dealers usually pay")),
+            Ui.WrappingRow(6, Ui.Label("Bid up to"), _bulkPct, Ui.Label("of dealer price"), Ui.Label("Max wins"), _maxWins),
+            Ui.WrappingRow(6, Ui.Label("Budget with fees"), _batchBudget, Ui.Label("Min. gross per car"), _minGross),
             _bulkTotal,
             Ui.Row(6, _bulkBid, _bulkInspect));
         _bulk = Ui.Callout(column, UiTheme.Accent);
@@ -298,6 +318,9 @@ public partial class AuctionWindow : HudWindow
     private List<AuctionLot> PickedOpen() => _pick.InListOrder(_session.Sim.State.Auction.Lots
         .Where(l => l.Status == LotStatus.Open && _pick.Picked.Contains(l.Id)), l => l.Id);
 
+    private PlaceBidsCommand Batch(IReadOnlyList<int> ids) =>
+        new(ids, _bulkPct.Value / 100.0, (long)_batchBudget.Value, (int)_maxWins.Value, (long)_minGross.Value);
+
     private void RefreshBulk(DealershipTycoon.Sim.Simulation sim, bool liveRunning)
     {
         var lots = PickedOpen();
@@ -308,19 +331,34 @@ public partial class AuctionWindow : HudWindow
             return;
         }
 
-        double pct = _bulkPct.Value / 100.0;
-        // With less room than cars picked, only that many can be won, working down the list.
-        int room = sim.ParkingRoom;
-        var winnable = lots.Take(room > 0 ? room : lots.Count).ToList();
-        long total = winnable.Sum(l => sim.FindAnyCar(l.CarId) is { } car ? PlaceBidsCommand.MaxBidFor(sim.Guide.AuctionWholesale(car), pct) : 0);
-        long fees = winnable.Sum(l => sim.FindAnyCar(l.CarId) is { } car ? sim.BuyerFeeFor(PlaceBidsCommand.MaxBidFor(sim.Guide.AuctionWholesale(car), pct)) : 0);
-        string count = $"{lots.Count} car{(lots.Count == 1 ? string.Empty : "s")}";
-        _bulkTitle.Text = $"{count} picked";
-        string which = room == 0 ? "You have no parking space left for any of them. "
-            : room < lots.Count ? $"You have room for {room} of these: bids go down the list until those spaces are filled. Winning the first {room} at your max"
-            : "If you win every one at your max";
-        _bulkTotal.Text = (room == 0 ? which : $"{which}{(room < lots.Count ? " would put " : ": ")}{Ui.Money(total)} on the car loan plus about {Ui.Money(fees)} in auction fees. ")
-                          + $"You can spend {Ui.Money(sim.Ledger.FloorplanAvailable)} on the car loan. You usually pay less: one step over the next-best dealer.";
+        var batch = Batch([]);
+        var costs = new List<long>();
+        var openings = new List<long>();
+        foreach (var lot in lots)
+        {
+            if (sim.FindAnyCar(lot.CarId) is not { } car) continue;
+            var quote = batch.Quote(sim, lot, car);
+            if (quote.Block is not null) continue;
+            costs.Add(quote.Bid + sim.BuyerFeeFor(quote.Bid));
+            openings.Add(lot.OpeningBid);
+        }
+        int limit = Math.Min(sim.ParkingRoom, batch.MaxCars > 0 ? batch.MaxCars : lots.Count);
+        int potential = 0;
+        long minimumLoan = 0, minimumFees = 0;
+        foreach (long opening in openings.Order().Take(limit))
+        {
+            minimumLoan += opening;
+            minimumFees += sim.BuyerFeeFor(opening);
+            if (batch.Budget > 0 && minimumLoan + minimumFees > batch.Budget) break;
+            if (!sim.State.Rules.Sandbox && (minimumLoan > sim.Ledger.FloorplanAvailable || !sim.CanAfford(minimumFees))) break;
+            potential++;
+        }
+        // Early losses can leave room for more expensive cars later in the list.
+        long ceiling = costs.OrderDescending().Take(potential).Sum();
+        if (batch.Budget > 0) ceiling = Math.Min(ceiling, batch.Budget);
+        _bulkTitle.Text = $"{lots.Count} picked · {costs.Count} eligible · Set a limit to 0 to turn it off";
+        _bulkTotal.Text = $"Up to {potential} {(potential == 1 ? "win" : "wins")} and {Ui.Money(ceiling)} including fees. Bids follow table order. "
+            + $"Available loan {Ui.Money(sim.Ledger.FloorplanAvailable)}. Gross uses guide price before future costs.";
         var uninspected = lots.Count(l => !l.Inspected);
         long inspectCost = _session.Content.Balance.Auction.InspectionCost;
         _bulkInspect.Visible = uninspected > 0;
@@ -328,11 +366,12 @@ public partial class AuctionWindow : HudWindow
         Ui.Allow(_bulkInspect, liveRunning ? "Finish the car on the block first." : null,
             $"A mechanic looks each one over before the sale ({Ui.Money(inspectCost)} a car) and finds most problems the auction didn't announce. "
             + "The other dealers don't see your reports.");
-        _bulkBid.Text = $"Leave max bids on {count}";
+        _bulkBid.Text = "Bid on eligible cars";
         Ui.Allow(_bulkBid,
-            liveRunning ? "Finish the car on the block first." : CantBid(sim),
-            "The auctioneer bids for you on each car, up to your max. You find out right away which ones you won. "
-            + "Bids go down the list in the order shown, until your car loan or your parking space runs out.");
+            liveRunning ? "Finish the car on the block first." : CantBid(sim) ??
+                (costs.Count == 0 ? "No bids meet the limits. Hover over a bid cap for details."
+                : potential == 0 ? "The opening bids exceed your available loan or cash for fees." : null),
+            "Bid in table order until you reach your limits. Only wins use the budget. Skipped lots stay open.");
     }
 
     private void BuildDetails()
@@ -934,6 +973,7 @@ public partial class AuctionWindow : HudWindow
         var root = _tree.CreateItem();
         string[] terms = _search.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         _shown.Clear();
+        var batch = Batch([]);
         foreach (var lot in house.Lots)
         {
             var car = sim.FindAnyCar(lot.CarId);
@@ -963,6 +1003,14 @@ public partial class AuctionWindow : HudWindow
                 _ => ("For sale", UiTheme.TextPrimary),
             };
             _columns.Set(item, "Status", status, color);
+            if (lot.Status == LotStatus.Open)
+            {
+                var quote = batch.Quote(sim, lot, car);
+                long gross = sim.Guide.Retail(car) - quote.Bid - sim.BuyerFeeFor(quote.Bid);
+                string tip = quote.Block ?? $"At this batch cap, estimated gross is {Ui.SignedMoney(gross)} after buyer fees. Earlier wins may reduce the cap.";
+                _columns.Set(item, "Bid cap", quote.Block is null ? Ui.Money(quote.Bid) : "Skip", tip: tip, sortValue: quote.Bid);
+                _columns.Set(item, "Est. gross", quote.Block is null ? Ui.SignedMoney(gross) : "—", tip: tip, sortValue: quote.Block is null ? gross : long.MinValue);
+            }
             if (lot.Status != LotStatus.Open && _columns.Slot("Car") is >= 0 and int carSlot)
             {
                 item.SetCustomColor(carSlot, UiTheme.Muted);

@@ -20,7 +20,7 @@ public static class SimLogFormatter
         InspectLotsCommand c =>
             $"InspectLotsCommand {{ Count = {c.LotIds.Count}, LotIds = [{SampleIds(c.LotIds)}] }}",
         PlaceBidsCommand c =>
-            $"PlaceBidsCommand {{ Count = {c.LotIds.Count}, PctOfDealerPrice = {c.PctOfDealerPrice:0.###}, LotIds = [{SampleIds(c.LotIds)}] }}",
+            $"PlaceBidsCommand {{ Count = {c.LotIds.Count}, PctOfDealerPrice = {c.PctOfDealerPrice:0.###}, Budget = {c.Budget}, MaxCars = {c.MaxCars}, MinimumGross = {c.MinimumGross}, LotIds = [{SampleIds(c.LotIds)}] }}",
         PutCarsOnSaleCommand c =>
             $"PutCarsOnSaleCommand {{ Count = {c.CarIds.Count}, CarIds = [{SampleIds(c.CarIds)}] }}",
         TakeCarsOffSaleCommand c =>
