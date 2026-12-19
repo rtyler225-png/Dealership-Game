@@ -2853,3 +2853,11 @@ In Your cars, select multiple vehicles and choose Review dealer sale. Sort offer
 The totals and seven-day forecast follow the selected offers. Back to cars preserves the original stock selection. Canceling the confirmation leaves the review open. The sale command still checks every selected quote before selling any car.
 
 74 targeted tests and 603 headless UI checks passed. No scenario tuning or save format changes.
+
+## Build 213 - Compare repair methods before choosing
+
+In Repairs, click Compare beside an editable part. The choices show the cost and labor hours for that part, plus the parts wait, estimated retail guide value and projected gross for the whole car. The change in gross compares each choice with the current plan. The list starts with the highest estimated gross. It does not predict future warranty claims or additional shop delays.
+
+Opening the comparison leaves the plan and parts inventory untouched. The current method keeps its existing quote. Choosing an alternative reprices the full plan with today's parts prices and available equipment, just like the method dropdown. Approval remains separate. Methods lock once parts have been ordered or work has started.
+
+104 targeted tests, 24 populated shop checks and 603 general headless UI checks passed. Save format and scenario tuning unchanged.

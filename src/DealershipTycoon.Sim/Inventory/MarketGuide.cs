@@ -7,6 +7,8 @@ using DealershipTycoon.Sim.Vehicles;
 
 namespace DealershipTycoon.Sim.Inventory;
 
+public sealed record RepairMethodQuote(RepairTier Tier, long ItemCost, double LaborHours, ReconRoiEstimate Plan);
+
 public sealed record ReconRoiEstimate(
     long EstReconCost,
     int EstLeadDays,
@@ -304,7 +306,37 @@ public sealed class MarketGuide
         return gain;
     }
 
-    public ReconRoiEstimate EstimateReconRoi(Simulation sim, Car car)
+    /// <summary>Reprice an editable plan just as changing one method would, without ordering kits or editing the car.</summary>
+    public IReadOnlyList<RepairMethodQuote> CompareRepairMethods(Simulation sim, Car car, PartId partId)
+    {
+        if (!sim.CanEditRepairMethods(car) || car.ActiveReconPlan is not { } plan ||
+            plan.Items.FirstOrDefault(i => i.PartId == partId) is not { } current) return [];
+
+        var draft = new ReconPlan();
+        foreach (var item in plan.Items)
+            draft.MutableItems.Add(new ReconPlanItem(item.PartId, item.Tier, 0, 0, 0));
+        var target = draft.Items.First(i => i.PartId == partId);
+        var tools = DiagnosticEngine.CollectBayToolTags(sim);
+        var quotes = new List<RepairMethodQuote>();
+        foreach (var tier in Enum.GetValues<RepairTier>())
+        {
+            // Keeping the current method doesn't execute a command or reprice the plan.
+            if (tier == current.Tier)
+            {
+                quotes.Add(new(tier, current.EstimatedCost, current.LaborHours, EstimateReconRoi(sim, car)));
+                continue;
+            }
+            if (!DiagnosticEngine.IsRepairTierAllowed(sim.Content, car, partId, tier)) continue;
+            target.Tier = tier;
+            draft.RecalculateTotals(sim.Content, sim.State.Catalog, car, sim.State.PartsMarket, tools);
+            quotes.Add(new(tier, target.EstimatedCost, target.LaborHours, EstimateReconRoi(sim, car, draft)));
+        }
+        return quotes;
+    }
+
+    public ReconRoiEstimate EstimateReconRoi(Simulation sim, Car car) => EstimateReconRoi(sim, car, car.ActiveReconPlan);
+
+    private ReconRoiEstimate EstimateReconRoi(Simulation sim, Car car, ReconPlan? repairPlan)
     {
         long immediateWholesale = Wholesale(car);
         long wholesaleProfit = immediateWholesale - car.TotalInvested;
@@ -313,7 +345,7 @@ public sealed class MarketGuide
         int leadDays = 0;
         long projectedGain;
         bool repairs;
-        if (car.ActiveReconPlan is { } plan)
+        if (repairPlan is { } plan)
         {
             // Only work still to do: finished items are already in TotalInvested (and in the car's value).
             var remaining = plan.Items.Where(i => !i.Completed && i.Tier != RepairTier.Skip).ToList();

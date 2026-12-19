@@ -34,6 +34,8 @@ public partial class ReconWindow : HudWindow
     private Label _toolsSummary = null!;
     private VBoxContainer _plansBox = null!;
     private string _plansSignature = "__init__";
+    private (int CarId, PartId Part)? _comparePart;
+    private IReadOnlyList<RepairMethodQuote> _methods = [];
 
     private Label _progressSummary = null!;
     private readonly Dictionary<RepairMove, Button> _moves = [];
@@ -252,6 +254,7 @@ public partial class ReconWindow : HudWindow
         if (!ReferenceEquals(sim, _lastSim))
         {
             _lastSim = sim; _queueKey = "__init__"; _plansSignature = "__init__";
+            _comparePart = null;
             _selectedCar = _session.SelectedCarId;
         }
         var statuses = sim.ReconStatuses(out var capacity);
@@ -423,11 +426,16 @@ public partial class ReconWindow : HudWindow
             return $"{c.Id}:{sim.ArbitrableDefect(c)}:{sim.CanSkipRepairs(c)}:{sim.CanEditRepairMethods(c)}:{p.AwaitingApproval}:{p.EstimatedTotalCost}:{quote}:{c.FloorplanOwed}:{c.Status}:"
                    + string.Join(',', p.Items.Select(i => $"{(int)i.PartId}:{(int)i.Tier}:{i.Completed}"));
         }));
-        if (sig == _plansSignature)
+        IReadOnlyList<RepairMethodQuote> methods = _comparePart is { } pick &&
+            planCars.FirstOrDefault() is { } selected && selected.Id == pick.CarId
+            ? sim.Guide.CompareRepairMethods(sim, selected, pick.Part) : [];
+        if (methods.Count == 0) _comparePart = null;
+        if (sig == _plansSignature && methods.SequenceEqual(_methods))
         {
             return;
         }
 
+        _methods = methods;
         _plansSignature = sig;
         ClearChildren(_plansBox);
 
@@ -508,10 +516,8 @@ public partial class ReconWindow : HudWindow
             _plansBox.AddChild(Ui.Text(editable
                 ? "Choose methods before parts are ordered or work starts. Skip leaves that repair undone."
                 : "Methods are locked once parts are ordered or work starts. Unused kits return to stock if you cancel.", 275, UiTheme.Muted, 13));
-            var grid = new GridContainer { Columns = 3 };
-            grid.AddThemeConstantOverride("h_separation", 10);
-            grid.AddThemeConstantOverride("v_separation", 4);
-            foreach (string title in new[] { "Repair", "Cost", "Method" }) grid.AddChild(Ui.Label(title, UiTheme.Muted, 13));
+            _plansBox.AddChild(Ui.Row(10, Ui.Text("Repair", 165, UiTheme.Muted, 13),
+                Ui.Text("Cost", 70, UiTheme.Muted, 13), Ui.Label("Method", UiTheme.Muted, 13)));
             foreach (var item in plan.Items)
             {
                 string partName = sim.Content.VehicleParts[(int)item.PartId].Name;
@@ -520,21 +526,17 @@ public partial class ReconWindow : HudWindow
                     partName += DiagnosticEngine.IsKnownBad(car.Part(item.PartId)) ? " (bad)" : " (worn)";
                 }
 
-                var partLabel = Ui.Text(partName, 175, null, 13);
-                partLabel.CustomMinimumSize = new Vector2(175, 0);
+                var partLabel = Ui.Text(partName, 165, null, 13);
 
                 var costLabel = Ui.Label(item.Tier == RepairTier.Skip ? "$0" : Ui.Money(item.EstimatedCost), UiTheme.Muted, 13);
                 costLabel.CustomMinimumSize = new Vector2(70, 0);
 
-                grid.AddChild(partLabel);
-                grid.AddChild(costLabel);
-
-
                 if (item.Completed || !editable)
                 {
                     string method = FormatTier(item.Tier);
-                    grid.AddChild(Ui.Text(item.Completed ? $"Done ({method})" : item.StockKitCredit > 0 ? $"{method} · kit reserved" : method,
-                        135, item.Completed ? UiTheme.Positive : UiTheme.Muted, 13));
+                    _plansBox.AddChild(Ui.Row(10, partLabel, costLabel,
+                        Ui.Text(item.Completed ? $"Done ({method})" : item.StockKitCredit > 0 ? $"{method} · kit reserved" : method,
+                            135, item.Completed ? UiTheme.Positive : UiTheme.Muted, 13)));
                 }
                 else
                 {
@@ -546,18 +548,45 @@ public partial class ReconWindow : HudWindow
                         choices.AddItem(FormatTier(tier), (int)tier);
                         if (tier == item.Tier) choices.Select(choices.ItemCount - 1);
                     }
-                    choices.ItemSelected += index =>
+                    void ApplyMethod(RepairTier tier)
                     {
-                        _session.Issue(new SetReconPartTierCommand(carId, partId, (RepairTier)choices.GetItemId((int)index)));
+                        _session.Issue(new SetReconPartTierCommand(carId, partId, tier));
                         _session.Sim.ProcessCommands();
                         Callable.From(Refresh).CallDeferred();
-                    };
-                    grid.AddChild(choices);
+                    }
+                    choices.ItemSelected += index => ApplyMethod((RepairTier)choices.GetItemId((int)index));
+                    bool comparing = _comparePart == (carId, partId);
+                    var compare = Ui.Button(comparing ? "Hide options" : "Compare", () =>
+                    {
+                        _comparePart = comparing ? null : (carId, partId);
+                        Callable.From(Refresh).CallDeferred();
+                    }, $"Compare methods for {partName} without changing the plan.");
+                    _plansBox.AddChild(Ui.Row(10, Ui.Column(2, partLabel, compare), costLabel, choices));
+                    if (comparing) ShowMethods(item.Tier, quote, ApplyMethod);
                 }
             }
-
-            _plansBox.AddChild(grid);
         }
+    }
+
+    private void ShowMethods(RepairTier current, ReconRoiEstimate baseline, Action<RepairTier> apply)
+    {
+        var box = Ui.Column(5, Ui.Text("Compare methods · Switching reprices the plan at today's rates. Cost and hours are for this part. Parts wait and gross change cover the whole car.", 310, UiTheme.Muted, 13));
+        foreach (var option in _methods.OrderByDescending(m => m.Plan.ProjectedRetailProfit))
+        {
+            var plan = option.Plan;
+            long delta = plan.ProjectedRetailProfit - baseline.ProjectedRetailProfit;
+            var button = Ui.Button(FormatTier(option.Tier), () => apply(option.Tier));
+            button.CustomMinimumSize = new Vector2(130, 0);
+            button.Disabled = option.Tier == current;
+            string change = button.Disabled ? "Current" : Ui.SignedMoney(delta);
+            var stats = Ui.Column(1,
+                Ui.Text($"{Ui.Money(option.ItemCost)} · {option.LaborHours:0.0} h · {plan.EstLeadDays}d parts wait", 205, null, 13),
+                Ui.Text($"Guide {Ui.Money(plan.ProjectedRetailValue)} · Gross {Ui.SignedMoney(plan.ProjectedRetailProfit)}", 205, null, 13),
+                Ui.Text(button.Disabled ? "Current plan" : $"Change in gross {change}", 205,
+                    button.Disabled || delta == 0 ? UiTheme.Muted : delta > 0 ? UiTheme.Positive : UiTheme.Negative, 13));
+            box.AddChild(Ui.Row(8, button, stats));
+        }
+        _plansBox.AddChild(Ui.Callout(box, UiTheme.Accent));
     }
 
     private static void ClearChildren(Node parent)

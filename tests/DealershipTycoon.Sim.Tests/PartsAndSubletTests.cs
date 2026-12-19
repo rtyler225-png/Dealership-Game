@@ -16,6 +16,47 @@ namespace DealershipTycoon.Sim.Tests;
 public class PartsAndSubletTests
 {
     [Fact]
+    public void Comparing_methods_matches_each_live_edit_without_changing_the_plan_or_reserving_parts()
+    {
+        var sim = CustomerTests.StockedLot(1);
+        var car = sim.Cars.Values.Single();
+        var plan = car.ActiveReconPlan = new ReconPlan { AwaitingApproval = true };
+        var pair = car.Parts.GroupBy(p => PartCategoryCatalog.CategoryOf(p.PartId)).First(g => g.Count() >= 2);
+        foreach (var p in pair.Take(2)) plan.MutableItems.Add(new ReconPlanItem(p.PartId, RepairTier.Oem, 0, 0, 0));
+        var part = plan.Items[0].PartId;
+        sim.PartsMarket.MutableStockUnits[pair.Key] = 1;
+        Assert.True(new SetReconPartTierCommand(car.Id, part, RepairTier.Oem).Execute(sim).Succeeded);
+        string Snapshot() => SaveSerializer.Serialize(sim.CreateSave() with { SavedAtUtc = default });
+        var before = Snapshot();
+        var choices = sim.Guide.CompareRepairMethods(sim, car, part);
+        Assert.Equal(before, Snapshot());
+        Assert.Equal(Enum.GetValues<RepairTier>().Where(t => DiagnosticEngine.IsRepairTierAllowed(sim.Content, car, part, t)),
+            choices.Select(q => q.Tier));
+        Assert.Equal(0, choices.Single(q => q.Tier == RepairTier.Skip).ItemCost);
+        foreach (var choice in choices)
+        {
+            Assert.True(new SetReconPartTierCommand(car.Id, part, choice.Tier).Execute(sim).Succeeded);
+            Assert.Equal(choice.ItemCost, plan.Items[0].EstimatedCost);
+            Assert.Equal(choice.LaborHours, plan.Items[0].LaborHours);
+            Assert.Equal(choice.Plan, sim.Guide.EstimateReconRoi(sim, car));
+            Assert.Equal(RepairTier.Oem, plan.Items[1].Tier);
+        }
+        Assert.Equal(1, sim.PartsMarket.StockCount(pair.Key));
+        Assert.True(new SetReconPartTierCommand(car.Id, part, RepairTier.Oem).Execute(sim).Succeeded);
+        long originalCost = plan.Items[0].EstimatedCost;
+        sim.PartsMarket.MutableCategories[pair.Key].PriceIndex = 1.75;
+        var repriced = sim.Guide.CompareRepairMethods(sim, car, part);
+        var kept = repriced.Single(q => q.Tier == RepairTier.Oem);
+        Assert.Equal(originalCost, kept.ItemCost);
+        Assert.Equal(sim.Guide.EstimateReconRoi(sim, car), kept.Plan);
+        var alternative = repriced.Single(q => q.Tier == RepairTier.Salvage);
+        Assert.True(new SetReconPartTierCommand(car.Id, part, alternative.Tier).Execute(sim).Succeeded);
+        Assert.Equal(alternative.Plan, sim.Guide.EstimateReconRoi(sim, car));
+        car.WaitingForPartsUntilDay = sim.Today + 1;
+        Assert.Empty(sim.Guide.CompareRepairMethods(sim, car, part));
+    }
+
+    [Fact]
     public void Quick_stock_purchase_respects_the_price_shown_at_checkout()
     {
         var sim = PlayableScenarios.Create(TestContent.Database, "route9_early", 44);

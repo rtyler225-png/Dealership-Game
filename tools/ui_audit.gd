@@ -504,9 +504,28 @@ func audit_shop():
 			await wait_frames(6)
 			verify(shop.find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree() and l.text.contains("Reserved for " + choice.get_slice(" · ", 0))), "selected mechanic displayed")
 			await inspect_panel(shop, "reserved mechanic")
+	var compare = visible_button("Compare")
+	verify(compare != null, "compare repair methods")
+	if compare:
+		compare.pressed.emit()
+		await inspect_panel(shop, "method comparison in narrow repair details")
+		verify(shop_quote(shop) == before, "preview leaves plan untouched")
+		var methods = shop.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree() and not b is OptionButton and b.text in ["Best parts", "Skip repair", "Cheap part", "Used part", "Quick patch", "Bulletproof", "Rebuilt part"])
+		verify(methods.size() >= 4 and methods.filter(func(b): return b.disabled).size() == 1, "current method marked")
+		var original = methods.filter(func(b): return b.disabled)[0].text
+		var other = methods.filter(func(b): return b.text == ("Best parts" if original == "Skip repair" else "Skip repair"))[0]
+		other.pressed.emit()
+		await wait_frames(6)
+		verify(shop_quote(shop) != before, "comparison applies a method")
+		var restore = shop.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree() and not b is OptionButton and b.text == original)[0]
+		restore.pressed.emit()
+		await wait_frames(6)
+		verify(shop_quote(shop) == before, "restoring original method restores quote")
+		visible_button("Hide options").pressed.emit()
+		await wait_frames(6)
 	var changed = false
 	for picker in shop.find_children("*", "OptionButton", true, false):
-		if not picker.is_visible_in_tree() or not picker.get_parent() is GridContainer: continue
+		if not picker.is_visible_in_tree() or not picker.get_parent() is HBoxContainer: continue
 		for i in picker.item_count:
 			if picker.get_item_text(i) == ("Best parts" if picker.text == "Skip repair" else "Skip repair"):
 				picker.select(i)
