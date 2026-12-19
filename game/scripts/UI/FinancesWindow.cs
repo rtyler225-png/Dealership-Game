@@ -16,6 +16,11 @@ public partial class FinancesWindow : HudWindow
     private GameSession _session = null!;
     private Label _summary = null!;
     private Label _cashOutlook = null!;
+    private Tree _bills = null!;
+    private ColumnChooser _billColumns = null!;
+    private Label _billSummary = null!;
+    private IReadOnlyList<CashOutlook> _lastBills = [];
+    private int _firstBill = -1;
     private Label _cashRecovery = null!;
     private Control _cashRecoveryCard = null!;
     private Button _reviewCashSale = null!;
@@ -84,9 +89,17 @@ public partial class FinancesWindow : HudWindow
         var openAnalyticsBtn = Ui.Button("Open Analytics & Charts (Y)", () =>
             _session.FollowLink("finances", "analytics", () => _session.ShowWindow("analytics")));
         Page("Overview", _cashOutlook, _cashRecoveryCard,
+            Ui.Button("Review upcoming bills", () => _openPage("Upcoming bills")),
             Ui.Row(12, Ui.Label("This month at a glance", UiTheme.Accent, 20), openAnalyticsBtn),
             _overview, new HSeparator(), _stock,
             Ui.Text("Profit is counted when a car leaves the store. Construction and paying down the car loan move cash but not profit: see Cash in and out. A store loan counts in full on the day of the sale; what never arrives is written off.", 650, UiTheme.Muted, 13));
+        _billSummary = Ui.Text("", 560, UiTheme.Accent, 14);
+        _bills = Ui.DataList("upcoming-bills", ["Date", "Running costs", "Interest", "Principal", "Bank", "Bills", "Cash left", "Wages", "Upkeep"],
+            [75, 118, 77, 84, 68, 80, 96, 78, 80], new Vector2(630, 224),
+            () => { _firstBill = -1; RefreshBills(); }, out _billColumns, defaultColumns: 7);
+        Page("Upcoming bills", Ui.Label("Next seven midnights", UiTheme.Accent, 20), _billSummary, _bills,
+            Ui.Button("Review cars with principal due", () => _session.FollowLink("finances", "inventory", _session.ShowPaydownReview)),
+            Ui.Text("Running costs include wages, upkeep and ads. Interest and principal cover cars held in stock. Bank includes scheduled bank installments. Assumes current rates and on-time payments. Excludes sales, customer payments, repairs and new purchases including automatic parts orders.", 560, UiTheme.Muted, 13));
         _flows = new GridContainer { Columns = 3 }; _flows.AddThemeConstantOverride("h_separation", 24);
         Page("Cash in and out", Ui.Label("Cash in and out", UiTheme.Accent, 20), _flows);
         _cars = Ui.Text("", 650, null, 14);
@@ -159,6 +172,7 @@ public partial class FinancesWindow : HudWindow
         {
             _activePage = title;
             foreach (var page in pages) page.Value.Visible = page.Key == title;
+            if (title == "Upcoming bills") RefreshBills();
             if (IsVisibleInTree()) FitVisibleTableColumns();
         }
         topics.ItemSelected += () => { if (topics.GetSelected() is { } item) ShowPage(item.GetMetadata(0).AsString()); };
@@ -315,6 +329,40 @@ public partial class FinancesWindow : HudWindow
         Ui.RestoreListPosition(_loans, anchor);
     }
 
+    private void RefreshBills()
+    {
+        var sim = _session.Sim;
+        var days = sim.UpcomingBills();
+        if (_firstBill == sim.NextBillingDay && days.SequenceEqual(_lastBills) && ReferenceEquals(_lastSim, sim)) return;
+        _lastBills = days;
+        _firstBill = sim.NextBillingDay;
+        int shortage = Enumerable.Range(0, days.Count).FirstOrDefault(i => days[i].CashAfterBills < 0, -1);
+        _billSummary.Text = sim.State.Rules.Sandbox ? "Sandbox · bills do not reduce your cash."
+            : shortage >= 0 ? $"First projected shortfall · {sim.Calendar.DateOf(_firstBill + shortage).FormatCompact(sim.Calendar.DaysPerMonth)} · {Ui.Money(-days[shortage].CashAfterBills)} needed."
+            : $"Bills total {Ui.Money(days.Sum(d => d.Bills))} · Cash left {Ui.Money(days[^1].CashAfterBills)}.";
+        _billSummary.Modulate = shortage >= 0 ? UiTheme.Negative : Colors.White;
+        _bills.Clear();
+        var root = _bills.CreateItem();
+        for (int i = 0; i < days.Count; i++)
+        {
+            var bill = days[i];
+            int day = _firstBill + i;
+            var date = sim.Calendar.DateOf(day);
+            var row = _bills.CreateItem(root);
+            row.SetMetadata(0, day);
+            _billColumns.Set(row, 0, $"{date.ShortMonthName} {date.DayOfMonth}", tip: date.FormatCompact(sim.Calendar.DaysPerMonth), sortValue: day);
+            _billColumns.Set(row, 1, Ui.Money(bill.Wages + bill.Upkeep), tip: $"Wages {Ui.Money(bill.Wages)} · Upkeep and ads {Ui.Money(bill.Upkeep)}", sortValue: bill.Wages + bill.Upkeep);
+            _billColumns.Set(row, 2, Ui.Money(bill.Interest), sortValue: bill.Interest);
+            _billColumns.Set(row, 3, Ui.Money(bill.LoanPaydowns), sortValue: bill.LoanPaydowns);
+            _billColumns.Set(row, 4, Ui.Money(bill.BankLoanPayments), sortValue: bill.BankLoanPayments);
+            _billColumns.Set(row, 5, Ui.Money(bill.Bills), sortValue: bill.Bills);
+            _billColumns.Set(row, 6, Ui.Money(bill.CashAfterBills), bill.CashAfterBills < 0 ? UiTheme.Negative : UiTheme.Positive, sortValue: bill.CashAfterBills);
+            _billColumns.Set(row, 7, Ui.Money(bill.Wages), sortValue: bill.Wages);
+            _billColumns.Set(row, 8, Ui.Money(bill.Upkeep), sortValue: bill.Upkeep);
+        }
+        Ui.RestoreTableSelection(_bills);
+    }
+
     protected override void Refresh()
     {
         var sim = _session.Sim;
@@ -336,6 +384,7 @@ public partial class FinancesWindow : HudWindow
         _summary.Modulate = rules.Bankrupt || ledger.Cash < 0 ? UiTheme.Negative : Colors.White;
 
         var outlook = sim.GetCashOutlook();
+        if (_activePage == "Upcoming bills") RefreshBills();
         _cashOutlook.Visible = !rules.Sandbox;
         _cashOutlook.Text = $"Next {CashOutlook.Days} days at today's costs · {Ui.Money(outlook.Bills)} in bills\n"
             + $"Wages {Ui.Money(outlook.Wages)} · Upkeep {Ui.Money(outlook.Upkeep)} · Interest {Ui.Money(outlook.Interest)} · Early car-loan payments {Ui.Money(outlook.LoanPaydowns)}"

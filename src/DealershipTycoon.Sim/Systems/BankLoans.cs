@@ -102,14 +102,29 @@ public static class BankLoans
     }
 
     /// <summary>Total scheduled bank loan payments due in the next <paramref name="days"/> days.</summary>
-    public static long DueWithin(Simulation sim, int days)
+    public static long DueWithin(Simulation sim, int days) => ProjectPayments(sim, days, default);
+
+    internal static long ProjectPayments(Simulation sim, int days, Span<long> payments)
     {
         long total = 0;
-        int cutoff = sim.Today + days;
-        foreach (var loan in sim.State.BankLoans.Where(l => l.Status == BankLoanStatus.Active && l.NextDueDay <= cutoff))
+        int first = sim.NextBillingDay;
+        foreach (var loan in sim.State.BankLoans)
         {
-            long interest = (long)Math.Round(loan.RemainingBalance * (loan.Apr / 12.0));
-            total += Math.Min(loan.PaymentAmount, loan.RemainingBalance + interest);
+            if (loan.Status != BankLoanStatus.Active) continue;
+            long balance = loan.RemainingBalance;
+            int made = loan.PaymentsMade;
+            int due = loan.NextDueDay;
+            for (int i = 0; i < days && balance > 0 && made < loan.TermPayments; i++)
+            {
+                if (first + i < due) continue;
+                long interest = (long)Math.Round(balance * (loan.Apr / 12.0));
+                long payment = Math.Min(loan.PaymentAmount, balance + interest);
+                if (!payments.IsEmpty) payments[i] += payment;
+                total += payment;
+                balance -= Math.Max(1, payment - interest);
+                made++;
+                due += sim.Calendar.DaysPerMonth;
+            }
         }
 
         return total;

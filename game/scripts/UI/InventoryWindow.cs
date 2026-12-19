@@ -29,6 +29,8 @@ public partial class InventoryWindow : HudWindow
         new("Dealer gross", 116, false, "Dealer offer less total invested today.", true),
         new("Cash released", 125, false, "Dealer offer less outstanding car loan today.", true),
         new("7d interest", 105, false, "Interest over the next seven days at today's rates if you keep the car.", true),
+        new("Principal due", 118, false, "Early car-loan payment in the next seven days.", true),
+        new("Due date", 106, false, "Next scheduled principal payment within seven days.", true),
         new("Cost", 76, false, "Everything you have put into the car: purchase, repairs and interest."),
         new("Worth", 76, false, "What the price guide says it is worth on a lot today."),
         new("Buyers", 90, false, "The kind of shopper it suits."),
@@ -38,8 +40,8 @@ public partial class InventoryWindow : HudWindow
     ];
     private static readonly int DefaultTableWidth = Ui.ListWidth(Columns.Where(d => d.Default).Select(d => d.Width));
 
-    private static readonly string[] Filters = ["All stock", "Needs attention", "On sale", "In the shop", "Waiting for parking", "Away from the lot", "Long time in stock", "Off sale", "Service vehicles", "Dealer sale preview", "Price cut preview", "Protected stock"];
-    private enum StockFilter { All, Attention, Display, Shop, Parking, Away, Aging, OffSale, Service, DealerReview, MarkdownReview, Protected }
+    private static readonly string[] Filters = ["All stock", "Needs attention", "On sale", "In the shop", "Waiting for parking", "Away from the lot", "Long time in stock", "Off sale", "Service vehicles", "Dealer sale preview", "Price cut preview", "Protected stock", "Principal due in 7d"];
+    private enum StockFilter { All, Attention, Display, Shop, Parking, Away, Aging, OffSale, Service, DealerReview, MarkdownReview, Protected, Paydowns }
     private IReadOnlyDictionary<int, long> _cuts = new Dictionary<int, long>();
     private HashSet<int> _dealerIds = [];
 
@@ -153,6 +155,7 @@ public partial class InventoryWindow : HudWindow
         }
         session.DealerReviewRequested += () => Review(StockFilter.DealerReview);
         session.MarkdownReviewRequested += () => Review(StockFilter.MarkdownReview);
+        session.PaydownReviewRequested += () => Review(StockFilter.Paydowns);
         session.SelectionChanged += () =>
         {
             if (Visible && !Minimized && !_suppressSelect && !_visibleIds.Contains(session.SelectedCarId)) RevealSelectedCar();
@@ -205,6 +208,12 @@ public partial class InventoryWindow : HudWindow
 
     private void RefreshArrivals(Simulation sim)
     {
+        _changePolicy.Visible = (StockFilter)_filter.Selected != StockFilter.Paydowns;
+        if (!_changePolicy.Visible)
+        {
+            _arrivalsNote.Text = "Next step shows the payment date and principal. Interest drops after the payment posts.";
+            return;
+        }
         bool dealerReview = (StockFilter)_filter.Selected == StockFilter.DealerReview;
         _changePolicy.TooltipText = SellingFilter ? "Automatic sales and price cuts are in Selling" : "New arrivals are set in Store policies (P)";
         if (SellingFilter && !dealerReview)
@@ -418,6 +427,7 @@ public partial class InventoryWindow : HudWindow
             StockFilter.DealerReview => _dealerIds.Contains(car.Id),
             StockFilter.MarkdownReview => _cuts.ContainsKey(car.Id),
             StockFilter.Protected => car.SkipAutoWholesale || car.SkipMarkdowns,
+            StockFilter.Paydowns => sim.UpcomingPaydownDay(car).HasValue,
             _ => true,
         };
         return inFilter && CarActions.Matches(_session, car, terms);
@@ -446,7 +456,8 @@ public partial class InventoryWindow : HudWindow
         var terms = SearchTerms();
         var cars = stock.Where(c => Matches(sim, c.Car, c.Advice.Color, terms)).ToList();
         _visibleIds = cars.Select(c => c.Car.Id).ToHashSet();
-        _fleetPricing.Visible = !SellingFilter && cars.Count == stock.Count;
+        bool paydowns = (StockFilter)_filter.Selected == StockFilter.Paydowns;
+        _fleetPricing.Visible = !SellingFilter && !paydowns && cars.Count == stock.Count;
         int needYou = cars.Count(c => Urgency(c.Advice.Color) <= 1);
         string shownCount = cars.Count == stock.Count ? $"{cars.Count} car{(cars.Count == 1 ? string.Empty : "s")}" : $"{cars.Count} of {stock.Count} cars";
         _summary.Text = stock.Count == 0
@@ -460,13 +471,15 @@ public partial class InventoryWindow : HudWindow
             _summary.Text = $"{shownCount} · Automatic price cuts {(sim.State.Rules.Markdowns.Enabled ? "on" : "off")} · {Ui.Money(cars.Sum(c => _cuts[c.Car.Id]))} in potential cuts next midnight.";
         if ((StockFilter)_filter.Selected == StockFilter.Aging)
             _summary.Text = $"{shownCount} · At least {content.Balance.Inventory.AgedCarDays} days on the lot · {Ui.Money(cars.Sum(c => sim.NextWeekCarLoan(c.Car).Interest))} projected interest over 7 days.";
+        if (paydowns)
+            _summary.Text = $"{shownCount} · Next 7 days if held · {Ui.Money(cars.Sum(c => sim.NextWeekCarLoan(c.Car).Paydown))} principal due · {Ui.Money(cars.Sum(c => sim.NextWeekCarLoan(c.Car).Interest))} interest.";
 
         if (!_visibleIds.Contains(_fallbackId)) _fallbackId = 0;
 
         // Rebuilding the list resets its scroll position, so only do it when something shown has changed.
         // The shown car is selected in place (not by rebuilding), so clicking a car low in the list keeps the scroll.
         string signature = string.Join(';', cars.Select(c => $"{c.Car.Id},{c.Car.StickerPrice},{c.Car.TotalInvested},{c.Car.FloorplanOwed},{c.Car.TitleBrand},{c.Advice.Tag},{c.Car.SkipAutoWholesale},{c.Car.SkipMarkdowns},{_cuts.GetValueOrDefault(c.Car.Id)}"))
-            + $"|{sim.Today}|{sim.Ledger.CreditScore}|{sim.Market.PrimeRate}|{sim.State.Rules.FreezeMarket}|{_columns.Signature}";
+            + $"|{sim.Today}|{sim.NextBillingDay}|{sim.Ledger.CreditScore}|{sim.Market.PrimeRate}|{sim.State.Rules.FreezeMarket}|{_columns.Signature}";
         if (signature != _signature)
         {
             var position = _signature.Length > 0 ? Ui.CaptureListPosition(_tree) : default;
@@ -490,6 +503,7 @@ public partial class InventoryWindow : HudWindow
             ? "Your cars show up here once you buy them. Each one tells you what it needs next."
             : dealerReview ? "No matching cars qualify for the next dealer sale. Check the limits under Store policies → Selling."
             : cutReview ? "No matching cars qualify for the next price cut. Check the schedule under Store policies → Selling."
+            : paydowns ? "No matching cars have principal due in the next seven days."
             : "No cars match your search and filter.";
     }
 
@@ -498,6 +512,8 @@ public partial class InventoryWindow : HudWindow
         var sim = _session.Sim;
         // The list's own order: most urgent first. The column titles re-sort it on top of this.
         var list = cars.OrderBy(c => Urgency(c.Advice.Color)).ThenByDescending(c => c.Car.DaysInStock(sim.Today)).ToList();
+        bool paydowns = (StockFilter)_filter.Selected == StockFilter.Paydowns;
+        if (paydowns) list = list.OrderBy(c => sim.UpcomingPaydownDay(c.Car)).ToList();
         if (_fallbackId == 0 && list.Count > 0)
         {
             _fallbackId = list[0].Car.Id;
@@ -539,9 +555,16 @@ public partial class InventoryWindow : HudWindow
                 _columns.Set(item, "Dealer gross", Ui.SignedMoney(gross), gross < 0 ? UiTheme.Negative : UiTheme.Positive, sortValue: gross);
                 _columns.Set(item, "Cash released", Ui.SignedMoney(cash), sortValue: cash);
             }
-            if (_columns.Slot("7d interest") >= 0)
+            if (paydowns || _columns.Slot("7d interest") >= 0 || _columns.Slot("Principal due") >= 0 || _columns.Slot("Due date") >= 0)
             {
                 var bill = sim.NextWeekCarLoan(car);
+                int? due = sim.UpcomingPaydownDay(car);
+                var date = sim.Calendar.DateOf(due ?? sim.Today);
+                string when = due.HasValue ? $"{date.ShortMonthName} {date.DayOfMonth}" : "—";
+                _columns.Set(item, "Principal due", due.HasValue ? Ui.Money(bill.Paydown) : "—", sortValue: bill.Paydown);
+                _columns.Set(item, "Due date", when, sortValue: due ?? int.MaxValue);
+                if (paydowns) _columns.Set(item, "Next step", $"{when} · {Ui.Money(bill.Paydown)}", UiTheme.Accent,
+                    $"Principal due at midnight. Seven-day interest {Ui.Money(bill.Interest)}.", due ?? int.MaxValue);
                 _columns.Set(item, "7d interest", Ui.Money(bill.Interest), tip: $"Also due in principal payments · {Ui.Money(bill.Paydown)}", sortValue: bill.Interest);
             }
             _columns.Set(item, "Cost", Ui.Money(car.TotalInvested));

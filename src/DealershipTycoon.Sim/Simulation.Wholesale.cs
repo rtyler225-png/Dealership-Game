@@ -8,7 +8,16 @@ namespace DealershipTycoon.Sim;
 
 public sealed partial class Simulation
 {
-    internal int NextBillingDay => Clock.Tick % SimTime.TicksPerDay == 0 ? Today : Today + 1;
+    public int NextBillingDay => Clock.Tick % SimTime.TicksPerDay == 0 ? Today : Today + 1;
+
+    public IReadOnlyList<CashOutlook> UpcomingBills()
+    {
+        var schedule = new CashOutlook[CashOutlook.Days];
+        DailySystem.EstimateCashOutlook(this, schedule);
+        return schedule;
+    }
+
+    public int? UpcomingPaydownDay(Car car) => DailySystem.UpcomingPaydownDay(this, car);
 
     public (long Interest, long Paydown) NextWeekCarLoan(Car car) =>
         DailySystem.ProjectCarLoan(this, car, NextBillingDay, CashOutlook.Days);

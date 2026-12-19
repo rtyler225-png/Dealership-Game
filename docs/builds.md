@@ -2829,3 +2829,11 @@ In Cars, use Long time in stock to see the age threshold and projected seven-day
 Protected stock shows cars with either exclusion. Price cut preview shows eligible cars and the projected reduction in Next step. Hover the reduction to see the projected sticker. Open it from Store policies > Selling > Markdown schedule and profit protection > Review price cuts. The preview includes projected midnight interest and skips scheduled dealer sales. It also works while markdowns are disabled. Actual cuts depend on rates and availability at midnight.
 
 Right-click a Cars header to show Protection or Price cut in other views. No changes to save format or scenario tuning. Verified with 78 targeted tests and 556 headless UI checks.
+
+## Build 210 - Upcoming bills and dated inventory payments
+
+Open Money > Upcoming bills or use Review upcoming bills on the overview. The next seven midnight bills show running costs, car-loan interest, early principal payments, bank installments, daily totals and the running cash balance. The summary flags the first projected shortfall. Right-click column titles to show wages and upkeep separately.
+
+Review cars with principal due opens Cars filtered to loans requiring a payment in the next seven days. Next step shows each amount and date. Principal due and Due date are also optional columns in other stock views.
+
+The forecast assumes current rates, staffing, hours and ads, with all cars held and scheduled bills paid on time. It excludes customer receipts, new purchases, parts orders and repairs. Interest falls after principal posts. Bank installments use the same seven midnights as the other bills, including repeated installments on short calendars. No save or scenario tuning changes.

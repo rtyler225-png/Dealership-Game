@@ -583,7 +583,7 @@ public partial class CarDetails : VBoxContainer
             var bill = sim.NextWeekCarLoan(car);
             _dealerComparison.Text = $"Dealer offer {Ui.Money(wholesale)} · gross {Ui.SignedMoney(wholesale - car.TotalInvested)} · cash after payoff {Ui.SignedMoney(wholesale - car.FloorplanOwed)}. "
                 + $"Hold 7 days at current rates · {Ui.Money(bill.Interest)} interest"
-                + (bill.Paydown > 0 ? $" and {Ui.Money(bill.Paydown)} principal due." : ".");
+                + (sim.UpcomingPaydownDay(car) is int day ? $" and {Ui.Money(bill.Paydown)} principal due {sim.Calendar.DateOf(day).FormatCompact(sim.Calendar.DaysPerMonth)}." : ".");
         }
 
         var roi = sim.Guide.EstimateReconRoi(sim, car);

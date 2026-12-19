@@ -206,6 +206,12 @@ public class InventoryTests
         long initialCash = sim.Ledger.Cash;
 
         var outlook = sim.GetCashOutlook();
+        var schedule = sim.UpcomingBills();
+        Assert.Equal(sim.NextBillingDay, sim.UpcomingPaydownDay(car));
+        Assert.Equal(outlook.LoanPaydowns, schedule[0].LoanPaydowns);
+        Assert.Equal(outlook.Interest, schedule.Sum(d => d.Interest));
+        Assert.Equal(outlook.Bills, schedule.Sum(d => d.Bills));
+        Assert.Equal(outlook.CashAfterBills, schedule[^1].CashAfterBills);
 
         Assert.Equal(sim.Staff.Single().DailyWage * 6, outlook.Wages);
         Assert.True(outlook.LoanPaydowns > 0);
@@ -214,9 +220,38 @@ public class InventoryTests
         {
             sim.Tick();
             sim.DrainEvents([]);
+            if ((i + 1) % SimTime.TicksPerDay == 0)
+                Assert.Equal(schedule[i / SimTime.TicksPerDay].CashAfterBills, sim.Ledger.Cash);
         }
 
         Assert.Equal(outlook.Bills, initialCash - sim.Ledger.Cash);
+        Assert.Null(sim.UpcomingPaydownDay(car));
+    }
+
+    [Fact]
+    public void Bills_start_at_unprocessed_midnight_and_include_repeat_installments_on_short_calendars()
+    {
+        var save = TestContent.NewGame().CreateSave();
+        var sim = Simulation.FromSave(TestContent.Database, save with
+        {
+            Clock = save.Clock with { Tick = SimTime.TicksPerDay, DaysPerMonth = 4 },
+        });
+        sim.State.Rules.Sandbox = false;
+        Economy.BankLoan Loan(int id, int day) => new()
+        {
+            Id = id, Purpose = Economy.BankLoanPurpose.General, Principal = 150, RemainingBalance = 150,
+            Apr = 0, TermPayments = 2, PaymentAmount = 100, OriginatedDay = 0, NextDueDay = day,
+        };
+        sim.State.MutableBankLoans.Add(Loan(1, sim.Today));
+        sim.State.MutableBankLoans.Add(Loan(2, sim.Today + 7));
+        var week = sim.UpcomingBills();
+        Assert.Equal(new long[] { 100, 0, 0, 0, 50, 0, 0 }, week.Select(d => d.BankLoanPayments));
+        Assert.Equal(150, sim.GetCashOutlook().BankLoanPayments);
+        Assert.Equal(150, sim.State.BankLoans[0].RemainingBalance);
+        sim.Tick();
+        Assert.Equal(new long[] { 0, 0, 0, 50, 0, 0, 100 }, sim.UpcomingBills().Select(d => d.BankLoanPayments));
+        sim.State.Rules.Sandbox = true;
+        Assert.All(sim.UpcomingBills(), day => Assert.Equal(0, day.Bills));
     }
 
     [Fact]
