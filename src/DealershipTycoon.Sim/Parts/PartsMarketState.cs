@@ -55,6 +55,22 @@ public sealed class PartsMarketState
 
     public int TotalStockUnits => _stockUnits.Values.Sum();
 
+    // A pulled kit keeps its shelf space until installed so a canceled job can return it.
+    public static int ReservedKits(Simulation sim) => sim.Cars.Values.Sum(car =>
+        car.ActiveReconPlan?.Items.Count(item => !item.Completed && item.StockKitCredit > 0) ?? 0);
+
+    internal void ReturnUnusedKits(ReconPlan? plan)
+    {
+        if (plan is null) return;
+        foreach (var item in plan.Items)
+        {
+            if (item.Completed || item.StockKitCredit <= 0) continue;
+            string category = PartCategoryCatalog.CategoryOf(item.PartId);
+            _stockUnits[category] = StockCount(category) + 1;
+            item.StockKitCredit = 0;
+        }
+    }
+
     public PartCategoryState? FindCategory(string categoryId) =>
         string.IsNullOrEmpty(categoryId) ? null : _categories.GetValueOrDefault(categoryId);
 

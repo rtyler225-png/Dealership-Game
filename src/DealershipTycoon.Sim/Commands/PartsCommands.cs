@@ -42,7 +42,7 @@ public sealed record OrderPartsStockCommand(IReadOnlyDictionary<string, int> Qua
     public static PartsStockQuote Quote(Simulation sim, IReadOnlyDictionary<string, int> quantities)
     {
         int capacity = PartsMarketState.PartsCapacity(sim);
-        int free = Math.Max(0, capacity - sim.PartsMarket.TotalStockUnits);
+        int free = Math.Max(0, capacity - sim.PartsMarket.TotalStockUnits - PartsMarketState.ReservedKits(sim));
         long units = 0, cost = 0;
         foreach (var (id, quantity) in quantities)
         {

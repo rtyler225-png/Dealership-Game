@@ -328,6 +328,21 @@ func audit_shop():
 	split.split_offsets = PackedInt32Array([-1])
 	await inspect_panel(shop, "narrow repair details")
 	verify(details.size.x < old_width and details.size.x >= details.custom_minimum_size.x, "repair divider respects minimum")
+	var assign = visible_button("Assign mechanic to 1 job")
+	verify(assign != null, "assign pending repair")
+	if assign:
+		assign.pressed.emit()
+		await wait_frames(4)
+		var menus = root.find_children("*", "PopupMenu", true, false).filter(func(m): return m.visible and m.item_count > 1 and m.get_item_text(0) == "Any mechanic")
+		verify(menus.size() == 1, "mechanic choices")
+		if menus.size() == 1:
+			var menu = menus[0]
+			var choice = menu.get_item_text(1)
+			verify(choice.contains("Heading to post") or choice.contains("Waiting for work"), "current mechanic activity")
+			menu.id_pressed.emit(1)
+			await wait_frames(6)
+			verify(shop.find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree() and l.text.contains("Reserved for " + choice.get_slice(" · ", 0))), "selected mechanic displayed")
+			await inspect_panel(shop, "reserved mechanic")
 	var changed = false
 	for picker in shop.find_children("*", "OptionButton", true, false):
 		if not picker.is_visible_in_tree() or not picker.get_parent() is GridContainer: continue

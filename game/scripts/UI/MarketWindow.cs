@@ -156,7 +156,7 @@ public partial class MarketWindow : HudWindow
         _carsTab.Modulate = !_parts ? UiTheme.Accent : Colors.White;
         _partsTab.Modulate = _parts ? UiTheme.Accent : Colors.White;
         int cap = PartsMarketState.PartsCapacity(sim);
-        _summary.Text = _parts ? $"{sim.PartsMarket.TotalStockUnits} of {cap} stock spaces used. Parts kept here avoid repair-order waits."
+        _summary.Text = _parts ? $"{sim.PartsMarket.TotalStockUnits} available · {PartsMarketState.ReservedKits(sim)} reserved · {cap} stock spaces. Stocked parts avoid delivery waits."
             : $"New price guide in {sim.Calendar.DaysUntilNextBook(sim.Today)} days. Shoppers is the share walking in for each kind of car; {1 - Demographics.ShoppersWithAWant:P0} are open to anything.";
         var ids = _parts ? _session.Content.PartCategories.OrderBy(c => c.Name).Select(c => c.Id).ToList()
             : _session.Content.Segments.Select(segment => segment.Id).ToList();
@@ -320,7 +320,7 @@ public partial class MarketWindow : HudWindow
             var def = _session.Content.PartCategories.Get(_selected); var state = sim.PartsMarket.FindCategory(_selected);
             double index = state?.PriceIndex ?? 1; int days = state?.LeadDays ?? def.BaseLeadDays;
             long price = OrderPartsStockCommand.UnitPrice(sim, def);
-            int cap = PartsMarketState.PartsCapacity(sim), used = sim.PartsMarket.TotalStockUnits;
+            int cap = PartsMarketState.PartsCapacity(sim), used = sim.PartsMarket.TotalStockUnits + PartsMarketState.ReservedKits(sim);
             _orderUnits.MaxValue = Math.Max(cap, _order.GetValueOrDefault(_selected));
             _title.Text = def.Name;
             _advice.Text = cap == 0 ? "Build a parts room with Parts Shelves before buying stock."

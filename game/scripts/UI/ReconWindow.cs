@@ -156,11 +156,13 @@ public partial class ReconWindow : HudWindow
             Refresh();
         }
         var options = new List<ContextOption> { new("Any mechanic", () => Assign(null)) };
-        foreach (var tech in sim.Staff.Where(s => s.Role == "recon_tech").OrderBy(s => s.Name))
+        foreach (var tech in sim.Staff.Where(s => s.Role == "recon_tech")
+                     .OrderByDescending(s => sim.FindPerson(s.PersonId)?.Staff?.Task == StaffTask.Idle)
+                     .ThenBy(s => s.Name))
         {
             int reserved = sim.Cars.Values.Count(c => c.RepairMechanicId == tech.Id);
             string specialty = tech.Specialty == StaffSpecialty.None ? "" : $" · {StaffWindow.SpecialtyName(tech)}";
-            options.Add(new($"{tech.Name}{specialty} · Diagnosis {tech.DiagnosticsSkill} · Repairs {tech.RepairSkill} · {reserved} reserved",
+            options.Add(new($"{tech.Name} · {StaffWindow.Activity(sim, tech)}{specialty} · Diagnosis {tech.DiagnosticsSkill} · Repairs {tech.RepairSkill} · {reserved} reserved",
                 () => Assign(tech.Id)));
         }
         _session.ShowContextMenu(_assignMechanic.GetGlobalRect().Position + new Vector2(0, _assignMechanic.Size.Y), options);
@@ -261,7 +263,7 @@ public partial class ReconWindow : HudWindow
             string equipLine = tools.Count == 0
                 ? "Diagnostic tools: none yet (buy them in Build mode so your mechanics guess wrong less often)"
                 : "Tools in the shop: " + string.Join(", ", tools.OrderBy(t => t).Select(FormatToolTag));
-            _toolsSummary.Text = $"{equipLine}\nParts in stock: {sim.PartsMarket.TotalStockUnits}/{partsCap}";
+            _toolsSummary.Text = $"{equipLine}\nParts · {sim.PartsMarket.TotalStockUnits} available · {DealershipTycoon.Sim.Parts.PartsMarketState.ReservedKits(sim)} reserved · {partsCap} spaces";
             _openParts.Visible = IntroCards.MarketOpen(sim);
         }
 
@@ -381,7 +383,7 @@ public partial class ReconWindow : HudWindow
             _progressSummary.Text = $"In line {positionInLine} of {_waiting.Length}. " + _progressSummary.Text;
         if (selectedForecast is not null) _progressSummary.Text += "\n" + ForecastText(selectedForecast);
         if (selectedCar?.RepairMechanicId is { } reserved && sim.FindStaff(reserved) is { } tech)
-            _progressSummary.Text += $"\nReserved for {tech.Name}. Other mechanics skip this job.";
+            _progressSummary.Text += $"\nReserved for {tech.Name} · {StaffWindow.Activity(sim, tech)}. Other mechanics skip this job.";
         RefreshMoves();
         if (_session.Runner.Speed == DealershipTycoon.Sim.Core.GameSpeed.Paused)
             _progressSummary.Text += " Time is paused: press Play to advance work.";
@@ -418,7 +420,7 @@ public partial class ReconWindow : HudWindow
         string sig = string.Join(';', planCars.Select(c =>
         {
             var p = c.ActiveReconPlan!;
-            return $"{c.Id}:{sim.ArbitrableDefect(c)}:{sim.CanSkipRepairs(c)}:{p.AwaitingApproval}:{p.EstimatedTotalCost}:{quote}:{c.FloorplanOwed}:{c.Status}:"
+            return $"{c.Id}:{sim.ArbitrableDefect(c)}:{sim.CanSkipRepairs(c)}:{sim.CanEditRepairMethods(c)}:{p.AwaitingApproval}:{p.EstimatedTotalCost}:{quote}:{c.FloorplanOwed}:{c.Status}:"
                    + string.Join(',', p.Items.Select(i => $"{(int)i.PartId}:{(int)i.Tier}:{i.Completed}"));
         }));
         if (sig == _plansSignature)
@@ -502,7 +504,10 @@ public partial class ReconWindow : HudWindow
 
             _plansBox.AddChild(header);
 
-            _plansBox.AddChild(Ui.Text("Pick a method per part. Skip leaves that repair undone.", 275, UiTheme.Muted, 13));
+            bool editable = sim.CanEditRepairMethods(car);
+            _plansBox.AddChild(Ui.Text(editable
+                ? "Choose methods before parts are ordered or work starts. Skip leaves that repair undone."
+                : "Methods are locked once parts are ordered or work starts. Unused kits return to stock if you cancel.", 275, UiTheme.Muted, 13));
             var grid = new GridContainer { Columns = 3 };
             grid.AddThemeConstantOverride("h_separation", 10);
             grid.AddThemeConstantOverride("v_separation", 4);
@@ -525,9 +530,11 @@ public partial class ReconWindow : HudWindow
                 grid.AddChild(costLabel);
 
 
-                if (item.Completed)
+                if (item.Completed || !editable)
                 {
-                    grid.AddChild(Ui.Label($"Done ({FormatTier(item.Tier)})", UiTheme.Positive, 13));
+                    string method = FormatTier(item.Tier);
+                    grid.AddChild(Ui.Text(item.Completed ? $"Done ({method})" : item.StockKitCredit > 0 ? $"{method} · kit reserved" : method,
+                        135, item.Completed ? UiTheme.Positive : UiTheme.Muted, 13));
                 }
                 else
                 {

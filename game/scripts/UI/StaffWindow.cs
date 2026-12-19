@@ -359,9 +359,11 @@ public partial class StaffWindow : HudWindow
 
     private string RoleName(string role) => _session.Content.Roles.TryGet(role, out var def) ? def.Name : role;
 
-    private string Doing(StaffMember staff)
+    private string Doing(StaffMember staff) => Activity(_session.Sim, staff);
+
+    internal static string Activity(DealershipTycoon.Sim.Simulation sim, StaffMember staff)
     {
-        if (_session.Sim.FindPerson(staff.PersonId)?.Staff is not { } mind)
+        if (sim.FindPerson(staff.PersonId)?.Staff is not { } mind)
         {
             return "Off shift";
         }

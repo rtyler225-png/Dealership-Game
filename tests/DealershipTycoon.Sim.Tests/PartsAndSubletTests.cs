@@ -174,18 +174,48 @@ public class PartsAndSubletTests
         var events = new List<SimEvent>();
         ReconPlan? observedPlan = null;
         long? engineRepairSpend = null;
+        bool testedCancellation = false, testedAfterArrival = false;
         for (int i = 0; i < SimTime.TicksPerDay * 4; i++)
         {
             long spentBeforeTick = car.ReconSpent;
             sim.Tick();
             sim.DrainEvents(events);
             observedPlan ??= car.ActiveReconPlan;
+            if (!testedCancellation && car.WaitingForPartsUntilDay > sim.Today)
+            {
+                var copy = Simulation.FromSave(sim.Content, SaveSerializer.Deserialize(SaveSerializer.Serialize(sim.CreateSave())));
+                var waiting = copy.Cars[car.Id];
+                Assert.Equal(1, PartsMarketState.ReservedKits(copy));
+                Assert.Equal(8, OrderPartsStockCommand.Quote(copy, new Dictionary<string, int> { ["engine"] = 1 }).FreeSpaces);
+                Assert.False(copy.CanEditRepairMethods(waiting));
+                Assert.False(copy.ApproveReconPlan(car.Id).Succeeded);
+                Assert.DoesNotContain(car.Id, copy.State.ReconQueue);
+                Assert.False(new SetReconPartTierCommand(car.Id, PartId.EngineMounts, RepairTier.Skip).Execute(copy).Succeeded);
+                waiting.WaitingForPartsUntilDay = copy.Today;
+                Assert.False(copy.QueueRecon(car.Id, true).Succeeded);
+                Assert.NotNull(waiting.ActiveReconPlan);
+                Assert.True(copy.SkipRepairs(car.Id).Succeeded);
+                Assert.False(copy.SkipRepairs(car.Id).Succeeded);
+                Assert.Equal(0, PartsMarketState.ReservedKits(copy));
+                Assert.Equal(2, copy.PartsMarket.StockCount("engine"));
+                Assert.Equal(0, waiting.ReconSpent);
+                testedCancellation = true;
+            }
+            if (!testedAfterArrival && car.WaitingForPartsUntilDay < 0 && car.Status == CarStatus.InRecon)
+            {
+                Assert.False(sim.CanEditRepairMethods(car));
+                Assert.False(new SetReconPartTierCommand(car.Id, PartId.TransmissionCore, RepairTier.Skip).Execute(sim).Succeeded);
+                testedAfterArrival = true;
+            }
             if (engineRepairSpend is null && observedPlan?.Items.Any(item => item.PartId == PartId.EngineMounts && item.Completed) == true)
                 engineRepairSpend = car.ReconSpent - spentBeforeTick;
         }
 
         // The engine kit came off the shelf (no wait for it), the unstocked transmission waited and arrived, and the
         // repair that used the kit was billed once: anything over the kit, not the full parts price again.
+        Assert.True(testedCancellation);
+        Assert.True(testedAfterArrival);
+        Assert.Equal(0, PartsMarketState.ReservedKits(sim));
         Assert.Equal(1, sim.PartsMarket.StockCount("engine"));
         Assert.Contains(events, e => e is CarWaitingForParts w && w.CarId == car.Id);
         Assert.Contains(events, e => e is CarPartsArrived a && a.CarId == car.Id);

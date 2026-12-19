@@ -2789,3 +2789,11 @@ Repairs now compares projected gross after the remaining work with two alternati
 The Repair bill column excludes finished or skipped parts. Right-click the queue header to add Repair advantage, After repairs, As-is gross, Dealer gross and Parts days. Check the plan for estimated costs including cleaning. Change a repair method to update the quote while paused. Sell to dealer is available while approval is pending. Confirmation shows the payoff impact and warns about lost auction return rights. The command rechecks approval, offer, outstanding loan and investment before completing a sale.
 
 Run tools/ui_audit.ps1 -Shop for a populated shop, narrow divider, method changes and dealer cancellation. The standard audit still covers all 16 windows. No save format or scenario tuning changes.
+
+## Build 205 - Mechanic availability and reserved parts
+
+Assign mechanic lists idle mechanics first and shows each person's current activity, skills and reservation count. The selected job shows what its assigned mechanic is doing.
+
+Change individual methods before the mechanic orders parts or starts the work. After that, the plan shows the committed methods and marks kits reserved from the parts room. Duplicate approvals cannot restart a waiting job, and a new inspection cannot replace an existing repair plan.
+
+A reserved kit holds its shelf space until installation. Canceling the job returns unused kits to available stock, including after loading a save. Installed kits stay charged to the car. The Market and Repairs windows distinguish available and reserved quantities. No changes to save format or starting lot tuning.

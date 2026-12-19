@@ -304,6 +304,7 @@ public sealed partial class Simulation
 
         if (car.ActiveReconPlan is { AwaitingApproval: true }) return CommandResult.Fail("Review and approve the existing repair plan in Shop first.");
         if (car.WaitingForPartsUntilDay > Today) return CommandResult.Fail("Parts are already on order. Work resumes when they arrive.");
+        if (car.ActiveReconPlan is not null) return CommandResult.Fail("This car already has a repair plan. Resume or cancel it in Repairs.");
         if (!ShopCouldHelp(car, deepTeardown))
         {
             return CommandResult.Fail("Your shop has already done what it can on this car.");
@@ -375,12 +376,18 @@ public sealed partial class Simulation
         return CommandResult.Ok;
     }
 
+    public bool CanEditRepairMethods(Car car) => car.ActiveReconPlan is not null
+        && car.WaitingForPartsUntilDay == 0 && car.ActiveReconPlan.Items.All(i => i.StockKitCredit == 0 && !i.Completed);
+
     internal CommandResult SetReconPartTier(int carId, PartId partId, RepairTier tier)
     {
         if (FindCar(carId) is not { } car || car.ActiveReconPlan is not { } plan)
         {
             return CommandResult.Fail("That car has no repair plan.");
         }
+
+        if (!CanEditRepairMethods(car))
+            return CommandResult.Fail("Parts have been ordered or work has started. Repair methods are locked for this visit.");
 
         if (!DiagnosticEngine.IsRepairTierAllowed(Content, car, partId, tier))
         {
@@ -413,7 +420,7 @@ public sealed partial class Simulation
 
     internal CommandResult ApproveReconPlan(int carId)
     {
-        if (FindCar(carId) is not { } car || car.ActiveReconPlan is not { } plan)
+        if (FindCar(carId) is not { } car || car.ActiveReconPlan is not { AwaitingApproval: true } plan)
         {
             return CommandResult.Fail("No repairs are waiting for your OK.");
         }
@@ -435,6 +442,7 @@ public sealed partial class Simulation
     /// <summary>Takes a car out of any porter or recon work (it's being sold or wholesaled).</summary>
     internal void ReleaseCarFromWork(Car car)
     {
+        PartsMarket.ReturnUnusedKits(car.ActiveReconPlan);
         car.RepairMechanicId = null;
         car.ReconStep = null;
         car.ReconTicksLeft = 0;

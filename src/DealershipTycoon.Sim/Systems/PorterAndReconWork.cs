@@ -393,6 +393,8 @@ internal static class ReconWork
                 car.DeepTeardownRequested = false;
                 car.WaitingForPartsUntilDay = 0;
                 var completedPlan = car.ActiveReconPlan;
+                // An unaffordable repair can finish the visit without installing its kit.
+                sim.PartsMarket.ReturnUnusedKits(completedPlan);
                 int foundProblems = completedPlan is null ? car.ReconDefectsFound : completedPlan.DiagnosedCount + completedPlan.MisdiagnosedCount;
                 int repairs = completedPlan?.Items.Count(item => item.Completed && item.Tier != RepairTier.Skip) ?? car.ReconDefectsFixed;
                 car.ReconDefectsFound = 0;
