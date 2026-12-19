@@ -23,6 +23,11 @@ public partial class MarketWindow : HudWindow
     private Control _restockPanel = null!;
     private SpinBox _target = null!, _budget = null!, _reserve = null!;
     private Button _toggleRestock = null!, _usePeak = null!;
+    private Control _singleTargets = null!, _bulkTargets = null!;
+    private SpinBox _batchUnits = null!;
+    private CheckBox _batchPeak = null!;
+    private Button _applyTargets = null!;
+    private Label _batchSummary = null!;
     private Label _preview = null!;
     private Label _summary = null!, _title = null!, _advice = null!, _description = null!, _macro = null!;
     private Button _carsTab = null!, _partsTab = null!, _rowActions = null!;
@@ -85,8 +90,7 @@ public partial class MarketWindow : HudWindow
         _target = Field("StockTarget", 0, 999);
         _budget = Field("RestockBudget", 1, 1_000_000);
         _reserve = Field("RestockReserve", 0, 100_000_000);
-        rules.AddChild(Ui.Text("Select a part type and set its target. Zero turns that type off. The spending limits cover all types.", 300, UiTheme.Muted, 13));
-        rules.AddChild(Ui.Row(6, Ui.Label("Target for this type"), _target));
+        rules.AddChild(Ui.Text("Ctrl-click or Shift-click to edit several types. Ctrl+A selects all. Zero clears a target. Spending limits cover all types.", 300, UiTheme.Muted, 13));
         _usePeak = Ui.Button("Use peak daily demand", () =>
         {
             var sim = _session.Sim;
@@ -96,7 +100,19 @@ public partial class MarketWindow : HudWindow
                 if (peak > 0) _target.Value = peak;
             }
         });
-        rules.AddChild(_usePeak);
+        _singleTargets = Ui.Column(6, Ui.Row(6, Ui.Label("Target for this type"), _target), _usePeak);
+        rules.AddChild(_singleTargets);
+        _batchUnits = new NumberBox { Name = "BatchStockTarget", MinValue = 0, MaxValue = 999, Value = 1,
+            SelectAllOnFocus = true, CustomMinimumSize = new Vector2(120, 0) };
+        _batchPeak = new CheckBox { Text = "Use each type’s peak demand" };
+        _batchSummary = Ui.Text("", 300, UiTheme.Muted, 13);
+        _applyTargets = Ui.Button("Review target changes", ReviewTargets);
+        _bulkTargets = Ui.Column(6, Ui.Row(6, Ui.Label("Target per type"), _batchUnits), _batchPeak,
+            _batchSummary, _applyTargets, Ui.Button("Clear selection", () => Ui.TableSelection(_list).Set([])));
+        rules.AddChild(_bulkTargets);
+        Ui.TableSelection(_list).Changed += RefreshBatch;
+        _batchUnits.ValueChanged += _ => RefreshBatch();
+        _batchPeak.Toggled += _ => RefreshBatch();
         rules.AddChild(Ui.Row(6, Ui.Label("Daily budget ($)"), _budget));
         rules.AddChild(Ui.Row(6, Ui.Label("Keep in cash ($)"), _reserve));
         _preview = Ui.Text("", 300, UiTheme.Muted, 13);
@@ -186,6 +202,9 @@ public partial class MarketWindow : HudWindow
         if (!ReferenceEquals(sim, _lastSim))
         {
             _lastSim = sim; _key = ""; _newsKey = ""; _selected = "";
+            Ui.TableSelection(_list).Set([]);
+            _batchUnits.SetValueNoSignal(1);
+            _batchPeak.SetPressedNoSignal(false);
             _order.Clear();
             _orderPending = false;
         }
@@ -274,23 +293,78 @@ public partial class MarketWindow : HudWindow
         ((Control)value.GetParent().GetChild(value.GetIndex() - 1)).Visible = show;
     }
 
+    private string[] SelectedParts() => Ui.TableSelection(_list).Picked.Where(_items.ContainsKey)
+        .OrderBy(id => _session.Content.PartCategories.Get(id).Name).ToArray();
+
+    private PartsReplenishment ProposedTargets(string[] ids) => _session.Sim.State.Rules.PartsRestock
+        .WithTargets(_session.Sim, ids, _batchPeak.ButtonPressed ? null : (int)_batchUnits.Value);
+
+    private void RefreshBatch()
+    {
+        if (!_parts) return;
+        var ids = SelectedParts();
+        var sim = _session.Sim;
+        var current = sim.State.Rules.PartsRestock;
+        _toggleRestock.Disabled = !current.Enabled && current.Targets.Count == 0;
+        _singleTargets.Visible = ids.Length < 2;
+        _bulkTargets.Visible = !_singleTargets.Visible;
+        if (ids.Length < 2) return;
+        _batchUnits.Editable = !current.Enabled && !_batchPeak.ButtonPressed;
+        _batchPeak.Disabled = current.Enabled;
+        if (current.Enabled)
+        {
+            _batchSummary.Text = $"{ids.Length} selected. Stop automatic orders to edit targets.";
+            _applyTargets.Disabled = true;
+            return;
+        }
+        var proposed = ProposedTargets(ids);
+        int changes = ids.Count(id => proposed.Targets.GetValueOrDefault(id) != current.Targets.GetValueOrDefault(id));
+        _applyTargets.Disabled = changes == 0;
+        if (changes > 0) _toggleRestock.Disabled = true;
+        var preview = proposed.Preview(sim);
+        _batchSummary.Text = $"{ids.Length} selected · {changes} changes. "
+            + (_batchPeak.ButtonPressed ? "Types with no requests keep their targets. " : "")
+            + $"Proposed order across all types · {Ui.Money(preview.Cost)}. {preview.Status}";
+    }
+
+    private void ReviewTargets()
+    {
+        var sim = _session.Sim;
+        var current = sim.State.Rules.PartsRestock;
+        var ids = SelectedParts();
+        if (!_parts || current.Enabled || ids.Length < 2) return;
+        var proposed = ProposedTargets(ids);
+        var changes = ids.Where(id => current.Targets.GetValueOrDefault(id) != proposed.Targets.GetValueOrDefault(id))
+            .Select(id => $"{sim.Content.PartCategories.Get(id).Name}   {current.Targets.GetValueOrDefault(id)} → {proposed.Targets.GetValueOrDefault(id)}").ToArray();
+        if (changes.Length == 0) return;
+        string message = $"Change {changes.Length} stock targets?\n" + string.Join("\n", changes)
+            + $"\nEstimated order across all types · {Ui.Money(proposed.Preview(sim).Cost)}.\nAutomatic orders will stay off.";
+        _session.RequestConfirm(message, () =>
+        {
+            if (_session.Sim != sim || !ReferenceEquals(current, sim.State.Rules.PartsRestock)) return;
+            _session.Issue(new SetPartsReplenishmentCommand(proposed));
+            sim.ProcessCommands();
+            Ui.TableSelection(_list).Set([]);
+            Refresh();
+        });
+    }
+
     private void SaveRestock(bool toggle)
     {
         if (!_parts || _selected.Length == 0) return;
         var sim = _session.Sim;
         var rule = sim.State.Rules.PartsRestock;
         if (rule.Enabled && !toggle) return;
-        var targets = new Dictionary<string, int>(rule.Targets);
-        if (_target.Value > 0) targets[_selected] = (int)_target.Value;
-        else targets.Remove(_selected);
-        _session.Issue(new SetPartsReplenishmentCommand(new(toggle && !rule.Enabled,
-            (long)_budget.Value, (long)_reserve.Value, targets)));
+        if (!toggle && !_bulkTargets.Visible) rule = rule.WithTargets(sim, [_selected], (int)_target.Value);
+        _session.Issue(new SetPartsReplenishmentCommand(rule with { Enabled = toggle && !rule.Enabled,
+            DailyBudget = (long)_budget.Value, CashReserve = (long)_reserve.Value }));
         sim.ProcessCommands();
         Refresh();
     }
 
     private void RefreshRestock()
     {
+        RefreshBatch();
         var sim = _session.Sim;
         var rule = sim.State.Rules.PartsRestock;
         _target.SetValueNoSignal(rule.Targets.GetValueOrDefault(_selected));
@@ -304,10 +378,9 @@ public partial class MarketWindow : HudWindow
             : peak == _target.Value ? "The target already matches peak demand." : null,
             "Set this target to the busiest day's requests. This does not place an order.");
         _toggleRestock.Text = rule.Enabled ? "Stop automatic orders" : "Enable automatic orders";
-        _toggleRestock.Disabled = !rule.Enabled && rule.Targets.Count == 0;
         var (order, cost, status) = rule.Preview(sim);
         string lines = string.Join(", ", order.Select(t => $"{t.Value} × {sim.Content.PartCategories.Get(t.Key).Name}"));
-        _preview.Text = $"Preview at current prices · {Ui.Money(cost)}" + (lines.Length > 0 ? $" for {lines}" : "") + $". {status}\n"
+        _preview.Text = $"Saved targets at current prices · {Ui.Money(cost)}" + (lines.Length > 0 ? $" for {lines}" : "") + $". {status}\n"
             + "Lowest stock first. Orders recalculate at midnight after bills. " + (rule.Enabled ? "Stop to edit." : "Automatic orders are off.");
     }
 

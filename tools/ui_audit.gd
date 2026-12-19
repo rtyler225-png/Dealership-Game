@@ -334,6 +334,44 @@ func exercise():
 			use_peak.pressed.emit()
 			await wait_frames(5)
 			verify(market.find_child("StockTarget", true, false).value == 4 and visible_button("Enable automatic orders") != null, "apply peak without enabling spending")
+		parts.grab_focus()
+		await key(KEY_A, true)
+		await inspect_panel(market, "batch stock targets")
+		var batch = market.find_child("BatchStockTarget", true, false)
+		var review = visible_button("Review target changes")
+		verify(review != null and batch.is_visible_in_tree(), "Ctrl+A opens bulk target controls")
+		if review:
+			batch.value = 2
+			await wait_frames(4)
+			verify(visible_button("Enable automatic orders").disabled, "pending targets cannot enable purchases")
+			for accept in [false, true]:
+				review.pressed.emit()
+				await wait_frames(4)
+				var dialogs = root.find_children("*", "ConfirmationDialog", true, false).filter(func(d): return d.visible and d.dialog_text.contains("Automatic orders will stay off"))
+				verify(dialogs.size() == 1, "review selected targets")
+				if dialogs.size() != 1: return
+				var dialog = dialogs[0]
+				verify(dialog.dialog_text.contains("4 → 2") and dialog.dialog_text.contains("0 → 2"), "preview old and new targets")
+				if accept: dialog.confirmed.emit()
+				else: dialog.canceled.emit()
+				dialog.hide()
+				await wait_frames(5)
+				verify(market.find_child("StockTarget", true, false).value == (2 if accept else 4), "confirm or cancel batch")
+			verify(not visible_button("Enable automatic orders").disabled, "committed targets keep orders off")
+			parts.grab_focus()
+			await key(KEY_A, true)
+			var peaks = visible_button("Use each type’s peak demand")
+			verify(peaks != null, "use per-category peaks")
+			if peaks:
+				peaks.button_pressed = true
+				await wait_frames(4)
+				review.pressed.emit()
+				await wait_frames(4)
+				var dialogs = root.find_children("*", "ConfirmationDialog", true, false).filter(func(d): return d.visible)
+				verify(dialogs.size() == 1 and dialogs[0].dialog_text.contains("2 → 4") and not dialogs[0].dialog_text.contains("2 → 0"), "peak mode preserves missing history")
+				if dialogs.size() == 1:
+					dialogs[0].canceled.emit()
+					dialogs[0].hide()
 
 func shop_quote(panel):
 	for label in panel.find_children("*", "Label", true, false):

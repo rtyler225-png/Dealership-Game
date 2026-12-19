@@ -2815,3 +2815,9 @@ A request counts when the mechanic checks the shelf for a part that would otherw
 Under Automatic parts orders, Use peak daily demand copies the busiest day's requests for the selected category into its target. It leaves spending disabled. Review the preview, daily budget and reserve before enabling orders.
 
 Save format 47 stores daily totals by category. Older careers begin tracking after loading. Existing order settings and starting lot tuning are unchanged.
+
+## Build 208 - Bulk stock targets
+
+In Market > Parts and stock, open Automatic parts orders and select multiple types with Ctrl-click, Shift-click or Ctrl+A. Stop automatic orders before changing targets. Enter one quantity for the selection, enter zero to clear those targets, or use each type's seven-day peak demand. Peak mode leaves types with no recent requests unchanged.
+
+Review target changes shows the old and new values and estimates the order across all types at current prices. Cancel keeps the saved targets. Confirm saves the changes and clears the selection. No purchase is made until you separately enable automatic orders and the nightly rules run. The daily budget, cash reserve, manual order and unselected targets are preserved. No save format or starting lot changes.

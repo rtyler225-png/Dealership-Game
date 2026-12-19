@@ -107,6 +107,36 @@ public class PartsReplenishmentTests
     }
 
     [Fact]
+    public void Batch_targets_preview_without_spending_preserve_limits_and_skip_missing_history()
+    {
+        var sim = Store();
+        var cash = sim.Ledger.Cash;
+        var rule = new PartsReplenishment(false, 850, 3000,
+            new Dictionary<string, int> { ["engine"] = 2, ["brakes"] = 3, ["transmission"] = 5 });
+        Assert.True(new SetPartsReplenishmentCommand(rule).Execute(sim).Succeeded);
+        string[] selected = ["engine", "brakes"];
+        sim.PartsMarket.RecordRequest(sim.Today, "engine", 2);
+        var peaks = rule.WithTargets(sim, selected, null);
+        Assert.Equal(1, peaks.Targets["engine"]);
+        Assert.Equal(3, peaks.Targets["brakes"]);
+        Assert.Equal(5, peaks.Targets["transmission"]);
+        var fixedTargets = rule.WithTargets(sim, selected, 4);
+        Assert.All(selected, id => Assert.Equal(4, fixedTargets.Targets[id]));
+        Assert.Equal(2, sim.State.Rules.PartsRestock.Targets["engine"]);
+        Assert.Equal(3, sim.State.Rules.PartsRestock.Targets["brakes"]);
+        Assert.True(new SetPartsReplenishmentCommand(fixedTargets).Execute(sim).Succeeded);
+        var cleared = fixedTargets.WithTargets(sim, selected, 0);
+        Assert.Equal("transmission", Assert.Single(cleared.Targets).Key);
+        Assert.Equal(850, cleared.DailyBudget);
+        Assert.Equal(3000, cleared.CashReserve);
+        Assert.False(sim.State.Rules.PartsRestock.Enabled);
+        Assert.Equal(cash, sim.Ledger.Cash);
+        Assert.Equal(0, sim.PartsMarket.TotalStockUnits);
+        var enabled = fixedTargets with { Enabled = true };
+        Assert.Same(enabled, enabled.WithTargets(sim, selected, 0));
+    }
+
+    [Fact]
     public void Invalid_or_disabled_rules_cannot_buy()
     {
         var sim = Store();

@@ -14,6 +14,20 @@ public sealed record PartsReplenishment(bool Enabled, long DailyBudget, long Cas
 
     internal PartsReplenishment Snapshot() => this with { Targets = new Dictionary<string, int>(Targets).AsReadOnly() };
 
+    /// <summary>Null uses each category's peak demand. No recorded demand leaves its existing target intact.</summary>
+    public PartsReplenishment WithTargets(Simulation sim, IEnumerable<string> categories, int? fixedTarget)
+    {
+        if (Enabled) return this;
+        var targets = new Dictionary<string, int>(Targets);
+        foreach (string id in categories)
+        {
+            int units = fixedTarget ?? sim.PartsMarket.RecentUsage(id, sim.Today).PeakRequests;
+            if (units > 0) targets[id] = units;
+            else if (fixedTarget == 0) targets.Remove(id);
+        }
+        return this with { Targets = targets.AsReadOnly() };
+    }
+
     public (Dictionary<string, int> Order, long Cost, string Status) Preview(Simulation sim)
     {
         var order = new Dictionary<string, int>();
