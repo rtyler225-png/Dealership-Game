@@ -32,6 +32,9 @@ public class MarkdownTests
         Midnight(sim);
         sim.Tick();
         Assert.Equal(90_000, car.StickerPrice);
+        var log = Assert.Single(sim.State.WorldHistory, e => e.Category == "Inventory automation");
+        Assert.Contains("$100,000 → $90,000", log.Detail);
+        Assert.Contains(car.Vin, log.Detail);
         var events = new List<SimEvent>();
         sim.DrainEvents(events);
         Assert.Equal(10_000, Assert.Single(events.OfType<StockMarkedDown>()).Reduction);

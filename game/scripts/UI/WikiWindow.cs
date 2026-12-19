@@ -117,7 +117,7 @@ public partial class WikiWindow : HudWindow
         _comparisonFilters = Ui.Row(6, _maker, _body, _production, _peopleRole);
         content.AddChild(_comparisonFilters);
         _yearFilter = Ui.Row(6, Ui.Label("Years", UiTheme.Muted), _from, Ui.Label("to", UiTheme.Muted), _to);
-        content.AddChild(Ui.Row(8, _yearFilter, Ui.Button("Clear filters", ResetFilters)));
+        content.AddChild(Ui.Row(8, _yearFilter, Ui.Button("Clear filters", () => ResetFilters(""))));
         _table = Ui.List(WikiDatabase.Columns(_category), Widths(_category), new Vector2(0, 140), sortable: false);
         _columns = ColumnChooser.Attach(_table, $"wiki-{_category}", WikiDatabase.Columns(_category), Widths(_category),
             () => { _signature = ""; Refresh(); });
@@ -311,17 +311,17 @@ public partial class WikiWindow : HudWindow
         _picks.Set([]);
         _pageIndex = 0; _signature = ""; Refresh();
     }
-    private void ResetFilters()
+    private void ResetFilters(string search)
     {
-        _restoring = true; _search.Text = ""; _maker.Select(0); _body.Select(0); _production.Select(0); _peopleRole.Select(0);
+        _restoring = true; _search.Text = search; _maker.Select(0); _body.Select(0); _production.Select(0); _peopleRole.Select(0);
         _from.SetValueNoSignal(1900); _to.SetValueNoSignal(_year); _latestYear = true; _restoring = false; FilterChanged();
     }
-    private void ChangeCategory(WikiCategory category)
+    private void ChangeCategory(WikiCategory category, string search = "")
     {
         if (_restoring) return;
         _history.Push(Capture()); _category = category; _categoryPicker.Select((int)category);
         SetDatabaseVisible(true);
-        _sort = 0; _descending = category == WikiCategory.WorldLog; ResetFilters();
+        _sort = 0; _descending = category == WikiCategory.WorldLog; ResetFilters(search);
         FitDatabaseColumns();
     }
     private void Navigate(string address)
@@ -330,10 +330,7 @@ public partial class WikiWindow : HudWindow
         {
             string[] parts = address.Split(':', 3);
             if (Enum.TryParse<WikiCategory>(parts[1], out var category))
-            {
-                ChangeCategory(category);
-                if (parts.Length > 2) _search.Text = Uri.UnescapeDataString(parts[2]);
-            }
+                ChangeCategory(category, parts.Length > 2 ? Uri.UnescapeDataString(parts[2]) : "");
             return;
         }
         if (address != _address) { _history.Push(Capture()); _address = address; }

@@ -2775,3 +2775,9 @@ Only used cars on display and for sale qualify. Cars with shoppers, repair order
 Cars shows today's dealer offer, gross, cash after loan payoff and a seven-day interest projection with principal due separately. Optional sortable columns are available from the table header. Gross deducts total invested. Cash released deducts outstanding principal. Exclude from automatic dealer sales protects an individual car and leaves manual sale and markdown controls independent.
 
 Save format 45 stores the policy and individual protections. Older careers start with automation off. No scenario tuning changed. The build succeeded, 77 targeted tests passed and the headless audit passed 486 checks, including the review link, enabling and stopping sales, and saving a protected car.
+
+## Build 203 - Review automatic inventory changes
+
+Open Store policies > Selling > View automation history to see the World Wiki log filtered to Inventory automation. Select a batch to see the cars. Add a VIN to the search to find a particular car. Price cuts show the previous and new stickers. Dealer sales show the sale price, loan payoff, cash received and gross. Manual sales keep their ordinary disposal records. The new log starts with the first automated changes after updating and uses the existing save format. Wiki links now apply search terms before loading the table.
+
+A Regional seed 17 regression test runs one compressed month with accelerated rules, two reloads and hourly loan and repair queue checks. Three reserved jobs finished, with 80 price cuts, six automatic dealer sales, six auction wins and 58 retail sales. These are stress-test settings. The Regional tuning and smaller lots are unchanged.

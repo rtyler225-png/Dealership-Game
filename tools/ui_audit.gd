@@ -189,6 +189,16 @@ func exercise():
 						picker.item_selected.emit(0)
 				await key(KEY_X, true)
 				await key(KEY_P)
+	var history = visible_button("View automation history")
+	verify(history != null, "selling policies link to automation history")
+	if history:
+		history.pressed.emit()
+		await wait_frames(6)
+		var wiki = panel_named("World Wiki")
+		verify(wiki.is_visible_in_tree() and wiki.find_children("*", "LineEdit", true, false).any(func(l): return l.text == "Inventory automation"), "open filtered automation history")
+		verify(wiki.find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree() and l.text.begins_with("0 results.")), "no automation history before first midnight")
+		await key(KEY_X, true)
+		await key(KEY_P)
 	var buying = visible_button("Buying")
 	verify(buying != null, "buying policies available")
 	if buying:

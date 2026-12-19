@@ -156,7 +156,8 @@ public partial class PoliciesWindow : HudWindow
         selling.AddChild(Ui.Row(8, Ui.Label("Price new arrivals at guide +"), _defaultMarkup, applyAllBtn));
         selling.AddChild(Ui.Text("Applies automatically to new auction buys, trade-ins and repossessed cars as they arrive.", 620, UiTheme.Muted, 13));
         _autoMarkdown = new CheckBox { Text = "Automatically lower prices on aging used cars" };
-        selling.AddChild(_autoMarkdown);
+        selling.AddChild(Ui.WrappingRow(6, _autoMarkdown, Ui.Button("View automation history", () =>
+            session.FollowLink("policies", "catalog", () => session.ShowWikiPage("db:WorldLog:Inventory%20automation")))));
         selling.AddChild(Ui.Section("Markdown schedule and profit protection", false, out var schedule));
         SpinBox Field(int max, string suffix) => new NumberBox
         {

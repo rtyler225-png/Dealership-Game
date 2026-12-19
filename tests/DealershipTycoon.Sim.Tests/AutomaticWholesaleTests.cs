@@ -72,6 +72,10 @@ public class AutomaticWholesaleTests
         Assert.Empty(sim.Cars);
         Assert.Equal(0, sim.Ledger.FloorplanBalance);
         Assert.Equal(sale.Profit, Assert.Single(sim.Ledger.Disposals).Profit);
+        var log = Assert.Single(sim.State.WorldHistory, e => e.Category == "Inventory automation");
+        var us = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+        Assert.Contains($"Cash received {sale.CashAfterPayoff.ToString("C0", us)}", log.Detail);
+        Assert.Contains($"Gross {sale.Profit.ToString("C0", us)}", log.Detail);
         var entries = sim.Ledger.Entries.Where(e => e.DayIndex == sim.Today).ToArray();
         Assert.Equal(-bill.Paydown, Assert.Single(entries, e => e.Category == LedgerCategory.FloorplanCurtailment).Amount);
         Assert.Equal(sale.CashAfterPayoff, entries.Where(e => e.Category is LedgerCategory.Wholesale or LedgerCategory.FloorplanPayoff).Sum(e => e.Amount));

@@ -11,6 +11,27 @@ public sealed record WorldHistoryEntry(int Day, long Tick, string Category, stri
 
 internal static class WorldHistory
 {
+    private static string Money(long value) => value.ToString("C0", CultureInfo.GetCultureInfo("en-US"));
+
+    private static string StockName(Simulation sim, Car car) =>
+        $"{sim.Describe(car)} · {(car.Vin.Length > 0 ? car.Vin : $"#{car.Id}")}";
+
+    internal static void RecordMarkdowns(Simulation sim, List<(Car Car, long Before)> cuts, long reduction)
+    {
+        string detail = string.Join("\n", cuts.Select(c =>
+            $"{StockName(sim, c.Car)} · {Money(c.Before)} → {Money(c.Car.StickerPrice)}"));
+        sim.State.MutableWorldHistory.Add(new(sim.Today, sim.Clock.Tick, "Inventory automation",
+            $"Automatic price cuts · {cuts.Count} · {Money(reduction)} off asking prices", detail));
+    }
+
+    internal static void RecordDealerSales(Simulation sim, List<(Car Car, long Payoff, long Price, long Gross)> sales)
+    {
+        string detail = string.Join("\n", sales.Select(s =>
+            $"{StockName(sim, s.Car)} · Sold for {Money(s.Price)} · Loan payoff {Money(s.Payoff)} · Cash received {Money(s.Price - s.Payoff)} · Gross {Money(s.Gross)}"));
+        sim.State.MutableWorldHistory.Add(new(sim.Today, sim.Clock.Tick, "Inventory automation",
+            $"Automatic dealer sales · {sales.Count} · {Money(sales.Sum(s => s.Price - s.Payoff))} cash after payoff", detail));
+    }
+
     internal static void ArchiveExistingNews(Simulation sim)
     {
         foreach (var n in sim.Market.News.Where(n => n.Category != "industry"))
@@ -20,7 +41,6 @@ internal static class WorldHistory
 
     internal static void Record(Simulation sim, SimEvent e)
     {
-        static string Money(long value) => value.ToString("C0", CultureInfo.GetCultureInfo("en-US"));
         int carId = e switch
         {
             CarAcquired x => x.CarId, ReconFinished x => x.CarId, CarSubletStarted x => x.CarId,

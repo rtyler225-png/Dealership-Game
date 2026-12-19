@@ -37,14 +37,16 @@ public sealed partial class Simulation
     internal void ApplyScheduledMarkdowns()
     {
         if (!State.Rules.Markdowns.Enabled) return;
-        int count = 0;
+        var cuts = new List<(Car Car, long Before)>();
         long total = 0;
         foreach (var (car, reduction) in MarkdownCandidates(Today))
         {
+            cuts.Add((car, car.StickerPrice));
             SetSticker(car, car.StickerPrice - reduction);
-            count++;
             total += reduction;
         }
-        if (count > 0) Publish(new StockMarkedDown(Clock.Tick, count, total));
+        if (cuts.Count == 0) return;
+        Catalog.WorldHistory.RecordMarkdowns(this, cuts, total);
+        Publish(new StockMarkedDown(Clock.Tick, cuts.Count, total));
     }
 }

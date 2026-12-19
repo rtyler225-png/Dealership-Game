@@ -39,7 +39,20 @@ public sealed partial class Simulation
         if (!State.Rules.AutoWholesale.Enabled) return;
         // Midnight interest and principal have already posted. Settle through the ordinary disposal path.
         var ids = DealerSales(Today, projectBill: false).Select(s => s.CarId).ToArray();
-        if (ids.Length > 0)
-            BulkAction.Run(this, BulkAction.AutoWholesale, ids, id => new WholesaleCarCommand(id).Execute(this));
+        if (ids.Length == 0) return;
+        var sales = new List<(Car Car, long Payoff, long Price, long Gross)>();
+        BulkAction.Run(this, BulkAction.AutoWholesale, ids, id =>
+        {
+            var car = Cars[id];
+            long payoff = car.FloorplanOwed;
+            var result = new WholesaleCarCommand(id).Execute(this);
+            if (result.Succeeded)
+            {
+                var sale = Ledger.Disposals[^1];
+                sales.Add((car, payoff, sale.Price, sale.Profit));
+            }
+            return result;
+        });
+        if (sales.Count > 0) Catalog.WorldHistory.RecordDealerSales(this, sales);
     }
 }
