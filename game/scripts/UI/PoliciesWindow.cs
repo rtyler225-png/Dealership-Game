@@ -172,6 +172,7 @@ public partial class PoliciesWindow : HudWindow
         schedule.AddChild(Ui.WrappingRow(6, Ui.Label("Cut sticker by"), _cutPercent, Ui.Label("Minimum gross"), _minimumGross));
         _markdownPreview = Ui.Text("", 580, UiTheme.Accent, 14);
         schedule.AddChild(_markdownPreview);
+        schedule.AddChild(Ui.Button("Review price cuts", () => session.FollowLink("policies", "inventory", session.ShowMarkdownReview)));
         schedule.AddChild(Ui.Text("At midnight, only used cars on display and for sale qualify. Active deals skip that review. Missed cuts never stack. Gross is the price less purchase cost, auction fees, repairs and interest. From the first review age, staff respect this minimum unless the posted price is already lower.", 580, UiTheme.Muted, 13));
         _autoMarkdown.Toggled += _ => IssueMarkdownPolicy();
         foreach (var box in new[] { _startAge, _interval, _cutPercent, _minimumGross })
@@ -529,7 +530,7 @@ public partial class PoliciesWindow : HudWindow
             int day = sim.Clock.Tick % DealershipTycoon.Sim.Core.SimTime.TicksPerDay == 0 ? sim.Today : sim.Today + 1;
             var preview = sim.PreviewMarkdowns(day);
             _markdownPreview.Text = (markdown.Enabled ? "Next midnight" : "If enabled") +
-                $" at current costs and availability, {preview.Count} used {(preview.Count == 1 ? "car" : "cars")} would drop by {Ui.Money(preview.Reduction)} in total.";
+                $" with projected interest and current availability, {preview.Count} used {(preview.Count == 1 ? "car" : "cars")} would drop by {Ui.Money(preview.Reduction)} in total.";
         }
         if (!_goodwill.GetLineEdit().HasFocus() && !_defaultGuide.GetPopup().Visible)
         {

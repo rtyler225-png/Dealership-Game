@@ -437,7 +437,7 @@ public partial class CarDetails : VBoxContainer
         ShowPrice(car);
         bool service = car.IsServiceVehicle;
         _sticker.GetParent<Control>().Visible = !service;
-        _skipMarkdowns.Visible = !service && !car.IsFactoryNew && (_session.Sim.State.Rules.Markdowns.Enabled || car.SkipMarkdowns);
+        _skipMarkdowns.Visible = !service && !car.IsFactoryNew;
         _skipMarkdowns.SetPressedNoSignal(car.SkipMarkdowns);
         _skipDealerSale.Visible = !service && !car.IsFactoryNew;
         _skipDealerSale.SetPressedNoSignal(car.SkipAutoWholesale);

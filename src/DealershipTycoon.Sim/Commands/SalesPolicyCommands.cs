@@ -14,6 +14,24 @@ public sealed record SetWholesalePolicyCommand(WholesalePolicy Policy) : ISimCom
     }
 }
 
+public sealed record SetStockProtectionCommand(IReadOnlyList<int> CarIds, bool? SkipMarkdowns, bool? SkipDealerSales) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        if (CarIds.Count == 0 || (SkipMarkdowns is null && SkipDealerSales is null))
+            return CommandResult.Fail("Choose used stock and a protection to change.");
+        var cars = CarIds.Distinct().Select(sim.FindCar).ToArray();
+        if (cars.Any(c => c is not { IsFactoryNew: false, IsServiceVehicle: false }))
+            return CommandResult.Fail("The selection changed. Review the used cars and try again.");
+        foreach (var car in cars)
+        {
+            if (SkipMarkdowns is bool cuts) car!.SkipMarkdowns = cuts;
+            if (SkipDealerSales is bool sales) car!.SkipAutoWholesale = sales;
+        }
+        return CommandResult.Ok;
+    }
+}
+
 public sealed record SetSkipAutoWholesaleCommand(int CarId, bool Skip) : ISimCommand
 {
     public CommandResult Execute(Simulation sim)

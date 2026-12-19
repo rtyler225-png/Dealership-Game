@@ -100,6 +100,41 @@ public class AutomaticWholesaleTests
     }
 
     [Fact]
+    public void Bulk_protection_is_atomic_independent_and_matches_midnight_previews()
+    {
+        var sim = Stock(4);
+        var cars = sim.Cars.Values.OrderBy(c => c.Id).ToArray();
+        foreach (var car in cars) sim.SetSticker(car, 100_000);
+        var ids = cars.Take(2).Select(c => c.Id).ToArray();
+        cars[3].IsFactoryNew = true;
+        Assert.False(new SetStockProtectionCommand([.. ids, cars[3].Id], true, true).Execute(sim).Succeeded);
+        Assert.False(new SetStockProtectionCommand([.. ids, -1], true, true).Execute(sim).Succeeded);
+        Assert.All(cars, c => Assert.False(c.SkipMarkdowns || c.SkipAutoWholesale));
+        Assert.True(new SetStockProtectionCommand(ids, true, true).Execute(sim).Succeeded);
+        Assert.True(new SetStockProtectionCommand([ids[0]], false, null).Execute(sim).Succeeded);
+        Assert.True(new SetStockProtectionCommand([ids[1]], null, false).Execute(sim).Succeeded);
+        Assert.True(cars[0].SkipAutoWholesale && !cars[0].SkipMarkdowns);
+        Assert.True(cars[1].SkipMarkdowns && !cars[1].SkipAutoWholesale);
+        Assert.True(new SetWholesalePolicyCommand(new(true, 1)).Execute(sim).Succeeded);
+        Assert.True(new SetMarkdownPolicyCommand(new(true, 1, 1, 10, 500)).Execute(sim).Succeeded);
+        cars[0].FloorplanOwed = 25_000;
+        sim.Ledger.FloorplanBalance = cars.Sum(c => c.FloorplanOwed);
+        sim.SetSticker(cars[0], cars[0].TotalInvested + 600);
+        long before = cars[0].StickerPrice;
+        Assert.Equal(ids[1], Assert.Single(sim.PreviewDealerSales()).CarId);
+        var cuts = sim.PreviewPriceCuts();
+        Assert.Equal(2, cuts.Count);
+        Assert.InRange(cuts[ids[0]], 1, 99);
+        Assert.Equal((cuts.Count, cuts.Values.Sum()), sim.PreviewMarkdowns(sim.NextBillingDay));
+        Midnight(sim);
+        Assert.Null(sim.FindCar(ids[1]));
+        Assert.Equal(before - cuts[ids[0]], cars[0].StickerPrice);
+        Assert.Equal(cars[0].TotalInvested + 500, cars[0].StickerPrice);
+        Assert.Equal(100_000 - cuts[cars[2].Id], cars[2].StickerPrice);
+        Assert.Equal(100_000, cars[3].StickerPrice);
+    }
+
+    [Fact]
     public void Dealer_sales_precede_markdowns_and_open_deals_are_protected_from_both()
     {
         var sim = Stock(2);

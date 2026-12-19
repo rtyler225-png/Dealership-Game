@@ -23,6 +23,8 @@ public partial class InventoryWindow : HudWindow
         new("Next step", 130, ByValue: true, Tip: "What the car needs from you next. Sorted most urgent first."),
         new("Miles", 76, false, "Miles on the odometer.", true),
         new("Days", 56, false, "Days on the lot.", true),
+        new("Protection", 128, false, "Which automatic actions this car skips."),
+        new("Price cut", 98, false, "Next midnight's projected reduction if automatic price cuts are enabled.", true),
         new("Dealer offer", 112, false, "What a dealer would pay today.", true),
         new("Dealer gross", 116, false, "Dealer offer less total invested today.", true),
         new("Cash released", 125, false, "Dealer offer less outstanding car loan today.", true),
@@ -36,8 +38,9 @@ public partial class InventoryWindow : HudWindow
     ];
     private static readonly int DefaultTableWidth = Ui.ListWidth(Columns.Where(d => d.Default).Select(d => d.Width));
 
-    private static readonly string[] Filters = ["All stock", "Needs attention", "On sale", "In the shop", "Waiting for parking", "Away from the lot", "Long time in stock", "Off sale", "Service vehicles", "Dealer sale preview"];
-    private enum StockFilter { All, Attention, Display, Shop, Parking, Away, Aging, OffSale, Service, DealerReview }
+    private static readonly string[] Filters = ["All stock", "Needs attention", "On sale", "In the shop", "Waiting for parking", "Away from the lot", "Long time in stock", "Off sale", "Service vehicles", "Dealer sale preview", "Price cut preview", "Protected stock"];
+    private enum StockFilter { All, Attention, Display, Shop, Parking, Away, Aging, OffSale, Service, DealerReview, MarkdownReview, Protected }
+    private IReadOnlyDictionary<int, long> _cuts = new Dictionary<int, long>();
     private HashSet<int> _dealerIds = [];
 
     private GameSession _session = null!;
@@ -64,6 +67,7 @@ public partial class InventoryWindow : HudWindow
     private PanelContainer _bulk = null!;
     private Label _bulkTitle = null!;
     private Button _bulkFix = null!, _bulkMove = null!, _bulkOff = null!, _bulkOn = null!;
+    private Button _protect = null!;
     private SpinBox _bulkMarkup = null!;
 
     /// <summary>The car shown when nothing on the lot is selected: the top of the list.</summary>
@@ -139,14 +143,16 @@ public partial class InventoryWindow : HudWindow
         {
             if (name == "inventory") RevealSelectedCar();
         };
-        session.DealerReviewRequested += () =>
+        void Review(StockFilter filter)
         {
             session.ShowWindow("inventory");
             _search.Text = "";
-            _filter.Select((int)StockFilter.DealerReview);
+            _filter.Select((int)filter);
             _pick.Set([]);
             ApplyFilters();
-        };
+        }
+        session.DealerReviewRequested += () => Review(StockFilter.DealerReview);
+        session.MarkdownReviewRequested += () => Review(StockFilter.MarkdownReview);
         session.SelectionChanged += () =>
         {
             if (Visible && !Minimized && !_suppressSelect && !_visibleIds.Contains(session.SelectedCarId)) RevealSelectedCar();
@@ -189,16 +195,23 @@ public partial class InventoryWindow : HudWindow
         _arrivalsNote = Ui.Text("", 380, UiTheme.Muted, 13);
         _changePolicy = Ui.Button("Change in Policies", () =>
         {
-            string tab = (StockFilter)_filter.Selected == StockFilter.DealerReview ? "Selling" : "Buying";
+            string tab = SellingFilter ? "Selling" : "Buying";
             _session.FollowLink("inventory", "policies", () => _session.ShowPoliciesTab(tab));
         });
         return Ui.Row(8, _arrivalsNote, _changePolicy);
     }
 
+    private bool SellingFilter => (StockFilter)_filter.Selected is StockFilter.DealerReview or StockFilter.MarkdownReview or StockFilter.Protected or StockFilter.Aging;
+
     private void RefreshArrivals(Simulation sim)
     {
         bool dealerReview = (StockFilter)_filter.Selected == StockFilter.DealerReview;
-        _changePolicy.TooltipText = dealerReview ? "Automatic dealer sales are in Selling" : "New arrivals are set in Store policies (P)";
+        _changePolicy.TooltipText = SellingFilter ? "Automatic sales and price cuts are in Selling" : "New arrivals are set in Store policies (P)";
+        if (SellingFilter && !dealerReview)
+        {
+            _arrivalsNote.Text = "Pick multiple used cars to change their automatic sale and price protections.";
+            return;
+        }
         if (dealerReview)
         {
             _arrivalsNote.Text = "Excluding a car can move the next eligible car into the preview.";
@@ -240,8 +253,9 @@ public partial class InventoryWindow : HudWindow
                 CarActions.OpenMenu(_session, position, ids[0], ids, Close, showDetailsLink: false, source: "inventory");
         });
 
+        _protect = Ui.Button("Protections ▾", OpenProtections);
         var column = Ui.Column(6,
-            Ui.Row(8, _bulkTitle, actions, clear),
+            Ui.Row(8, _bulkTitle, _protect, actions, clear),
             Ui.Row(6, _bulkFix, _bulkMove),
             Ui.Row(6, _bulkOff, _bulkOn),
             Ui.Row(6, Ui.Label("Guide price +"), _bulkMarkup, bulkPrice));
@@ -290,6 +304,7 @@ public partial class InventoryWindow : HudWindow
 
         static string Count(int n) => $"{n} car{(n == 1 ? string.Empty : "s")}";
         _bulkTitle.Text = $"{Count(cars.Count)} picked";
+        _protect.Visible = cars.Any(c => !c.IsFactoryNew && !c.IsServiceVehicle);
 
         int movable = MoveCarsCommand.CountMovable(sim, cars.Select(c => c.Id));
         int canOff = cars.Count(sim.CanTakeOffSale), canOn = cars.Count(sim.CanPutOnSale);
@@ -335,6 +350,36 @@ public partial class InventoryWindow : HudWindow
         GetViewport().SetInputAsHandled();
     }
 
+    private void OpenProtections()
+    {
+        var sim = _session.Sim;
+        var used = PickedIds().Select(sim.FindCar).OfType<Car>().Where(c => !c.IsFactoryNew && !c.IsServiceVehicle).ToArray();
+        if (used.Length == 0) return;
+        var menu = new List<ContextOption>();
+        void Add(string action, bool? cuts, bool? sales)
+        {
+            var ids = used.Where(c => (cuts.HasValue && c.SkipMarkdowns != cuts) || (sales.HasValue && c.SkipAutoWholesale != sales))
+                .Select(c => c.Id).ToArray();
+            if (ids.Length == 0) return;
+            string label = $"{action} · {ids.Length}";
+            menu.Add(new(label, () =>
+            {
+                if (_session.Sim != sim) return;
+                _session.Issue(new SetStockProtectionCommand(ids, cuts, sales));
+                sim.ProcessCommands();
+                Refresh();
+            }, Confirmation: cuts == false || sales == false
+                ? $"{action} for {ids.Length} used cars? Enabled policies may act at the next midnight." : null));
+        }
+        Add("Skip automatic price cuts", true, null);
+        Add("Exclude from automatic dealer sales", null, true);
+        Add("Protect from both", true, true);
+        Add("Allow automatic price cuts", false, null);
+        Add("Allow automatic dealer sales", null, false);
+        Add("Remove both protections", false, false);
+        _session.ShowContextMenu(_protect.GetGlobalRect().Position + new Vector2(0, _protect.Size.Y), menu);
+    }
+
     private void ApplyFilters()
     {
         _signature = string.Empty;
@@ -371,6 +416,8 @@ public partial class InventoryWindow : HudWindow
             StockFilter.Aging => !car.IsServiceVehicle && car.DaysInStock(sim.Today) >= _session.Content.Balance.Inventory.AgedCarDays,
             StockFilter.Service => car.IsServiceVehicle,
             StockFilter.DealerReview => _dealerIds.Contains(car.Id),
+            StockFilter.MarkdownReview => _cuts.ContainsKey(car.Id),
+            StockFilter.Protected => car.SkipAutoWholesale || car.SkipMarkdowns,
             _ => true,
         };
         return inFilter && CarActions.Matches(_session, car, terms);
@@ -389,6 +436,9 @@ public partial class InventoryWindow : HudWindow
         RefreshArrivals(sim);
         bool dealerReview = (StockFilter)_filter.Selected == StockFilter.DealerReview;
         if (dealerReview) _dealerIds = sim.PreviewDealerSales().Select(s => s.CarId).ToHashSet();
+        bool cutReview = (StockFilter)_filter.Selected == StockFilter.MarkdownReview;
+        if (cutReview || _columns.Slot("Price cut") >= 0) _cuts = sim.PreviewPriceCuts();
+        else if (_cuts.Count != 0) _cuts = new Dictionary<int, long>();
         var content = _session.Content;
         var stock = sim.Cars.Values
             .Select(c => (Car: c, Advice: CarDetails.Advise(sim, content, c)))
@@ -396,7 +446,7 @@ public partial class InventoryWindow : HudWindow
         var terms = SearchTerms();
         var cars = stock.Where(c => Matches(sim, c.Car, c.Advice.Color, terms)).ToList();
         _visibleIds = cars.Select(c => c.Car.Id).ToHashSet();
-        _fleetPricing.Visible = !dealerReview && cars.Count == stock.Count;
+        _fleetPricing.Visible = !SellingFilter && cars.Count == stock.Count;
         int needYou = cars.Count(c => Urgency(c.Advice.Color) <= 1);
         string shownCount = cars.Count == stock.Count ? $"{cars.Count} car{(cars.Count == 1 ? string.Empty : "s")}" : $"{cars.Count} of {stock.Count} cars";
         _summary.Text = stock.Count == 0
@@ -406,12 +456,16 @@ public partial class InventoryWindow : HudWindow
               + $"You owe {Ui.Money(sim.Ledger.FloorplanBalance)} on the car loan.";
         if (dealerReview)
             _summary.Text = $"{shownCount} · Automatic dealer sales {(sim.State.Rules.AutoWholesale.Enabled ? "on" : "off")} · Next midnight at current offers.";
+        if (cutReview)
+            _summary.Text = $"{shownCount} · Automatic price cuts {(sim.State.Rules.Markdowns.Enabled ? "on" : "off")} · {Ui.Money(cars.Sum(c => _cuts[c.Car.Id]))} in potential cuts next midnight.";
+        if ((StockFilter)_filter.Selected == StockFilter.Aging)
+            _summary.Text = $"{shownCount} · At least {content.Balance.Inventory.AgedCarDays} days on the lot · {Ui.Money(cars.Sum(c => sim.NextWeekCarLoan(c.Car).Interest))} projected interest over 7 days.";
 
         if (!_visibleIds.Contains(_fallbackId)) _fallbackId = 0;
 
         // Rebuilding the list resets its scroll position, so only do it when something shown has changed.
         // The shown car is selected in place (not by rebuilding), so clicking a car low in the list keeps the scroll.
-        string signature = string.Join(';', cars.Select(c => $"{c.Car.Id},{c.Car.StickerPrice},{c.Car.TotalInvested},{c.Car.FloorplanOwed},{c.Car.TitleBrand},{c.Advice.Tag}"))
+        string signature = string.Join(';', cars.Select(c => $"{c.Car.Id},{c.Car.StickerPrice},{c.Car.TotalInvested},{c.Car.FloorplanOwed},{c.Car.TitleBrand},{c.Advice.Tag},{c.Car.SkipAutoWholesale},{c.Car.SkipMarkdowns},{_cuts.GetValueOrDefault(c.Car.Id)}"))
             + $"|{sim.Today}|{sim.Ledger.CreditScore}|{sim.Market.PrimeRate}|{sim.State.Rules.FreezeMarket}|{_columns.Signature}";
         if (signature != _signature)
         {
@@ -435,6 +489,7 @@ public partial class InventoryWindow : HudWindow
         _empty.Text = stock.Count == 0
             ? "Your cars show up here once you buy them. Each one tells you what it needs next."
             : dealerReview ? "No matching cars qualify for the next dealer sale. Check the limits under Store policies → Selling."
+            : cutReview ? "No matching cars qualify for the next price cut. Check the schedule under Store policies → Selling."
             : "No cars match your search and filter.";
     }
 
@@ -464,6 +519,15 @@ public partial class InventoryWindow : HudWindow
             _columns.Set(item, "Profit", car.IsServiceVehicle ? "—" : Ui.SignedMoney(margin), car.IsServiceVehicle ? UiTheme.Muted : margin >= 0 ? UiTheme.Positive : UiTheme.Negative);
             _columns.Set(item, "Condition", car.Condition.ToString(), UiTheme.Rate(car.Condition / 100.0), $"{car.Condition}/100 ({CarDetails.ConditionWord(car.Condition)})");
             _columns.Set(item, "Next step", advice.Tag, advice.Color, advice.Text, Urgency(advice.Color) * 100_000 - days);
+            string protection = car.IsFactoryNew || car.IsServiceVehicle ? "—" : car.SkipMarkdowns
+                ? car.SkipAutoWholesale ? "Both" : "Price cuts" : car.SkipAutoWholesale ? "Dealer sales" : "None";
+            long cut = _cuts.GetValueOrDefault(car.Id);
+            _columns.Set(item, "Protection", protection);
+            _columns.Set(item, "Price cut", cut > 0 ? Ui.Money(cut) : "—", sortValue: cut);
+            if ((StockFilter)_filter.Selected == StockFilter.MarkdownReview)
+                _columns.Set(item, "Next step", $"−{Ui.Money(cut)}", UiTheme.Accent, $"Projected asking price {Ui.Money(car.StickerPrice - cut)}", cut);
+            else if ((StockFilter)_filter.Selected == StockFilter.Protected)
+                _columns.Set(item, "Next step", $"Skip {protection.ToLowerInvariant()}", UiTheme.Accent, $"Protected from {protection.ToLowerInvariant()}", protection);
             _columns.Set(item, "Miles", car.DisplayedMileage.ToString("N0", Ui.Culture), null, null, car.DisplayedMileage);
             _columns.Set(item, "Days", days.ToString(), days >= _session.Content.Balance.Inventory.AgedCarDays ? UiTheme.Negative : null, null, days);
             if (_columns.Slot("Dealer offer") >= 0 || _columns.Slot("Dealer gross") >= 0 || _columns.Slot("Cash released") >= 0)

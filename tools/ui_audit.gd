@@ -248,6 +248,40 @@ func exercise():
 	var exclude = visible_button("Exclude from automatic dealer sales")
 	verify(exclude != null, "individual dealer sale exemption")
 	if exclude: exclude.button_pressed = true
+	inventory.grab_focus()
+	await key(KEY_A, true)
+	var protections = visible_button("Protections ▾")
+	verify(protections != null, "bulk protection menu")
+	if protections:
+		protections.pressed.emit()
+		await wait_frames(4)
+		var applied = false
+		for menu in root.find_children("*", "PopupMenu", true, false):
+			if not menu.visible: continue
+			for i in menu.item_count:
+				if menu.get_item_text(i).begins_with("Protect from both"):
+					menu.id_pressed.emit(menu.get_item_id(i))
+					applied = true
+					break
+		verify(applied, "protect all used stock")
+		await wait_frames(4)
+		var filters = panel_named("Your cars").find_children("*", "OptionButton", true, false).filter(func(o): return o.text == "All stock")
+		verify(filters.size() == 1, "stock filters available")
+		if filters.size() == 1:
+			var filter = filters[0]
+			var total = inventory.get_root().get_child_count()
+			for caption in ["Protected stock", "Price cut preview", "Long time in stock", "All stock"]:
+				for i in filter.item_count:
+					if filter.get_item_text(i) == caption:
+						filter.select(i)
+						filter.item_selected.emit(i)
+						break
+				await inspect_panel(panel_named("Your cars"), caption)
+				verify(filter.text == caption, "open " + caption)
+				var shown = inventory.get_root().get_child_count()
+				if caption == "Protected stock": verify(shown > 1 and shown < total, "factory cars excluded from protection")
+				if caption == "Price cut preview": verify(shown == 0, "protected cars skip markdown review")
+				if caption == "All stock": verify(shown == total, "all stock restored")
 	await key(KEY_F, true)
 	var edit = root.gui_get_focus_owner()
 	verify(edit is LineEdit, "search Cars")
@@ -290,6 +324,7 @@ func exercise():
 	var saved = JSON.parse_string(FileAccess.get_file_as_string("user://saves/quicksave.json"))
 	if saved is Dictionary:
 		verify(not saved.rules.autoWholesale.enabled and saved.extra.cars.any(func(c): return c.id == protected_id and c.get("skipAutoWholesale", false)), "save dealer sale exemption and disabled policy")
+		verify(saved.extra.cars.filter(func(c): return c.get("skipMarkdowns", false) and c.get("skipAutoWholesale", false) and not c.isFactoryNew).size() > 1, "save bulk protections")
 		verify(saved.rules.auctionBuying.enabled and saved.rules.auctionBuying.requireInspection, "save buying criteria")
 		verify(saved.rules.markdowns.enabled, "save markdown policy")
 		# Seed demand in this isolated quicksave. Preserve raw 64-bit RNG values.

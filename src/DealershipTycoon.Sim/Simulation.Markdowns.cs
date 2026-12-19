@@ -5,29 +5,37 @@ namespace DealershipTycoon.Sim;
 
 public sealed partial class Simulation
 {
-    // The preview uses today's costs. Midnight runs after interest posts and checks availability again.
-    private IEnumerable<(Car Car, long Reduction)> MarkdownCandidates(int day)
+    private IEnumerable<(Car Car, long Reduction)> MarkdownCandidates(int day, bool projectBill = false)
     {
         var rule = State.Rules.Markdowns;
         foreach (var car in Cars.Values)
         {
             if (!rule.Due(car, day) || !IsForSale(car) || HasShopper(car.Id)) continue;
             long room = car.StickerPrice - car.TotalInvested - rule.MinimumGross;
+            if (projectBill)
+                room -= Systems.DailySystem.ProjectCarLoan(this, car, day, 1).Interest;
             if (room <= 0) continue;
             long cut = Math.Max(1, (car.StickerPrice * rule.CutPercent + 50) / 100);
             yield return (car, Math.Min(room, cut));
         }
     }
 
+    public IReadOnlyDictionary<int, long> PreviewPriceCuts() => PreviewCuts(NextBillingDay)
+        .ToDictionary(c => c.Car.Id, c => c.Reduction);
+
+    private IEnumerable<(Car Car, long Reduction)> PreviewCuts(int day)
+    {
+        var dealerSales = State.Rules.AutoWholesale.Enabled && day == NextBillingDay
+            ? PreviewDealerSales().Select(s => s.CarId).ToHashSet() : null;
+        return MarkdownCandidates(day, day == NextBillingDay).Where(c => dealerSales?.Contains(c.Car.Id) != true);
+    }
+
     public (int Count, long Reduction) PreviewMarkdowns(int day)
     {
         int count = 0;
         long total = 0;
-        var dealerSales = State.Rules.AutoWholesale.Enabled && day == NextBillingDay
-            ? PreviewDealerSales().Select(s => s.CarId).ToHashSet() : null;
-        foreach (var entry in MarkdownCandidates(day))
+        foreach (var entry in PreviewCuts(day))
         {
-            if (dealerSales?.Contains(entry.Car.Id) == true) continue;
             count++;
             total += entry.Reduction;
         }

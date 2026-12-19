@@ -360,6 +360,8 @@ public sealed partial class GameSession
 
     public event Action? DealerReviewRequested;
     public void ShowDealerReview() => DealerReviewRequested?.Invoke();
+    public event Action? MarkdownReviewRequested;
+    public void ShowMarkdownReview() => MarkdownReviewRequested?.Invoke();
 
     /// <summary>Asks the HUD to open the deal screen for a deal and take it over.</summary>
     public event Action<int>? DealRequested;

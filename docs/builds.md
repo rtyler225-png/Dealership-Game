@@ -2821,3 +2821,11 @@ Save format 47 stores daily totals by category. Older careers begin tracking aft
 In Market > Parts and stock, open Automatic parts orders and select multiple types with Ctrl-click, Shift-click or Ctrl+A. Stop automatic orders before changing targets. Enter one quantity for the selection, enter zero to clear those targets, or use each type's seven-day peak demand. Peak mode leaves types with no recent requests unchanged.
 
 Review target changes shows the old and new values and estimates the order across all types at current prices. Cancel keeps the saved targets. Confirm saves the changes and clears the selection. No purchase is made until you separately enable automatic orders and the nightly rules run. The daily budget, cash reserve, manual order and unselected targets are preserved. No save format or starting lot changes.
+
+## Build 209 - Aging inventory and automatic sale protections
+
+In Cars, use Long time in stock to see the age threshold and projected seven-day interest for the filtered cars. Select two or more cars and open Protections to exclude used cars from automatic price cuts, dealer sales or both. Each action counts only cars it will change. Removing protections requires confirmation. These settings leave manual pricing, manual sales and store-wide policies alone.
+
+Protected stock shows cars with either exclusion. Price cut preview shows eligible cars and the projected reduction in Next step. Hover the reduction to see the projected sticker. Open it from Store policies > Selling > Markdown schedule and profit protection > Review price cuts. The preview includes projected midnight interest and skips scheduled dealer sales. It also works while markdowns are disabled. Actual cuts depend on rates and availability at midnight.
+
+Right-click a Cars header to show Protection or Price cut in other views. No changes to save format or scenario tuning. Verified with 78 targeted tests and 556 headless UI checks.
