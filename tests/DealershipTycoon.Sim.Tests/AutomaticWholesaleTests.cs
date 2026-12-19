@@ -135,6 +135,50 @@ public class AutomaticWholesaleTests
     }
 
     [Fact]
+    public void Hold_or_sell_preview_matches_actual_payoff_gross_and_remaining_week_of_bills()
+    {
+        var sim = Stock(3);
+        var cars = sim.Cars.Values.ToArray();
+        cars[0].AcquiredDay = sim.Today - sim.Content.Balance.Floorplan.CurtailmentDays + 1;
+        cars[0].FloorplanOwed = sim.Guide.Wholesale(cars[0]) + 800;
+        sim.Ledger.FloorplanBalance = cars.Sum(c => c.FloorplanOwed);
+        var cash = sim.Ledger.Cash;
+        var hold = sim.GetCashOutlook();
+        var one = sim.CompareDealerSale([cars[0].Id]);
+        Assert.Equal(-800, one.CashNow);
+        var comparison = sim.CompareDealerSale([cars[0].Id, cars[1].Id, cars[0].Id]);
+        Assert.Equal(2, comparison.Quotes.Count);
+        Assert.Equal(1, comparison.Underwater);
+        Assert.True(comparison.ScheduledPrincipal > 0 && comparison.HoldingInterest > 0);
+        Assert.Equal(cash, sim.Ledger.Cash);
+        Assert.Equal(hold.CashAfterBills, comparison.CashIfHeld);
+        Assert.True(new SellQuotedCarsCommand(comparison.Quotes).Execute(sim).Succeeded);
+        Assert.Equal(cash + comparison.CashNow, sim.Ledger.Cash);
+        Assert.Equal(comparison.Gross, sim.Ledger.Disposals.TakeLast(2).Sum(d => d.Profit));
+        Assert.Equal(comparison.CashIfSold, sim.GetCashOutlook().CashAfterBills);
+        Assert.Equal(cars[2].FloorplanOwed, sim.Ledger.FloorplanBalance);
+    }
+
+    [Fact]
+    public void Changed_terms_or_unavailable_cars_block_the_whole_confirmed_sale()
+    {
+        var sim = Stock(4);
+        var cars = sim.Cars.Values.ToArray();
+        cars[2].IsServiceVehicle = true;
+        cars[3].Status = CarStatus.Sublet;
+        var comparison = sim.CompareDealerSale(cars.Select(c => c.Id));
+        Assert.Equal(2, comparison.Excluded);
+        Assert.Equal(2, comparison.Quotes.Count);
+        var sale = new SellQuotedCarsCommand(comparison.Quotes);
+        cars[1].InterestPaid++;
+        Assert.False(sale.Execute(sim).Succeeded);
+        cars[1].InterestPaid--;
+        cars[1].Status = CarStatus.Moving;
+        Assert.False(sale.Execute(sim).Succeeded);
+        Assert.Equal(4, sim.Cars.Count);
+    }
+
+    [Fact]
     public void Dealer_sales_precede_markdowns_and_open_deals_are_protected_from_both()
     {
         var sim = Stock(2);
@@ -143,10 +187,15 @@ public class AutomaticWholesaleTests
         Assert.True(new SetMarkdownPolicyCommand(new(true, 1, 1)).Execute(sim).Succeeded);
         Assert.True(new SetWholesalePolicyCommand(new(true, 1)).Execute(sim).Succeeded);
         Assert.Equal(1, sim.PreviewMarkdowns(sim.Today + 1).Count);
+        var beforeShopper = sim.CompareDealerSale(cars.Select(c => c.Id));
+        Assert.Equal(2, beforeShopper.Quotes.Count);
         var buyer = new CustomerMind { Budget = 100_000, TargetMaxPay = 100_000, CarsToBrowse = 1,
             Entrance = default, Haggle = HaggleStyle.Grinder, PatienceMinutes = 10, WantedDemographic = null };
         sim.OpenDeal(new Person(2, PersonKind.Customer, default), buyer, new Person(3, PersonKind.Staff, default),
             new StaffMember(1, "Sales", "salesperson", 1, [], 100), cars[0]);
+        Assert.False(new SellQuotedCarsCommand(beforeShopper.Quotes).Execute(sim).Succeeded);
+        Assert.Equal(2, sim.Cars.Count);
+        Assert.Equal(cars[1].Id, Assert.Single(sim.CompareDealerSale(cars.Select(c => c.Id)).Quotes).CarId);
         Assert.Equal(cars[1].Id, Assert.Single(sim.PreviewDealerSales()).CarId);
         Assert.Equal(0, sim.PreviewMarkdowns(sim.Today + 1).Count);
         sim.ApplyScheduledWholesale();

@@ -160,6 +160,18 @@ public sealed record WholesaleCarsCommand(IReadOnlyList<int> CarIds) : ISimComma
         BulkAction.Run(sim, BulkAction.Wholesale, CarIds, id => new WholesaleCarCommand(id).Execute(sim));
 }
 
+/// <summary>Recheck the entire manual selection before selling any car at the displayed terms.</summary>
+public sealed record SellQuotedCarsCommand(IReadOnlyList<Economy.DealerQuote> Quotes) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        if (Quotes.Count == 0 || Quotes.Any(q => sim.ManualDealerQuote(q.CarId) != q ||
+                (Quotes.Count > 1 && q.ServiceVehicle)))
+            return CommandResult.Fail("Availability or dealer terms changed. Review the selection again.");
+        return new WholesaleCarsCommand(Quotes.Select(q => q.CarId).ToArray()).Execute(sim);
+    }
+}
+
 /// <summary>Sends several cars to the next auction sale, each with its auction value as the minimum (or none).</summary>
 public sealed record ConsignCarsCommand(IReadOnlyList<int> CarIds, bool NoMinimum = false) : ISimCommand
 {

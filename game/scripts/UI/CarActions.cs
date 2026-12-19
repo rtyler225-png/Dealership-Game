@@ -2,6 +2,7 @@ using DealershipTycoon.Game.Core;
 using DealershipTycoon.Sim;
 using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Core;
+using DealershipTycoon.Sim.Economy;
 using DealershipTycoon.Sim.Inventory;
 using Godot;
 
@@ -139,11 +140,10 @@ public static class CarActions
                 int[] auctionIds = auctionable.Select(c => c.Id).ToArray();
                 options.Add(new($"Send {Count(auctionable.Count)} to auction", () => session.Issue(new ConsignCarsCommand(auctionIds))));
             }
-            int[] sellableIds = onLot.Select(c => c.Id).ToArray();
-            long quote = onLot.Sum(sim.Guide.Wholesale);
-            long cash = quote - onLot.Sum(car => car.FloorplanOwed);
-            options.Add(new($"Sell {Count(onLot.Count)} to dealers · {Ui.SignedMoney(cash)} cash…", () => session.Issue(new WholesaleCarsCommand(sellableIds)),
-                Confirmation: $"Sell {Count(onLot.Count)} to dealers for about {Ui.Money(quote)}? After paying off the car loans, cash changes by {Ui.SignedMoney(cash)}. This sale can't be undone."));
+            var sale = sim.CompareDealerSale(ids);
+            if (sale.Quotes.Count > 0)
+                options.Add(new($"Sell {Count(sale.Quotes.Count)} to dealers · {Ui.SignedMoney(sale.CashNow)} cash…",
+                    () => session.Issue(new SellQuotedCarsCommand(sale.Quotes)), Confirmation: SaleConfirmation(sale)));
         }
         int[] consigned = cars.Where(c => c.Status == CarStatus.Consigned).Select(c => c.Id).ToArray();
         if (consigned.Length > 0)
@@ -154,6 +154,17 @@ public static class CarActions
     }
 
     private static bool CanPark(Car car) => car.Status is CarStatus.OnStall or CarStatus.AwaitingStall;
+
+    internal static string SaleConfirmation(DealerComparison sale)
+    {
+        int repairs = sale.Quotes.Count(q => q.InShop);
+        return $"Sell {sale.Quotes.Count} to dealers for {Ui.Money(sale.Proceeds)}?\n"
+            + $"Loan payoff {Ui.Money(sale.Payoff)} · Cash change {Ui.SignedMoney(sale.CashNow)} · Gross {Ui.SignedMoney(sale.Gross)}."
+            + (sale.Underwater > 0 ? $"\nOffers below loan balance on {sale.Underwater}." : "")
+            + (repairs > 0 ? $"\nThis cancels {repairs} repair job(s)." : "")
+            + (sale.Excluded > 0 ? $"\n{sale.Excluded} excluded from this sale." : "")
+            + "\nThis sale cannot be undone.";
+    }
 
     public static void OpenInCars(GameSession session, int id, string? source = null, int? sourceRow = null)
     {

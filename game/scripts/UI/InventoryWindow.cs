@@ -70,6 +70,10 @@ public partial class InventoryWindow : HudWindow
     private Label _bulkTitle = null!;
     private Button _bulkFix = null!, _bulkMove = null!, _bulkOff = null!, _bulkOn = null!;
     private Button _protect = null!;
+    private Control _comparison = null!;
+    private Label _comparisonText = null!;
+    private Button _reviewSale = null!;
+    private DealershipTycoon.Sim.Economy.DealerComparison? _shownSale;
     private SpinBox _bulkMarkup = null!;
 
     /// <summary>The car shown when nothing on the lot is selected: the top of the list.</summary>
@@ -130,7 +134,16 @@ public partial class InventoryWindow : HudWindow
         _details = new CarDetails();
         _details.Bind(session, showName: true);
         _empty = Ui.Text(string.Empty, CarDetails.Width, UiTheme.Muted);
-        var right = Ui.Column(0, _empty, _details);
+        _comparisonText = Ui.Text("", 270, null, 13);
+        _reviewSale = Ui.Button("Review dealer sale…", () =>
+        {
+            if (_shownSale is not { } sale) return;
+            _session.RequestConfirm(CarActions.SaleConfirmation(sale), () =>
+                _session.Issue(new SellQuotedCarsCommand(sale.Quotes)));
+        });
+        _comparison = Ui.Callout(Ui.Column(5, Ui.Label("Hold or sell · 7 days", UiTheme.Accent, 15),
+            _comparisonText, _reviewSale), UiTheme.Accent);
+        var right = Ui.Column(0, _comparison, _empty, _details);
 
         Body.AddChild(Ui.ListAndDetails(left, right, CarDetails.Width + 22, 540, out _detailScroll));
         session.SimulationReplaced += () =>
@@ -306,6 +319,8 @@ public partial class InventoryWindow : HudWindow
         _pick.Picked.RemoveWhere(id => !_visibleIds.Contains(id) || sim.FindCar(id) is null);
         var cars = PickedIds().Select(id => sim.FindCar(id)!).ToList();
         _bulk.Visible = cars.Count >= 2;
+        _comparison.Visible = _bulk.Visible;
+        if (!_comparison.Visible) _shownSale = null;
         if (cars.Count < 2)
         {
             return;
@@ -313,6 +328,18 @@ public partial class InventoryWindow : HudWindow
 
         static string Count(int n) => $"{n} car{(n == 1 ? string.Empty : "s")}";
         _bulkTitle.Text = $"{Count(cars.Count)} picked";
+        var sale = sim.CompareDealerSale(cars.Select(c => c.Id));
+        _shownSale = sale;
+        _reviewSale.Visible = sale.Quotes.Count > 0;
+        _comparisonText.Text = _reviewSale.Visible
+            ? $"{Count(sale.Quotes.Count)} · Dealer offers {Ui.Money(sale.Proceeds)} · Gross {Ui.SignedMoney(sale.Gross)}\n"
+              + $"Cash now {Ui.SignedMoney(sale.CashNow)} after {Ui.Money(sale.Payoff)} loan payoff.\n"
+              + $"Hold for 7 days · {Ui.Money(sale.HoldingInterest)} interest and {Ui.Money(sale.ScheduledPrincipal)} principal due.\n"
+              + $"Store cash after bills · Hold {Ui.Money(sale.CashIfHeld)} · Sell {Ui.Money(sale.CashIfSold)}."
+              + (sale.Underwater > 0 ? $"\n{sale.Underwater} below loan balance." : "")
+              + (sale.Excluded > 0 ? $"\n{sale.Excluded} excluded (unavailable or service vehicles)." : "")
+            : "No eligible cars. Moving cars, shoppers' cars, off-site cars and service vehicles are excluded.";
+        _comparisonText.TooltipText = "Assumes current rates and no other sales or purchases. Principal changes cash, not gross profit. Automatic sale protections do not block manual sales.";
         _protect.Visible = cars.Any(c => !c.IsFactoryNew && !c.IsServiceVehicle);
 
         int movable = MoveCarsCommand.CountMovable(sim, cars.Select(c => c.Id));

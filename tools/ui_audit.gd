@@ -250,6 +250,21 @@ func exercise():
 	if exclude: exclude.button_pressed = true
 	inventory.grab_focus()
 	await key(KEY_A, true)
+	await inspect_panel(panel_named("Your cars"), "hold versus dealer sale")
+	var sale_review = visible_button("Review dealer sale…")
+	verify(sale_review != null, "review selected dealer sale")
+	verify(panel_named("Your cars").find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree() and l.text.contains("Store cash after bills") and l.text.contains("principal due")), "compare holding and selling cash")
+	if sale_review:
+		var before_sale = inventory.get_root().get_child_count()
+		sale_review.pressed.emit()
+		await wait_frames(4)
+		var dialogs = root.find_children("*", "ConfirmationDialog", true, false).filter(func(d): return d.visible and d.dialog_text.contains("Loan payoff"))
+		verify(dialogs.size() == 1, "manual sale confirmation shows payoff")
+		if dialogs.size() == 1:
+			dialogs[0].canceled.emit()
+			dialogs[0].hide()
+			await wait_frames(5)
+			verify(inventory.get_root().get_child_count() == before_sale, "cancel preserves stock")
 	var protections = visible_button("Protections ▾")
 	verify(protections != null, "bulk protection menu")
 	if protections:

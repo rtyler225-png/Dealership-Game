@@ -2837,3 +2837,11 @@ Open Money > Upcoming bills or use Review upcoming bills on the overview. The ne
 Review cars with principal due opens Cars filtered to loans requiring a payment in the next seven days. Next step shows each amount and date. Principal due and Due date are also optional columns in other stock views.
 
 The forecast assumes current rates, staffing, hours and ads, with all cars held and scheduled bills paid on time. It excludes customer receipts, new purchases, parts orders and repairs. Interest falls after principal posts. Bank installments use the same seven midnights as the other bills, including repeated installments on short calendars. No save or scenario tuning changes.
+
+## Build 211 - Hold or sell selected cars
+
+Select two or more cars in Cars. The right panel compares dealer offers and gross, cash after immediate loan payoff, and projected store cash after seven days of bills. Holding the cars incurs projected interest and scheduled principal payments. Selling pays the outstanding balance now. Only the interest avoided contributes to savings. The estimate assumes current rates, no other sales or purchases and no additional repair spending.
+
+Group dealer sales exclude service vehicles, cars with active shoppers and cars moving or away from the lot. The review flags offers below the loan balance and warns about canceled repairs. Manual sales are independent of automatic sale protections. Confirming rechecks the selected quotes before selling any car. A changed offer, payoff, investment or availability requires a fresh review.
+
+73 targeted tests and 571 headless UI checks passed. No scenario tuning or save format changes.

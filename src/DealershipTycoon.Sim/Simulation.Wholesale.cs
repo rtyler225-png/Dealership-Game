@@ -22,6 +22,31 @@ public sealed partial class Simulation
     public (long Interest, long Paydown) NextWeekCarLoan(Car car) =>
         DailySystem.ProjectCarLoan(this, car, NextBillingDay, CashOutlook.Days);
 
+    internal DealerQuote? ManualDealerQuote(int id)
+    {
+        if (FindCar(id) is not { Status: CarStatus.OnStall or CarStatus.AwaitingStall or CarStatus.InRecon } car
+            || HasShopper(id)) return null;
+        return new(id, Guide.Wholesale(car), car.FloorplanOwed, car.TotalInvested,
+            IsAwaitingRepair(car) || car.Status == CarStatus.InRecon, car.IsServiceVehicle);
+    }
+
+    public DealerComparison CompareDealerSale(IEnumerable<int> carIds)
+    {
+        var ids = carIds.Distinct().ToArray();
+        var quotes = new List<DealerQuote>();
+        long interest = 0, principal = 0;
+        foreach (int id in ids)
+        {
+            if (ManualDealerQuote(id) is not { } quote || (ids.Length > 1 && quote.ServiceVehicle)) continue;
+            quotes.Add(quote);
+            if (State.Rules.Sandbox) continue;
+            var bill = NextWeekCarLoan(Cars[id]);
+            interest += bill.Interest;
+            principal += bill.Paydown;
+        }
+        return new(quotes.AsReadOnly(), ids.Length - quotes.Count, interest, principal, GetCashOutlook().CashAfterBills);
+    }
+
     public IReadOnlyList<CashRecoverySale> PreviewDealerSales() =>
         DealerSales(NextBillingDay, projectBill: true).ToArray();
 
