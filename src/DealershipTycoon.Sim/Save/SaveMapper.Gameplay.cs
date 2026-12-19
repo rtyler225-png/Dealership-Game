@@ -340,6 +340,7 @@ public sealed record CarSave
     public long PricedAtValue { get; init; }
     public bool HeldOffSale { get; init; }
     public bool SkipMarkdowns { get; init; }
+    public bool SkipAutoWholesale { get; init; }
     public bool HeldForStandard { get; init; }
     public bool IsTradeIn { get; init; }
     public bool IsServiceVehicle { get; init; }
@@ -998,6 +999,7 @@ internal static partial class SaveMapper
         PricedAtValue = car.PricedAtValue,
         HeldOffSale = car.HeldOffSale,
         SkipMarkdowns = car.SkipMarkdowns,
+        SkipAutoWholesale = car.SkipAutoWholesale,
         HeldForStandard = car.HeldForStandard,
         IsTradeIn = car.IsTradeIn,
         IsServiceVehicle = car.IsServiceVehicle,
@@ -1057,6 +1059,7 @@ internal static partial class SaveMapper
             PricedAtValue = Math.Max(0, save.PricedAtValue),
             HeldOffSale = save.HeldOffSale,
             SkipMarkdowns = save.SkipMarkdowns,
+            SkipAutoWholesale = save.SkipAutoWholesale,
             HeldForStandard = save.HeldForStandard,
             IsTradeIn = save.IsTradeIn,
             IsServiceVehicle = save.IsServiceVehicle,

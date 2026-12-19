@@ -40,6 +40,9 @@ public partial class PoliciesWindow : HudWindow
     private CheckBox _autoMarkdown = null!;
     private SpinBox _startAge = null!, _interval = null!, _cutPercent = null!, _minimumGross = null!;
     private Label _markdownPreview = null!;
+    private SpinBox _dealerAge = null!, _dealerGross = null!, _dealerLimit = null!;
+    private Label _dealerPreview = null!, _dealerActive = null!;
+    private Button _toggleDealerSales = null!;
     private SpinBox _goodwill = null!;
     private CheckBox _lending = null!;
     private OptionButton _weakest = null!;
@@ -172,6 +175,31 @@ public partial class PoliciesWindow : HudWindow
         _autoMarkdown.Toggled += _ => IssueMarkdownPolicy();
         foreach (var box in new[] { _startAge, _interval, _cutPercent, _minimumGross })
             box.ValueChanged += _ => IssueMarkdownPolicy();
+        _dealerActive = Ui.Text("", 580, UiTheme.Accent, 14);
+        selling.AddChild(_dealerActive);
+        selling.AddChild(Ui.Section("Automatic dealer sales", false, out var dealer));
+        _dealerAge = Field(3650, "days");
+        _dealerLimit = Field(100, "");
+        _dealerGross = Ui.MoneyBox(-1_000_000, 1_000_000, 0, allowGreater: false);
+        _dealerGross.CustomMinimumSize = new Vector2(155, 0);
+        _dealerPreview = Ui.Text("", 580, UiTheme.Accent, 14);
+        _toggleDealerSales = Ui.Button("Enable automatic dealer sales", () =>
+        {
+            CommitInputs();
+            var rule = _session.Sim.State.Rules.AutoWholesale;
+            SaveDealerRule(rule with { Enabled = !rule.Enabled });
+        });
+        dealer.AddChild(Ui.WrappingRow(6, Ui.Label("Minimum age"), _dealerAge, Ui.Label("Daily limit"), _dealerLimit));
+        dealer.AddChild(Ui.Row(6, Ui.Label("Minimum gross per car"), _dealerGross));
+        dealer.AddChild(Ui.Text("At midnight, sell the oldest eligible used cars on display first. A negative minimum allows a loss. Offers must cover the remaining loan. Cars with shoppers, repairs or dealer sale protection stay. Stop automatic sales to change these limits.", 580, UiTheme.Muted, 13));
+        dealer.AddChild(_dealerPreview);
+        dealer.AddChild(Ui.WrappingRow(6, Ui.Button("Review cars", () => session.FollowLink("policies", "inventory", session.ShowDealerReview)), _toggleDealerSales));
+        foreach (var field in new[] { _dealerAge, _dealerLimit, _dealerGross })
+            field.ValueChanged += _ =>
+            {
+                if (!_applying && !_session.Sim.State.Rules.AutoWholesale.Enabled)
+                    SaveDealerRule(new WholesalePolicy(false, (int)_dealerAge.Value, (long)_dealerGross.Value, (int)_dealerLimit.Value));
+            };
         selling.AddChild(new HSeparator());
         selling.AddChild(Ui.Label("Comebacks", UiTheme.Accent, 16));
         selling.AddChild(Ui.Row(8, Ui.Label("Help As Is buyers who come back with repairs up to"), _goodwill));
@@ -402,12 +430,19 @@ public partial class PoliciesWindow : HudWindow
 
     private void CommitInputs()
     {
-        foreach (var box in new[] { _offer, _goodwill, _defaultMarkup, _minDown, _storeApr, _startAge, _interval, _cutPercent, _minimumGross, _auctionAge, _auctionMiles })
+        foreach (var box in new[] { _offer, _goodwill, _defaultMarkup, _minDown, _storeApr, _startAge, _interval, _cutPercent, _minimumGross, _auctionAge, _auctionMiles, _dealerAge, _dealerGross, _dealerLimit })
         {
             if (!box.GetLineEdit().HasFocus()) continue;
             box.Apply();
             box.GetLineEdit().ReleaseFocus();
         }
+    }
+
+    private void SaveDealerRule(WholesalePolicy rule)
+    {
+        _session.Issue(new SetWholesalePolicyCommand(rule));
+        _session.Sim.ProcessCommands();
+        Refresh();
     }
 
     private void IssueBuyingRule()
@@ -468,6 +503,20 @@ public partial class PoliciesWindow : HudWindow
         }
 
         _lending.SetPressedNoSignal(rules.LendingEnabled);
+        var dealerRule = rules.AutoWholesale;
+        _dealerActive.Visible = dealerRule.Enabled;
+        _dealerActive.Text = $"Automatic dealer sales on · {dealerRule.StartDays}+ days · up to {dealerRule.DailyLimit} per day · minimum gross {Ui.SignedMoney(dealerRule.MinimumGross)}";
+        _toggleDealerSales.Text = dealerRule.Enabled ? "Stop automatic dealer sales" : "Enable automatic dealer sales";
+        _dealerAge.Editable = _dealerLimit.Editable = _dealerGross.Editable = !dealerRule.Enabled;
+        if (!_dealerAge.GetLineEdit().HasFocus()) _dealerAge.SetValueNoSignal(dealerRule.StartDays);
+        if (!_dealerLimit.GetLineEdit().HasFocus()) _dealerLimit.SetValueNoSignal(dealerRule.DailyLimit);
+        if (!_dealerGross.GetLineEdit().HasFocus()) _dealerGross.SetValueNoSignal(dealerRule.MinimumGross);
+        if (_dealerPreview.IsVisibleInTree())
+        {
+            var sales = sim.PreviewDealerSales();
+            _dealerPreview.Text = (dealerRule.Enabled ? "Next midnight" : "If enabled") +
+                $" at current offers · {sales.Count} {(sales.Count == 1 ? "car" : "cars")} · gross {Ui.SignedMoney(sales.Sum(s => s.Profit))} · cash after payoff {Ui.SignedMoney(sales.Sum(s => s.CashAfterPayoff))}. Offers and availability can change.";
+        }
         var markdown = rules.Markdowns;
         _autoMarkdown.SetPressedNoSignal(markdown.Enabled);
         if (!_startAge.GetLineEdit().HasFocus()) _startAge.SetValueNoSignal(markdown.StartDays);

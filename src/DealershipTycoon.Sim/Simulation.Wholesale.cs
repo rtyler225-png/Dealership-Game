@@ -1,0 +1,45 @@
+using DealershipTycoon.Sim.Commands;
+using DealershipTycoon.Sim.Core;
+using DealershipTycoon.Sim.Economy;
+using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.Systems;
+
+namespace DealershipTycoon.Sim;
+
+public sealed partial class Simulation
+{
+    internal int NextBillingDay => Clock.Tick % SimTime.TicksPerDay == 0 ? Today : Today + 1;
+
+    public (long Interest, long Paydown) NextWeekCarLoan(Car car) =>
+        DailySystem.ProjectCarLoan(this, car, NextBillingDay, CashOutlook.Days);
+
+    public IReadOnlyList<CashRecoverySale> PreviewDealerSales() =>
+        DealerSales(NextBillingDay, projectBill: true).ToArray();
+
+    private IEnumerable<CashRecoverySale> DealerSales(int day, bool projectBill)
+    {
+        var rule = State.Rules.AutoWholesale;
+        int remaining = rule.DailyLimit;
+        foreach (var car in Cars.Values.Where(c => c.DaysInStock(day) >= rule.StartDays
+                     && !c.IsFactoryNew && !c.SkipAutoWholesale && IsForSale(c) && !HasShopper(c.Id))
+                 .OrderBy(c => c.AcquiredDay).ThenBy(c => c.Id))
+        {
+            var bill = projectBill ? DailySystem.ProjectCarLoan(this, car, day, 1) : default;
+            long offer = Guide.Wholesale(car);
+            long profit = offer - car.TotalInvested - bill.Interest;
+            long cash = offer - (car.FloorplanOwed - bill.Paydown);
+            if (profit < rule.MinimumGross || cash < 0) continue;
+            yield return new CashRecoverySale(car.Id, cash, profit);
+            if (--remaining == 0) yield break;
+        }
+    }
+
+    internal void ApplyScheduledWholesale()
+    {
+        if (!State.Rules.AutoWholesale.Enabled) return;
+        // Midnight interest and principal have already posted. Settle through the ordinary disposal path.
+        var ids = DealerSales(Today, projectBill: false).Select(s => s.CarId).ToArray();
+        if (ids.Length > 0)
+            BulkAction.Run(this, BulkAction.AutoWholesale, ids, id => new WholesaleCarCommand(id).Execute(this));
+    }
+}

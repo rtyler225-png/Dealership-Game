@@ -59,6 +59,7 @@ internal sealed class DailySystem : ISimSystem
         long upkeep = ChargeUpkeep(sim);
         long wages = StaffPayroll.PayDay(sim);
         TickLotDegradation(sim);
+        sim.ApplyScheduledWholesale();
         sim.ApplyScheduledMarkdowns();
         FlagAgedCars(sim);
         Unlocks.CheckDaily(sim);
@@ -150,12 +151,29 @@ internal sealed class DailySystem : ISimSystem
     private static long LoanPaydown(Simulation sim, Car car) =>
         Math.Min(car.FloorplanOwed, (long)Math.Round(car.PurchaseCost * sim.Content.Balance.Floorplan.CurtailmentRate));
 
+    internal static (long Interest, long Paydown) ProjectCarLoan(Simulation sim, Car car, int firstBill, int days, double? rate = null)
+    {
+        if (car.FloorplanOwed <= 0) return (0, 0);
+        int billsAtCurrentBalance = days;
+        long paydown = 0;
+        if (LoanPaydownDue(sim, car, firstBill + days - 1))
+        {
+            int paydownDay = car.AcquiredDay + sim.Content.Balance.Floorplan.CurtailmentDays;
+            billsAtCurrentBalance = Math.Clamp(paydownDay - firstBill + 1, 1, days);
+            paydown = LoanPaydown(sim, car);
+        }
+        double dailyRate = rate ?? FloorplanRate(sim);
+        long interest = (long)Math.Round(car.FloorplanOwed * dailyRate) * billsAtCurrentBalance
+            + (long)Math.Round((car.FloorplanOwed - paydown) * dailyRate) * (days - billsAtCurrentBalance);
+        return (interest, paydown);
+    }
+
     internal static CashOutlook EstimateCashOutlook(Simulation sim)
     {
         if (sim.State.Rules.Sandbox) return new CashOutlook(sim.Ledger.Cash, 0, 0, 0, 0);
 
         // At the first tick of a new day its midnight bill has not been processed yet.
-        int firstBill = sim.Clock.Tick > 0 && sim.Clock.Tick % SimTime.TicksPerDay == 0 ? sim.Today : sim.Today + 1;
+        int firstBill = sim.NextBillingDay;
         int openDays = Enumerable.Range(firstBill - 1, CashOutlook.Days)
             .Count(day => sim.State.StoreHours.OpenDays.Contains(sim.Calendar.DayOfWeekOf(day)));
         long wages = sim.Staff.Sum(staff => staff.DailyWage) * openDays;
@@ -164,19 +182,9 @@ internal sealed class DailySystem : ISimSystem
         long paydowns = 0;
         foreach (var car in sim.Cars.Values.Where(car => car.FloorplanOwed > 0))
         {
-            int lastBill = firstBill + CashOutlook.Days - 1;
-            int billsAtCurrentBalance = CashOutlook.Days;
-            long paydown = 0;
-            if (LoanPaydownDue(sim, car, lastBill))
-            {
-                int paydownDay = car.AcquiredDay + sim.Content.Balance.Floorplan.CurtailmentDays;
-                billsAtCurrentBalance = Math.Clamp(paydownDay - firstBill + 1, 1, CashOutlook.Days);
-                paydown = LoanPaydown(sim, car);
-            }
-
-            interest += (long)Math.Round(car.FloorplanOwed * rate) * billsAtCurrentBalance
-                + (long)Math.Round((car.FloorplanOwed - paydown) * rate) * (CashOutlook.Days - billsAtCurrentBalance);
-            paydowns += paydown;
+            var projection = ProjectCarLoan(sim, car, firstBill, CashOutlook.Days, rate);
+            interest += projection.Interest;
+            paydowns += projection.Paydown;
         }
 
         long dailyAds = CitySystem.DailyAdvertisingCost(sim);

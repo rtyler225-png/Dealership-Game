@@ -18,6 +18,7 @@ public static class BulkAction
     public const string SkipRepairs = "skip_repairs";
     public const string PriceAtGuide = "price_at_guide";
     public const string Wholesale = "wholesale";
+    public const string AutoWholesale = "auto_wholesale";
     public const string Auction = "auction";
     public const string Bid = "bid";
     public const string Inspect = "inspect";

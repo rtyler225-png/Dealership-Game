@@ -2765,3 +2765,13 @@ Enable Apply criteria to batch bids to enforce these choices. Pick matches selec
 Batch bids recheck each lot at submission and leave skipped lots open. Individual max bids and live bidding remain manual. The optional Grade column uses the public auction grade. Mileage uses the displayed odometer, including possible rollovers. Save format 44 stores the criteria by career and loads older saves with criteria disabled. Scenario tuning is unchanged.
 
 The solution built cleanly. All 123 targeted tests and 478 headless UI checks passed, including inspection gating, candidate selection, save compatibility and quicksave verification.
+
+## Build 202 - Aging stock and automatic dealer sales
+
+Open Store policies > Selling > Automatic dealer sales. Review cars shows the next midnight's candidates at current offers and interest rates, even while automation is off. The default rule is disabled, with a 60-day minimum age, break-even gross and a one-car daily limit. Stop automatic sales to edit these limits. A negative minimum explicitly permits a loss. Offers must cover the remaining car loan.
+
+Only used cars on display and for sale qualify. Cars with shoppers, repair orders or automatic dealer sale exemptions stay on the lot. Each midnight, interest and scheduled principal payments post first. Eligible cars sell oldest first through the regular dealer sale process, before markdowns. The preview can change as offers and availability change. Excluding one car may bring the next one into the preview.
+
+Cars shows today's dealer offer, gross, cash after loan payoff and a seven-day interest projection with principal due separately. Optional sortable columns are available from the table header. Gross deducts total invested. Cash released deducts outstanding principal. Exclude from automatic dealer sales protects an individual car and leaves manual sale and markdown controls independent.
+
+Save format 45 stores the policy and individual protections. Older careers start with automation off. No scenario tuning changed. The build succeeded, 77 targeted tests passed and the headless audit passed 486 checks, including the review link, enabling and stopping sales, and saving a protected car.

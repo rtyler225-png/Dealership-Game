@@ -1,0 +1,157 @@
+using System.Text.Json.Nodes;
+using DealershipTycoon.Sim.Commands;
+using DealershipTycoon.Sim.Core;
+using DealershipTycoon.Sim.Economy;
+using DealershipTycoon.Sim.Events;
+using DealershipTycoon.Sim.Inventory;
+using DealershipTycoon.Sim.People;
+using DealershipTycoon.Sim.Save;
+
+namespace DealershipTycoon.Sim.Tests;
+
+public class AutomaticWholesaleTests
+{
+    private static Simulation Stock(int count)
+    {
+        var sim = CustomerTests.StockedLot(count);
+        sim.State.Rules.Sandbox = false;
+        sim.State.Rules.FreezeMarket = true;
+        foreach (var car in sim.Cars.Values)
+        {
+            car.AcquiredDay = sim.Today - 60;
+            car.FloorplanOwed = car.PurchaseCost = sim.Guide.Wholesale(car) / 2;
+            car.AuctionBuyerFee = 0;
+        }
+        sim.Ledger.FloorplanBalance = sim.Cars.Values.Sum(c => c.FloorplanOwed);
+        return sim;
+    }
+
+    private static void Midnight(Simulation sim)
+    {
+        do sim.Clock.Advance(); while (sim.Clock.Tick % SimTime.TicksPerDay != 0);
+        sim.Tick();
+    }
+
+    [Fact]
+    public void Review_is_read_only_until_enabled_and_actual_sales_respect_daily_limits_and_age()
+    {
+        var sim = Stock(3);
+        var cars = sim.Cars.Values.ToArray();
+        cars[2].AcquiredDay -= 10;
+        Assert.Equal(cars[2].Id, Assert.Single(sim.PreviewDealerSales()).CarId);
+        Midnight(sim);
+        Assert.Equal(3, sim.Cars.Count);
+        Assert.True(new SetWholesalePolicyCommand(new(true, 62)).Execute(sim).Succeeded);
+        Midnight(sim);
+        Assert.False(sim.Cars.ContainsKey(cars[2].Id));
+        Assert.Equal(2, sim.Cars.Count);
+        var events = new List<SimEvent>();
+        sim.DrainEvents(events);
+        Assert.Contains(events, e => e is BulkActionFinished { Action: BulkAction.AutoWholesale, Done: 1 });
+        Assert.Single(events.OfType<CarWholesaled>());
+    }
+
+    [Fact]
+    public void Midnight_projects_interest_and_principal_separately_and_matches_disposal_and_cash()
+    {
+        var sim = Stock(1);
+        var car = Assert.Single(sim.Cars.Values);
+        car.AcquiredDay = sim.Today - sim.Content.Balance.Floorplan.CurtailmentDays + 1;
+        var bill = sim.NextWeekCarLoan(car);
+        var outlook = sim.GetCashOutlook();
+        Assert.True(bill.Paydown > 0);
+        Assert.Equal(outlook.LoanPaydowns, bill.Paydown);
+        Assert.Equal(outlook.Interest, bill.Interest);
+        var rule = new WholesalePolicy(true, 1);
+        Assert.True(new SetWholesalePolicyCommand(rule).Execute(sim).Succeeded);
+        var sale = Assert.Single(sim.PreviewDealerSales());
+        Assert.True(new SetWholesalePolicyCommand(rule with { MinimumGross = sale.Profit + 1 }).Execute(sim).Succeeded);
+        Assert.Empty(sim.PreviewDealerSales());
+        Assert.True(new SetWholesalePolicyCommand(rule with { MinimumGross = sale.Profit }).Execute(sim).Succeeded);
+        Midnight(sim);
+        Assert.Empty(sim.Cars);
+        Assert.Equal(0, sim.Ledger.FloorplanBalance);
+        Assert.Equal(sale.Profit, Assert.Single(sim.Ledger.Disposals).Profit);
+        var entries = sim.Ledger.Entries.Where(e => e.DayIndex == sim.Today).ToArray();
+        Assert.Equal(-bill.Paydown, Assert.Single(entries, e => e.Category == LedgerCategory.FloorplanCurtailment).Amount);
+        Assert.Equal(sale.CashAfterPayoff, entries.Where(e => e.Category is LedgerCategory.Wholesale or LedgerCategory.FloorplanPayoff).Sum(e => e.Amount));
+    }
+
+    [Fact]
+    public void Manual_exceptions_new_held_busy_and_underwater_cars_are_never_automatically_sold()
+    {
+        var sim = Stock(7);
+        var cars = sim.Cars.Values.ToArray();
+        Assert.True(new SetWholesalePolicyCommand(new(true, 1, -1_000_000, 10)).Execute(sim).Succeeded);
+        Assert.True(new SetSkipAutoWholesaleCommand(cars[0].Id, true).Execute(sim).Succeeded);
+        cars[1].HeldOffSale = true;
+        cars[2].IsFactoryNew = true;
+        cars[3].FloorplanOwed = sim.Guide.Wholesale(cars[3]) + 10_000;
+        sim.State.MutableReconQueue.Add(cars[4].Id);
+        cars[5].Status = CarStatus.OnTestDrive;
+        Assert.Equal(cars[6].Id, Assert.Single(sim.PreviewDealerSales()).CarId);
+        sim.ApplyScheduledWholesale();
+        Assert.Equal(6, sim.Cars.Count);
+        Assert.False(sim.Cars.ContainsKey(cars[6].Id));
+    }
+
+    [Fact]
+    public void Dealer_sales_precede_markdowns_and_open_deals_are_protected_from_both()
+    {
+        var sim = Stock(2);
+        var cars = sim.Cars.Values.ToArray();
+        foreach (var car in cars) sim.SetSticker(car, 100_000);
+        Assert.True(new SetMarkdownPolicyCommand(new(true, 1, 1)).Execute(sim).Succeeded);
+        Assert.True(new SetWholesalePolicyCommand(new(true, 1)).Execute(sim).Succeeded);
+        Assert.Equal(1, sim.PreviewMarkdowns(sim.Today + 1).Count);
+        var buyer = new CustomerMind { Budget = 100_000, TargetMaxPay = 100_000, CarsToBrowse = 1,
+            Entrance = default, Haggle = HaggleStyle.Grinder, PatienceMinutes = 10, WantedDemographic = null };
+        sim.OpenDeal(new Person(2, PersonKind.Customer, default), buyer, new Person(3, PersonKind.Staff, default),
+            new StaffMember(1, "Sales", "salesperson", 1, [], 100), cars[0]);
+        Assert.Equal(cars[1].Id, Assert.Single(sim.PreviewDealerSales()).CarId);
+        Assert.Equal(0, sim.PreviewMarkdowns(sim.Today + 1).Count);
+        sim.ApplyScheduledWholesale();
+        sim.ApplyScheduledMarkdowns();
+        Assert.Equal(100_000, Assert.Single(sim.Cars.Values).StickerPrice);
+        Assert.Equal(cars[0].Id, Assert.Single(sim.Cars.Values).Id);
+    }
+
+    [Fact]
+    public void A_loss_requires_an_explicit_negative_floor_even_if_the_sale_releases_cash()
+    {
+        var sim = Stock(1);
+        var car = Assert.Single(sim.Cars.Values);
+        car.ReconSpent = sim.Guide.Wholesale(car) - car.TotalInvested + 100;
+        Assert.True(new SetWholesalePolicyCommand(new(true)).Execute(sim).Succeeded);
+        sim.ApplyScheduledWholesale();
+        Assert.Single(sim.Cars);
+        Assert.True(new SetWholesalePolicyCommand(new(true, MinimumGross: -100)).Execute(sim).Succeeded);
+        sim.ApplyScheduledWholesale();
+        Assert.Equal(-100, Assert.Single(sim.Ledger.Disposals).Profit);
+    }
+
+    [Fact]
+    public void Save_keeps_the_rule_and_protection_and_legacy_saves_do_not_sell()
+    {
+        var sim = Stock(1);
+        var car = Assert.Single(sim.Cars.Values);
+        var rule = new WholesalePolicy(true, 25, -150, 2);
+        Assert.True(new SetWholesalePolicyCommand(rule).Execute(sim).Succeeded);
+        Assert.False(new SetWholesalePolicyCommand(rule with { DailyLimit = 0 }).Execute(sim).Succeeded);
+        Assert.True(new SetSkipAutoWholesaleCommand(car.Id, true).Execute(sim).Succeeded);
+        var save = sim.CreateSave();
+        Assert.Equal(SaveData.CurrentVersion, save.Version);
+        var node = JsonNode.Parse(SaveSerializer.Serialize(save))!;
+        Simulation Load() => Simulation.FromSave(sim.Content, SaveSerializer.Deserialize(node.ToJsonString()));
+        var loaded = Load();
+        Assert.Equal(rule, loaded.State.Rules.AutoWholesale);
+        Assert.True(loaded.Cars[car.Id].SkipAutoWholesale);
+        Assert.Empty(loaded.PreviewDealerSales());
+        node["version"] = 44;
+        node["rules"]!.AsObject().Remove("autoWholesale");
+        node["extra"]!["cars"]![0]!.AsObject().Remove("skipAutoWholesale");
+        var legacy = Load();
+        Assert.False(legacy.State.Rules.AutoWholesale.Enabled);
+        Assert.False(legacy.Cars[car.Id].SkipAutoWholesale);
+    }
+}

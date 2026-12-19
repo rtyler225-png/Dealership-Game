@@ -163,6 +163,32 @@ func exercise():
 		var markdown = visible_button("Automatically lower prices on aging used cars")
 		verify(markdown != null, "automatic markdown control")
 		if markdown: markdown.button_pressed = true
+		var sale_sections = panel_named("Store policies").find_children("*", "Button", true, false).filter(func(b): return b.text.ends_with("Automatic dealer sales"))
+		verify(sale_sections.size() == 1, "automatic dealer sales section")
+		if sale_sections.size() == 1:
+			sale_sections[0].pressed.emit()
+			await wait_frames(6)
+			var enable_sale = visible_button("Enable automatic dealer sales")
+			verify(enable_sale != null, "dealer sales start disabled")
+			if enable_sale:
+				enable_sale.pressed.emit()
+				await inspect_panel(panel_named("Store policies"), "dealer sales enabled")
+				var stop = visible_button("Stop automatic dealer sales")
+				verify(stop != null, "dealer sales can be stopped")
+				if stop: stop.pressed.emit()
+			var review = visible_button("Review cars")
+			verify(review != null, "dealer sale preview link")
+			if review:
+				review.pressed.emit()
+				await wait_frames(6)
+				var cars = panel_named("Your cars")
+				verify(cars.is_visible_in_tree() and cars.find_children("*", "OptionButton", true, false).any(func(o): return o.text == "Dealer sale preview"), "open dealer review")
+				for picker in cars.find_children("*", "OptionButton", true, false):
+					if picker.text == "Dealer sale preview":
+						picker.select(0)
+						picker.item_selected.emit(0)
+				await key(KEY_X, true)
+				await key(KEY_P)
 	var buying = visible_button("Buying")
 	verify(buying != null, "buying policies available")
 	if buying:
@@ -209,6 +235,9 @@ func exercise():
 			break
 	verify(protect != null, "individual price protection")
 	if protect: protect.button_pressed = true
+	var exclude = visible_button("Exclude from automatic dealer sales")
+	verify(exclude != null, "individual dealer sale exemption")
+	if exclude: exclude.button_pressed = true
 	await key(KEY_F, true)
 	var edit = root.gui_get_focus_owner()
 	verify(edit is LineEdit, "search Cars")
@@ -250,6 +279,7 @@ func exercise():
 	verify(FileAccess.file_exists("user://saves/quicksave.json"), "quicksave")
 	var saved = JSON.parse_string(FileAccess.get_file_as_string("user://saves/quicksave.json"))
 	if saved is Dictionary:
+		verify(not saved.rules.autoWholesale.enabled and saved.extra.cars.any(func(c): return c.id == protected_id and c.get("skipAutoWholesale", false)), "save dealer sale exemption and disabled policy")
 		verify(saved.rules.auctionBuying.enabled and saved.rules.auctionBuying.requireInspection, "save buying criteria")
 		verify(saved.rules.markdowns.enabled, "save markdown policy")
 		verify(saved.extra.cars.any(func(c): return c.id == protected_id and not c.isFactoryNew and c.get("skipMarkdowns", false)), "save protected used car")

@@ -867,6 +867,7 @@ public partial class Hud : Control, ISessionView
             DealershipTycoon.Sim.Commands.BulkAction.ApproveRepairs => $"Approved repairs on {cars}.",
             DealershipTycoon.Sim.Commands.BulkAction.PriceAtGuide => $"Repriced {cars}.",
             DealershipTycoon.Sim.Commands.BulkAction.Wholesale => $"Sold {cars} to dealers for {Ui.Money(_bulkPrice)} ({Ui.SignedMoney(_bulkProfit)}).",
+            DealershipTycoon.Sim.Commands.BulkAction.AutoWholesale => $"Automatic dealer sales · {cars} for {Ui.Money(_bulkPrice)}. Gross {Ui.SignedMoney(_bulkProfit)}.",
             DealershipTycoon.Sim.Commands.BulkAction.Auction => $"Sent {cars} to the next auction.",
             DealershipTycoon.Sim.Commands.BulkAction.Bid => _bulkWon == 0
                 ? $"Left max bids on {cars}: other dealers outbid you on all of them."

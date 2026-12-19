@@ -138,6 +138,7 @@ public sealed partial class Simulation
         car.HeldOffSale = false;
         car.HeldForStandard = false;
         car.SkipMarkdowns = false;
+        car.SkipAutoWholesale = false;
         car.AcquiredDay = Today;
         car.BuyersGuide = State.Rules.DefaultBuyersGuide;
         SetSticker(car, MarketGuide.StickerFor(Guide.Retail(car), EffectiveDefaultMarkup));

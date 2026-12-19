@@ -23,8 +23,11 @@ public sealed partial class Simulation
     {
         int count = 0;
         long total = 0;
+        var dealerSales = State.Rules.AutoWholesale.Enabled && day == NextBillingDay
+            ? PreviewDealerSales().Select(s => s.CarId).ToHashSet() : null;
         foreach (var entry in MarkdownCandidates(day))
         {
+            if (dealerSales?.Contains(entry.Car.Id) == true) continue;
             count++;
             total += entry.Reduction;
         }

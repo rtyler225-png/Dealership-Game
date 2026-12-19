@@ -65,6 +65,8 @@ public partial class CarDetails : VBoxContainer
     // Price.
     private SpinBox _sticker = null!;
     private CheckBox _skipMarkdowns = null!;
+    private CheckBox _skipDealerSale = null!;
+    private Label _dealerComparison = null!;
     private HBoxContainer _nudges = null!;
     private HBoxContainer _guideRow = null!;
     private Button _asIs = null!, _warranty = null!;
@@ -192,6 +194,19 @@ public partial class CarDetails : VBoxContainer
             _session.Sim.ProcessCommands();
         };
         AddChild(_skipMarkdowns);
+        _dealerComparison = Ui.Text("", Width - 10, UiTheme.Muted, 13);
+        AddChild(_dealerComparison);
+        _skipDealerSale = new CheckBox
+        {
+            Text = "Exclude from automatic dealer sales",
+            TooltipText = "Keep this car even if it meets the dealer sale criteria. Manual sales and price cuts are separate.",
+        };
+        _skipDealerSale.Toggled += skip =>
+        {
+            _session.Issue(new SetSkipAutoWholesaleCommand(_priceCar, skip));
+            _session.Sim.ProcessCommands();
+        };
+        AddChild(_skipDealerSale);
         _nudges = Ui.Row(4,
             Ui.Button("-500", () => Nudge(-500), "Lower the asking price by $500"),
             Ui.Button("-100", () => Nudge(-100), "Lower the asking price by $100"),
@@ -424,6 +439,8 @@ public partial class CarDetails : VBoxContainer
         _sticker.GetParent<Control>().Visible = !service;
         _skipMarkdowns.Visible = !service && !car.IsFactoryNew && (_session.Sim.State.Rules.Markdowns.Enabled || car.SkipMarkdowns);
         _skipMarkdowns.SetPressedNoSignal(car.SkipMarkdowns);
+        _skipDealerSale.Visible = !service && !car.IsFactoryNew;
+        _skipDealerSale.SetPressedNoSignal(car.SkipAutoWholesale);
         _asIs.Visible = _warranty.Visible = !service && !car.IsFactoryNew;
         _guideRow.Visible = !service;
         _asIs.Modulate = car.BuyersGuide == BuyersGuide.AsIs ? UiTheme.Accent : Colors.White;
@@ -560,6 +577,14 @@ public partial class CarDetails : VBoxContainer
         };
         _money["Guide when bought"].Modulate = bookDelta >= 0 ? Colors.White : UiTheme.Negative;
         _money["Dealer price"].Text = Ui.Money(wholesale);
+        _dealerComparison.Visible = !car.IsServiceVehicle && !car.IsFactoryNew;
+        if (_dealerComparison.Visible)
+        {
+            var bill = sim.NextWeekCarLoan(car);
+            _dealerComparison.Text = $"Dealer offer {Ui.Money(wholesale)} · gross {Ui.SignedMoney(wholesale - car.TotalInvested)} · cash after payoff {Ui.SignedMoney(wholesale - car.FloorplanOwed)}. "
+                + $"Hold 7 days at current rates · {Ui.Money(bill.Interest)} interest"
+                + (bill.Paydown > 0 ? $" and {Ui.Money(bill.Paydown)} principal due." : ".");
+        }
 
         var roi = sim.Guide.EstimateReconRoi(sim, car);
         _roiSummary.Text = $"Repairs and cleaning cost about {Ui.Money(roi.EstReconCost)}"

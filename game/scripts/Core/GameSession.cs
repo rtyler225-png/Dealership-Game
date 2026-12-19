@@ -358,6 +358,9 @@ public sealed partial class GameSession
     public event Action<int>? RepairsRequested;
     public void ShowRepairs(int carId) => RepairsRequested?.Invoke(carId);
 
+    public event Action? DealerReviewRequested;
+    public void ShowDealerReview() => DealerReviewRequested?.Invoke();
+
     /// <summary>Asks the HUD to open the deal screen for a deal and take it over.</summary>
     public event Action<int>? DealRequested;
 

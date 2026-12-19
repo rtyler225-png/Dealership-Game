@@ -4,6 +4,27 @@ using DealershipTycoon.Sim.Systems;
 
 namespace DealershipTycoon.Sim.Commands;
 
+public sealed record SetWholesalePolicyCommand(WholesalePolicy Policy) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        if (!Policy.Valid) return CommandResult.Fail("Check the minimum stock age, dealer gross and daily sale limit.");
+        sim.State.Rules.AutoWholesale = Policy;
+        return CommandResult.Ok;
+    }
+}
+
+public sealed record SetSkipAutoWholesaleCommand(int CarId, bool Skip) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        if (sim.FindCar(CarId) is not { IsFactoryNew: false, IsServiceVehicle: false } car)
+            return CommandResult.Fail("Choose a used car in stock.");
+        car.SkipAutoWholesale = Skip;
+        return CommandResult.Ok;
+    }
+}
+
 public sealed record SetSkipMarkdownsCommand(int CarId, bool Skip) : ISimCommand
 {
     public CommandResult Execute(Simulation sim)

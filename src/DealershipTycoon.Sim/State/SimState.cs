@@ -42,6 +42,7 @@ public sealed class GameRules
     /// <summary>Store policy: the Buyers Guide new stock gets.</summary>
     public BuyersGuide DefaultBuyersGuide { get; internal set; } = BuyersGuide.AsIs;
 
+    public WholesalePolicy AutoWholesale { get; internal set; } = new();
     public MarkdownPolicy Markdowns { get; internal set; } = new();
     public AuctionBuyingRule AuctionBuying { get; internal set; } = new();
 

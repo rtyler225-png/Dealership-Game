@@ -263,6 +263,7 @@ public sealed class Car
     public bool HeldOffSale { get; internal set; }
 
     public bool SkipMarkdowns { get; internal set; }
+    public bool SkipAutoWholesale { get; internal set; }
 
     /// <summary>
     /// Held off sale because it arrived below the store's standard, not by the owner's own choice: it goes on sale
