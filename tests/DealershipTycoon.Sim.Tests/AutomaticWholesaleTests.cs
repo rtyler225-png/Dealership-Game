@@ -160,6 +160,25 @@ public class AutomaticWholesaleTests
     }
 
     [Fact]
+    public void Picking_positive_cash_can_include_a_loss_but_leaves_underwater_stock_alone()
+    {
+        var sim = Stock(3);
+        var cars = sim.Cars.Values.ToArray();
+        cars[0].PurchaseCost = sim.Guide.Wholesale(cars[0]) + 500;
+        cars[1].FloorplanOwed = sim.Guide.Wholesale(cars[1]) + 800;
+        sim.Ledger.FloorplanBalance = cars.Sum(c => c.FloorplanOwed);
+        var quotes = sim.CompareDealerSale(cars.Select(c => c.Id)).Quotes;
+        var picked = quotes.Where(q => q.CashNow > 0).ToArray();
+        Assert.Equal(2, picked.Length);
+        Assert.Contains(picked, q => q.CarId == cars[0].Id && q.Gross < 0);
+        Assert.Contains(quotes, q => q.CarId == cars[1].Id && q.Gross > 0 && q.CashNow == -800);
+        long cash = sim.Ledger.Cash;
+        Assert.True(new SellQuotedCarsCommand(picked).Execute(sim).Succeeded);
+        Assert.Equal(cash + picked.Sum(q => q.CashNow), sim.Ledger.Cash);
+        Assert.Equal(cars[1].Id, Assert.Single(sim.Cars.Keys));
+    }
+
+    [Fact]
     public void Changed_terms_or_unavailable_cars_block_the_whole_confirmed_sale()
     {
         var sim = Stock(4);

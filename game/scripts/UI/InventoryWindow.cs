@@ -135,19 +135,17 @@ public partial class InventoryWindow : HudWindow
         _details.Bind(session, showName: true);
         _empty = Ui.Text(string.Empty, CarDetails.Width, UiTheme.Muted);
         _comparisonText = Ui.Text("", 270, null, 13);
-        _reviewSale = Ui.Button("Review dealer sale…", () =>
-        {
-            if (_shownSale is not { } sale) return;
-            _session.RequestConfirm(CarActions.SaleConfirmation(sale), () =>
-                _session.Issue(new SellQuotedCarsCommand(sale.Quotes)));
-        });
+        _reviewSale = Ui.Button("Review dealer sale…", OpenDealerBreakdown);
         _comparison = Ui.Callout(Ui.Column(5, Ui.Label("Hold or sell · 7 days", UiTheme.Accent, 15),
             _comparisonText, _reviewSale), UiTheme.Accent);
         var right = Ui.Column(0, _comparison, _empty, _details);
 
-        Body.AddChild(Ui.ListAndDetails(left, right, CarDetails.Width + 22, 540, out _detailScroll));
+        _stockSplit = Ui.ListAndDetails(left, right, CarDetails.Width + 22, 540, out _detailScroll);
+        Body.AddChild(_stockSplit);
+        Body.AddChild(BuildDealerBreakdown());
         session.SimulationReplaced += () =>
         {
+            HideDealerBreakdown();
             _signature = string.Empty;
             _fallbackId = 0;
             _visibleIds.Clear();
@@ -156,7 +154,11 @@ public partial class InventoryWindow : HudWindow
         };
         session.WindowShowRequested += name =>
         {
-            if (name == "inventory") RevealSelectedCar();
+            if (name == "inventory")
+            {
+                HideDealerBreakdown();
+                RevealSelectedCar();
+            }
         };
         void Review(StockFilter filter)
         {
@@ -171,7 +173,7 @@ public partial class InventoryWindow : HudWindow
         session.PaydownReviewRequested += () => Review(StockFilter.Paydowns);
         session.SelectionChanged += () =>
         {
-            if (Visible && !Minimized && !_suppressSelect && !_visibleIds.Contains(session.SelectedCarId)) RevealSelectedCar();
+            if (Visible && !_dealerPage.Visible && !Minimized && !_suppressSelect && !_visibleIds.Contains(session.SelectedCarId)) RevealSelectedCar();
         };
     }
 
@@ -373,6 +375,13 @@ public partial class InventoryWindow : HudWindow
     public override void _UnhandledInput(InputEvent input)
     {
         if (!Visible || Minimized || !IsFrontmost() || input is not InputEventKey { Pressed: true, Echo: false, CtrlPressed: true } chord) return;
+        if (_dealerPage.Visible)
+        {
+            if (chord.PhysicalKeycode != Key.A) return;
+            PickOffers(_ => true);
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (chord.PhysicalKeycode == Key.A)
         {
             PickWhere(_ => true);
@@ -469,6 +478,7 @@ public partial class InventoryWindow : HudWindow
 
     protected override void Refresh()
     {
+        if (_dealerPage.Visible) { RefreshDealerBreakdown(); return; }
         var sim = _session.Sim;
         RefreshArrivals(sim);
         bool dealerReview = (StockFilter)_filter.Selected == StockFilter.DealerReview;

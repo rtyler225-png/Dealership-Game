@@ -2845,3 +2845,11 @@ Select two or more cars in Cars. The right panel compares dealer offers and gros
 Group dealer sales exclude service vehicles, cars with active shoppers and cars moving or away from the lot. The review flags offers below the loan balance and warns about canceled repairs. Manual sales are independent of automatic sale protections. Confirming rechecks the selected quotes before selling any car. A changed offer, payoff, investment or availability requires a fresh review.
 
 73 targeted tests and 571 headless UI checks passed. No scenario tuning or save format changes.
+
+## Build 212 - Review dealer offers by car
+
+In Your cars, select multiple vehicles and choose Review dealer sale. Sort offers by cash after loan payoff, gross after investment, or next week's interest and principal. Right-click a header to add VIN or invested cost. No gross loss includes break-even offers. Positive cash includes any offer above payoff, even if it loses money. Each shortcut replaces the review selection.
+
+The totals and seven-day forecast follow the selected offers. Back to cars preserves the original stock selection. Canceling the confirmation leaves the review open. The sale command still checks every selected quote before selling any car.
+
+74 targeted tests and 603 headless UI checks passed. No scenario tuning or save format changes.

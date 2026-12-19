@@ -257,6 +257,26 @@ func exercise():
 	if sale_review:
 		var before_sale = inventory.get_root().get_child_count()
 		sale_review.pressed.emit()
+		await inspect_panel(panel_named("Your cars"), "dealer breakdown")
+		var offers = panel_named("Your cars").find_children("*", "Tree", true, false).filter(func(t): return t.is_visible_in_tree())
+		var confirm_sale = visible_button("Confirm selection…")
+		verify(offers.size() == 1 and confirm_sale != null, "dealer offer list and confirmation")
+		if offers.size() != 1 or not confirm_sale: return
+		var offer_rows = offers[0].get_root().get_children()
+		for choice in ["No gross loss", "Positive cash"]:
+			visible_button(choice).pressed.emit()
+			for row in offer_rows:
+				var eligible = row.get_meta("sort_value_4") >= 0 if choice == "No gross loss" else row.get_meta("sort_value_3") > 0
+				verify(is_equal_approx(row.get_custom_bg_color(0).a, 0.22) == eligible, choice)
+		var clear_offers = panel_named("Your cars").find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree() and b.text == "None")
+		verify(clear_offers.size() == 1, "one clear button on dealer page")
+		if clear_offers.size() == 1: clear_offers[0].pressed.emit()
+		verify(confirm_sale.disabled, "empty sale disabled")
+		verify(offer_rows.all(func(r): return not is_equal_approx(r.get_custom_bg_color(0).a, 0.22)), "clear every offer")
+		offers[0].grab_focus()
+		await key(KEY_A, true)
+		verify(not confirm_sale.disabled and offer_rows.all(func(r): return is_equal_approx(r.get_custom_bg_color(0).a, 0.22)), "select all dealer offers")
+		confirm_sale.pressed.emit()
 		await wait_frames(4)
 		var dialogs = root.find_children("*", "ConfirmationDialog", true, false).filter(func(d): return d.visible and d.dialog_text.contains("Loan payoff"))
 		verify(dialogs.size() == 1, "manual sale confirmation shows payoff")
@@ -264,6 +284,8 @@ func exercise():
 			dialogs[0].canceled.emit()
 			dialogs[0].hide()
 			await wait_frames(5)
+			visible_button("Back to cars").pressed.emit()
+			await wait_frames(4)
 			verify(inventory.get_root().get_child_count() == before_sale, "cancel preserves stock")
 	var protections = visible_button("Protections ▾")
 	verify(protections != null, "bulk protection menu")

@@ -12,7 +12,11 @@ public readonly record struct CashOutlook(long Cash, long Wages, long Upkeep, lo
 /// <summary>A dealer sale that would put cash in the store after paying off the car loan.</summary>
 public readonly record struct CashRecoverySale(int CarId, long CashAfterPayoff, long Profit);
 
-public readonly record struct DealerQuote(int CarId, long Offer, long Payoff, long Invested, bool InShop, bool ServiceVehicle);
+public readonly record struct DealerQuote(int CarId, long Offer, long Payoff, long Invested, bool InShop, bool ServiceVehicle)
+{
+    public long Gross => Offer - Invested;
+    public long CashNow => Offer - Payoff;
+}
 
 /// <summary>Cash projections assume no other transactions and the same committed bills in both cases.</summary>
 public sealed record DealerComparison(IReadOnlyList<DealerQuote> Quotes, int Excluded, long HoldingInterest,
@@ -20,8 +24,8 @@ public sealed record DealerComparison(IReadOnlyList<DealerQuote> Quotes, int Exc
 {
     public long Proceeds => Quotes.Sum(q => q.Offer);
     public long Payoff => Quotes.Sum(q => q.Payoff);
-    public long Gross => Proceeds - Quotes.Sum(q => q.Invested);
-    public long CashNow => Proceeds - Payoff;
+    public long Gross => Quotes.Sum(q => q.Gross);
+    public long CashNow => Quotes.Sum(q => q.CashNow);
     public long CashIfSold => CashIfHeld + CashNow + HoldingInterest + ScheduledPrincipal;
     public int Underwater => Quotes.Count(q => q.Offer < q.Payoff);
 }
