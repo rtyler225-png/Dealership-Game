@@ -66,8 +66,8 @@ public sealed class ColumnChooser
         return chooser;
     }
 
-    public static ColumnChooser Attach(Tree tree, string key, string[] titles, int[] widths, Action changed) =>
-        Attach(tree, key, Definitions(titles, widths), changed);
+    public static ColumnChooser Attach(Tree tree, string key, string[] titles, int[] widths, Action changed, int defaultColumns = int.MaxValue) =>
+        Attach(tree, key, Definitions(titles, widths, defaultColumns), changed);
 
     public void SetLayout(string key, string[] titles, int[] widths, int expandColumn = 0, int defaultColumns = int.MaxValue)
     {

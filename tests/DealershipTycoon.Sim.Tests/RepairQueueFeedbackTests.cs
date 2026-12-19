@@ -12,6 +12,32 @@ namespace DealershipTycoon.Sim.Tests;
 public class RepairQueueFeedbackTests
 {
     [Fact]
+    public void Dealer_sale_rechecks_the_approval_and_finances_then_frees_the_job()
+    {
+        var sim = TestContent.NewGame(3);
+        DemoSetup.Build(sim);
+        sim.ProcessCommands();
+        var car = sim.Cars.Values.First(c => c.Status == CarStatus.OnStall);
+        Assert.True(new SendToReconCommand(car.Id, true).Execute(sim).Succeeded);
+        car.ActiveReconPlan = new ReconPlan { AwaitingApproval = true };
+        var sale = new SellPendingRepairCommand(car.Id, sim.Guide.Wholesale(car), car.FloorplanOwed, car.TotalInvested);
+        Assert.False((sale with { Offer = sale.Offer + 1 }).Execute(sim).Succeeded);
+        Assert.False((sale with { Payoff = sale.Payoff + 1 }).Execute(sim).Succeeded);
+        Assert.False((sale with { Invested = sale.Invested + 1 }).Execute(sim).Succeeded);
+        car.ActiveReconPlan.AwaitingApproval = false;
+        Assert.False(sale.Execute(sim).Succeeded);
+        Assert.Contains(car.Id, sim.State.ReconQueue);
+        car.ActiveReconPlan.AwaitingApproval = true;
+        long cash = sim.Ledger.Cash;
+        Assert.True(sale.Execute(sim).Succeeded);
+        Assert.DoesNotContain(car.Id, sim.State.ReconQueue);
+        Assert.Null(sim.FindCar(car.Id));
+        Assert.Equal(cash + sale.Offer - sale.Payoff, sim.Ledger.Cash);
+        Assert.Equal(sale.Offer - sale.Invested, sim.Ledger.Disposals[^1].Profit);
+        Assert.False(sale.Execute(sim).Succeeded);
+    }
+
+    [Fact]
     public void Another_mechanic_can_take_the_next_job_but_cannot_claim_reserved_work()
     {
         var sim = TestContent.NewGame(3);

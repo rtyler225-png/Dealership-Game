@@ -303,6 +303,56 @@ func exercise():
 	for row in tree.get_root().get_children():
 		verify(not is_equal_approx(row.get_custom_bg_color(0).a, 0.22), "clear selections on load")
 
+func shop_quote(panel):
+	for label in panel.find_children("*", "Label", true, false):
+		if label.is_visible_in_tree() and label.text.begins_with("Remaining work and cleaning"):
+			return label.text
+	return ""
+
+func audit_shop():
+	root.content_scale_size = Vector2i(1600, 900)
+	change_scene_to_file("res://scenes/Main.tscn")
+	await wait_frames(45)
+	var shop = panel_named("Repairs")
+	verify(shop != null and shop.is_visible_in_tree(), "repair shop opens")
+	if not shop: return
+	for scale in [1.0, 1.2]:
+		root.content_scale_factor = scale
+		await inspect_panel(shop, "repair decision at " + str(scale))
+		verify(shop_quote(shop) != "", "remaining cost shown")
+		verify(shop.find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree() and l.text.begins_with("Repair advantage")), "repair comparison")
+	var before = shop_quote(shop)
+	var split = shop.find_children("*", "HSplitContainer", true, false)[0]
+	var details = split.get_child(1)
+	var old_width = details.size.x
+	split.split_offsets = PackedInt32Array([-1])
+	await inspect_panel(shop, "narrow repair details")
+	verify(details.size.x < old_width and details.size.x >= details.custom_minimum_size.x, "repair divider respects minimum")
+	var changed = false
+	for picker in shop.find_children("*", "OptionButton", true, false):
+		if not picker.is_visible_in_tree() or not picker.get_parent() is GridContainer: continue
+		for i in picker.item_count:
+			if picker.get_item_text(i) == ("Best parts" if picker.text == "Skip repair" else "Skip repair"):
+				picker.select(i)
+				picker.item_selected.emit(i)
+				changed = true
+				break
+		if changed: break
+	await wait_frames(12)
+	verify(changed and shop_quote(shop) != "" and shop_quote(shop) != before, "changing a method refreshes costs")
+	var sale = visible_button("Sell to dealer…")
+	verify(sale != null, "pending repair dealer sale")
+	if sale:
+		sale.pressed.emit()
+		await wait_frames(4)
+		var dialogs = root.find_children("*", "ConfirmationDialog", true, false).filter(func(d): return d.visible and d.dialog_text.contains("cash after payoff"))
+		verify(dialogs.size() == 1, "dealer sale requires confirmation")
+		if dialogs.size() == 1:
+			dialogs[0].canceled.emit()
+			dialogs[0].hide()
+			await wait_frames(4)
+			verify(visible_button("Approve repairs") != null, "cancel keeps repair pending")
+
 func run():
 	if not OS.get_user_data_dir().replace("\\", "/").contains("/build/ui-audit/"):
 		push_error("Run with isolated APPDATA under build/ui-audit.")
@@ -315,6 +365,13 @@ func run():
 	config.set_value("widths:comebacks", "Incident", 660)
 	config.save("user://columns.cfg")
 	root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
+	if "--preview=shop" in OS.get_cmdline_user_args():
+		await audit_shop()
+		print("CHECKS ", checks, " failures ", failures)
+		current_scene.queue_free()
+		await create_timer(0.1).timeout
+		quit(0 if failures == 0 else 1)
+		return
 	change_scene_to_file("res://scenes/FrontEnd.tscn")
 	await wait_frames(12)
 	root.content_scale_factor = 1.2

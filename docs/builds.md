@@ -2781,3 +2781,11 @@ Save format 45 stores the policy and individual protections. Older careers start
 Open Store policies > Selling > View automation history to see the World Wiki log filtered to Inventory automation. Select a batch to see the cars. Add a VIN to the search to find a particular car. Price cuts show the previous and new stickers. Dealer sales show the sale price, loan payoff, cash received and gross. Manual sales keep their ordinary disposal records. The new log starts with the first automated changes after updating and uses the existing save format. Wiki links now apply search terms before loading the table.
 
 A Regional seed 17 regression test runs one compressed month with accelerated rules, two reloads and hourly loan and repair queue checks. Three reserved jobs finished, with 80 price cuts, six automatic dealer sales, six auction wins and 58 retail sales. These are stress-test settings. The Regional tuning and smaller lots are unchanged.
+
+## Build 204 - Repair decisions
+
+Repairs now compares projected gross after the remaining work with two alternatives, selling as-is at guide and selling to a dealer today. Repair advantage is the difference versus the better alternative. The estimate allows two days to sell at guide plus the remaining parts wait for repaired stock. It includes cleaning and projected loan interest at current rates, including scheduled principal reductions. Extra shop delays, changes in sale prices and warranty costs can change the result. Kits in stock can reduce projected wait times. Previewing a plan does not reserve kits.
+
+The Repair bill column excludes finished or skipped parts. Right-click the queue header to add Repair advantage, After repairs, As-is gross, Dealer gross and Parts days. Check the plan for estimated costs including cleaning. Change a repair method to update the quote while paused. Sell to dealer is available while approval is pending. Confirmation shows the payoff impact and warns about lost auction return rights. The command rechecks approval, offer, outstanding loan and investment before completing a sale.
+
+Run tools/ui_audit.ps1 -Shop for a populated shop, narrow divider, method changes and dealer cancellation. The standard audit still covers all 16 windows. No save format or scenario tuning changes.

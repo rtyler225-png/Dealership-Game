@@ -190,6 +190,19 @@ public sealed record WholesaleCarCommand(int CarId) : ISimCommand
     }
 }
 
+/// <summary>A shop confirmation applies only while the same financial terms and approval hold remain.</summary>
+public sealed record SellPendingRepairCommand(int CarId, long Offer, long Payoff, long Invested) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        if (sim.FindCar(CarId) is not { ActiveReconPlan.AwaitingApproval: true } car || !sim.CanSkipRepairs(car))
+            return CommandResult.Fail("This car is no longer waiting for repair approval.");
+        if (car.FloorplanOwed != Payoff || car.TotalInvested != Invested || sim.Guide.Wholesale(car) != Offer)
+            return CommandResult.Fail("The offer or costs changed. Check the updated dealer sale before confirming.");
+        return new WholesaleCarCommand(CarId).Execute(sim);
+    }
+}
+
 /// <summary>Jump-starts a car whose battery went flat while sitting on the lot.</summary>
 public sealed record JumpStartCarCommand(int CarId) : ISimCommand
 {

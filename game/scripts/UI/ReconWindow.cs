@@ -76,8 +76,10 @@ public partial class ReconWindow : HudWindow
         Body.AddChild(Ui.Row(10, _summary, _pullAll, _approveAll));
         _delays = Ui.Text("", 740, UiTheme.Muted, 13);
         Body.AddChild(_delays);
-        _queue = Ui.DataList("repairs", ["Car", "Status", "Repair bill", "Line", "Days on lot", "Labor left"], [208, 140, 112, 60, 98, 104],
-            new Vector2(560, 430), () => { _queueKey = "__init__"; Refresh(); }, out _queueColumns);
+        _queue = Ui.DataList("repairs", ["Car", "Status", "Repair bill", "Line", "Days on lot", "Labor left",
+                "Repair advantage", "After repairs", "As-is gross", "Dealer gross", "Parts days"],
+            [208, 140, 112, 60, 98, 104, 154, 126, 114, 118, 99],
+            new Vector2(560, 430), () => { _queueKey = "__init__"; Refresh(); }, out _queueColumns, defaultColumns: 6);
         _queue.ItemSelected += () =>
         {
             if (_rebuildingQueue) return;
@@ -100,7 +102,7 @@ public partial class ReconWindow : HudWindow
         };
         _plansBox = Ui.Column(8);
         _plansBox.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _progressSummary = Ui.Text("", 470, null, 14);
+        _progressSummary = Ui.Text("", 275, null, 14);
         _queueActions = Ui.Button("Take this car out of line", () => _session.Issue(new PullCarsFromRepairLineCommand([_selectedCar])),
             "Cancel this repair so the car can return to stock.");
         _moveHint = Ui.Text("", 420, UiTheme.Muted, 13);
@@ -122,14 +124,14 @@ public partial class ReconWindow : HudWindow
         _assignMechanic = Ui.Button("Assign mechanic", OpenMechanics,
             "Reserve selected jobs for one mechanic. Jobs already in progress stay with their mechanic. Choose Any mechanic to release a reservation.");
         var details = Ui.Column(8, Ui.Callout(Ui.Column(6, _progressSummary, _assignMechanic, _openStaff, _openBuild, _queueActions), UiTheme.Accent), _plansBox);
-        Body.AddChild(Ui.ListAndDetails(Ui.Column(6, _queue, _moveBar), details, 515, 470, out _detailScroll));
+        Body.AddChild(Ui.ListAndDetails(Ui.Column(6, _queue, _moveBar), details, 515, 470, out _detailScroll, minimumDetailsWidth: 435));
         bool settings = OS.GetCmdlineUserArgs().Contains("--shop-settings");
         details.AddChild(Ui.Section("Shop tools and parts stock", settings, out var equipment));
-        _toolsSummary = Ui.Text("", 470, UiTheme.Muted, 13);
+        _toolsSummary = Ui.Text("", 275, UiTheme.Muted, 13);
         equipment.AddChild(_toolsSummary);
         _openParts = Ui.Button("Open parts stock", () => session.FollowLink("recon", "market", () => session.ShowMarketTab(true)), "Buy spare parts to keep on your shelves");
         equipment.AddChild(_openParts);
-        details.AddChild(Ui.Row(8, Ui.Text("Default repairs and spending limits are in Store policies.", 330, UiTheme.Muted, 13),
+        details.AddChild(Ui.Row(8, Ui.Text("Default repairs and spending limits are in Store policies.", 235, UiTheme.Muted, 13),
             Ui.Button("Open Policies", () => session.FollowLink("recon", "policies", () => session.ShowPoliciesTab("Repairs")), "Rules for the whole store (P)")));
     }
 
@@ -316,6 +318,8 @@ public partial class ReconWindow : HudWindow
             _plansSignature = "__init__";
         }
         RepairForecast? selectedForecast = null;
+        ReconRoiEstimate? selectedQuote = null;
+        bool showEstimates = Enumerable.Range(6, 5).Any(i => _queueColumns.Slot(i) >= 0);
         foreach (var car in cars)
         {
             var item = _queueItems[car.Id];
@@ -327,8 +331,27 @@ public partial class ReconWindow : HudWindow
             string? mechanic = car.RepairMechanicId is { } id ? sim.FindStaff(id)?.Name : null;
             _queueColumns.Set(item, 1, mechanic is null ? ShortStep(step) : $"• {ShortStep(step)}",
                 tip: mechanic is null ? step : $"{step} · Reserved for {mechanic}");
-            _queueColumns.Set(item, 2, car.ActiveReconPlan is { } plan ? Ui.Money(plan.EstimatedTotalCost)
-                : car.Status == CarStatus.InRecon ? "Inspecting" : "Not known yet");
+            var plan = car.ActiveReconPlan;
+            long left = plan?.Items.Where(i => !i.Completed && i.Tier != RepairTier.Skip).Sum(i => i.EstimatedCost) ?? 0;
+            _queueColumns.Set(item, 2, plan is not null ? Ui.Money(left)
+                : car.Status == CarStatus.InRecon ? "Inspecting" : "Not known yet",
+                tip: "Estimated remaining repairs before cleaning. Includes parts from stock.", sortValue: plan is null ? -1L : left);
+            if (showEstimates || car.Id == _selectedCar)
+            {
+                var quote = plan is null ? null : sim.Guide.EstimateReconRoi(sim, car);
+                if (car.Id == _selectedCar) selectedQuote = quote;
+                if (showEstimates)
+                {
+                    void Profit(int column, long? amount, string tip) =>
+                        _queueColumns.Set(item, column, amount is long value ? Ui.SignedMoney(value) : "—",
+                            tip: tip, sortValue: amount ?? long.MinValue);
+                    Profit(6, quote?.RepairAdvantage, "Estimated extra gross over the better of as-is retail and a dealer sale.");
+                    Profit(7, quote?.ProjectedRetailProfit, "Estimated gross at guide after remaining work, cleaning and interest.");
+                    Profit(8, quote?.UnrepairedRetailProfit, "Estimated gross at today's guide with two days of interest.");
+                    Profit(9, quote?.ImmediateWholesaleProfit, "Current dealer offer less total invested.");
+                    _queueColumns.Set(item, 10, quote?.EstLeadDays.ToString() ?? "—", sortValue: quote?.EstLeadDays ?? -1);
+                }
+            }
             _queueColumns.Set(item, 3, positions.TryGetValue(car.Id, out int place) ? place.ToString() : "—",
                 tip: "Position among waiting jobs. Mechanics skip unavailable cars.", sortValue: place);
             int days = car.DaysInStock(sim.Today);
@@ -362,7 +385,7 @@ public partial class ReconWindow : HudWindow
         RefreshMoves();
         if (_session.Runner.Speed == DealershipTycoon.Sim.Core.GameSpeed.Paused)
             _progressSummary.Text += " Time is paused: press Play to advance work.";
-        RefreshPlans();
+        RefreshPlans(selectedQuote);
     }
 
     private static string LaborTime(long ticks)
@@ -383,7 +406,7 @@ public partial class ReconWindow : HudWindow
         return $"{work} · {duration} left. Estimated finish {when} at {minutes / 60:00}:{minutes % 60:00} before any further delays.";
     }
 
-    private void RefreshPlans()
+    private void RefreshPlans(ReconRoiEstimate? quote)
     {
         var sim = _session.Sim;
         var planCars = sim.Cars.Values
@@ -395,7 +418,7 @@ public partial class ReconWindow : HudWindow
         string sig = string.Join(';', planCars.Select(c =>
         {
             var p = c.ActiveReconPlan!;
-            return $"{c.Id}:{sim.ArbitrableDefect(c)}:{sim.CanSkipRepairs(c)}:{p.AwaitingApproval}:{p.EstimatedTotalCost}:{sim.Guide.ProjectedGain(c, p)}:"
+            return $"{c.Id}:{sim.ArbitrableDefect(c)}:{sim.CanSkipRepairs(c)}:{p.AwaitingApproval}:{p.EstimatedTotalCost}:{quote}:{c.FloorplanOwed}:{c.Status}:"
                    + string.Join(',', p.Items.Select(i => $"{(int)i.PartId}:{(int)i.Tier}:{i.Completed}"));
         }));
         if (sig == _plansSignature)
@@ -406,9 +429,9 @@ public partial class ReconWindow : HudWindow
         _plansSignature = sig;
         ClearChildren(_plansBox);
 
-        if (planCars.Count == 0)
+        if (planCars.Count == 0 || quote is null)
         {
-            _plansBox.AddChild(Ui.Text("Repair plans appear after a mechanic inspects a car. Select a row to review that car.", 470, UiTheme.Muted, 13));
+            _plansBox.AddChild(Ui.Text("Repair plans appear after a mechanic inspects a car. Select a row to review that car.", 275, UiTheme.Muted, 13));
             return;
         }
 
@@ -416,9 +439,15 @@ public partial class ReconWindow : HudWindow
         {
             var plan = car.ActiveReconPlan!;
             string? arbitrable = sim.ArbitrableDefect(car);
+            string alternative = quote.ImmediateWholesaleProfit > quote.UnrepairedRetailProfit ? "selling to a dealer" : "selling as-is at guide";
+            string wait = quote.EstLeadDays switch { 0 => "", 1 => "1 day for parts and ", var n => $"{n} days for parts and " };
             var header = Ui.Column(6,
-                Ui.Text(sim.Describe(car), 470, UiTheme.Accent, 18),
-                Ui.Text($"Estimated repairs: {Ui.Money(plan.EstimatedTotalCost)}. Estimated increase in guide price: {Ui.Money(sim.Guide.ProjectedGain(car, plan))}.", 470, null, 14));
+                Ui.Text(sim.Describe(car), 275, UiTheme.Accent, 18),
+                Ui.Text($"Repair advantage · {Ui.SignedMoney(quote.RepairAdvantage)} vs {alternative}", 275,
+                    quote.RepairAdvantage > 0 ? UiTheme.Positive : UiTheme.Accent, 15),
+                Ui.Text($"Estimated gross at guide · {Ui.SignedMoney(quote.ProjectedRetailProfit)} after work at {Ui.Money(quote.ProjectedRetailValue)} · {Ui.SignedMoney(quote.UnrepairedRetailProfit)} as-is.", 275, null, 14),
+                Ui.Text($"Dealer offer {Ui.Money(quote.ImmediateWholesaleValue)} · gross {Ui.SignedMoney(quote.ImmediateWholesaleProfit)} · cash after payoff {Ui.SignedMoney(quote.ImmediateWholesaleValue - car.FloorplanOwed)}.", 275, null, 14),
+                Ui.Text($"Remaining work and cleaning ≈ {Ui.Money(quote.EstReconCost)}. Interest ≈ {Ui.Money(quote.EstCarryInterest)} for {wait}2 days to sell. Extra shop delays and warranty claims excluded.", 275, UiTheme.Muted, 13));
             if (arbitrable is not null)
             {
                 int arbId = car.Id;
@@ -428,20 +457,26 @@ public partial class ReconWindow : HudWindow
                     + $"You pay a {Ui.Money(_session.Content.Balance.Auction.ArbitrationFee)} fee and don't get back the buyer's fee, "
                     + $"interest or repairs. Open until day {car.ArbitrationUntilDay + 1}."));
                 header.AddChild(Ui.Callout(Ui.Column(6,
-                    Ui.Text($"The auction didn't mention its {defectName.ToLowerInvariant()}. You can still return it for a refund instead of paying for repairs.", 440, null, 13),
+                    Ui.Text($"The auction didn't mention its {defectName.ToLowerInvariant()}. You can still return it for a refund instead of paying for repairs.", 260, null, 13),
                     Ui.Row(0, arbBtn)), UiTheme.Accent));
             }
             var worn = plan.Items.Where(i => !i.Completed && !DiagnosticEngine.IsKnownBad(car.Part(i.PartId))).ToList();
             if (plan.AwaitingApproval)
             {
-                header.AddChild(Ui.Text("Nothing starts until you approve. Check the parts below; Skip leaves a part as it is.", 470, UiTheme.Accent, 14));
+                header.AddChild(Ui.Text("Nothing starts until you approve. Check the parts below; Skip leaves a part as it is.", 275, UiTheme.Accent, 14));
                 if (worn.Count > 0)
                 {
-                    header.AddChild(Ui.Text("Worn parts still work. Replacing them usually costs more than it adds to the price; it mostly helps a car you sell with a warranty.", 470, UiTheme.Muted, 13));
+                    header.AddChild(Ui.Text("Worn parts still work. Replacing them usually costs more than it adds to the price; it mostly helps a car you sell with a warranty.", 275, UiTheme.Muted, 13));
                 }
                 int id = car.Id;
                 var approve = Ui.Button("Approve repairs", () => _session.Issue(new ApproveReconPlanCommand(id)));
-                header.AddChild(arbitrable is null ? UiTheme.Primary(approve) : approve);
+                var sale = new SellPendingRepairCommand(id, quote.ImmediateWholesaleValue, car.FloorplanOwed, car.TotalInvested);
+                string confirm = $"Sell {sim.Describe(car)} to a dealer for {Ui.Money(sale.Offer)}?\n"
+                    + $"Gross {Ui.SignedMoney(quote.ImmediateWholesaleProfit)} · cash after payoff {Ui.SignedMoney(sale.Offer - sale.Payoff)}.\n"
+                    + "This cancels the repairs and cannot be undone."
+                    + (arbitrable is null ? "" : "\nYou will lose the option to return the car to auction.");
+                header.AddChild(Ui.WrappingRow(6, arbitrable is null ? UiTheme.Primary(approve) : approve,
+                    Ui.Button("Sell to dealer…", () => _session.RequestConfirm(confirm, () => _session.Issue(sale)))));
             }
             else if (plan.DeepTeardown)
             {
@@ -467,7 +502,7 @@ public partial class ReconWindow : HudWindow
 
             _plansBox.AddChild(header);
 
-            _plansBox.AddChild(Ui.Text("Pick a method per part. Skip leaves that repair undone.", 470, UiTheme.Muted, 13));
+            _plansBox.AddChild(Ui.Text("Pick a method per part. Skip leaves that repair undone.", 275, UiTheme.Muted, 13));
             var grid = new GridContainer { Columns = 3 };
             grid.AddThemeConstantOverride("h_separation", 10);
             grid.AddThemeConstantOverride("v_separation", 4);
@@ -504,7 +539,12 @@ public partial class ReconWindow : HudWindow
                         choices.AddItem(FormatTier(tier), (int)tier);
                         if (tier == item.Tier) choices.Select(choices.ItemCount - 1);
                     }
-                    choices.ItemSelected += index => _session.Issue(new SetReconPartTierCommand(carId, partId, (RepairTier)choices.GetItemId((int)index)));
+                    choices.ItemSelected += index =>
+                    {
+                        _session.Issue(new SetReconPartTierCommand(carId, partId, (RepairTier)choices.GetItemId((int)index)));
+                        _session.Sim.ProcessCommands();
+                        Callable.From(Refresh).CallDeferred();
+                    };
                     grid.AddChild(choices);
                 }
             }

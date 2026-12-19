@@ -164,10 +164,12 @@ public static class Ui
     private static readonly ConditionalWeakTable<Tree, MultiPick<string>> TableSelections = new();
 
     public static Tree DataList(string key, string[] titles, int[] widths, Vector2 minSize, Action columnsChanged,
-        out ColumnChooser columns)
+        out ColumnChooser columns, int defaultColumns = int.MaxValue)
     {
-        var tree = List(titles, widths, minSize);
-        columns = ColumnChooser.Attach(tree, key, titles, widths, columnsChanged);
+        var tree = defaultColumns < titles.Length
+            ? List(titles[..defaultColumns], widths[..defaultColumns], minSize)
+            : List(titles, widths, minSize);
+        columns = ColumnChooser.Attach(tree, key, titles, widths, columnsChanged, defaultColumns);
         TableSelections.Add(tree, new MultiPick<string>(tree, row => row.GetMetadata(0).ToString(), _ => true));
         return tree;
     }

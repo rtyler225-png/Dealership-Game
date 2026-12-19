@@ -375,7 +375,42 @@ public class PartsAndSubletTests
 
         Assert.True(quote.ProjectedRetailProfit > quote.ImmediateWholesaleProfit);
         Assert.True(quote.UnrepairedRetailProfit > quote.ProjectedRetailProfit);
+        Assert.Equal(quote.ProjectedRetailProfit - quote.UnrepairedRetailProfit, quote.RepairAdvantage);
         Assert.False(quote.RecommendRecon);
+    }
+
+    [Fact]
+    public void Repair_preview_uses_kits_once_and_only_counts_outstanding_wait_and_cost()
+    {
+        var sim = CustomerTests.StockedLot(1);
+        sim.State.Rules.Sandbox = false;
+        var car = Assert.Single(sim.Cars.Values);
+        car.FloorplanOwed = 25_000;
+        car.AcquiredDay = sim.Today - sim.Content.Balance.Floorplan.CurtailmentDays + 1;
+        var plan = car.ActiveReconPlan = new ReconPlan { AwaitingApproval = true };
+        var pair = car.Parts.GroupBy(p => PartCategoryCatalog.CategoryOf(p.PartId)).First(g => g.Count() >= 2);
+        foreach (var part in pair.Take(2))
+            plan.MutableItems.Add(new ReconPlanItem(part.PartId, RepairTier.Upgraded, 300, 1, 0));
+        ReconRoiEstimate Quote() => sim.Guide.EstimateReconRoi(sim, car);
+        sim.PartsMarket.MutableStockUnits[pair.Key] = 1;
+        Assert.True(Quote().EstLeadDays > 0);
+        Assert.Equal(1, sim.PartsMarket.StockCount(pair.Key));
+        sim.PartsMarket.MutableStockUnits[pair.Key] = 2;
+        Assert.Equal(0, Quote().EstLeadDays);
+        Assert.Equal(2, sim.PartsMarket.StockCount(pair.Key));
+        plan.AwaitingApproval = false;
+        car.WaitingForPartsUntilDay = sim.Today + 1;
+        var ordered = Quote();
+        Assert.Equal(1, ordered.EstLeadDays);
+        Assert.Equal(DailySystem.ProjectCarLoan(sim, car, sim.NextBillingDay, 3).Interest, ordered.EstCarryInterest);
+        car.WaitingForPartsUntilDay = -1;
+        sim.PartsMarket.MutableStockUnits[pair.Key] = 0;
+        plan.MutableItems[0].Completed = true;
+        car.ReconSpent += 300;
+        var arrived = Quote();
+        Assert.Equal(0, arrived.EstLeadDays);
+        Assert.Equal(ordered.EstReconCost - 300, arrived.EstReconCost);
+        Assert.Equal(arrived.ProjectedRetailValue - car.TotalInvested - arrived.EstReconCost - arrived.EstCarryInterest, arrived.ProjectedRetailProfit);
     }
 
     [Fact]

@@ -16,7 +16,10 @@ public sealed record ReconRoiEstimate(
     long UnrepairedRetailProfit,
     long ImmediateWholesaleValue,
     long ImmediateWholesaleProfit,
-    bool RecommendRecon);
+    bool RecommendRecon)
+{
+    public long RepairAdvantage => ProjectedRetailProfit - Math.Max(UnrepairedRetailProfit, ImmediateWholesaleProfit);
+}
 
 /// <summary>
 /// What the market guide thinks a car is worth: Printed monthly Book (retail), Live Retail (what buyers pay today),
@@ -317,9 +320,24 @@ public sealed class MarketGuide
             estReconCost = remaining.Sum(i => i.EstimatedCost);
             projectedGain = ProjectedGain(car, plan);
             repairs = remaining.Count > 0;
-            foreach (var item in remaining)
+            if (car.WaitingForPartsUntilDay != 0)
             {
-                leadDays = Math.Max(leadDays, DiagnosticEngine.ComputeLeadDays(sim.Content, sim.State.Catalog, sim.State.PartsMarket, car, item.PartId, item.Tier));
+                // Negative means the order has been fulfilled, including kits pulled from stock.
+                leadDays = Math.Max(0, car.WaitingForPartsUntilDay - sim.Today);
+            }
+            else
+            {
+                // Match the shop's ordering sequence without reserving any kits for this preview.
+                var used = new Dictionary<string, int>();
+                foreach (var item in remaining)
+                {
+                    int days = DiagnosticEngine.ComputeLeadDays(sim.Content, sim.State.Catalog, sim.State.PartsMarket, car, item.PartId, item.Tier);
+                    if (days == 0) continue;
+                    string category = PartCategoryCatalog.CategoryOf(item.PartId);
+                    int count = used.GetValueOrDefault(category);
+                    if (count < sim.PartsMarket.StockCount(category)) used[category] = count + 1;
+                    else leadDays = Math.Max(leadDays, days);
+                }
             }
         }
         else
@@ -345,11 +363,10 @@ public sealed class MarketGuide
             RetailBeforeDefects(car, useActualMileage: false, includeHiddenState: false, ValuationBasis.PrintedBook, cleanedCondition)
             - RetailBeforeDefects(car, useActualMileage: false, includeHiddenState: false, ValuationBasis.PrintedBook));
 
-        double baselinePrime = Math.Max(0.01, sim.Content.Balance.Market.BaselinePrimeRate);
-        double rateMult = sim.State.Rules.FreezeMarket ? 1.0 : Math.Clamp(sim.Market.PrimeRate / baselinePrime, 0.4, 2.2);
-        long dailyCarry = (long)Math.Round(car.FloorplanOwed * sim.Content.Balance.Floorplan.DailyInterestRate * rateMult);
+        long Carry(int days) => sim.State.Rules.Sandbox ? 0 :
+            Systems.DailySystem.ProjectCarLoan(sim, car, sim.NextBillingDay, days).Interest;
         const int estimatedRetailDays = 2;
-        long estInterest = dailyCarry * (leadDays + estimatedRetailDays);
+        long estInterest = Carry(leadDays + estimatedRetailDays);
 
         // A repaired car can't list above its clean (no-known-defect) guide value. Without this cap a car pinned at
         // the salvage floor would "gain" its whole repair bill back and recon would always look profitable.
@@ -357,7 +374,7 @@ public sealed class MarketGuide
         long retail = Retail(car);
         long projectedRetail = RoundTo(Math.Min(cleanRetail, Math.Max(SalvageFloor, retail + projectedGain + cleaningGain)), 25);
         long retailProfit = projectedRetail - car.TotalInvested - estReconCost - estInterest;
-        long unrepairedProfit = retail - car.TotalInvested - dailyCarry * estimatedRetailDays;
+        long unrepairedProfit = retail - car.TotalInvested - Carry(estimatedRetailDays);
         return new ReconRoiEstimate(estReconCost, leadDays, estInterest, projectedRetail, retailProfit, unrepairedProfit,
             immediateWholesale, wholesaleProfit, retailProfit > Math.Max(wholesaleProfit, unrepairedProfit));
     }
