@@ -186,6 +186,11 @@ public class PartsAndSubletTests
                 var copy = Simulation.FromSave(sim.Content, SaveSerializer.Deserialize(SaveSerializer.Serialize(sim.CreateSave())));
                 var waiting = copy.Cars[car.Id];
                 Assert.Equal(1, PartsMarketState.ReservedKits(copy));
+                Assert.Equal(1, PartsMarketState.ReservedKits(copy, "engine"));
+                Assert.Equal(0, PartsMarketState.ReservedKits(copy, "transmission"));
+                Assert.Equal(new KitUsage(1, 0, 0, 1, 0), copy.PartsMarket.RecentUsage("engine", copy.Today));
+                var shortage = copy.PartsMarket.RecentUsage("transmission", copy.Today);
+                Assert.True(shortage.Shortages > 0 && shortage.LongestWait > 0);
                 Assert.Equal(8, OrderPartsStockCommand.Quote(copy, new Dictionary<string, int> { ["engine"] = 1 }).FreeSpaces);
                 Assert.False(copy.CanEditRepairMethods(waiting));
                 Assert.False(copy.ApproveReconPlan(car.Id).Succeeded);
@@ -198,6 +203,7 @@ public class PartsAndSubletTests
                 Assert.False(copy.SkipRepairs(car.Id).Succeeded);
                 Assert.Equal(0, PartsMarketState.ReservedKits(copy));
                 Assert.Equal(2, copy.PartsMarket.StockCount("engine"));
+                Assert.Equal(0, copy.PartsMarket.RecentUsage("engine", copy.Today).Installed);
                 Assert.Equal(0, waiting.ReconSpent);
                 testedCancellation = true;
             }
@@ -217,6 +223,8 @@ public class PartsAndSubletTests
         Assert.True(testedAfterArrival);
         Assert.Equal(0, PartsMarketState.ReservedKits(sim));
         Assert.Equal(1, sim.PartsMarket.StockCount("engine"));
+        Assert.Equal(new KitUsage(1, 0, 1, 1, 0), sim.PartsMarket.RecentUsage("engine", sim.Today));
+        Assert.Equal(0, sim.PartsMarket.RecentUsage("transmission", sim.Today).Installed);
         Assert.Contains(events, e => e is CarWaitingForParts w && w.CarId == car.Id);
         Assert.Contains(events, e => e is CarPartsArrived a && a.CarId == car.Id);
         // (StockedLot is a sandbox store, so the ledger stays empty; check the plan item instead.)

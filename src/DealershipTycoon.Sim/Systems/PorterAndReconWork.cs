@@ -337,6 +337,8 @@ internal static class ReconWork
                         sim.Pay(LedgerCategory.Recon, bill, $"Repair{kitNote}: {partName}, {sim.Describe(car)}");
                         car.ReconSpent += bill + plannedItem.StockKitCredit;
                         string? newQuirkId = DiagnosticEngine.ApplyPartRepair(sim.Content, sim.State.Catalog, car, plannedItem, sim.State.Random, sim.Today);
+                        if (plannedItem.StockKitCredit > 0 && plannedItem.Completed)
+                            sim.PartsMarket.RecordInstallation(sim.Today, plannedItem.PartId);
                         if (newQuirkId is not null && sim.State.Catalog.FindQuirk(newQuirkId) is { } quirk)
                         {
                             sim.Publish(new KnownIssueDiscovered(now, newQuirkId, quirk.Name));
@@ -451,6 +453,7 @@ internal static class ReconWork
 
             string catId = PartCategoryCatalog.CategoryOf(item.PartId);
             int stocked = sim.State.PartsMarket.StockCount(catId);
+            sim.PartsMarket.RecordRequest(sim.Today, catId, stocked > 0 ? 0 : lead);
             if (stocked > 0)
             {
                 sim.State.PartsMarket.MutableStockUnits[catId] = stocked - 1;

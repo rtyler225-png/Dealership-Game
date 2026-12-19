@@ -85,6 +85,28 @@ public class PartsReplenishmentTests
     }
 
     [Fact]
+    public void Usage_tracks_peak_and_longest_shortage_for_seven_days_and_migrates()
+    {
+        var sim = Store();
+        var market = sim.PartsMarket;
+        int day = sim.Today;
+        market.RecordRequest(day, "engine", 2);
+        market.RecordRequest(day, "engine", 3);
+        market.RecordRequest(day + 1, "engine", 0);
+        market.RecordRequest(day + 1, "brakes", 1);
+        Assert.Equal(new KitUsage(3, 2, 0, 2, 3), market.RecentUsage("engine", day + 6));
+        Assert.Equal(new KitUsage(1, 0, 0, 1, 0), market.RecentUsage("engine", day + 7));
+        Assert.Equal(3, market.Activity.Count);
+        var json = JsonNode.Parse(SaveSerializer.Serialize(sim.CreateSave()))!;
+        json["version"] = 46;
+        json["extra"]!["partsMarket"]!.AsObject().Remove("activity");
+        var loaded = Simulation.FromSave(sim.Content, SaveSerializer.Deserialize(json.ToJsonString()));
+        Assert.Empty(loaded.PartsMarket.Activity);
+        market.PruneActivity(day + 8);
+        Assert.Empty(market.Activity);
+    }
+
+    [Fact]
     public void Invalid_or_disabled_rules_cannot_buy()
     {
         var sim = Store();

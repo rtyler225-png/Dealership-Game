@@ -292,6 +292,14 @@ func exercise():
 		verify(not saved.rules.autoWholesale.enabled and saved.extra.cars.any(func(c): return c.id == protected_id and c.get("skipAutoWholesale", false)), "save dealer sale exemption and disabled policy")
 		verify(saved.rules.auctionBuying.enabled and saved.rules.auctionBuying.requireInspection, "save buying criteria")
 		verify(saved.rules.markdowns.enabled, "save markdown policy")
+		# Seed demand in this isolated quicksave. Preserve raw 64-bit RNG values.
+		var raw = FileAccess.get_file_as_string("user://saves/quicksave.json")
+		var activity = [{"day": int(saved.clock.tick / 14400), "category": "engine", "requests": 4, "shortages": 3, "installed": 1, "longestWait": 2}]
+		verify(raw.contains('"activity":[]'), "empty shop history before demand fixture")
+		if raw.contains('"activity":[]'):
+			var file = FileAccess.open("user://saves/quicksave.json", FileAccess.WRITE)
+			file.store_string(raw.replace('"activity":[]', '"activity":' + JSON.stringify(activity)))
+			file.close()
 		verify(saved.extra.cars.any(func(c): return c.id == protected_id and not c.isFactoryNew and c.get("skipMarkdowns", false)), "save protected used car")
 	else:
 		verify(false, "read quicksave")
@@ -302,6 +310,30 @@ func exercise():
 	verify(tree.get_root().get_child_count() == count + 1, "quickload restores hire")
 	for row in tree.get_root().get_children():
 		verify(not is_equal_approx(row.get_custom_bg_color(0).a, 0.22), "clear selections on load")
+	await key(KEY_X, true)
+	await key(KEY_M)
+	var market = panel_named("Market")
+	var tab = visible_button("Parts and stock")
+	verify(tab != null, "market after quickload")
+	if tab:
+		tab.pressed.emit()
+		await wait_frames(5)
+		var parts = market.find_children("*", "Tree", true, false)[0]
+		for row in parts.get_root().get_children():
+			if row.get_metadata(0) == "engine":
+				row.select(0)
+				break
+		for button in market.find_children("*", "Button", true, false):
+			if button.text.ends_with("Automatic parts orders"):
+				button.pressed.emit()
+				break
+		await inspect_panel(market, "loaded shortages")
+		var use_peak = visible_button("Use peak daily demand · 4")
+		verify(use_peak != null and not use_peak.disabled, "peak demand available after load")
+		if use_peak:
+			use_peak.pressed.emit()
+			await wait_frames(5)
+			verify(market.find_child("StockTarget", true, false).value == 4 and visible_button("Enable automatic orders") != null, "apply peak without enabling spending")
 
 func shop_quote(panel):
 	for label in panel.find_children("*", "Label", true, false):
@@ -501,6 +533,9 @@ func run():
 							var reserve = col.find_child("RestockReserve", true, false)
 							var enable = visible_button("Enable automatic orders")
 							verify(enable != null and enable.disabled and target.value == 0, "automatic orders default off")
+							verify(col.find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree() and l.text.begins_with("Last 7 days") and l.text.contains("shortages")), "kit demand and shortages shown")
+							var peak = visible_button("Use peak daily demand")
+							verify(peak != null and peak.disabled, "no peak target before kit requests")
 							target.value = 3
 							budget.value = 700
 							reserve.value = 3000

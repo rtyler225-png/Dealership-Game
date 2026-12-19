@@ -2805,3 +2805,13 @@ In Market > Parts and stock, expand Automatic parts orders. Select a part type, 
 At midnight after bills, the shop checks prices, available space and cash again. It fills the lowest available stock first, skipping unaffordable kits. Reserved kits still occupy shelf space. The cash reserve applies to automatic parts purchases only. Automatic orders leave manual orders alone. Purchases appear in the ledger and the World Wiki under Inventory automation.
 
 Save format 46 stores the rule per career. New and existing careers start with automatic orders off. No scenario tuning changed.
+
+## Build 207 - Parts usage and shortages
+
+Open Market > Parts and stock and select a category to review the last seven in-game days, including today. Right-click a column heading to add Requests 7d, Installed 7d, Shortages 7d and Peak/day. The stock details also show how many kits are reserved right now.
+
+A request counts when the mechanic checks the shelf for a part that would otherwise require delivery. A shortage counts each missing kit. The longest delivery estimate is the longest quoted lead time among those shortages. Several parts can arrive together. Installed counts kits actually used from your shelves. A canceled job can still contribute to demand, and kits reserved before the seven-day window can count as installations today.
+
+Under Automatic parts orders, Use peak daily demand copies the busiest day's requests for the selected category into its target. It leaves spending disabled. Review the preview, daily budget and reserve before enabling orders.
+
+Save format 47 stores daily totals by category. Older careers begin tracking after loading. Existing order settings and starting lot tuning are unchanged.

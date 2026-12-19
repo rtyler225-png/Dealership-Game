@@ -17,11 +17,12 @@ public partial class MarketWindow : HudWindow
     private ColumnChooser _columns = null!;
     private static readonly string[] PriceColumns = ["Buyers", "Guide change", "Dealers pay", "Shoppers"];
     private static readonly int[] PriceWidths = [163, 122, 108, 82];
-    private static readonly string[] PartColumns = ["Part type", "Order wait", "In stock", "To buy", "Target"];
-    private static readonly int[] PartWidths = [155, 100, 80, 72, 76];
+    private static readonly string[] PartColumns = ["Part type", "Order wait", "In stock", "To buy", "Target",
+        "Requests 7d", "Installed 7d", "Shortages 7d", "Peak/day"];
+    private static readonly int[] PartWidths = [155, 100, 80, 72, 76, 114, 114, 124, 98];
     private Control _restockPanel = null!;
     private SpinBox _target = null!, _budget = null!, _reserve = null!;
-    private Button _toggleRestock = null!;
+    private Button _toggleRestock = null!, _usePeak = null!;
     private Label _preview = null!;
     private Label _summary = null!, _title = null!, _advice = null!, _description = null!, _macro = null!;
     private Button _carsTab = null!, _partsTab = null!, _rowActions = null!;
@@ -86,6 +87,16 @@ public partial class MarketWindow : HudWindow
         _reserve = Field("RestockReserve", 0, 100_000_000);
         rules.AddChild(Ui.Text("Select a part type and set its target. Zero turns that type off. The spending limits cover all types.", 300, UiTheme.Muted, 13));
         rules.AddChild(Ui.Row(6, Ui.Label("Target for this type"), _target));
+        _usePeak = Ui.Button("Use peak daily demand", () =>
+        {
+            var sim = _session.Sim;
+            if (!sim.State.Rules.PartsRestock.Enabled && _parts && _selected.Length > 0)
+            {
+                int peak = sim.PartsMarket.RecentUsage(_selected, sim.Today).PeakRequests;
+                if (peak > 0) _target.Value = peak;
+            }
+        });
+        rules.AddChild(_usePeak);
         rules.AddChild(Ui.Row(6, Ui.Label("Daily budget ($)"), _budget));
         rules.AddChild(Ui.Row(6, Ui.Label("Keep in cash ($)"), _reserve));
         _preview = Ui.Text("", 300, UiTheme.Muted, 13);
@@ -189,7 +200,8 @@ public partial class MarketWindow : HudWindow
         string key = $"{_parts}|" + string.Join(',', ids);
         if (key != _key)
         {
-            _columns.SetLayout(_parts ? "market-parts" : "market-prices", _parts ? PartColumns : PriceColumns, _parts ? PartWidths : PriceWidths);
+            _columns.SetLayout(_parts ? "market-parts" : "market-prices", _parts ? PartColumns : PriceColumns,
+                _parts ? PartWidths : PriceWidths, defaultColumns: _parts ? 5 : PriceColumns.Length);
             _key = key; _list.Clear(); _items.Clear();
             var root = _list.CreateItem();
             if (!ids.Contains(_selected)) _selected = ids.FirstOrDefault() ?? "";
@@ -213,6 +225,11 @@ public partial class MarketWindow : HudWindow
                 _columns.Set(item, 2, sim.PartsMarket.StockCount(id).ToString());
                 int target = sim.State.Rules.PartsRestock.Targets.GetValueOrDefault(id);
                 _columns.Set(item, 4, target == 0 ? "—" : target.ToString(), sortValue: target);
+                var usage = sim.PartsMarket.RecentUsage(id, sim.Today);
+                _columns.Set(item, 5, usage.Requests.ToString(), tip: "Kit requests in the last seven days, including today.", sortValue: usage.Requests);
+                _columns.Set(item, 6, usage.Installed.ToString(), tip: "Kits installed from your stock in the last seven days.", sortValue: usage.Installed);
+                _columns.Set(item, 7, usage.Shortages.ToString(), tip: "Requests that required a delivery in the last seven days.", sortValue: usage.Shortages);
+                _columns.Set(item, 8, usage.PeakRequests.ToString(), tip: "Most kit requests on a single day in the last seven days.", sortValue: usage.PeakRequests);
             }
             else
             {
@@ -280,6 +297,12 @@ public partial class MarketWindow : HudWindow
         _budget.SetValueNoSignal(rule.DailyBudget);
         _reserve.SetValueNoSignal(rule.CashReserve);
         _target.Editable = _budget.Editable = _reserve.Editable = !rule.Enabled;
+        int peak = sim.PartsMarket.RecentUsage(_selected, sim.Today).PeakRequests;
+        _usePeak.Text = peak == 0 ? "Use peak daily demand" : $"Use peak daily demand · {peak}";
+        Ui.Allow(_usePeak, rule.Enabled ? "Stop automatic orders to edit targets."
+            : peak == 0 ? "No requests recorded in the last seven days."
+            : peak == _target.Value ? "The target already matches peak demand." : null,
+            "Set this target to the busiest day's requests. This does not place an order.");
         _toggleRestock.Text = rule.Enabled ? "Stop automatic orders" : "Enable automatic orders";
         _toggleRestock.Disabled = !rule.Enabled && rule.Targets.Count == 0;
         var (order, cost, status) = rule.Preview(sim);
@@ -387,12 +410,16 @@ public partial class MarketWindow : HudWindow
             _advice.Text = cap == 0 ? "Build a parts room with Parts Shelves before buying stock."
                 : state?.ActiveShockHeadline is { } shock ? $"Supply shortage: {shock}. About {Math.Max(1, state.ShockEndsDay - sim.Today)} days left."
                 : days > 0 ? $"Keeping these parts in stock can avoid a {days}-day wait when a car needs them." : "Orders currently arrive the same day.";
-            _description.Text = "Buying stock pays now and stores parts for future repairs. Your mechanics use stocked parts automatically.";
+            var usage = sim.PartsMarket.RecentUsage(_selected, sim.Today);
+            _description.Text = $"Last 7 days · {usage.Requests} kit requests · {usage.Installed} installed from stock · {usage.Shortages} shortages.\n"
+                + $"Peak daily demand · {usage.PeakRequests}."
+                + (usage.Shortages > 0 ? $" Longest delivery estimate · {usage.LongestWait} {(usage.LongestWait == 1 ? "day" : "days")}." : "")
+                + " Mechanics check stock for parts that would take time to arrive.";
             _facts["Current price"].Text = $"{Ui.Money(price)} per stock unit ({index:0.00}x normal)";
             ShowFact("Price guide", false);
             ShowFact("Wait for an order", true);
             _facts["Wait for an order"].Text = days == 0 ? "Same day" : $"{days} day{(days == 1 ? "" : "s")}";
-            _facts["In your stock"].Text = $"{sim.PartsMarket.StockCount(_selected)} units. {Math.Max(0, cap - used)} storage spaces free.";
+            _facts["In your stock"].Text = $"{sim.PartsMarket.StockCount(_selected)} available · {PartsMarketState.ReservedKits(sim, _selected)} reserved · {Math.Max(0, cap - used)} spaces free";
         }
         else
         {

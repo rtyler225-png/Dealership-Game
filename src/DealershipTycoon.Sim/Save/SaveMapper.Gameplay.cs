@@ -180,7 +180,8 @@ public sealed record PartCategorySave(string CategoryId, double PriceIndex, int 
 public sealed record PartsMarketSave(
     IReadOnlyList<ulong> Random,
     IReadOnlyList<PartCategorySave> Categories,
-    IReadOnlyDictionary<string, int> StockUnits);
+    IReadOnlyDictionary<string, int> StockUnits,
+    IReadOnlyList<KitActivity>? Activity = null);
 
 public sealed record SegmentMarketSave(
     string SegmentId,
@@ -435,7 +436,8 @@ internal static partial class SaveMapper
                 .ToList(),
             state.PartsMarket.StockUnits
                 .OrderBy(kv => kv.Key, StringComparer.Ordinal)
-                .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal)),
+                .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal),
+            state.PartsMarket.Activity.ToArray()),
         City = new CitySave(
             state.City.CityRandom.GetState(),
             state.City.CityName,
@@ -717,6 +719,7 @@ internal static partial class SaveMapper
                 };
             }
 
+            state.PartsMarket.RestoreActivity(pmSave.Activity ?? [], state.Clock.DayIndex);
             state.PartsMarket.MutableStockUnits.Clear();
             foreach (var kv in pmSave.StockUnits)
             {

@@ -39,6 +39,7 @@ internal sealed class DailySystem : ISimSystem
         IndustryNotices.CatchUp(sim, sim.Today > 0 && sim.Calendar.IsMonthStart(sim.Today));
         MarketSystem.TickDaily(sim);
         PartsMarketSystem.TickDaily(sim);
+        sim.PartsMarket.PruneActivity(sim.Today);
 
         if (sim.State.Rules.Bankrupt && !sim.State.Rules.Sandbox)
         {
