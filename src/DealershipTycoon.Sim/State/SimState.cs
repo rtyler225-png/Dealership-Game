@@ -43,6 +43,7 @@ public sealed class GameRules
     public BuyersGuide DefaultBuyersGuide { get; internal set; } = BuyersGuide.AsIs;
 
     public WholesalePolicy AutoWholesale { get; internal set; } = new();
+    public PartsReplenishment PartsRestock { get; internal set; } = PartsReplenishment.Off;
     public MarkdownPolicy Markdowns { get; internal set; } = new();
     public AuctionBuyingRule AuctionBuying { get; internal set; } = new();
 

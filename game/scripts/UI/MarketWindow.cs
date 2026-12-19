@@ -17,8 +17,12 @@ public partial class MarketWindow : HudWindow
     private ColumnChooser _columns = null!;
     private static readonly string[] PriceColumns = ["Buyers", "Guide change", "Dealers pay", "Shoppers"];
     private static readonly int[] PriceWidths = [163, 122, 108, 82];
-    private static readonly string[] PartColumns = ["Part type", "Order wait", "In stock", "To buy"];
-    private static readonly int[] PartWidths = [155, 100, 80, 72];
+    private static readonly string[] PartColumns = ["Part type", "Order wait", "In stock", "To buy", "Target"];
+    private static readonly int[] PartWidths = [155, 100, 80, 72, 76];
+    private Control _restockPanel = null!;
+    private SpinBox _target = null!, _budget = null!, _reserve = null!;
+    private Button _toggleRestock = null!;
+    private Label _preview = null!;
     private Label _summary = null!, _title = null!, _advice = null!, _description = null!, _macro = null!;
     private Button _carsTab = null!, _partsTab = null!, _rowActions = null!;
     private SpinBox _orderUnits = null!;
@@ -68,6 +72,28 @@ public partial class MarketWindow : HudWindow
         var details = Ui.Column(8, Ui.Row(8, _title, _rowActions), Ui.Callout(_advice, UiTheme.Accent), _description,
             Ui.Facts(out _facts, "Current price", "Price guide", "Wait for an order", "In your stock"),
             _orderQuantity);
+        _restockPanel = Ui.Section("Automatic parts orders", false, out var rules);
+        details.AddChild(_restockPanel);
+        SpinBox Field(string name, int min, int max)
+        {
+            var box = new NumberBox { Name = name, MinValue = min, MaxValue = max, SelectAllOnFocus = true,
+                CustomMinimumSize = new Vector2(144, 0) };
+            box.ValueChanged += _ => SaveRestock(false);
+            return box;
+        }
+        _target = Field("StockTarget", 0, 999);
+        _budget = Field("RestockBudget", 1, 1_000_000);
+        _reserve = Field("RestockReserve", 0, 100_000_000);
+        rules.AddChild(Ui.Text("Select a part type and set its target. Zero turns that type off. The spending limits cover all types.", 300, UiTheme.Muted, 13));
+        rules.AddChild(Ui.Row(6, Ui.Label("Target for this type"), _target));
+        rules.AddChild(Ui.Row(6, Ui.Label("Daily budget ($)"), _budget));
+        rules.AddChild(Ui.Row(6, Ui.Label("Keep in cash ($)"), _reserve));
+        _preview = Ui.Text("", 300, UiTheme.Muted, 13);
+        rules.AddChild(_preview);
+        _toggleRestock = Ui.Button("", () => SaveRestock(true));
+        rules.AddChild(_toggleRestock);
+        rules.AddChild(Ui.Button("View automatic orders", () => session.FollowLink("market", "catalog",
+            () => session.ShowWikiPage("db:WorldLog:Automatic%20parts%20order"))));
         details.AddChild(Ui.Section("Economy and price guide", false, out var economy));
         _macro = Ui.Text("", 480, UiTheme.Muted, 13); economy.AddChild(_macro);
         economy.AddChild(Ui.Row(8,
@@ -156,7 +182,7 @@ public partial class MarketWindow : HudWindow
         _carsTab.Modulate = !_parts ? UiTheme.Accent : Colors.White;
         _partsTab.Modulate = _parts ? UiTheme.Accent : Colors.White;
         int cap = PartsMarketState.PartsCapacity(sim);
-        _summary.Text = _parts ? $"{sim.PartsMarket.TotalStockUnits} available · {PartsMarketState.ReservedKits(sim)} reserved · {cap} stock spaces. Stocked parts avoid delivery waits."
+        _summary.Text = _parts ? $"{sim.PartsMarket.TotalStockUnits} available · {PartsMarketState.ReservedKits(sim)} reserved · {cap} stock spaces · Automatic orders {(sim.State.Rules.PartsRestock.Enabled ? "on" : "off")}"
             : $"New price guide in {sim.Calendar.DaysUntilNextBook(sim.Today)} days. Shoppers is the share walking in for each kind of car; {1 - Demographics.ShoppersWithAWant:P0} are open to anything.";
         var ids = _parts ? _session.Content.PartCategories.OrderBy(c => c.Name).Select(c => c.Id).ToList()
             : _session.Content.Segments.Select(segment => segment.Id).ToList();
@@ -185,6 +211,8 @@ public partial class MarketWindow : HudWindow
                 _columns.Set(item, 0, def.Name, tip: def.Name);
                 _columns.Set(item, 1, days == 0 ? "Same day" : $"{days} day{(days == 1 ? "" : "s")}", sortValue: days);
                 _columns.Set(item, 2, sim.PartsMarket.StockCount(id).ToString());
+                int target = sim.State.Rules.PartsRestock.Targets.GetValueOrDefault(id);
+                _columns.Set(item, 4, target == 0 ? "—" : target.ToString(), sortValue: target);
             }
             else
             {
@@ -227,6 +255,37 @@ public partial class MarketWindow : HudWindow
         var value = _facts[name];
         value.Visible = show;
         ((Control)value.GetParent().GetChild(value.GetIndex() - 1)).Visible = show;
+    }
+
+    private void SaveRestock(bool toggle)
+    {
+        if (!_parts || _selected.Length == 0) return;
+        var sim = _session.Sim;
+        var rule = sim.State.Rules.PartsRestock;
+        if (rule.Enabled && !toggle) return;
+        var targets = new Dictionary<string, int>(rule.Targets);
+        if (_target.Value > 0) targets[_selected] = (int)_target.Value;
+        else targets.Remove(_selected);
+        _session.Issue(new SetPartsReplenishmentCommand(new(toggle && !rule.Enabled,
+            (long)_budget.Value, (long)_reserve.Value, targets)));
+        sim.ProcessCommands();
+        Refresh();
+    }
+
+    private void RefreshRestock()
+    {
+        var sim = _session.Sim;
+        var rule = sim.State.Rules.PartsRestock;
+        _target.SetValueNoSignal(rule.Targets.GetValueOrDefault(_selected));
+        _budget.SetValueNoSignal(rule.DailyBudget);
+        _reserve.SetValueNoSignal(rule.CashReserve);
+        _target.Editable = _budget.Editable = _reserve.Editable = !rule.Enabled;
+        _toggleRestock.Text = rule.Enabled ? "Stop automatic orders" : "Enable automatic orders";
+        _toggleRestock.Disabled = !rule.Enabled && rule.Targets.Count == 0;
+        var (order, cost, status) = rule.Preview(sim);
+        string lines = string.Join(", ", order.Select(t => $"{t.Value} × {sim.Content.PartCategories.Get(t.Key).Name}"));
+        _preview.Text = $"Preview at current prices · {Ui.Money(cost)}" + (lines.Length > 0 ? $" for {lines}" : "") + $". {status}\n"
+            + "Lowest stock first. Orders recalculate at midnight after bills. " + (rule.Enabled ? "Stop to edit." : "Automatic orders are off.");
     }
 
     private void SyncOrderQuantity()
@@ -290,7 +349,7 @@ public partial class MarketWindow : HudWindow
     private void OnOrderEvent(SimEvent simEvent)
     {
         if (!_orderPending) return;
-        if (simEvent is PartsStockOrderPlaced)
+        if (simEvent is PartsStockOrderPlaced { Automatic: false })
         {
             _orderPending = false;
             ClearOrder();
@@ -308,6 +367,8 @@ public partial class MarketWindow : HudWindow
         var sim = _session.Sim;
         _rowActions.Visible = _selected.Length > 0;
         _orderQuantity.Visible = _parts && _selected.Length > 0;
+        _restockPanel.Visible = _orderQuantity.Visible;
+        if (_restockPanel.Visible) RefreshRestock();
         if (_selected.Length == 0) { _title.Text = "No matching items"; _advice.Text = "Choose another filter."; _description.Text = ""; foreach (var label in _facts.Values) label.Text = "-"; return; }
         foreach (string name in new[] { "Price guide", "Wait for an order" })
         {

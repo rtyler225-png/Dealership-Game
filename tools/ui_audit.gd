@@ -490,6 +490,29 @@ func run():
 				if (title == "Store policies" and button.button_group) or button.text in ["Parts and stock", "Car prices", "Show database", "Hide database"]:
 					button.emit_signal("pressed")
 					await inspect_panel(col, button.text)
+					if button.text == "Parts and stock":
+						var panels = col.find_children("*", "Button", true, false).filter(func(b): return b.text.ends_with("Automatic parts orders"))
+						verify(panels.size() == 1, "automatic order settings")
+						if panels.size() == 1:
+							panels[0].pressed.emit()
+							await wait_frames(4)
+							var target = col.find_child("StockTarget", true, false)
+							var budget = col.find_child("RestockBudget", true, false)
+							var reserve = col.find_child("RestockReserve", true, false)
+							var enable = visible_button("Enable automatic orders")
+							verify(enable != null and enable.disabled and target.value == 0, "automatic orders default off")
+							target.value = 3
+							budget.value = 700
+							reserve.value = 3000
+							await wait_frames(4)
+							verify(not enable.disabled and target.value == 3 and budget.value == 700 and reserve.value == 3000, "custom parts limits")
+							enable.pressed.emit()
+							await inspect_panel(col, "automatic orders enabled")
+							var stop = visible_button("Stop automatic orders")
+							verify(stop != null and not target.editable, "stop before editing parts rule")
+							if stop: stop.pressed.emit()
+							target.value = 0
+							panels[0].pressed.emit()
 					if title == "Store policies" and button.text == "Selling":
 						var toggle = visible_button("Automatically lower prices on aging used cars")
 						var sections = col.find_children("*", "Button", true, false).filter(func(b): return b.text.ends_with("Markdown schedule and profit protection"))

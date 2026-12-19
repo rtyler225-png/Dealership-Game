@@ -66,6 +66,7 @@ internal sealed class DailySystem : ISimSystem
         Comebacks.CheckDaily(sim);
         StoreLoans.CollectDaily(sim);
         CitySystem.TickDaily(sim, wages);
+        sim.State.Rules.PartsRestock.Run(sim);
 
         if (sim.Calendar.IsAuctionDay(sim.Today))
         {

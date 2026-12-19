@@ -8,6 +8,16 @@ using DealershipTycoon.Sim.Vehicles;
 
 namespace DealershipTycoon.Sim.Commands;
 
+public sealed record SetPartsReplenishmentCommand(PartsReplenishment Policy) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        if (!Policy.Valid(sim.Content)) return CommandResult.Fail("Check parts targets, daily budget and cash reserve.");
+        sim.State.Rules.PartsRestock = Policy.Snapshot();
+        return CommandResult.Ok;
+    }
+}
+
 /// <summary>Stocks spare parts for a category inside the store's Parts Room to skip repair order lead times.</summary>
 public sealed record BuyPartsStockCommand(string CategoryId, int Units, long MaxCost = long.MaxValue) : ISimCommand
 {

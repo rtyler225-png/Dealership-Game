@@ -2797,3 +2797,11 @@ Assign mechanic lists idle mechanics first and shows each person's current activ
 Change individual methods before the mechanic orders parts or starts the work. After that, the plan shows the committed methods and marks kits reserved from the parts room. Duplicate approvals cannot restart a waiting job, and a new inspection cannot replace an existing repair plan.
 
 A reserved kit holds its shelf space until installation. Canceling the job returns unused kits to available stock, including after loading a save. Installed kits stay charged to the car. The Market and Repairs windows distinguish available and reserved quantities. No changes to save format or starting lot tuning.
+
+## Build 206 - Automatic parts orders
+
+In Market > Parts and stock, expand Automatic parts orders. Select a part type, set the number of available kits to keep and repeat for other types. Zero excludes a type. Set one daily budget and a cash reserve for the whole order. The preview uses current prices and cash. Enable automatic orders to start, or stop them to edit targets and limits. The Target column shows saved targets separately from the manual To buy column.
+
+At midnight after bills, the shop checks prices, available space and cash again. It fills the lowest available stock first, skipping unaffordable kits. Reserved kits still occupy shelf space. The cash reserve applies to automatic parts purchases only. Automatic orders leave manual orders alone. Purchases appear in the ledger and the World Wiki under Inventory automation.
+
+Save format 46 stores the rule per career. New and existing careers start with automatic orders off. No scenario tuning changed.
