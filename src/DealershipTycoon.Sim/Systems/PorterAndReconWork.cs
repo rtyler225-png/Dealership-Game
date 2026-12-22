@@ -135,6 +135,11 @@ internal static class PorterWork
 /// <summary>A recon tech takes the next queued car that's free onto a free lift, inspects it, fixes what's known and details it.</summary>
 internal static class ReconWork
 {
+    internal const double MaxPartsMultiplier = 1.25;
+
+    internal static long PartsBill(ReconPlanItem item, double multiplier) =>
+        (long)Math.Round(Math.Max(0, item.EstimatedCost - item.StockKitCredit) * multiplier);
+
     public static bool TryStart(Simulation sim, Person person, StaffMind mind)
     {
         var busyCars = sim.CarOnLift.Values.ToHashSet();
@@ -339,9 +344,8 @@ internal static class ReconWork
                 if (plannedItem is not null)
                 {
                     // A kit from the Parts Room has already been paid for. Bill only any parts cost above it.
-                    double partsMod = Math.Clamp(1 - staff.Modifier(sim.Content, TraitModifiers.RepairQuality), 0.75, 1.25);
-                    long baseBill = Math.Max(0, plannedItem.EstimatedCost - plannedItem.StockKitCredit);
-                    long bill = Math.Max(0, (long)Math.Round(baseBill * partsMod));
+                    double partsMod = Math.Clamp(1 - staff.Modifier(sim.Content, TraitModifiers.RepairQuality), 0.75, MaxPartsMultiplier);
+                    long bill = PartsBill(plannedItem, partsMod);
                     if (sim.CanAfford(bill))
                     {
                         string partName = sim.Content.VehicleParts[(int)plannedItem.PartId].Name;

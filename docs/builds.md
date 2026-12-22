@@ -2877,3 +2877,13 @@ Under Store policies > Repairs, each price band can pause new repair plans when 
 The existing big-bill check still applies independently. A plan with repairs pauses before parts are reserved or ordered, and the notification shows the shortfall. Approval resumes the job. Switching off the rule keeps the amount for later. No existing plans are reevaluated. Save format 48 defaults the rule to off in new and older careers. No scenario tuning changes.
 
 149 targeted tests, 628 general headless checks and 27 populated shop checks passed.
+
+## Build 216 - Review and budget a repair batch
+
+In Repairs, pick jobs and click Review approvals. Pending plans start selected if you picked them in the queue. With no queue picks, all pending plans start selected. The Cars menu opens the same review for a group of pending plans. Change picks with clicks, Shift, Ctrl or Ctrl+A. The review includes estimates, maximum costs, projected advantage, parts delays and days on the lot.
+
+Batch budget limits this approval. Keep in cash sets the amount to leave available at approval time. Max cost includes cleaning and the highest possible mechanic parts charge after prepaid kit credit. Fit budget replaces the selection with non-losing plans in descending order of advantage, skipping plans that do not fit. You can still pick negative-advantage jobs manually.
+
+Confirmation checks every reviewed quote and both limits before approving anything. The shop pays as the work happens. Other spending can reduce cash in the meantime. The controls reset for each new review and do not affect individual approvals or automatic work. No save or scenario tuning changes.
+
+178 targeted tests, 40 populated shop checks and 628 general headless UI checks passed.

@@ -12,7 +12,7 @@ if ($LASTEXITCODE) { throw 'Game build failed.' }
 $panels = 'desk','inventory','auction','recon','staff','catalog','market','finances',
           'analytics','policies','factory','settings','save','controls','menu','deal'
 $flags = $panels | ForEach-Object { "--window=$_" }
-$launch = if ($Shop) { '--demo','--seed=3','--preview=shop' } else { @('--preview=loans','--menu') + $flags }
+$launch = if ($Shop) { '--demo','--seed=3','--preview=shop','--shop-batch' } else { @('--preview=loans','--menu') + $flags }
 $game = Join-Path $root 'game'
 $script = Join-Path $PSScriptRoot 'ui_audit.gd'
 $previous = $env:APPDATA

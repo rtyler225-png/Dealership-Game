@@ -357,6 +357,8 @@ public sealed partial class GameSession
 
     public event Action<int>? RepairsRequested;
     public void ShowRepairs(int carId) => RepairsRequested?.Invoke(carId);
+    public event Action<int[]>? RepairBatchRequested;
+    public void ReviewRepairBatch(int[] carIds) => RepairBatchRequested?.Invoke(carIds);
 
     public event Action? DealerReviewRequested;
     public void ShowDealerReview() => DealerReviewRequested?.Invoke();

@@ -118,8 +118,12 @@ public static class CarActions
         if (awaiting.Count > 0)
         {
             long bill = awaiting.Sum(c => c.ActiveReconPlan!.EstimatedTotalCost);
-            options.Add(new($"Approve repairs for {Count(awaiting.Count)} · {Ui.Money(bill)}",
-                () => session.Issue(new ApproveReconPlansCommand(awaiting.Select(c => c.Id).ToArray()))));
+            if (awaiting.Count == 1)
+                options.Add(new($"Approve repairs for 1 car · {Ui.Money(bill)}",
+                    () => session.Issue(new ApproveReconPlanCommand(awaiting[0].Id))));
+            else
+                options.Add(new($"Review repairs for {Count(awaiting.Count)}…",
+                    () => session.ReviewRepairBatch(awaiting.Select(c => c.Id).ToArray())));
         }
 
         int warranty = cars.Count(c => !c.IsServiceVehicle && !c.IsFactoryNew && c.BuyersGuide == BuyersGuide.AsIs);

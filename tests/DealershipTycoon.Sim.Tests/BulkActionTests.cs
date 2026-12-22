@@ -11,6 +11,48 @@ namespace DealershipTycoon.Sim.Tests;
 
 public class BulkActionTests
 {
+    [Fact]
+    public void Repair_batch_fits_high_advantage_first_skipping_losses_and_expensive_jobs()
+    {
+        static RepairBatchQuote Job(int id, long cost, long gain) => new(id, cost, cost, gain, 0, "");
+        RepairBatchQuote[] jobs = [Job(1, 250, 10), Job(2, 500, 30), Job(3, 80, 5), Job(4, 400, 20), Job(5, 1, -1)];
+        Assert.Equal(new[] { 4, 3 }, RepairBatchQuote.Fit(jobs, 490).Select(q => q.CarId));
+    }
+
+    [Fact]
+    public void Repair_batch_validates_every_quote_against_cash_and_limits_before_any_approval()
+    {
+        var sim = CustomerTests.StockedLot(3);
+        sim.State.Rules.Sandbox = false;
+        var cars = sim.Cars.Values.ToArray();
+        foreach (var car in cars)
+        {
+            var plan = car.ActiveReconPlan = new ReconPlan { AwaitingApproval = true };
+            plan.MutableItems.Add(new ReconPlanItem(PartId.Tires, RepairTier.Oem, 400, 1, 0));
+            plan.MutableItems.Add(new ReconPlanItem(PartId.Battery, RepairTier.Skip, 200, 1, 0));
+        }
+        long cash = sim.Ledger.Cash;
+        long clean = (long)sim.Content.Balance.Staff.DetailCost;
+        var rows = cars.Take(2).Select(c => RepairBatchQuote.For(sim, c.Id)!).ToArray();
+        Assert.Equal(400 + clean, rows[0].Estimate);
+        Assert.Equal(500 + clean, rows[0].Ceiling);
+        long cap = rows.Sum(q => q.Ceiling);
+        Assert.True(cash > cap);
+        Assert.False(new ApproveQuotedRepairsCommand(rows, cap - 1, 0).Execute(sim).Succeeded);
+        Assert.False(new ApproveQuotedRepairsCommand(rows, cap, cash - cap + 1).Execute(sim).Succeeded);
+        var approve = new ApproveQuotedRepairsCommand(rows, cap, cash - cap);
+        var item = cars[1].ActiveReconPlan!.Items[0];
+        item.Tier = RepairTier.Salvage;
+        Assert.False(approve.Execute(sim).Succeeded);
+        item.Tier = RepairTier.Oem;
+        Assert.All(cars, c => Assert.True(c.ActiveReconPlan!.AwaitingApproval));
+        Assert.True(approve.Execute(sim).Succeeded);
+        Assert.All(cars.Take(2), c => Assert.False(c.ActiveReconPlan!.AwaitingApproval));
+        Assert.True(cars[2].ActiveReconPlan!.AwaitingApproval);
+        Assert.Equal(cash, sim.Ledger.Cash);
+        Assert.False(approve.Execute(sim).Succeeded);
+    }
+
     private static Simulation Demo()
     {
         var sim = TestContent.NewGame(3);

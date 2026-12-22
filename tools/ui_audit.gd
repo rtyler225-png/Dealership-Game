@@ -551,6 +551,69 @@ func audit_shop():
 			dialogs[0].hide()
 			await wait_frames(4)
 			verify(visible_button("Approve repairs") != null, "cancel keeps repair pending")
+	var batch = visible_button("Review approvals…")
+	verify(batch != null, "approval review available")
+	if not batch: return
+	batch.pressed.emit()
+	await inspect_panel(shop, "repair batch review")
+	var budget = shop.find_child("RepairBudget", true, false)
+	var reserve = shop.find_child("RepairReserve", true, false)
+	var approve_batch = visible_button("Approve picked…")
+	var plans = shop.find_children("*", "Tree", true, false).filter(func(t): return t.is_visible_in_tree())
+	verify(budget and reserve and approve_batch and plans.size() == 1, "repair limits and pending plans")
+	if not budget or not reserve or not approve_batch or plans.size() != 1: return
+	var original_limit = budget.value
+	visible_button("Pick all plans").pressed.emit()
+	verify(original_limit > 0 and not approve_batch.disabled, "batch budget covers displayed plans")
+	budget.value = 0
+	verify(approve_batch.disabled, "batch budget blocks overspend")
+	visible_button("Fit budget").pressed.emit()
+	verify(budget.value == 0 and plans[0].get_root().get_children().all(func(r): return r.get_meta("sort_value_2") == 0 or not is_equal_approx(r.get_custom_bg_color(0).a, 0.22)), "zero budget excludes paid work")
+	budget.value = original_limit
+	plans[0].grab_focus()
+	await key(KEY_A, true)
+	verify(not approve_batch.disabled, "select all pending plans")
+	reserve.value = 999999999
+	verify(approve_batch.disabled, "cash reserve blocks batch")
+	reserve.value = 0
+	approve_batch.pressed.emit()
+	await wait_frames(4)
+	var approval_dialogs = root.find_children("*", "ConfirmationDialog", true, false).filter(func(d): return d.visible and d.dialog_text.contains("Max cost"))
+	verify(approval_dialogs.size() == 1, "batch requires confirmation")
+	if approval_dialogs.size() == 1:
+		approval_dialogs[0].canceled.emit()
+		approval_dialogs[0].hide()
+		await wait_frames(4)
+		visible_button("Back to repairs").pressed.emit()
+		await wait_frames(5)
+		verify(visible_button("Approve repairs") != null, "cancel batch keeps job pending")
+		var queue = shop.find_children("*", "Tree", true, false).filter(func(t): return t.is_visible_in_tree())[0]
+		var click = InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = true
+		click.position = queue.get_item_area_rect(queue.get_root().get_first_child(), 0).get_center()
+		queue.gui_input.emit(click)
+		await wait_frames(4)
+		batch.pressed.emit()
+		await wait_frames(6)
+		var rows = plans[0].get_root().get_children()
+		var picked = rows.filter(func(r): return is_equal_approx(r.get_custom_bg_color(0).a, 0.22))
+		verify(rows.size() >= 2 and picked.size() == 1, "batch starts from one picked queue job")
+		if picked.size() != 1: return
+		var picked_id = picked[0].get_metadata(0)
+		var count = rows.size()
+		approve_batch.pressed.emit()
+		await wait_frames(4)
+		var dialogs = root.find_children("*", "ConfirmationDialog", true, false).filter(func(d): return d.visible and d.dialog_text.contains("Approve 1 repair"))
+		verify(dialogs.size() == 1, "one plan confirmed")
+		if dialogs.size() != 1: return
+		dialogs[0].confirmed.emit()
+		dialogs[0].hide()
+		await wait_frames(8)
+		batch.pressed.emit()
+		await wait_frames(6)
+		var remaining = plans[0].get_root().get_children()
+		verify(remaining.size() == count - 1 and remaining.all(func(r): return r.get_metadata(0) != picked_id), "only reviewed car approved")
 
 func run():
 	if not OS.get_user_data_dir().replace("\\", "/").contains("/build/ui-audit/"):

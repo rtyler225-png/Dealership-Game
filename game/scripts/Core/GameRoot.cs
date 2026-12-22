@@ -134,7 +134,9 @@ public partial class GameRoot : Node
             {
                 sim.Tick();
                 sim.DrainEvents(_eventBuffer); _eventBuffer.Clear();
-                if (preview == "shop" && sim.Cars.Values.Any(c => c.ActiveReconPlan is not null)) break;
+                if (preview == "shop" && (args.Contains("--shop-batch")
+                    ? sim.Cars.Values.Count(c => c.ActiveReconPlan?.AwaitingApproval == true) >= 2
+                    : sim.Cars.Values.Any(c => c.ActiveReconPlan is not null))) break;
                 if (preview != "shop" && sim.OpenDeals.FirstOrDefault(d => preview == "trade" ? d.HasTradeIn : !d.HasTradeIn) is { } deal)
                 {
                     previewDealId = deal.Id; break;

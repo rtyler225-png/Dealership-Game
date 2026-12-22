@@ -29,7 +29,7 @@ public partial class ReconWindow : HudWindow
     private GameSession _session = null!;
     private Label _summary = null!;
     private Label _delays = null!;
-    private Button _approveAll = null!;
+    private Button _reviewBatch = null!;
     private Button _pullAll = null!;
     private Label _toolsSummary = null!;
     private VBoxContainer _plansBox = null!;
@@ -60,22 +60,17 @@ public partial class ReconWindow : HudWindow
         _session = session;
         session.WindowShowRequested += name =>
         {
-            if (name == "recon") { _selectedCar = session.SelectedCarId; _queueKey = "__init__"; _plansSignature = "__init__"; }
+            if (name == "recon") { HideBatch(); _selectedCar = session.SelectedCarId; _queueKey = "__init__"; _plansSignature = "__init__"; }
         };
         BuildFrame("Repairs", new Vector2(1300, 0));
         _summary = Ui.Text("", 740, UiTheme.Muted, 14);
         _summary.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _approveAll = UiTheme.Primary(Ui.Button("", () =>
-        {
-            var waiting = _session.Sim.Cars.Values.Where(c => c.ActiveReconPlan is { AwaitingApproval: true }).Select(c => c.Id).ToList();
-            _session.Issue(new ApproveReconPlansCommand(waiting));
-            _session.Sim.ProcessCommands();
-            _plansSignature = "__init__";
-            Refresh();
-        }));
+        _reviewBatch = UiTheme.Primary(Ui.Button("Review approvals…", () => OpenBatch(null),
+            "Review pending plans with your queue picks selected. Set a budget before approving."));
         _pullAll = Ui.Button("", () => _session.Issue(new PullCarsFromRepairLineCommand(
             _session.Sim.Cars.Values.Where(_session.Sim.CanPullFromRepairLine).Select(c => c.Id).ToList())));
-        Body.AddChild(Ui.Row(10, _summary, _pullAll, _approveAll));
+        _shopHeader = Ui.Row(10, _summary, _pullAll, _reviewBatch);
+        Body.AddChild(_shopHeader);
         _delays = Ui.Text("", 740, UiTheme.Muted, 13);
         Body.AddChild(_delays);
         _queue = Ui.DataList("repairs", ["Car", "Status", "Repair bill", "Line", "Days on lot", "Labor left",
@@ -126,7 +121,15 @@ public partial class ReconWindow : HudWindow
         _assignMechanic = Ui.Button("Assign mechanic", OpenMechanics,
             "Reserve selected jobs for one mechanic. Jobs already in progress stay with their mechanic. Choose Any mechanic to release a reservation.");
         var details = Ui.Column(8, Ui.Callout(Ui.Column(6, _progressSummary, _assignMechanic, _openStaff, _openBuild, _queueActions), UiTheme.Accent), _plansBox);
-        Body.AddChild(Ui.ListAndDetails(Ui.Column(6, _queue, _moveBar), details, 515, 470, out _detailScroll, minimumDetailsWidth: 435));
+        _shopSplit = Ui.ListAndDetails(Ui.Column(6, _queue, _moveBar), details, 515, 470, out _detailScroll, minimumDetailsWidth: 435);
+        Body.AddChild(_shopSplit);
+        Body.AddChild(BuildBatch());
+        session.RepairBatchRequested += ids =>
+        {
+            session.ShowWindow("recon");
+            Refresh();
+            OpenBatch(ids);
+        };
         bool settings = OS.GetCmdlineUserArgs().Contains("--shop-settings");
         details.AddChild(Ui.Section("Shop tools and parts stock", settings, out var equipment));
         _toolsSummary = Ui.Text("", 275, UiTheme.Muted, 13);
@@ -254,9 +257,11 @@ public partial class ReconWindow : HudWindow
         if (!ReferenceEquals(sim, _lastSim))
         {
             _lastSim = sim; _queueKey = "__init__"; _plansSignature = "__init__";
+            HideBatch();
             _comparePart = null;
             _selectedCar = _session.SelectedCarId;
         }
+        if (_batchPage.Visible) { RefreshBatch(); return; }
         var statuses = sim.ReconStatuses(out var capacity);
         var byCar = statuses.ToDictionary(s => s.CarId);
 
@@ -301,10 +306,7 @@ public partial class ReconWindow : HudWindow
         _pullAll.Visible = inLine >= 2;
         _pullAll.Text = $"Take {inLine} out of line";
         _pullAll.TooltipText = "Cancel the repair on every car still waiting its turn. Cars your mechanics have started on stay in the shop.";
-        _approveAll.Visible = awaiting.Count >= 2;
-        long awaitingCost = awaiting.Sum(c => c.ActiveReconPlan!.EstimatedTotalCost);
-        _approveAll.Text = $"Approve all {awaiting.Count} ({Ui.Money(awaitingCost)})";
-        _approveAll.TooltipText = $"Approve every repair plan waiting for your OK, {Ui.Money(awaitingCost)} in all. Check single cars on the right first if you want to change how a part is fixed.";
+        _reviewBatch.Visible = awaiting.Count > 0;
         string queueKey = string.Join(',', cars.Select(c => c.Id));
         if (queueKey != _queueKey)
         {
