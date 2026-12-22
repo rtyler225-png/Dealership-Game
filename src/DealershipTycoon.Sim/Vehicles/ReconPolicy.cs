@@ -38,6 +38,11 @@ public sealed class ReconPolicyRule
     public ReconPreset Preset { get; internal set; }
     public bool EnableAutoCutoff { get; internal set; }
     public double AutoCutoffMaxPctOfRetail { get; internal set; }
+    public const long MaxAdvantage = 1_000_000;
+    public bool ReviewLowAdvantage { get; internal set; }
+    public long MinimumAdvantage { get; internal set; }
+
+    internal bool NeedsReview(long advantage) => ReviewLowAdvantage && advantage < MinimumAdvantage;
 }
 
 /// <summary>Store/price-band default reconditioning policies persisted per career.</summary>

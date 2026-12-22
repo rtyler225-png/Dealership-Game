@@ -37,7 +37,21 @@ public sealed record PlanRepairsCommand(int CarId) : ISimCommand
     public CommandResult Execute(Simulation sim) => sim.PlanRepairs(CarId);
 }
 
-/// <summary>Configures default repair tiers and auto-wholesale cutoff for a price band.</summary>
+/// <summary>Configures the minimum extra gross required to proceed without approval.</summary>
+public sealed record SetRepairReviewCommand(ReconPolicyBand Band, bool Enabled, long MinimumAdvantage) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        if (!Enum.IsDefined(Band) || MinimumAdvantage is < 0 or > ReconPolicyRule.MaxAdvantage)
+            return CommandResult.Fail("Choose a repair band and a minimum advantage from $0 to $1,000,000.");
+        var rule = sim.State.ReconPolicies.ForBand(Band);
+        rule.ReviewLowAdvantage = Enabled;
+        rule.MinimumAdvantage = MinimumAdvantage;
+        return CommandResult.Ok;
+    }
+}
+
+/// <summary>Configures default repair tiers and a repair bill approval threshold for a price band.</summary>
 public sealed record SetReconPolicyCommand(
     ReconPolicyBand Band,
     ReconPreset Preset,
@@ -54,7 +68,7 @@ public sealed record SetReconPartTierCommand(int CarId, PartId PartId, RepairTie
     public CommandResult Execute(Simulation sim) => sim.SetReconPartTier(CarId, PartId, Tier);
 }
 
-/// <summary>Approves an expensive recon plan that paused at the auto-cutoff threshold and re-queues work.</summary>
+/// <summary>Approves a pending recon plan and re-queues work.</summary>
 public sealed record ApproveReconPlanCommand(int CarId) : ISimCommand
 {
     public CommandResult Execute(Simulation sim) => sim.ApproveReconPlan(CarId);

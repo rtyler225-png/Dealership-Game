@@ -759,6 +759,8 @@ public partial class Hud : Control, ISessionView
                     : $"Sold As Is and the {Ui.Money(back.Cost)} repair is over your goodwill limit, so you said no. Your reputation took a hit."),
                 back.StorePaid ? null : false),
             CarJumpStarted jumped => ($"Jump-started {Describe(jumped.CarId)}", true),
+            ReconApprovalNeeded { RepairAdvantage: long gain, MinimumAdvantage: long minimum } app =>
+                ($"{Describe(app.CarId)} needs approval. Repair advantage {Ui.SignedMoney(gain)} is below your {Ui.Money(minimum)} minimum.", false),
             ReconApprovalNeeded app => ($"Your mechanic estimates {Ui.Money(app.EstimatedCost)} to fix {Describe(app.CarId)}. Its retail value is {Ui.Money(app.RetailValue)}.", false),
             KnownIssueDiscovered issue => ($"Your mechanics learned a common problem: {issue.Name}. They'll spot it more easily now", true),
             AuctionListPosted => ("A new auction list is out (U)", null),

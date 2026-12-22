@@ -272,11 +272,23 @@ internal static class ReconWork
 
                     car.ReconInspected = true;
 
+                    long? shortfallQuote = null;
+                    if (policy.ReviewLowAdvantage && plan.Items.Any(i => !i.Completed && i.Tier != RepairTier.Skip))
+                    {
+                        long advantage = sim.Guide.EstimateReconRoi(sim, car).RepairAdvantage;
+                        if (policy.NeedsReview(advantage))
+                        {
+                            plan.AwaitingApproval = true;
+                            shortfallQuote = advantage;
+                        }
+                    }
+
                     if (plan.AwaitingApproval)
                     {
                         sim.FreeLift(mind.LiftObjectId);
                         sim.ReturnFromRecon(car);
-                        sim.Publish(new ReconApprovalNeeded(now, car.Id, plan.EstimatedTotalCost, baseRetail));
+                        sim.Publish(new ReconApprovalNeeded(now, car.Id, plan.EstimatedTotalCost, baseRetail,
+                            shortfallQuote, shortfallQuote.HasValue ? policy.MinimumAdvantage : null));
                         person.Think("Estimate needs sign-off", now + SimTime.TicksPerMinute * 12, false);
                         StaffSystem.BackToPost(sim, person, mind);
                         return;

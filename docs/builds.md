@@ -2869,3 +2869,11 @@ Repairs > Compare now shows installed health or a range for each replacement, fl
 The 30-day estimate covers this part in isolation at immediate retail sale. It excludes other faults, overlapping diagnoses, later wear and changes in coverage or prices. A used replacement rolls 48–74 health. Of those 27 possible outcomes, 17 are worn, with an 8% warranty comeback chance, or about 5% before installation. A temporary patch carries a 50% chance even on an As Is sale. Skipped repairs disclose no hidden health. The estimates leave gross and method ordering unchanged.
 
 131 targeted tests, 27 populated shop checks and 603 general headless UI checks passed. Save format and scenario tuning unchanged.
+
+## Build 215 - Approval by projected repair advantage
+
+Under Store policies > Repairs, each price band can pause new repair plans when the estimated extra gross falls below a dollar minimum. The shop compares repairing and selling at guide against the better of selling as-is at guide or taking today's dealer offer. The estimate includes cleaning and projected interest, with no allowance for future claims. At $0 only negative advantages pause. A plan that exactly meets the minimum passes this check.
+
+The existing big-bill check still applies independently. A plan with repairs pauses before parts are reserved or ordered, and the notification shows the shortfall. Approval resumes the job. Switching off the rule keeps the amount for later. No existing plans are reevaluated. Save format 48 defaults the rule to off in new and older careers. No scenario tuning changes.
+
+149 targeted tests, 628 general headless checks and 27 populated shop checks passed.

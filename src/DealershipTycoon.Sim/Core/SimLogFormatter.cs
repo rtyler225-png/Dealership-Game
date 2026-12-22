@@ -73,6 +73,7 @@ public static class SimLogFormatter
         or SetLendingPolicyCommand
         or SetStoreLoanAprCommand
         or SetReconPolicyCommand
+        or SetRepairReviewCommand
         or StartCampaignCommand
         or CancelCampaignCommand
         or SignFranchiseCommand

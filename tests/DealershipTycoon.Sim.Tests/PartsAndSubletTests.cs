@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using DealershipTycoon.Sim.Building;
 using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Core;
@@ -15,6 +16,72 @@ namespace DealershipTycoon.Sim.Tests;
 
 public class PartsAndSubletTests
 {
+    [Fact]
+    public void Repair_review_is_independent_per_band_and_old_saves_keep_it_off()
+    {
+        var sim = CustomerTests.StockedLot(1);
+        var band = ReconPolicyBand.Retail;
+        Assert.All(sim.State.ReconPolicies.Rules, r => Assert.False(r.NeedsReview(-1)));
+        Assert.True(new SetRepairReviewCommand(band, true, 375).Execute(sim).Succeeded);
+        Assert.True(new SetReconPolicyCommand(band, ReconPreset.StandardRetail, true, 0.25).Execute(sim).Succeeded);
+        Assert.False(new SetRepairReviewCommand(band, false, -1).Execute(sim).Succeeded);
+        Assert.False(new SetRepairReviewCommand((ReconPolicyBand)99, true, 0).Execute(sim).Succeeded);
+        var json = SaveSerializer.Serialize(sim.CreateSave());
+        var saved = SaveSerializer.Deserialize(json);
+        Assert.Equal(SaveData.CurrentVersion, saved.Version);
+        var copy = Simulation.FromSave(sim.Content, saved);
+        var rule = copy.State.ReconPolicies.ForBand(band);
+        Assert.True(rule.EnableAutoCutoff);
+        Assert.True(rule.NeedsReview(374));
+        Assert.False(rule.NeedsReview(375));
+        Assert.False(copy.State.ReconPolicies.ForBand(ReconPolicyBand.Budget).NeedsReview(-1));
+        var old = JsonNode.Parse(json)!;
+        old["version"] = 47;
+        var policies = old["extra"]!["reconPolicies"]!.AsArray();
+        foreach (var policy in policies)
+        {
+            policy!.AsObject().Remove("reviewLowAdvantage");
+            policy.AsObject().Remove("minimumAdvantage");
+        }
+        var legacy = Simulation.FromSave(sim.Content, SaveSerializer.Deserialize(old.ToJsonString()));
+        Assert.All(legacy.State.ReconPolicies.Rules, r => Assert.False(r.ReviewLowAdvantage));
+        Assert.True(legacy.State.ReconPolicies.ForBand(band).EnableAutoCutoff);
+    }
+
+    [Fact]
+    public void Low_advantage_pauses_before_parts_and_approval_resumes_without_rechecking()
+    {
+        var sim = CustomerTests.StockedLot(cars: 2, markup: 0.05, seed: 44);
+        StaffTests.BuildStore(sim);
+        StaffTests.Hire(sim, "recon_tech");
+        var car = sim.Cars.Values.First();
+        car.Part(PartId.EngineMounts).ExactHealth = 22;
+        car.Part(PartId.EngineMounts).FaultState = PartFaultState.Failing;
+        foreach (var band in Enum.GetValues<ReconPolicyBand>())
+        {
+            Assert.True(new SetReconPolicyCommand(band, ReconPreset.StandardRetail, false).Execute(sim).Succeeded);
+            Assert.True(new SetRepairReviewCommand(band, true, 999_999).Execute(sim).Succeeded);
+        }
+        long spent = car.ReconSpent;
+        InventoryTests.Run(sim, new SendToReconCommand(car.Id, DeepTeardown: true));
+        var events = new List<SimEvent>();
+        for (int i = 0; i < SimTime.TicksPerDay * 3 && car.ActiveReconPlan is null; i++)
+        {
+            sim.Tick();
+            sim.DrainEvents(events);
+        }
+        var approval = Assert.Single(events.OfType<ReconApprovalNeeded>());
+        Assert.Equal(999_999L, approval.MinimumAdvantage);
+        Assert.Equal(sim.Guide.EstimateReconRoi(sim, car).RepairAdvantage, approval.RepairAdvantage);
+        Assert.True(car.ActiveReconPlan!.AwaitingApproval);
+        Assert.Equal(0, car.WaitingForPartsUntilDay);
+        Assert.Equal(spent, car.ReconSpent);
+        Assert.True(new ApproveReconPlanCommand(car.Id).Execute(sim).Succeeded);
+        for (int i = 0; i < SimTime.TicksPerDay * 5 && car.ReconSpent == spent; i++) sim.Tick();
+        Assert.True(car.ReconSpent > spent);
+        Assert.False(car.ActiveReconPlan?.AwaitingApproval == true);
+    }
+
     [Fact]
     public void Comparing_methods_matches_each_live_edit_without_changing_the_plan_or_reserving_parts()
     {

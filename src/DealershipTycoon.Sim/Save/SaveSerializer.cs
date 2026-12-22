@@ -53,6 +53,7 @@ public static class SaveSerializer
                         $"The save is from an older prototype build (save format {version}) and can't be loaded by this one.");
                 }
 
+                // v47 -> v48: missing repair advantage checks default to disabled and zero.
                 // v46 -> v47: old saves start with no recorded kit usage.
                 // v45 -> v46: parts replenishment defaults to off with no targets.
                 // v44 -> v45: automatic dealer sales are off in existing careers.

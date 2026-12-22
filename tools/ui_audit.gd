@@ -700,6 +700,21 @@ func run():
 							if stop: stop.pressed.emit()
 							target.value = 0
 							panels[0].pressed.emit()
+					if title == "Store policies" and button.text == "Repairs":
+						var minimum = col.find_child("RepairMinimumBudget", true, false)
+						var other_band = col.find_child("RepairMinimumRetail", true, false)
+						var reviews = col.find_children("*", "CheckBox", true, false).filter(func(c): return c.is_visible_in_tree() and c.text.begins_with("Ask if repair advantage"))
+						verify(reviews.size() == 3 and minimum != null and other_band != null, "three repair advantage controls")
+						if reviews.size() == 3 and minimum and other_band:
+							verify(reviews.all(func(c): return not c.button_pressed), "repair review starts off")
+							minimum.value = 375
+							reviews[0].button_pressed = true
+							await inspect_panel(col, "budget repair advantage enabled")
+							verify(reviews[0].button_pressed and minimum.value == 375 and not reviews[1].button_pressed and other_band.value == 0, "independent repair limits")
+							reviews[0].button_pressed = false
+							await wait_frames(5)
+							verify(not reviews[0].button_pressed and minimum.value == 375, "disabled repair review remembers amount")
+							minimum.value = 0
 					if title == "Store policies" and button.text == "Selling":
 						var toggle = visible_button("Automatically lower prices on aging used cars")
 						var sections = col.find_children("*", "Button", true, false).filter(func(b): return b.text.ends_with("Markdown schedule and profit protection"))

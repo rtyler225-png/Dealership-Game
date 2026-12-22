@@ -67,6 +67,7 @@ public partial class PoliciesWindow : HudWindow
     private Label _auctionPreview = null!;
     private VBoxContainer _repairsBox = null!;
     private string _repairsSignature = "__init__";
+    private readonly Dictionary<ReconPolicyBand, (CheckBox Review, SpinBox Minimum)> _repairLimits = [];
     private Label _marketingSummary = null!;
     private VBoxContainer _activeCampaignsBox = null!;
     private OptionButton _flyerDistrict = null!;
@@ -432,6 +433,12 @@ public partial class PoliciesWindow : HudWindow
 
     private void CommitInputs()
     {
+        foreach (var (_, minimum) in _repairLimits.Values)
+        {
+            if (!minimum.GetLineEdit().HasFocus()) continue;
+            minimum.Apply();
+            minimum.GetLineEdit().ReleaseFocus();
+        }
         foreach (var box in new[] { _offer, _goodwill, _defaultMarkup, _minDown, _storeApr, _startAge, _interval, _cutPercent, _minimumGross, _auctionAge, _auctionMiles, _dealerAge, _dealerGross, _dealerLimit })
         {
             if (!box.GetLineEdit().HasFocus()) continue;
@@ -661,11 +668,21 @@ public partial class PoliciesWindow : HudWindow
     {
         var policies = _session.Sim.State.ReconPolicies;
         string sig = string.Join(';', policies.Rules.Select(r => $"{r.Band}:{r.Preset}:{r.EnableAutoCutoff}:{r.AutoCutoffMaxPctOfRetail:0.00}"));
-        if (sig == _repairsSignature) return;
+        if (sig == _repairsSignature)
+        {
+            foreach (var rule in policies.Rules)
+            {
+                var (review, minimum) = _repairLimits[rule.Band];
+                review.SetPressedNoSignal(rule.ReviewLowAdvantage);
+                if (!minimum.GetLineEdit().HasFocus()) minimum.SetValueNoSignal(rule.MinimumAdvantage);
+            }
+            return;
+        }
         _repairsSignature = sig;
+        _repairLimits.Clear();
         foreach (var child in _repairsBox.GetChildren()) { _repairsBox.RemoveChild(child); child.QueueFree(); }
 
-        _repairsBox.AddChild(Ui.Text("These defaults apply when new repair plans are made. Choose a repair approach and when a mechanic should ask for your approval.", 620, UiTheme.Muted, 13));
+        _repairsBox.AddChild(Ui.Text("New inspections pause before ordering parts if either enabled rule applies. Repair advantage is the extra gross over the better of selling as-is at guide or selling to a dealer. Set $0 to review only repairs that lose ground.", 620, UiTheme.Muted, 13));
         foreach (var rule in policies.Rules)
         {
             var band = rule.Band;
@@ -695,7 +712,16 @@ public partial class PoliciesWindow : HudWindow
                 _session.Issue(new SetReconPolicyCommand(band, current.Preset, current.EnableAutoCutoff, percentages[(int)index]));
             };
             string name = band switch { ReconPolicyBand.Budget => "Budget cars (under $4,000)", ReconPolicyBand.Retail => "Mid-priced cars ($4,000 to $10,000)", _ => "Premium cars (over $10,000)" };
-            _repairsBox.AddChild(Ui.Column(4, Ui.Label(name, null, 13), preset, ask, limit, new HSeparator()));
+            var review = new CheckBox { Text = "Ask if repair advantage is below", FocusMode = FocusModeEnum.None, ButtonPressed = rule.ReviewLowAdvantage };
+            var minimum = Ui.MoneyBox(0, ReconPolicyRule.MaxAdvantage, rule.MinimumAdvantage, allowGreater: false);
+            minimum.CustomMinimumSize = new Vector2(155, 0);
+            minimum.Name = $"RepairMinimum{band}";
+            _repairLimits[band] = (review, minimum);
+            void ChangeReview() => _session.Issue(new SetRepairReviewCommand(band, review.ButtonPressed, (long)minimum.Value));
+            review.Toggled += _ => ChangeReview();
+            minimum.ValueChanged += _ => ChangeReview();
+            _repairsBox.AddChild(Ui.Column(4, Ui.Label(name, UiTheme.Accent, 14), preset, Ui.Row(8, ask, limit),
+                Ui.Row(8, review, minimum), new HSeparator()));
         }
     }
 

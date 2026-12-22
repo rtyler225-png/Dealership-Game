@@ -206,7 +206,8 @@ public sealed record MarketSave
     public IReadOnlyList<MarketNewsSave> News { get; init; } = [];
 }
 
-public sealed record ReconPolicySave(string Band, string Preset, bool EnableAutoCutoff, double AutoCutoffMaxPctOfRetail);
+public sealed record ReconPolicySave(string Band, string Preset, bool EnableAutoCutoff, double AutoCutoffMaxPctOfRetail,
+    bool ReviewLowAdvantage = false, long MinimumAdvantage = 0);
 
 public sealed record ReconPlanItemSave(
     string PartId,
@@ -403,7 +404,8 @@ internal static partial class SaveMapper
             .Select(k => new KnownIssueSave(k.QuirkId, k.Source.ToString(), k.DiscoveredDay, k.ObservedCases))
             .ToList(),
         ReconPolicies = state.ReconPolicies.Rules
-            .Select(r => new ReconPolicySave(r.Band.ToString(), r.Preset.ToString(), r.EnableAutoCutoff, r.AutoCutoffMaxPctOfRetail))
+            .Select(r => new ReconPolicySave(r.Band.ToString(), r.Preset.ToString(), r.EnableAutoCutoff, r.AutoCutoffMaxPctOfRetail,
+                r.ReviewLowAdvantage, r.MinimumAdvantage))
             .ToList(),
         Market = new MarketSave
         {
@@ -668,6 +670,8 @@ internal static partial class SaveMapper
                 }
 
                 rule.EnableAutoCutoff = ruleSave.EnableAutoCutoff;
+                rule.ReviewLowAdvantage = ruleSave.ReviewLowAdvantage;
+                rule.MinimumAdvantage = Math.Clamp(ruleSave.MinimumAdvantage, 0, ReconPolicyRule.MaxAdvantage);
                 rule.AutoCutoffMaxPctOfRetail = Math.Clamp(ruleSave.AutoCutoffMaxPctOfRetail, 0.05, 1.0);
             }
         }
