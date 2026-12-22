@@ -42,13 +42,14 @@ public sealed partial class Simulation
         return (count, total);
     }
 
-    internal void ApplyScheduledMarkdowns()
+    internal void ApplyScheduledMarkdowns(IReadOnlySet<int>? specialistReturns = null)
     {
         if (!State.Rules.Markdowns.Enabled) return;
         var cuts = new List<(Car Car, long Before)>();
         long total = 0;
         foreach (var (car, reduction) in MarkdownCandidates(Today))
         {
+            if (specialistReturns?.Contains(car.Id) == true) continue;
             cuts.Add((car, car.StickerPrice));
             SetSticker(car, car.StickerPrice - reduction);
             total += reduction;

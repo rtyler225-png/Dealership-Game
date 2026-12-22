@@ -614,6 +614,33 @@ func audit_shop():
 		await wait_frames(6)
 		var remaining = plans[0].get_root().get_children()
 		verify(remaining.size() == count - 1 and remaining.all(func(r): return r.get_metadata(0) != picked_id), "only reviewed car approved")
+		var pending_ids = remaining.map(func(r): return str(r.get_metadata(0)))
+		visible_button("Back to repairs").pressed.emit()
+		await wait_frames(5)
+		await key(KEY_I)
+		var cars_panel = panel_named("Your cars")
+		verify(cars_panel != null and cars_panel.is_visible_in_tree(), "open Cars during repair review")
+		if not cars_panel: return
+		var stock_filters = cars_panel.find_children("*", "OptionButton", true, false).filter(func(o): return o.text == "All stock")
+		verify(stock_filters.size() == 1, "repair stock filters available")
+		if stock_filters.size() != 1: return
+		var stock_filter = stock_filters[0]
+		var inventory = cars_panel.find_children("*", "Tree", true, false)[0]
+		for caption in ["In the shop", "Waiting for parts", "Needs repair OK"]:
+			for i in stock_filter.item_count:
+				if stock_filter.get_item_text(i) == caption:
+					stock_filter.select(i)
+					stock_filter.item_selected.emit(i)
+					break
+			await inspect_panel(cars_panel, caption)
+			verify(stock_filter.text == caption, "stock filter " + caption)
+			var ids = inventory.get_root().get_children().map(func(r): return str(r.get_metadata(0)))
+			if caption == "In the shop":
+				verify(picked_id in ids and pending_ids.all(func(id): return id in ids), "shop includes queued and pending cars")
+			if caption == "Needs repair OK":
+				verify(ids.size() == pending_ids.size() and pending_ids.all(func(id): return id in ids), "approval filter matches repair review")
+				verify(visible_button("Choose repairs") != null, "pending car links to Repairs")
+				verify(cars_panel.find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree() and l.text.contains("including cleaning · Repair advantage")), "pending repair estimate in Cars")
 
 func run():
 	if not OS.get_user_data_dir().replace("\\", "/").contains("/build/ui-audit/"):

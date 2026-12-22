@@ -92,8 +92,7 @@ public static class CarActions
             options.Add(new(group ? $"Skip repairs on {Count(skippable.Length)}" : "Skip repairs", () =>
                 session.Issue(new SkipRepairsOnCarsCommand(skippable))));
         }
-        if (!group && (clicked is { Status: CarStatus.InRecon } or { ActiveReconPlan.AwaitingApproval: true }
-            || sim.State.ReconQueue.Contains(clickedId)))
+        if (!group && (clicked.Status == CarStatus.InRecon || sim.IsAwaitingRepair(clicked)))
         {
             options.Add(new("Open Repairs", () => OpenRepairs(session, clickedId, source)));
         }
@@ -193,8 +192,7 @@ public static class CarActions
     }
 
     public static bool CanQueueRepairs(Simulation sim, Car car, bool full = false) => CanPark(car)
-        && sim.ShopCouldHelp(car, full) && !sim.State.ReconQueue.Contains(car.Id)
-        && car.ActiveReconPlan is not { AwaitingApproval: true } && car.WaitingForPartsUntilDay <= sim.Today;
+        && !sim.IsAwaitingRepair(car) && car.WaitingForPartsUntilDay <= sim.Today && sim.ShopCouldHelp(car, full);
 
     /// <summary>Lists what the shop already found on a car and opens Repairs so the owner can pick.</summary>
     public static void ChooseParts(GameSession session, int carId, string source)

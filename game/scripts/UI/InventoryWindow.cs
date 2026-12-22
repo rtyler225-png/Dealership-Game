@@ -40,8 +40,8 @@ public partial class InventoryWindow : HudWindow
     ];
     private static readonly int DefaultTableWidth = Ui.ListWidth(Columns.Where(d => d.Default).Select(d => d.Width));
 
-    private static readonly string[] Filters = ["All stock", "Needs attention", "On sale", "In the shop", "Waiting for parking", "Away from the lot", "Long time in stock", "Off sale", "Service vehicles", "Dealer sale preview", "Price cut preview", "Protected stock", "Principal due in 7d"];
-    private enum StockFilter { All, Attention, Display, Shop, Parking, Away, Aging, OffSale, Service, DealerReview, MarkdownReview, Protected, Paydowns }
+    private static readonly string[] Filters = ["All stock", "Needs attention", "On sale", "In the shop", "Waiting for parking", "Away from the lot", "Long time in stock", "Off sale", "Service vehicles", "Dealer sale preview", "Price cut preview", "Protected stock", "Principal due in 7d", "Needs repair OK", "Waiting for parts"];
+    private enum StockFilter { All, Attention, Display, Shop, Parking, Away, Aging, OffSale, Service, DealerReview, MarkdownReview, Protected, Paydowns, Approval, Parts }
     private IReadOnlyDictionary<int, long> _cuts = new Dictionary<int, long>();
     private HashSet<int> _dealerIds = [];
 
@@ -213,13 +213,14 @@ public partial class InventoryWindow : HudWindow
         _arrivalsNote = Ui.Text("", 380, UiTheme.Muted, 13);
         _changePolicy = Ui.Button("Change in Policies", () =>
         {
-            string tab = SellingFilter ? "Selling" : "Buying";
+            string tab = RepairFilter ? "Repairs" : SellingFilter ? "Selling" : "Buying";
             _session.FollowLink("inventory", "policies", () => _session.ShowPoliciesTab(tab));
         });
         return Ui.Row(8, _arrivalsNote, _changePolicy);
     }
 
     private bool SellingFilter => (StockFilter)_filter.Selected is StockFilter.DealerReview or StockFilter.MarkdownReview or StockFilter.Protected or StockFilter.Aging;
+    private bool RepairFilter => (StockFilter)_filter.Selected is StockFilter.Shop or StockFilter.Approval or StockFilter.Parts;
 
     private void RefreshArrivals(Simulation sim)
     {
@@ -227,6 +228,12 @@ public partial class InventoryWindow : HudWindow
         if (!_changePolicy.Visible)
         {
             _arrivalsNote.Text = "Next step shows the payment date and principal. Interest drops after the payment posts.";
+            return;
+        }
+        if (RepairFilter)
+        {
+            _arrivalsNote.Text = "Repair jobs skip automatic price cuts and dealer sales. Specialist returns skip the midnight they arrive.";
+            _changePolicy.TooltipText = "Set repair methods and approval thresholds in Repairs";
             return;
         }
         bool dealerReview = (StockFilter)_filter.Selected == StockFilter.DealerReview;
@@ -455,7 +462,9 @@ public partial class InventoryWindow : HudWindow
             StockFilter.Attention => Urgency(advice) <= 1,
             StockFilter.Display => sim.IsForSale(car),
             StockFilter.OffSale => car.HeldOffSale || car.Status == CarStatus.OnStall && !sim.IsForSale(car),
-            StockFilter.Shop => car.Status is CarStatus.InRecon or CarStatus.Sublet || _session.Sim.State.ReconQueue.Contains(car.Id),
+            StockFilter.Shop => car.Status is CarStatus.InRecon or CarStatus.Sublet || sim.IsAwaitingRepair(car),
+            StockFilter.Approval => car.ActiveReconPlan?.AwaitingApproval == true,
+            StockFilter.Parts => car.ActiveReconPlan is not null && car.WaitingForPartsUntilDay > 0,
             StockFilter.Parking => car.Status == CarStatus.AwaitingStall,
             StockFilter.Away => car.Status is CarStatus.Consigned or CarStatus.Sublet or CarStatus.OnTestDrive,
             StockFilter.Aging => !car.IsServiceVehicle && car.DaysInStock(sim.Today) >= _session.Content.Balance.Inventory.AgedCarDays,
@@ -494,7 +503,7 @@ public partial class InventoryWindow : HudWindow
         var cars = stock.Where(c => Matches(sim, c.Car, c.Advice.Color, terms)).ToList();
         _visibleIds = cars.Select(c => c.Car.Id).ToHashSet();
         bool paydowns = (StockFilter)_filter.Selected == StockFilter.Paydowns;
-        _fleetPricing.Visible = !SellingFilter && !paydowns && cars.Count == stock.Count;
+        _fleetPricing.Visible = !SellingFilter && !RepairFilter && !paydowns && cars.Count == stock.Count;
         int needYou = cars.Count(c => Urgency(c.Advice.Color) <= 1);
         string shownCount = cars.Count == stock.Count ? $"{cars.Count} car{(cars.Count == 1 ? string.Empty : "s")}" : $"{cars.Count} of {stock.Count} cars";
         _summary.Text = stock.Count == 0
@@ -504,6 +513,8 @@ public partial class InventoryWindow : HudWindow
               + $"You owe {Ui.Money(sim.Ledger.FloorplanBalance)} on the car loan.";
         if (dealerReview)
             _summary.Text = $"{shownCount} · Automatic dealer sales {(sim.State.Rules.AutoWholesale.Enabled ? "on" : "off")} · Next midnight at current offers.";
+        if (RepairFilter)
+            _summary.Text = $"{shownCount} · {cars.Count(c => c.Car.ActiveReconPlan?.AwaitingApproval == true)} need approval · {cars.Count(c => c.Car.WaitingForPartsUntilDay > 0)} waiting for parts · {cars.Count(c => c.Car.Status == CarStatus.Sublet)} at a specialist";
         if (cutReview)
             _summary.Text = $"{shownCount} · Automatic price cuts {(sim.State.Rules.Markdowns.Enabled ? "on" : "off")} · {Ui.Money(cars.Sum(c => _cuts[c.Car.Id]))} in potential cuts next midnight.";
         if ((StockFilter)_filter.Selected == StockFilter.Aging)

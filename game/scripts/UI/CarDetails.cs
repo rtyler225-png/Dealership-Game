@@ -54,7 +54,7 @@ public partial class CarDetails : VBoxContainer
     private Button _openShop = null!;
     private Button _leaveLine = null!;
     private Button _skip = null!;
-    private HBoxContainer _calloutButtons = null!;
+    private HFlowContainer _calloutButtons = null!;
     private Button _recon = null!;
     private Button _jumpStart = null!;
     private Button _sale = null!;
@@ -133,7 +133,7 @@ public partial class CarDetails : VBoxContainer
             "No mechanic has started on it yet. This cancels the repair; the car stays as it is.");
         _skip = Ui.Button("Skip repairs", () => _session.Issue(new SkipRepairsOnCarsCommand([CarId])),
             "Drop the rest of the repair plan. The car can be sold as it is.");
-        _calloutButtons = Ui.Row(6, _arbitrate, _withdrawAuction, _approve, _openShop, _leaveLine, _skip);
+        _calloutButtons = Ui.WrappingRow(6, _arbitrate, _withdrawAuction, _approve, _openShop, _leaveLine, _skip);
         _callout = Ui.Callout(Ui.Column(6, _nextStep, _calloutButtons), UiTheme.Accent);
         _calloutStyle = (StyleBoxFlat)_callout.GetThemeStylebox("panel");
         AddChild(_callout);
@@ -148,7 +148,7 @@ public partial class CarDetails : VBoxContainer
             if (_session.Sim.FindCar(CarId) is not { } car) return;
             _session.Issue(_session.Sim.CanPutOnSale(car) ? new PutCarOnSaleCommand(CarId) : new TakeCarOffSaleCommand(CarId));
         });
-        AddChild(Ui.Row(6, _recon, _jumpStart, _sale, actions));
+        AddChild(Ui.WrappingRow(6, _recon, _jumpStart, _sale, actions));
         _shopNote = Ui.Text(string.Empty, Width, UiTheme.Muted, 13);
         AddChild(_shopNote);
         _inspect = Ui.Button("Full inspection", () => SendForRepairs(true),
@@ -158,7 +158,7 @@ public partial class CarDetails : VBoxContainer
             CarActions.ChooseParts(_session, CarId, _source);
             Refresh();
         }, "Lists what your shop noted, with prices. The car is off sale until you approve or skip the list.");
-        AddChild(Ui.Row(6, _inspect, _parts));
+        AddChild(Ui.WrappingRow(6, _inspect, _parts));
         AddChild(new HSeparator());
 
         // ---- Price and profit. ----
@@ -523,9 +523,11 @@ public partial class CarDetails : VBoxContainer
 
         _withdrawAuction.Visible = car.Status == CarStatus.Consigned;
         bool awaitingApproval = car.ActiveReconPlan is { AwaitingApproval: true };
+        if (awaitingApproval && RepairBatchQuote.For(sim, car.Id) is { } pending)
+            _nextStep.Text += $"\nEstimated cost {Ui.Money(pending.Estimate)} including cleaning · Repair advantage {Ui.SignedMoney(pending.Advantage)}.";
         _approve.Visible = awaitingApproval && arbitrable is null;
-        bool queued = sim.State.ReconQueue.Contains(car.Id);
-        _openShop.Visible = awaitingApproval || car.Status == CarStatus.InRecon || queued;
+        bool inRepair = car.Status == CarStatus.InRecon || sim.IsAwaitingRepair(car);
+        _openShop.Visible = inRepair;
         _openShop.Text = awaitingApproval ? "Choose repairs" : "View repair progress";
         _leaveLine.Visible = sim.CanPullFromRepairLine(car);
         _skip.Visible = sim.CanSkipRepairs(car);
@@ -534,12 +536,12 @@ public partial class CarDetails : VBoxContainer
         // The main buttons: only the ones that can apply to this car right now; the rest are hidden, not greyed.
         bool consigned = car.Status == CarStatus.Consigned;
         bool parked = car.Status is CarStatus.OnStall or CarStatus.AwaitingStall;
-        _recon.Visible = parked && !awaitingApproval && !queued && sim.ShopCouldHelp(car);
+        _recon.Visible = CarActions.CanQueueRepairs(sim, car);
         bool canPick = sim.CanPlanRepairs(car);
         _parts.Visible = canPick;
-        _inspect.Visible = parked && !awaitingApproval && !queued && !_recon.Visible && sim.CanRecon
-            && car.ShopChecked == ShopCheck.Standard && sim.ShopCouldHelp(car, fullInspection: true);
-        _shopNote.Visible = !queued && car.Status != CarStatus.InRecon && car.ShopChecked != ShopCheck.None;
+        _inspect.Visible = !_recon.Visible && sim.CanRecon && car.ShopChecked == ShopCheck.Standard
+            && CarActions.CanQueueRepairs(sim, car, full: true);
+        _shopNote.Visible = !inRepair && car.ShopChecked != ShopCheck.None;
         _shopNote.Text = (car.ShopChecked == ShopCheck.Full ? "Your shop gave it a full inspection." : "Your shop has been over it.")
             + (sim.ShopCouldHelp(car) ? " There's still something it could look at."
                 : canPick ? " Nothing it knows of is broken, but some parts are worn."

@@ -50,12 +50,13 @@ public sealed partial class Simulation
     public IReadOnlyList<CashRecoverySale> PreviewDealerSales() =>
         DealerSales(NextBillingDay, projectBill: true).ToArray();
 
-    private IEnumerable<CashRecoverySale> DealerSales(int day, bool projectBill)
+    private IEnumerable<CashRecoverySale> DealerSales(int day, bool projectBill, IReadOnlySet<int>? specialistReturns = null)
     {
         var rule = State.Rules.AutoWholesale;
         int remaining = rule.DailyLimit;
         foreach (var car in Cars.Values.Where(c => c.DaysInStock(day) >= rule.StartDays
-                     && !c.IsFactoryNew && !c.SkipAutoWholesale && IsForSale(c) && !HasShopper(c.Id))
+                     && !c.IsFactoryNew && !c.SkipAutoWholesale && specialistReturns?.Contains(c.Id) != true
+                     && IsForSale(c) && !HasShopper(c.Id))
                  .OrderBy(c => c.AcquiredDay).ThenBy(c => c.Id))
         {
             var bill = projectBill ? DailySystem.ProjectCarLoan(this, car, day, 1) : default;
@@ -68,11 +69,11 @@ public sealed partial class Simulation
         }
     }
 
-    internal void ApplyScheduledWholesale()
+    internal void ApplyScheduledWholesale(IReadOnlySet<int>? specialistReturns = null)
     {
         if (!State.Rules.AutoWholesale.Enabled) return;
         // Midnight interest and principal have already posted. Settle through the ordinary disposal path.
-        var ids = DealerSales(Today, projectBill: false).Select(s => s.CarId).ToArray();
+        var ids = DealerSales(Today, projectBill: false, specialistReturns).Select(s => s.CarId).ToArray();
         if (ids.Length == 0) return;
         var sales = new List<(Car Car, long Payoff, long Price, long Gross)>();
         BulkAction.Run(this, BulkAction.AutoWholesale, ids, id =>

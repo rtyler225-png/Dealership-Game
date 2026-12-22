@@ -53,15 +53,16 @@ internal sealed class DailySystem : ISimSystem
             sim.Publish(new MonthStarted(clock.Tick, prevMonth.Year, prevMonth.Month, currentDate.Year, currentDate.Month));
         }
 
-        TickSubletsAndPartsArrivals(sim);
+        var specialistReturns = TickSubletsAndPartsArrivals(sim);
 
         long interest = ChargeFloorplan(sim, out long curtailments);
         BankLoans.CollectDaily(sim);
         long upkeep = ChargeUpkeep(sim);
         long wages = StaffPayroll.PayDay(sim);
         TickLotDegradation(sim);
-        sim.ApplyScheduledWholesale();
-        sim.ApplyScheduledMarkdowns();
+        // A specialist return wasn't on display before the midnight review. Give the owner a turn to inspect it.
+        sim.ApplyScheduledWholesale(specialistReturns);
+        sim.ApplyScheduledMarkdowns(specialistReturns);
         FlagAgedCars(sim);
         Unlocks.CheckDaily(sim);
         Comebacks.CheckDaily(sim);
@@ -299,12 +300,14 @@ internal sealed class DailySystem : ISimSystem
         }
     }
 
-    private static void TickSubletsAndPartsArrivals(Simulation sim)
+    private static HashSet<int>? TickSubletsAndPartsArrivals(Simulation sim)
     {
+        HashSet<int>? returned = null;
         foreach (var car in sim.State.Cars.Values.OrderBy(c => c.Id).ToList())
         {
             if (car.Status == CarStatus.Sublet && sim.Today >= car.SubletReturnDay)
             {
+                (returned ??= []).Add(car.Id);
                 string shop = car.SubletShopType ?? "body_shop";
                 int fixedCount = 0;
                 for (int i = 0; i < VehicleComponentCatalog.PartCount; i++)
@@ -354,9 +357,9 @@ internal sealed class DailySystem : ISimSystem
             }
             else if (car.WaitingForPartsUntilDay > 0 && sim.Today >= car.WaitingForPartsUntilDay && car.ActiveReconPlan is not null)
             {
-                // Parts are in. Resume only when the car can go back to recon; otherwise keep the arrival pending and
-                // try again tomorrow (e.g. no tech right now, or the car is out on a test drive).
-                if (car.Status is CarStatus.OnStall or CarStatus.AwaitingStall && sim.CanRecon)
+                // Queue parked cars even if the bay or mechanic is missing. The ordinary queue reports
+                // the blocker and resumes when it clears, without another midnight's delay.
+                if (car.Status is CarStatus.OnStall or CarStatus.AwaitingStall && !car.ActiveReconPlan.AwaitingApproval)
                 {
                     car.WaitingForPartsUntilDay = -1;
                     if (!sim.State.ReconQueue.Contains(car.Id))
@@ -368,6 +371,7 @@ internal sealed class DailySystem : ISimSystem
                 }
             }
         }
+        return returned;
     }
 
     private static bool IsIndoors(Simulation sim, Car car)

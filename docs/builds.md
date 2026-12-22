@@ -2887,3 +2887,11 @@ Batch budget limits this approval. Keep in cash sets the amount to leave availab
 Confirmation checks every reviewed quote and both limits before approving anything. The shop pays as the work happens. Other spending can reduce cash in the meantime. The controls reset for each new review and do not affect individual approvals or automatic work. No save or scenario tuning changes.
 
 178 targeted tests, 40 populated shop checks and 628 general headless UI checks passed.
+
+## Build 217 - Keep repair jobs visible and protect specialist returns
+
+Your cars now includes pending plans and parked cars awaiting parts under In the shop. Needs repair OK and Waiting for parts narrow the list. The policy shortcut opens Repairs. Pending plans show estimated cost including cleaning and the projected advantage over selling now. Repair actions wrap in narrow details panels. Cars already awaiting parts open repair progress instead of offering duplicate inspections.
+
+When parts arrive for a parked job, the car rejoins the queue even if the bay or mechanic is missing. Repairs explains the blocker and can resume when it clears. Open approvals stay pending. A car returning from a specialist skips automatic dealer sales and price cuts at that midnight, leaving the daily sale slot for the next eligible car. The car can qualify at subsequent scheduled reviews. No change to scenario tuning or save format.
+
+204 targeted tests, 52 populated repair and stock checks and 628 general headless UI checks passed.

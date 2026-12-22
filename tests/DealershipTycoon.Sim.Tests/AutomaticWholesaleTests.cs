@@ -6,6 +6,7 @@ using DealershipTycoon.Sim.Events;
 using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.People;
 using DealershipTycoon.Sim.Save;
+using DealershipTycoon.Sim.Vehicles;
 
 namespace DealershipTycoon.Sim.Tests;
 
@@ -30,6 +31,63 @@ public class AutomaticWholesaleTests
     {
         do sim.Clock.Advance(); while (sim.Clock.Tick % SimTime.TicksPerDay != 0);
         sim.Tick();
+    }
+
+    [Fact]
+    public void Specialist_return_skips_both_actions_on_arrival_and_does_not_take_a_sale_slot()
+    {
+        var sim = Stock(2);
+        var returning = sim.Cars.Values.First();
+        var other = sim.Cars.Values.Last();
+        returning.AcquiredDay -= 10;
+        sim.SetSticker(returning, 100_000);
+        var part = returning.Part(PartId.BodyPanelsPaint);
+        part.FaultState = PartFaultState.Failing;
+        part.Knowledge = PartKnowledge.Diagnosed;
+        Assert.True(new SubletCarCommand(returning.Id, "body_shop").Execute(sim).Succeeded);
+        returning.SubletReturnDay = sim.Today + 1;
+        Assert.True(new SetWholesalePolicyCommand(new(true, 1, -1_000_000, 1)).Execute(sim).Succeeded);
+        Assert.True(new SetMarkdownPolicyCommand(new(true, 1, 1, 10, 0)).Execute(sim).Succeeded);
+        Assert.Equal(other.Id, Assert.Single(sim.PreviewDealerSales()).CarId);
+        Assert.Empty(sim.PreviewPriceCuts());
+        Midnight(sim);
+        var events = new List<SimEvent>();
+        sim.DrainEvents(events);
+        var delivered = Assert.Single(events.OfType<CarSubletReturned>());
+        Assert.Equal(delivered.NewPrice, returning.StickerPrice);
+        Assert.Equal(returning.Id, Assert.Single(sim.Cars.Keys));
+        Assert.True(sim.IsForSale(returning));
+        Assert.Equal(returning.Id, Assert.Single(sim.PreviewDealerSales()).CarId);
+        Midnight(sim);
+        Assert.Empty(sim.Cars);
+    }
+
+    [Fact]
+    public void Pending_approval_and_parts_stay_protected_even_when_a_delivery_has_no_working_bay()
+    {
+        var sim = Stock(2);
+        var pending = sim.Cars.Values.First();
+        var waiting = sim.Cars.Values.Last();
+        pending.ActiveReconPlan = new ReconPlan { AwaitingApproval = true };
+        waiting.ActiveReconPlan = new ReconPlan();
+        waiting.ActiveReconPlan.MutableItems.Add(new ReconPlanItem(PartId.Tires, RepairTier.Oem, 100, 1, 0));
+        waiting.WaitingForPartsUntilDay = sim.Today + 1;
+        foreach (var car in sim.Cars.Values) sim.SetSticker(car, 100_000);
+        Assert.True(new SetWholesalePolicyCommand(new(true, 1, -1_000_000, 2)).Execute(sim).Succeeded);
+        Assert.True(new SetMarkdownPolicyCommand(new(true, 1, 1, 10, 0)).Execute(sim).Succeeded);
+        Assert.Empty(sim.PreviewDealerSales());
+        Assert.Empty(sim.PreviewPriceCuts());
+        Midnight(sim);
+        Assert.Equal(-1, waiting.WaitingForPartsUntilDay);
+        Assert.Equal(ReconStage.NoBay, Assert.Single(sim.ReconStatuses()).Stage);
+        Assert.True(pending.ActiveReconPlan.AwaitingApproval);
+        Assert.DoesNotContain(pending.Id, sim.State.ReconQueue);
+        Midnight(sim);
+        var events = new List<SimEvent>();
+        sim.DrainEvents(events);
+        Assert.Equal(waiting.Id, Assert.Single(events.OfType<CarPartsArrived>()).CarId);
+        Assert.Equal(2, sim.Cars.Count);
+        Assert.All(sim.Cars.Values, car => Assert.Equal(100_000, car.StickerPrice));
     }
 
     [Fact]
