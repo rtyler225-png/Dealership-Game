@@ -510,6 +510,10 @@ func audit_shop():
 		compare.pressed.emit()
 		await inspect_panel(shop, "method comparison in narrow repair details")
 		verify(shop_quote(shop) == before, "preview leaves plan untouched")
+		var comparison_text = shop.find_children("*", "Label", true, false).filter(func(l): return l.is_visible_in_tree()).map(func(l): return l.text)
+		verify(comparison_text.any(func(t): return t.begins_with("Sale terms · ")), "repair comparison shows coverage")
+		verify("Health 48–74/100" in comparison_text and "Health 85/100" in comparison_text and "Health 100/100" in comparison_text, "repair quality by method")
+		verify("Left as-is" in comparison_text and comparison_text.any(func(t): return t.contains("Wear claims") or t.contains("% comeback risk")), "skip and warranty tradeoffs")
 		var methods = shop.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree() and not b is OptionButton and b.text in ["Best parts", "Skip repair", "Cheap part", "Used part", "Quick patch", "Bulletproof", "Rebuilt part"])
 		verify(methods.size() >= 4 and methods.filter(func(b): return b.disabled).size() == 1, "current method marked")
 		var original = methods.filter(func(b): return b.disabled)[0].text

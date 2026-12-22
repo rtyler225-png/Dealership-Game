@@ -7,7 +7,12 @@ using DealershipTycoon.Sim.Vehicles;
 
 namespace DealershipTycoon.Sim.Inventory;
 
-public sealed record RepairMethodQuote(RepairTier Tier, long ItemCost, double LaborHours, ReconRoiEstimate Plan);
+public sealed record RepairMethodQuote(RepairTier Tier, long ItemCost, double LaborHours, ReconRoiEstimate Plan,
+    RepairOutcome Outcome);
+
+/// <summary>Standalone part at retail handover, before any further wear. No hidden diagnoses are consulted.</summary>
+public sealed record RepairOutcome(int? MinHealth, int? MaxHealth, bool CuresQuirk, double? ComebackChance,
+    long ClaimCost, bool StorePays);
 
 public sealed record ReconRoiEstimate(
     long EstReconCost,
@@ -254,15 +259,37 @@ public sealed class MarketGuide
                 continue;
             }
 
-            double partMult = _partsMarket?.PriceMultiplierFor((PartId)i) ?? 1.0;
-            long cost = (long)Math.Round(def.BasePartsCost * partMult) + (long)Math.Round(def.BaseLaborHours * 25.0);
-            problems.Add(new HiddenProblem(def.Name, cost, r.chance, r.warrantyOnly));
+            problems.Add(new HiddenProblem(def.Name, ClaimCost((PartId)i), r.chance, r.warrantyOnly));
         }
 
         return problems;
     }
 
-    /// <summary>Compares two retail sale estimates at guide with the immediate dealer offer.</summary>
+    private long ClaimCost(PartId id)
+    {
+        var def = _content.VehicleParts[(int)id];
+        return (long)Math.Round(def.BasePartsCost * (_partsMarket?.PriceMultiplierFor(id) ?? 1.0))
+            + (long)Math.Round(def.BaseLaborHours * 25.0);
+    }
+
+    private RepairOutcome MethodOutcome(Simulation sim, Car car, PartId id, RepairTier tier)
+    {
+        if (tier == RepairTier.Skip) return new(null, null, false, null, 0, false);
+        var spec = DiagnosticEngine.ReplacementFor(_content.VehicleParts[(int)id], tier);
+        bool warranty = car.BuyersGuide == BuyersGuide.Warranty30;
+        double chance = Systems.Comebacks.PatchedChance;
+        if (spec is { } replacement)
+        {
+            int count = replacement.High - replacement.Low + 1;
+            int worn = Enumerable.Range(replacement.Low, count).Count(h => PartState.FaultForHealth(h) == PartFaultState.Worn);
+            chance = warranty ? Systems.Comebacks.WornChance * worn / count : 0;
+        }
+        if (car.IsFactoryNew) chance = 0;
+        long cost = chance > 0 ? ClaimCost(id) : 0;
+        return new(spec?.Low, spec?.High, spec?.Cures ?? false, chance, cost,
+            chance > 0 && (warranty || cost <= sim.State.Rules.AsIsGoodwillLimit));
+    }
+
     /// <summary>
     /// What a plan's remaining work should add to the guide price. Putting right a bad part removes the guide's
     /// deduction for it; replacing a part that still works only lifts the car's condition, which is worth far less.
@@ -323,13 +350,15 @@ public sealed class MarketGuide
             // Keeping the current method doesn't execute a command or reprice the plan.
             if (tier == current.Tier)
             {
-                quotes.Add(new(tier, current.EstimatedCost, current.LaborHours, EstimateReconRoi(sim, car)));
+                quotes.Add(new(tier, current.EstimatedCost, current.LaborHours, EstimateReconRoi(sim, car),
+                    MethodOutcome(sim, car, partId, tier)));
                 continue;
             }
             if (!DiagnosticEngine.IsRepairTierAllowed(sim.Content, car, partId, tier)) continue;
             target.Tier = tier;
             draft.RecalculateTotals(sim.Content, sim.State.Catalog, car, sim.State.PartsMarket, tools);
-            quotes.Add(new(tier, target.EstimatedCost, target.LaborHours, EstimateReconRoi(sim, car, draft)));
+            quotes.Add(new(tier, target.EstimatedCost, target.LaborHours, EstimateReconRoi(sim, car, draft),
+                MethodOutcome(sim, car, partId, tier)));
         }
         return quotes;
     }

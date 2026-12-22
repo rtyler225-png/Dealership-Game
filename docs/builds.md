@@ -2861,3 +2861,11 @@ In Repairs, click Compare beside an editable part. The choices show the cost and
 Opening the comparison leaves the plan and parts inventory untouched. The current method keeps its existing quote. Choosing an alternative reprices the full plan with today's parts prices and available equipment, just like the method dropdown. Approval remains separate. Methods lock once parts have been ordered or work has started.
 
 104 targeted tests, 24 populated shop checks and 603 general headless UI checks passed. Save format and scenario tuning unchanged.
+
+## Build 214 - Repair quality and comeback exposure
+
+Repairs > Compare now shows installed health or a range for each replacement, flags upgrades that cure factory quirks, and distinguishes temporary patches from skipped repairs. The comparison shows current sale terms and the As Is goodwill limit. For a likely claim it shows how much the store would pay per claim or warns when refusing would harm reputation.
+
+The 30-day estimate covers this part in isolation at immediate retail sale. It excludes other faults, overlapping diagnoses, later wear and changes in coverage or prices. A used replacement rolls 48–74 health. Of those 27 possible outcomes, 17 are worn, with an 8% warranty comeback chance, or about 5% before installation. A temporary patch carries a 50% chance even on an As Is sale. Skipped repairs disclose no hidden health. The estimates leave gross and method ordering unchanged.
+
+131 targeted tests, 27 populated shop checks and 603 general headless UI checks passed. Save format and scenario tuning unchanged.

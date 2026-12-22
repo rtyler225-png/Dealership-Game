@@ -53,6 +53,63 @@ public class ComebackTests
     }
 
     [Fact]
+    public void Repair_preview_matches_patch_claim_and_goodwill_without_revealing_skipped_part_health()
+    {
+        var sim = Demo();
+        var car = CarWithOneHiddenDefect(sim, out _);
+        car.MutableDefects.Clear();
+        var part = car.Parts.First(p => sim.Content.VehicleParts[(int)p.PartId].CanHackPatch);
+        part.Knowledge = PartKnowledge.Diagnosed;
+        var plan = car.ActiveReconPlan = new ReconPlan { AwaitingApproval = true };
+        var item = new ReconPlanItem(part.PartId, RepairTier.HackPatch, 100, 1, 0);
+        plan.MutableItems.Add(item);
+        RepairOutcome Preview(RepairTier tier) => sim.Guide.CompareRepairMethods(sim, car, part.PartId).Single(x => x.Tier == tier).Outcome;
+        Assert.Null(Preview(RepairTier.Skip).ComebackChance);
+        Assert.Null(Preview(RepairTier.Skip).MinHealth);
+        var patch = Preview(RepairTier.HackPatch);
+        Assert.Null(patch.MinHealth);
+        Assert.Equal(Comebacks.PatchedChance, patch.ComebackChance);
+        sim.State.Rules.AsIsGoodwillLimit = patch.ClaimCost - 1;
+        Assert.False(Preview(RepairTier.HackPatch).StorePays);
+        sim.State.Rules.AsIsGoodwillLimit++;
+        Assert.True(Preview(RepairTier.HackPatch).StorePays);
+        DiagnosticEngine.ApplyPartRepair(sim.Content, sim.State.Catalog, car, item, sim.State.Random, sim.Today);
+        Comebacks.RecordSale(sim, car, "patched", 3000);
+        var problem = Assert.Single(Assert.Single(sim.State.SoldCars).Problems);
+        Assert.Equal(patch.ClaimCost, problem.RepairCost);
+        Assert.Equal(patch.ComebackChance, problem.Chance);
+    }
+
+    [Fact]
+    public void Used_part_preview_averages_the_actual_warranty_risk_across_installed_health()
+    {
+        var sim = Demo();
+        var car = CarWithOneHiddenDefect(sim, out _);
+        car.MutableDefects.Clear();
+        var plan = car.ActiveReconPlan = new ReconPlan { AwaitingApproval = true };
+        plan.MutableItems.Add(new ReconPlanItem(PartId.Tires, RepairTier.Salvage, 100, 1, 0));
+        RepairOutcome Preview(RepairTier tier) => sim.Guide.CompareRepairMethods(sim, car, PartId.Tires).Single(x => x.Tier == tier).Outcome;
+        Assert.Equal(0d, Preview(RepairTier.Salvage).ComebackChance);
+        car.BuyersGuide = BuyersGuide.Warranty30;
+        var used = Preview(RepairTier.Salvage);
+        Assert.Equal(48, used.MinHealth);
+        Assert.Equal(74, used.MaxHealth);
+        Assert.True(used.StorePays);
+        Assert.Equal(0d, Preview(RepairTier.Oem).ComebackChance);
+        Assert.Equal(85, Preview(RepairTier.BudgetAftermarket).MaxHealth);
+        double total = 0;
+        for (int health = 48; health <= 74; health++)
+        {
+            car.Part(PartId.Tires).ReplaceWith(PartQualityTier.Salvage, health, 0, false);
+            var problem = sim.Guide.HiddenProblems(car, includeWear: true).SingleOrDefault();
+            if (problem is null) continue;
+            Assert.Equal(used.ClaimCost, problem.RepairCost);
+            total += problem.Chance;
+        }
+        Assert.Equal(total / 27, used.ComebackChance!.Value, 10);
+    }
+
+    [Fact]
     public void A_sale_remembers_only_the_problems_nobody_knew_about()
     {
         var sim = Demo();

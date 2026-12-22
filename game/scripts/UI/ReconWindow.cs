@@ -423,7 +423,7 @@ public partial class ReconWindow : HudWindow
         string sig = string.Join(';', planCars.Select(c =>
         {
             var p = c.ActiveReconPlan!;
-            return $"{c.Id}:{sim.ArbitrableDefect(c)}:{sim.CanSkipRepairs(c)}:{sim.CanEditRepairMethods(c)}:{p.AwaitingApproval}:{p.EstimatedTotalCost}:{quote}:{c.FloorplanOwed}:{c.Status}:"
+            return $"{c.Id}:{c.BuyersGuide}:{c.DiscloseProblems}:{sim.State.Rules.AsIsGoodwillLimit}:{sim.ArbitrableDefect(c)}:{sim.CanSkipRepairs(c)}:{sim.CanEditRepairMethods(c)}:{p.AwaitingApproval}:{p.EstimatedTotalCost}:{quote}:{c.FloorplanOwed}:{c.Status}:"
                    + string.Join(',', p.Items.Select(i => $"{(int)i.PartId}:{(int)i.Tier}:{i.Completed}"));
         }));
         IReadOnlyList<RepairMethodQuote> methods = _comparePart is { } pick &&
@@ -562,15 +562,19 @@ public partial class ReconWindow : HudWindow
                         Callable.From(Refresh).CallDeferred();
                     }, $"Compare methods for {partName} without changing the plan.");
                     _plansBox.AddChild(Ui.Row(10, Ui.Column(2, partLabel, compare), costLabel, choices));
-                    if (comparing) ShowMethods(item.Tier, quote, ApplyMethod);
+                    if (comparing) ShowMethods(car, item.Tier, quote, ApplyMethod);
                 }
             }
         }
     }
 
-    private void ShowMethods(RepairTier current, ReconRoiEstimate baseline, Action<RepairTier> apply)
+    private void ShowMethods(Car car, RepairTier current, ReconRoiEstimate baseline, Action<RepairTier> apply)
     {
         var box = Ui.Column(5, Ui.Text("Compare methods · Switching reprices the plan at today's rates. Cost and hours are for this part. Parts wait and gross change cover the whole car.", 310, UiTheme.Muted, 13));
+        string terms = car.IsFactoryNew ? "Factory coverage" : car.BuyersGuide == BuyersGuide.Warranty30
+            ? "30-day warranty" : $"As Is · Goodwill up to {Ui.Money(_session.Sim.State.Rules.AsIsGoodwillLimit)}";
+        box.AddChild(Ui.Text($"Sale terms · {terms}", 310, UiTheme.Accent, 14));
+        box.AddChild(Ui.Text("30-day comeback risk covers this part alone if sold immediately. Gross excludes claims.", 310, UiTheme.Muted, 13));
         foreach (var option in _methods.OrderByDescending(m => m.Plan.ProjectedRetailProfit))
         {
             var plan = option.Plan;
@@ -584,7 +588,25 @@ public partial class ReconWindow : HudWindow
                 Ui.Text($"Guide {Ui.Money(plan.ProjectedRetailValue)} · Gross {Ui.SignedMoney(plan.ProjectedRetailProfit)}", 205, null, 13),
                 Ui.Text(button.Disabled ? "Current plan" : $"Change in gross {change}", 205,
                     button.Disabled || delta == 0 ? UiTheme.Muted : delta > 0 ? UiTheme.Positive : UiTheme.Negative, 13));
-            box.AddChild(Ui.Row(8, button, stats));
+            var outcome = option.Outcome;
+            string quality = outcome.MinHealth is null
+                ? option.Tier == RepairTier.Skip ? "Left as-is" : "Symptoms masked"
+                : outcome.MinHealth == outcome.MaxHealth ? $"Health {outcome.MinHealth}/100"
+                : $"Health {outcome.MinHealth}–{outcome.MaxHealth}/100";
+            var method = Ui.Column(2, button, Ui.Text(quality, 130, UiTheme.Muted, 13));
+            if (outcome.CuresQuirk) method.AddChild(Ui.Text("Cures factory quirks", 130, UiTheme.Positive, 13));
+            if (outcome.ComebackChance is > 0)
+            {
+                string payment = outcome.StorePays ? $"Store pays {Ui.Money(outcome.ClaimCost)} per claim"
+                    : $"Above goodwill limit ({Ui.Money(outcome.ClaimCost)}). Refusal hurts reputation";
+                stats.AddChild(Ui.Text($"{outcome.ComebackChance:P1} comeback risk · {payment}", 205, UiTheme.Negative, 13));
+            }
+            else if (option.Tier == RepairTier.Skip)
+                stats.AddChild(Ui.Text(car.DiscloseProblems ? "Existing problems remain. Risk unknown."
+                    : "Concealed faults can trigger penalties.", 205, UiTheme.Negative, 13));
+            else if (option.Tier == RepairTier.Salvage && !car.IsFactoryNew)
+                stats.AddChild(Ui.Text("Wear claims apply only under warranty.", 205, UiTheme.Muted, 13));
+            box.AddChild(Ui.Row(8, method, stats));
         }
         _plansBox.AddChild(Ui.Callout(box, UiTheme.Accent));
     }

@@ -414,6 +414,22 @@ public static class DiagnosticEngine
         return Math.Clamp(days, 0, 4);
     }
 
+    // The comparison reads the same inclusive bounds as the shop, without consuming a random draw.
+    internal readonly record struct Replacement(PartQualityTier Quality, int Low, int High, bool Cures = false);
+
+    internal static Replacement? ReplacementFor(PartDef def, RepairTier tier) => tier switch
+    {
+        RepairTier.Skip => null,
+        RepairTier.HackPatch when def.CanHackPatch => null,
+        RepairTier.HackPatch => new(PartQualityTier.Salvage, 48, 71),
+        RepairTier.Salvage => new(PartQualityTier.Salvage, 48, 74),
+        RepairTier.BudgetAftermarket => new(PartQualityTier.BudgetAftermarket, 85, 85),
+        RepairTier.Rebuild when def.CanRebuild => new(PartQualityTier.Oem, 98, 98),
+        RepairTier.Rebuild => new(PartQualityTier.Oem, 96, 96),
+        RepairTier.Upgraded when def.CanBulletproof => new(PartQualityTier.Upgraded, 100, 100, true),
+        _ => new(PartQualityTier.Oem, 100, 100),
+    };
+
     /// <summary>
     /// Applies a single planned repair tier to <paramref name="car"/>, discovers shop <see cref="KnownIssueRecord"/>s
     /// when a true factory quirk root is fixed cleanly, synchronizes legacy defects, and prunes cured symptoms.
@@ -430,44 +446,19 @@ public static class DiagnosticEngine
         var part = car.Part(item.PartId);
         string? newlyDiscoveredQuirk = null;
 
-        switch (item.Tier)
+        if (item.Tier == RepairTier.Skip)
         {
-            case RepairTier.Skip:
-                item.Completed = true;
-                return null;
-
-            case RepairTier.HackPatch:
-                if (partDef.CanHackPatch)
-                {
-                    part.ApplyHackPatch(today);
-                }
-                else
-                {
-                    part.ReplaceWith(PartQualityTier.Salvage, rng.Range(48, 72), car.ActualMileage, curesQuirk: false);
-                }
-
-                break;
-
-            case RepairTier.Salvage:
-                part.ReplaceWith(PartQualityTier.Salvage, rng.Range(48, 75), car.ActualMileage, curesQuirk: false);
-                break;
-
-            case RepairTier.BudgetAftermarket:
-                part.ReplaceWith(PartQualityTier.BudgetAftermarket, 85, car.ActualMileage, curesQuirk: false);
-                break;
-
-            case RepairTier.Rebuild:
-                part.ReplaceWith(PartQualityTier.Oem, partDef.CanRebuild ? 98 : 96, car.ActualMileage, curesQuirk: false);
-                break;
-
-            case RepairTier.Upgraded:
-                bool cures = partDef.CanBulletproof;
-                part.ReplaceWith(cures ? PartQualityTier.Upgraded : PartQualityTier.Oem, 100, car.ActualMileage, curesQuirk: cures);
-                break;
-
-            default: // RepairTier.Oem
-                part.ReplaceWith(PartQualityTier.Oem, 100, car.ActualMileage, curesQuirk: false);
-                break;
+            item.Completed = true;
+            return null;
+        }
+        if (ReplacementFor(partDef, item.Tier) is { } spec)
+        {
+            int health = spec.Low == spec.High ? spec.Low : rng.Range(spec.Low, spec.High + 1);
+            part.ReplaceWith(spec.Quality, health, car.ActualMileage, spec.Cures);
+        }
+        else
+        {
+            part.ApplyHackPatch(today);
         }
 
         item.Completed = true;
