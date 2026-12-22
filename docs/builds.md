@@ -2895,3 +2895,11 @@ Your cars now includes pending plans and parked cars awaiting parts under In the
 When parts arrive for a parked job, the car rejoins the queue even if the bay or mechanic is missing. Repairs explains the blocker and can resume when it clears. Open approvals stay pending. A car returning from a specialist skips automatic dealer sales and price cuts at that midnight, leaving the daily sale slot for the next eligible car. The car can qualify at subsequent scheduled reviews. No change to scenario tuning or save format.
 
 204 targeted tests, 52 populated repair and stock checks and 628 general headless UI checks passed.
+
+## Build 218 - Explain midnight inventory decisions
+
+Select a used car in Your cars to see why it qualifies for an automatic dealer sale or price cut, or why the rule skips it. Right-click a column header to add Dealer check and Cut check. Hover over a result for details such as the next scheduled review date, a payoff shortfall, a gross floor, or a daily limit reached by older cars.
+
+Disabled rules are marked off and show what would qualify if enabled. An enabled dealer sale takes priority over a price cut. The review uses current prices plus projected loan interest and principal. Changes in prices, shoppers or availability before midnight can change the outcome.
+
+206 targeted tests, 55 populated shop checks and 629 general headless UI checks passed. No scenario tuning or save changes.

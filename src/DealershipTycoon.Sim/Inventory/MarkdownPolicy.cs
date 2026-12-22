@@ -10,9 +10,9 @@ public sealed record MarkdownPolicy(bool Enabled = false, int StartDays = 30, in
     internal long StaffMargin(Car car, int day) =>
         Enabled && !car.IsFactoryNew && car.DaysInStock(day) >= StartDays ? Math.Max(100, MinimumGross) : 100;
 
-    internal bool Due(Car car, int day)
+    internal int DaysUntilReview(Car car, int day)
     {
         int elapsed = car.DaysInStock(day) - StartDays;
-        return !car.SkipMarkdowns && !car.IsFactoryNew && elapsed >= 0 && elapsed % IntervalDays == 0;
+        return elapsed < 0 ? -elapsed : (IntervalDays - elapsed % IntervalDays) % IntervalDays;
     }
 }

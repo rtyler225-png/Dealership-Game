@@ -34,6 +34,65 @@ public class AutomaticWholesaleTests
     }
 
     [Fact]
+    public void Review_explains_the_daily_limit_sale_priority_and_actual_midnight_outcomes()
+    {
+        var sim = Stock(4);
+        var cars = sim.Cars.Values.OrderBy(c => c.Id).ToArray();
+        foreach (var car in cars) sim.SetSticker(car, 100_000);
+        cars[0].SkipAutoWholesale = true;
+        cars[2].SkipMarkdowns = true;
+        Assert.True(new SetWholesalePolicyCommand(new(false, 1, 0, 1)).Execute(sim).Succeeded);
+        Assert.True(new SetMarkdownPolicyCommand(new(false, 1, 1, 5, 0)).Execute(sim).Succeeded);
+        var preview = sim.ReviewStock(cars[1]);
+        Assert.True(preview.Dealer.Eligible && preview.Markdown.Eligible);
+        Assert.True(new SetWholesalePolicyCommand(sim.State.Rules.AutoWholesale with { Enabled = true }).Execute(sim).Succeeded);
+        Assert.True(new SetMarkdownPolicyCommand(sim.State.Rules.Markdowns with { Enabled = true }).Execute(sim).Succeeded);
+        var review = sim.ReviewStock();
+        Assert.Equal(StockReason.Protected, review[cars[0].Id].Dealer.Reason);
+        Assert.Equal(StockReason.DealerFirst, review[cars[1].Id].Markdown.Reason);
+        Assert.Equal(StockReason.Protected, review[cars[2].Id].Markdown.Reason);
+        Assert.Equal(StockReason.DailyLimit, review[cars[3].Id].Dealer.Reason);
+        var cuts = sim.PreviewPriceCuts();
+        var sale = Assert.Single(sim.PreviewDealerSales());
+        foreach (var car in cars)
+        {
+            var row = review[car.Id];
+            Assert.Equal(row, sim.ReviewStock(car));
+            Assert.Equal(car.Id == sale.CarId, row.Dealer.Eligible);
+            Assert.Equal(cuts.GetValueOrDefault(car.Id), row.Markdown.Reduction);
+        }
+        Midnight(sim);
+        Assert.False(sim.Cars.ContainsKey(sale.CarId));
+        Assert.Equal(review[sale.CarId].Dealer.Gross, Assert.Single(sim.Ledger.Disposals).Profit);
+        foreach (var car in sim.Cars.Values)
+            Assert.Equal(100_000 - review[car.Id].Markdown.Reduction, car.StickerPrice);
+    }
+
+    [Fact]
+    public void Reasons_include_review_timing_margin_and_loan_shortfalls()
+    {
+        var sim = Stock(1);
+        var car = Assert.Single(sim.Cars.Values);
+        car.AcquiredDay = sim.NextBillingDay - 32;
+        var review = sim.ReviewStock(car);
+        Assert.Equal(StockReason.TooYoung, review.Dealer.Reason);
+        Assert.Equal(28, review.Dealer.DaysUntilReview);
+        Assert.Equal(StockReason.BetweenReviews, review.Markdown.Reason);
+        Assert.Equal(5, review.Markdown.DaysUntilReview);
+        Assert.True(new SetWholesalePolicyCommand(new(true, 1, 1_000_000)).Execute(sim).Succeeded);
+        Assert.True(new SetMarkdownPolicyCommand(new(true, 1, 1, 3, 1_000_000)).Execute(sim).Succeeded);
+        Assert.Equal(StockReason.GrossFloor, sim.ReviewStock(car).Dealer.Reason);
+        Assert.Equal(StockReason.GrossFloor, sim.ReviewStock(car).Markdown.Reason);
+        car.FloorplanOwed = sim.Guide.Wholesale(car) + 500;
+        car.AcquiredDay = sim.NextBillingDay - 2;
+        Assert.Equal(StockReason.BelowPayoff, sim.ReviewStock(car).Dealer.Reason);
+        Assert.Equal(-500, sim.ReviewStock(car).Dealer.CashAfterPayoff);
+        car.ActiveReconPlan = new ReconPlan { AwaitingApproval = true };
+        Assert.Equal(StockReason.Repairs, sim.ReviewStock(car).Dealer.Reason);
+        Assert.Equal(StockReason.Repairs, sim.ReviewStock(car).Markdown.Reason);
+    }
+
+    [Fact]
     public void Specialist_return_skips_both_actions_on_arrival_and_does_not_take_a_sale_slot()
     {
         var sim = Stock(2);
@@ -270,6 +329,8 @@ public class AutomaticWholesaleTests
             Entrance = default, Haggle = HaggleStyle.Grinder, PatienceMinutes = 10, WantedDemographic = null };
         sim.OpenDeal(new Person(2, PersonKind.Customer, default), buyer, new Person(3, PersonKind.Staff, default),
             new StaffMember(1, "Sales", "salesperson", 1, [], 100), cars[0]);
+        Assert.Equal(StockReason.Shopper, sim.ReviewStock(cars[0]).Dealer.Reason);
+        Assert.Equal(StockReason.Shopper, sim.ReviewStock(cars[0]).Markdown.Reason);
         Assert.False(new SellQuotedCarsCommand(beforeShopper.Quotes).Execute(sim).Succeeded);
         Assert.Equal(2, sim.Cars.Count);
         Assert.Equal(cars[1].Id, Assert.Single(sim.CompareDealerSale(cars.Select(c => c.Id)).Quotes).CarId);

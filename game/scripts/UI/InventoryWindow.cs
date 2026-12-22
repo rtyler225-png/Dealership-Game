@@ -37,6 +37,8 @@ public partial class InventoryWindow : HudWindow
         new("Body", 90, false, "Body style."),
         new("VIN", 142, false, "Vehicle Identification Number."),
         new("Title", 86, false, "Title status: Clean, Rebuilt, Salvage, Lemon, or Flood."),
+        new("Dealer check", 150, false, "Next midnight at current offers. Hover for the dealer sale decision.", Wrap: true),
+        new("Cut check", 150, false, "Next midnight at current prices. Hover for the price cut decision.", Wrap: true),
     ];
     private static readonly int DefaultTableWidth = Ui.ListWidth(Columns.Where(d => d.Default).Select(d => d.Width));
 
@@ -44,6 +46,7 @@ public partial class InventoryWindow : HudWindow
     private enum StockFilter { All, Attention, Display, Shop, Parking, Away, Aging, OffSale, Service, DealerReview, MarkdownReview, Protected, Paydowns, Approval, Parts }
     private IReadOnlyDictionary<int, long> _cuts = new Dictionary<int, long>();
     private HashSet<int> _dealerIds = [];
+    private IReadOnlyDictionary<int, StockReview>? _stockReviews;
 
     private GameSession _session = null!;
     private Tree _tree = null!;
@@ -490,6 +493,11 @@ public partial class InventoryWindow : HudWindow
         if (_dealerPage.Visible) { RefreshDealerBreakdown(); return; }
         var sim = _session.Sim;
         RefreshArrivals(sim);
+        bool showChecks = _columns.Slot("Dealer check") >= 0 || _columns.Slot("Cut check") >= 0;
+        var reviews = showChecks ? sim.ReviewStock() : null;
+        bool reviewChanged = reviews is not null && (_stockReviews is null || reviews.Count != _stockReviews.Count ||
+            reviews.Any(pair => !_stockReviews.TryGetValue(pair.Key, out var previous) || previous != pair.Value));
+        _stockReviews = reviews;
         bool dealerReview = (StockFilter)_filter.Selected == StockFilter.DealerReview;
         if (dealerReview) _dealerIds = sim.PreviewDealerSales().Select(s => s.CarId).ToHashSet();
         bool cutReview = (StockFilter)_filter.Selected == StockFilter.MarkdownReview;
@@ -528,7 +536,8 @@ public partial class InventoryWindow : HudWindow
         // The shown car is selected in place (not by rebuilding), so clicking a car low in the list keeps the scroll.
         string signature = string.Join(';', cars.Select(c => $"{c.Car.Id},{c.Car.StickerPrice},{c.Car.TotalInvested},{c.Car.FloorplanOwed},{c.Car.TitleBrand},{c.Advice.Tag},{c.Car.SkipAutoWholesale},{c.Car.SkipMarkdowns},{_cuts.GetValueOrDefault(c.Car.Id)}"))
             + $"|{sim.Today}|{sim.NextBillingDay}|{sim.Ledger.CreditScore}|{sim.Market.PrimeRate}|{sim.State.Rules.FreezeMarket}|{_columns.Signature}";
-        if (signature != _signature)
+        if (showChecks) signature += $"|{sim.State.Rules.AutoWholesale}|{sim.State.Rules.Markdowns}";
+        if (reviewChanged || signature != _signature)
         {
             var position = _signature.Length > 0 ? Ui.CaptureListPosition(_tree) : default;
             _signature = signature;
@@ -587,6 +596,14 @@ public partial class InventoryWindow : HudWindow
                 ? car.SkipAutoWholesale ? "Both" : "Price cuts" : car.SkipAutoWholesale ? "Dealer sales" : "None";
             long cut = _cuts.GetValueOrDefault(car.Id);
             _columns.Set(item, "Protection", protection);
+            if (_stockReviews is not null)
+            {
+                var review = _stockReviews[car.Id];
+                var sale = StockReviewText.Describe(sim, car, review.Dealer, dealer: true);
+                var markdown = StockReviewText.Describe(sim, car, review.Markdown, dealer: false);
+                _columns.Set(item, "Dealer check", sale.Cell, sale.Scheduled ? UiTheme.Accent : UiTheme.Muted, sale.Detail);
+                _columns.Set(item, "Cut check", markdown.Cell, markdown.Scheduled ? UiTheme.Accent : UiTheme.Muted, markdown.Detail);
+            }
             _columns.Set(item, "Price cut", cut > 0 ? Ui.Money(cut) : "—", sortValue: cut);
             if ((StockFilter)_filter.Selected == StockFilter.MarkdownReview)
                 _columns.Set(item, "Next step", $"−{Ui.Money(cut)}", UiTheme.Accent, $"Projected asking price {Ui.Money(car.StickerPrice - cut)}", cut);

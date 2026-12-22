@@ -5,18 +5,27 @@ namespace DealershipTycoon.Sim;
 
 public sealed partial class Simulation
 {
-    private IEnumerable<(Car Car, long Reduction)> MarkdownCandidates(int day, bool projectBill = false)
+    private StockDecision MarkdownCheck(Car car, int day, bool projectBill)
     {
         var rule = State.Rules.Markdowns;
+        var block = StockBlock(car, car.SkipMarkdowns);
+        if (block != StockReason.Eligible) return new(block);
+        int wait = rule.DaysUntilReview(car, day);
+        if (wait > 0) return new(car.DaysInStock(day) < rule.StartDays ? StockReason.TooYoung : StockReason.BetweenReviews, wait);
+        long gross = car.StickerPrice - car.TotalInvested;
+        if (projectBill) gross -= Systems.DailySystem.ProjectCarLoan(this, car, day, 1).Interest;
+        long room = gross - rule.MinimumGross;
+        if (room <= 0) return new(StockReason.GrossFloor, Gross: gross);
+        long cut = Math.Max(1, (car.StickerPrice * rule.CutPercent + 50) / 100);
+        return new(StockReason.Eligible, Gross: gross, Reduction: Math.Min(room, cut));
+    }
+
+    private IEnumerable<(Car Car, long Reduction)> MarkdownCandidates(int day, bool projectBill = false)
+    {
         foreach (var car in Cars.Values)
         {
-            if (!rule.Due(car, day) || !IsForSale(car) || HasShopper(car.Id)) continue;
-            long room = car.StickerPrice - car.TotalInvested - rule.MinimumGross;
-            if (projectBill)
-                room -= Systems.DailySystem.ProjectCarLoan(this, car, day, 1).Interest;
-            if (room <= 0) continue;
-            long cut = Math.Max(1, (car.StickerPrice * rule.CutPercent + 50) / 100);
-            yield return (car, Math.Min(room, cut));
+            var check = MarkdownCheck(car, day, projectBill);
+            if (check.Eligible) yield return (car, check.Reduction);
         }
     }
 

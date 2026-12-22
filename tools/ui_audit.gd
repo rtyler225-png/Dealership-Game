@@ -248,6 +248,8 @@ func exercise():
 	var exclude = visible_button("Exclude from automatic dealer sales")
 	verify(exclude != null, "individual dealer sale exemption")
 	if exclude: exclude.button_pressed = true
+	await create_timer(0.45).timeout
+	verify(panel_named("Your cars").find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree() and l.text.contains("Dealer sale off · Excluded for this car.") and l.text.contains("Price cut on · Excluded for this car.")), "car details separate inactive sale from active cut protection")
 	inventory.grab_focus()
 	await key(KEY_A, true)
 	await inspect_panel(panel_named("Your cars"), "hold versus dealer sale")
@@ -641,6 +643,12 @@ func audit_shop():
 				verify(ids.size() == pending_ids.size() and pending_ids.all(func(id): return id in ids), "approval filter matches repair review")
 				verify(visible_button("Choose repairs") != null, "pending car links to Repairs")
 				verify(cars_panel.find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree() and l.text.contains("including cleaning · Repair advantage")), "pending repair estimate in Cars")
+				var checks_found = 0
+				for column in inventory.columns:
+					if inventory.get_column_title(column) in ["Dealer check", "Cut check"]:
+						checks_found += 1
+						verify(inventory.get_root().get_children().all(func(row): return row.get_text(column).ends_with("Repairs") and row.get_tooltip_text(column).contains("Waiting for approval")), "blocked repair stock shows reason")
+				verify(checks_found == 2, "saved inventory review columns")
 
 func run():
 	if not OS.get_user_data_dir().replace("\\", "/").contains("/build/ui-audit/"):
@@ -648,6 +656,8 @@ func run():
 		quit(1)
 		return
 	var config = ConfigFile.new()
+	if "--preview=shop" in OS.get_cmdline_user_args():
+		config.set_value("columns", "cars", PackedStringArray(["Car", "Dealer check", "Cut check"]))
 	config.set_value("widths:desk-transactions", "Car%20or%20payment", 370)
 	config.set_value("widths:desk-days", "Day", 240)
 	config.set_value("widths:store-loans", "Buyer", 310)

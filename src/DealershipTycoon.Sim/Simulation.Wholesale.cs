@@ -50,23 +50,70 @@ public sealed partial class Simulation
     public IReadOnlyList<CashRecoverySale> PreviewDealerSales() =>
         DealerSales(NextBillingDay, projectBill: true).ToArray();
 
-    private IEnumerable<CashRecoverySale> DealerSales(int day, bool projectBill, IReadOnlySet<int>? specialistReturns = null)
+    private StockReason StockBlock(Car car, bool skip)
+    {
+        if (car.IsServiceVehicle) return StockReason.Service;
+        if (car.IsFactoryNew) return StockReason.FactoryNew;
+        if (skip) return StockReason.Protected;
+        if (car.Status == CarStatus.Sublet) return StockReason.Specialist;
+        if (car.Status == CarStatus.InRecon || IsAwaitingRepair(car)) return StockReason.Repairs;
+        if (!IsForSale(car)) return StockReason.OffSale;
+        return HasShopper(car.Id) ? StockReason.Shopper : StockReason.Eligible;
+    }
+
+    private StockDecision DealerCheck(Car car, int day, bool projectBill)
     {
         var rule = State.Rules.AutoWholesale;
-        int remaining = rule.DailyLimit;
-        foreach (var car in Cars.Values.Where(c => c.DaysInStock(day) >= rule.StartDays
-                     && !c.IsFactoryNew && !c.SkipAutoWholesale && specialistReturns?.Contains(c.Id) != true
-                     && IsForSale(c) && !HasShopper(c.Id))
-                 .OrderBy(c => c.AcquiredDay).ThenBy(c => c.Id))
+        var block = StockBlock(car, car.SkipAutoWholesale);
+        if (block != StockReason.Eligible) return new(block);
+        int wait = rule.StartDays - car.DaysInStock(day);
+        if (wait > 0) return new(StockReason.TooYoung, wait);
+        var bill = projectBill ? DailySystem.ProjectCarLoan(this, car, day, 1) : default;
+        long offer = Guide.Wholesale(car);
+        long profit = offer - car.TotalInvested - bill.Interest;
+        long cash = offer - (car.FloorplanOwed - bill.Paydown);
+        var reason = cash < 0 ? StockReason.BelowPayoff
+            : profit < rule.MinimumGross ? StockReason.GrossFloor : StockReason.Eligible;
+        return new(reason, Gross: profit, CashAfterPayoff: cash);
+    }
+
+    private IEnumerable<(Car Car, StockDecision Decision)> DealerReviews(int day, bool projectBill,
+        IReadOnlySet<int>? specialistReturns = null, bool includeSkipped = false)
+    {
+        int remaining = State.Rules.AutoWholesale.DailyLimit;
+        foreach (var car in Cars.Values.OrderBy(c => c.AcquiredDay).ThenBy(c => c.Id))
         {
-            var bill = projectBill ? DailySystem.ProjectCarLoan(this, car, day, 1) : default;
-            long offer = Guide.Wholesale(car);
-            long profit = offer - car.TotalInvested - bill.Interest;
-            long cash = offer - (car.FloorplanOwed - bill.Paydown);
-            if (profit < rule.MinimumGross || cash < 0) continue;
-            yield return new CashRecoverySale(car.Id, cash, profit);
-            if (--remaining == 0) yield break;
+            if (specialistReturns?.Contains(car.Id) == true) continue;
+            var decision = DealerCheck(car, day, projectBill);
+            if (decision.Eligible)
+            {
+                if (remaining == 0) decision = decision with { Reason = StockReason.DailyLimit };
+                else remaining--;
+            }
+            if (includeSkipped || decision.Eligible) yield return (car, decision);
+            if (!includeSkipped && remaining == 0) yield break;
         }
+    }
+
+    public IReadOnlyDictionary<int, StockReview> ReviewStock() =>
+        DealerReviews(NextBillingDay, true, includeSkipped: true).ToDictionary(x => x.Car.Id, x => ReviewStock(x.Car, x.Decision));
+
+    public StockReview ReviewStock(Car car)
+    {
+        var dealer = DealerCheck(car, NextBillingDay, true);
+        if (dealer.Eligible && !PreviewDealerSales().Any(s => s.CarId == car.Id))
+            dealer = dealer with { Reason = StockReason.DailyLimit };
+        return ReviewStock(car, dealer);
+    }
+
+    private StockReview ReviewStock(Car car, StockDecision dealer) => new(dealer,
+        State.Rules.AutoWholesale.Enabled && dealer.Eligible ? new(StockReason.DealerFirst)
+            : MarkdownCheck(car, NextBillingDay, true));
+
+    private IEnumerable<CashRecoverySale> DealerSales(int day, bool projectBill, IReadOnlySet<int>? specialistReturns = null)
+    {
+        foreach (var (car, decision) in DealerReviews(day, projectBill, specialistReturns))
+            yield return new CashRecoverySale(car.Id, decision.CashAfterPayoff, decision.Gross);
     }
 
     internal void ApplyScheduledWholesale(IReadOnlySet<int>? specialistReturns = null)

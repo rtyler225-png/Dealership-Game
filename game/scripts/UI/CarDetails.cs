@@ -67,6 +67,7 @@ public partial class CarDetails : VBoxContainer
     private CheckBox _skipMarkdowns = null!;
     private CheckBox _skipDealerSale = null!;
     private Label _dealerComparison = null!;
+    private Label _automation = null!;
     private HBoxContainer _nudges = null!;
     private HBoxContainer _guideRow = null!;
     private Button _asIs = null!, _warranty = null!;
@@ -207,6 +208,8 @@ public partial class CarDetails : VBoxContainer
             _session.Sim.ProcessCommands();
         };
         AddChild(_skipDealerSale);
+        _automation = Ui.Text("", Width - 10, UiTheme.Muted, 13);
+        AddChild(_automation);
         _nudges = Ui.Row(4,
             Ui.Button("-500", () => Nudge(-500), "Lower the asking price by $500"),
             Ui.Button("-100", () => Nudge(-100), "Lower the asking price by $100"),
@@ -441,6 +444,16 @@ public partial class CarDetails : VBoxContainer
         _skipMarkdowns.SetPressedNoSignal(car.SkipMarkdowns);
         _skipDealerSale.Visible = !service && !car.IsFactoryNew;
         _skipDealerSale.SetPressedNoSignal(car.SkipAutoWholesale);
+        _automation.Visible = _skipDealerSale.Visible;
+        if (_automation.Visible)
+        {
+            var sim = _session.Sim;
+            var review = sim.ReviewStock(car);
+            var sale = StockReviewText.Describe(sim, car, review.Dealer, dealer: true);
+            var cut = StockReviewText.Describe(sim, car, review.Markdown, dealer: false);
+            _automation.Text = $"Next midnight at current prices\n{sale.Detail}\n{cut.Detail}";
+            _automation.Modulate = sale.Scheduled || cut.Scheduled ? UiTheme.Accent : Colors.White;
+        }
         _asIs.Visible = _warranty.Visible = !service && !car.IsFactoryNew;
         _guideRow.Visible = !service;
         _asIs.Modulate = car.BuyersGuide == BuyersGuide.AsIs ? UiTheme.Accent : Colors.White;
