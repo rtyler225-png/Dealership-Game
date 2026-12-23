@@ -59,6 +59,7 @@ public partial class ReconWindow
         var picks = Ui.TableSelection(_queue).Picked;
         PickBatch(_batchRows.Where(r => ids is not null || picks.Count == 0 || picks.Contains(r.CarId.ToString())));
         _batchList.GrabFocus();
+        FitVisibleTableColumns();
     }
 
     private void HideBatch()

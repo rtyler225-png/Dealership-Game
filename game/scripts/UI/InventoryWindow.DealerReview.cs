@@ -50,6 +50,7 @@ public partial class InventoryWindow
         RefreshDealerBreakdown(force: true);
         PickOffers(_ => true);
         _offers.GrabFocus();
+        FitVisibleTableColumns();
     }
 
     private void HideDealerBreakdown()

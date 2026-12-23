@@ -2935,3 +2935,13 @@ Select repair jobs and open Assign mechanic. Each mechanic shows their current a
 With multiple jobs and mechanics, Balance selected jobs offers a one-time split. The shop considers longer jobs first and picks the mechanic with the lowest resulting workload for each job, using their speed and specialties. Review the proposed hours and job counts before confirming. The shop rejects a changed split, leaves active work and other reservations alone, and preserves line order. Any mechanic releases reservations on selected jobs.
 
 80 populated shop checks, 669 general UI checks and 34 targeted simulation tests passed. No scenario tuning or save format changes.
+
+## Build 223 - Midnight inventory review
+
+Open Midnight review in Your cars to compare automatic dealer sales and price cuts across the current search and filter results. Select a row for the decision behind each rule. Disabled rules show what would qualify. Only enabled actions contribute to projected cash after payoff and price reductions. Actual outcomes depend on prices and availability at midnight.
+
+Use Dealer reasons or Price cut reasons to pick a group, then Use picks in Cars to work with those cars. Back to cars preserves the previous selection. Automation history opens completed sales and cuts in the World Wiki. The review changes no policies or prices.
+
+The midnight table, manual dealer offer review and repair approval review now fit the window to visible columns when opened, within the available screen width and respecting manual window sizes.
+
+681 general UI checks, 83 populated shop checks and 38 targeted simulation tests passed. The headless audit frame limit is now 6000 to accommodate the expanded checks. No scenario tuning or save changes.
