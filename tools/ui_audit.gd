@@ -73,7 +73,10 @@ func visible_button(caption):
 	return null
 
 func review_auction_group(prefix):
-	var review = visible_button("Review picks ▾")
+	return await choose_menu("Review picks ▾", prefix)
+
+func choose_menu(caption, prefix):
+	var review = visible_button(caption)
 	if not review: return false
 	review.pressed.emit()
 	await wait_frames(4)
@@ -502,6 +505,49 @@ func shop_quote(panel):
 			return label.text
 	return ""
 
+func audit_queue(shop, mechanic):
+	var actions = "Queue actions ▾"
+	var tree = shop.find_children("*", "Tree", true, false).filter(func(t): return t.is_visible_in_tree())[0]
+	var size_before = tree.get_root().get_child_count()
+	var mechanics = range(tree.columns).filter(func(i): return tree.get_column_title(i) == "Mechanic")
+	verify(mechanics.size() == 1 and tree.get_root().get_children().any(func(row): return row.get_text(mechanics[0]) == mechanic and row.get_tooltip_text(mechanics[0]).begins_with("Reserved for")), "mechanic column shows reservation")
+	verify(await choose_menu(actions, "Pick 2 in line"), "pick the waiting line")
+	var waiting = tree.get_root().get_children().filter(func(r): return is_equal_approx(r.get_custom_bg_color(0).a, 0.22))
+	verify(waiting.size() == 2, "line excludes started work")
+	if waiting.size() != 2: return
+	var target = waiting[0].get_metadata(0)
+	var other = waiting[1].get_metadata(0)
+	var click = InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = tree.get_item_area_rect(waiting[0], 0).get_center()
+	tree.gui_input.emit(click)
+	await wait_frames(4)
+	for accept in [false, true]:
+		verify(await choose_menu(actions, "Take 1 selected"), "cancel only selected job")
+		var dialogs = root.find_children("*", "ConfirmationDialog", true, false).filter(func(d): return d.visible and d.dialog_text.contains("Cancel repairs for 1 car"))
+		verify(dialogs.size() == 1, "confirm queue removal")
+		if dialogs.size() != 1: return
+		if accept: dialogs[0].confirmed.emit()
+		else: dialogs[0].canceled.emit()
+		dialogs[0].hide()
+		await wait_frames(5)
+		var remaining = tree.get_root().get_children().map(func(row): return row.get_metadata(0))
+		verify(remaining.size() == size_before - int(accept) and other in remaining and (target in remaining) != accept, "queue removal scope")
+	verify(await choose_menu(actions, "Clear waiting line (1)"), "clear line with no picks")
+	var clear_dialogs = root.find_children("*", "ConfirmationDialog", true, false).filter(func(d): return d.visible and d.dialog_text.contains("Cancel repairs for 1 car"))
+	verify(clear_dialogs.size() == 1, "confirm full line removal")
+	if clear_dialogs.size() == 1:
+		clear_dialogs[0].confirmed.emit()
+		clear_dialogs[0].hide()
+		await wait_frames(5)
+		verify(tree.get_root().get_child_count() == size_before - 2 and tree.get_root().get_children().all(func(row): return row.get_metadata(0) != other), "clear line leaves started jobs untouched")
+	verify(await choose_menu(actions, "Pick 2 pending approval"), "select approval delay")
+	verify(visible_button("Assign mechanic to 2 jobs") != null, "assign both pending jobs")
+	verify(await choose_menu(actions, "Pick 1 reserved for"), "find reserved job")
+	verify(visible_button("Assign mechanic to 1 job") != null, "reservation selection")
+	verify(await choose_menu(actions, "Clear picks"), "reset queue selection")
+
 func audit_shop():
 	root.content_scale_size = Vector2i(1600, 900)
 	change_scene_to_file("res://scenes/Main.tscn")
@@ -536,6 +582,7 @@ func audit_shop():
 			await wait_frames(6)
 			verify(shop.find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree() and l.text.contains("Reserved for " + choice.get_slice(" · ", 0))), "selected mechanic displayed")
 			await inspect_panel(shop, "reserved mechanic")
+			await audit_queue(shop, choice.get_slice(" · ", 0))
 	var compare = visible_button("Compare")
 	verify(compare != null, "compare repair methods")
 	if compare:
@@ -688,6 +735,7 @@ func run():
 	var config = ConfigFile.new()
 	if "--preview=shop" in OS.get_cmdline_user_args():
 		config.set_value("columns", "cars", PackedStringArray(["Car", "Dealer check", "Cut check"]))
+		config.set_value("columns", "repairs", PackedStringArray(["Car", "Status", "Mechanic", "Line"]))
 	config.set_value("widths:desk-transactions", "Car%20or%20payment", 370)
 	config.set_value("widths:desk-days", "Day", 240)
 	config.set_value("widths:store-loans", "Buyer", 310)

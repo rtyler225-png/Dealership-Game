@@ -2919,3 +2919,11 @@ Open Review picks in the auction batch panel to keep just the eligible cars or p
 Reviewing a group costs nothing. Eligibility is checked before any wins. Earlier purchases can still reduce the budget, available loan, cash for fees or remaining parking.
 
 669 general and 55 populated shop headless UI checks passed. No simulation or save changes.
+
+## Build 221 - Repair queue actions
+
+Use Queue actions in Repairs to pick all jobs, waiting cars, mechanic reservations or a group from the delay summary. The first matching car opens in the details panel. Picks carry through to mechanic assignment, line changes and approval review. Right-click a table header to show the Mechanic column and see who is working on a car or has it reserved.
+
+With picks, queue removal only offers to cancel the selected unstarted jobs. Clear picks to see the option to clear the whole waiting line. Both actions ask for confirmation and recheck each job before removing it. Cars already in progress stay in the shop.
+
+72 populated shop checks, 669 general headless UI checks and 58 targeted simulation tests passed. The shop demo audit now includes two unstarted jobs alongside pending approvals. No simulation tuning or save changes.

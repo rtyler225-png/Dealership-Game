@@ -30,7 +30,8 @@ public partial class ReconWindow : HudWindow
     private Label _summary = null!;
     private Label _delays = null!;
     private Button _reviewBatch = null!;
-    private Button _pullAll = null!;
+    private Button _queueMenu = null!;
+    private (string Reason, int[] Ids)[] _delayGroups = [];
     private Label _toolsSummary = null!;
     private VBoxContainer _plansBox = null!;
     private string _plansSignature = "__init__";
@@ -67,15 +68,16 @@ public partial class ReconWindow : HudWindow
         _summary.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _reviewBatch = UiTheme.Primary(Ui.Button("Review approvals…", () => OpenBatch(null),
             "Review pending plans with your queue picks selected. Set a budget before approving."));
-        _pullAll = Ui.Button("", () => _session.Issue(new PullCarsFromRepairLineCommand(
-            _session.Sim.Cars.Values.Where(_session.Sim.CanPullFromRepairLine).Select(c => c.Id).ToList())));
-        _shopHeader = Ui.Row(10, _summary, _pullAll, _reviewBatch);
+        _queueMenu = Ui.ActionsButton(OpenQueueActions);
+        _queueMenu.Text = "Queue actions ▾";
+        _queueMenu.TooltipText = "Pick jobs by delay or reservation, or take waiting cars out of line.";
+        _shopHeader = Ui.Row(10, _summary, _queueMenu, _reviewBatch);
         Body.AddChild(_shopHeader);
         _delays = Ui.Text("", 740, UiTheme.Muted, 13);
         Body.AddChild(_delays);
         _queue = Ui.DataList("repairs", ["Car", "Status", "Repair bill", "Line", "Days on lot", "Labor left",
-                "Repair advantage", "After repairs", "As-is gross", "Dealer gross", "Parts days"],
-            [208, 140, 112, 60, 98, 104, 154, 126, 114, 118, 99],
+                "Repair advantage", "After repairs", "As-is gross", "Dealer gross", "Parts days", "Mechanic"],
+            [208, 140, 112, 60, 98, 104, 154, 126, 114, 118, 99, 158],
             new Vector2(560, 430), () => { _queueKey = "__init__"; Refresh(); }, out _queueColumns, defaultColumns: 6);
         _queue.ItemSelected += () =>
         {
@@ -138,6 +140,51 @@ public partial class ReconWindow : HudWindow
         equipment.AddChild(_openParts);
         details.AddChild(Ui.Row(8, Ui.Text("Default repairs and spending limits are in Store policies.", 235, UiTheme.Muted, 13),
             Ui.Button("Open Policies", () => session.FollowLink("recon", "policies", () => session.ShowPoliciesTab("Repairs")), "Rules for the whole store (P)")));
+    }
+
+    private void OpenQueueActions(Vector2 position)
+    {
+        var sim = _session.Sim;
+        var options = new List<ContextOption>();
+        var selection = Ui.TableSelection(_queue);
+        void Pick(string label, int[] ids)
+        {
+            if (ids.Length == 0) return;
+            options.Add(new($"Pick {ids.Length} {label}", () =>
+            {
+                if (_session.Sim != sim) return;
+                Refresh();
+                var current = ids.Where(_queueItems.ContainsKey).ToArray();
+                selection.Set(current.Select(id => id.ToString()));
+                if (current.Length == 0) return;
+                SelectRepair(current[0]);
+                Ui.RevealListRow(_queue, current[0]);
+            }));
+        }
+        Pick("in the shop and line", _queueItems.Keys.ToArray());
+        Pick("in line", _waiting);
+        foreach (var group in _delayGroups) Pick(group.Reason, group.Ids);
+        Pick("reserved for a mechanic", _queueItems.Keys.Where(id => sim.FindCar(id)?.RepairMechanicId != null).ToArray());
+        if (selection.Picked.Count > 0) options.Add(new("Clear picks", () => selection.Set([])));
+        void Remove(string label, int[] ids)
+        {
+            string cars = ids.Length == 1 ? "1 car" : $"{ids.Length} cars";
+            options.Add(new(label, () =>
+            {
+                if (_session.Sim != sim) return;
+                _session.Issue(new PullCarsFromRepairLineCommand(ids));
+                sim.ProcessCommands();
+                Refresh();
+            }, Confirmation: $"Cancel repairs for {cars} in line? Cars that have already started work will stay in the shop."));
+        }
+        var picked = PickedJobs();
+        if (_waiting.Length > 0 && (selection.Picked.Count == 0 || picked.Length > 0))
+        {
+            options.Add(ContextOption.Separator);
+            if (picked.Length > 0) Remove($"Take {picked.Length} selected out of line…", picked);
+            else Remove($"Clear waiting line ({_waiting.Length})…", _waiting);
+        }
+        if (options.Count > 0) _session.ShowContextMenu(position, options);
     }
 
     private int[] AssignmentTargets()
@@ -284,7 +331,7 @@ public partial class ReconWindow : HudWindow
         _summary.Text = $"In the shop: {cars.Count(c => c.Status == CarStatus.InRecon)}. In line: {_waiting.Length}. Need your OK: {cars.Count(c => c.ActiveReconPlan?.AwaitingApproval == true)}. "
             + $"Mechanics on shift: {capacity.OnShift}/{capacity.Mechanics}. Free lifts: {capacity.FreeLifts}/{capacity.UsableLifts}.";
         var awaiting = cars.Where(c => c.ActiveReconPlan?.AwaitingApproval == true).ToList();
-        var delays = cars.Select(c => c.ActiveReconPlan?.AwaitingApproval == true ? "pending approval"
+        string? Delay(Car c) => c.ActiveReconPlan?.AwaitingApproval == true ? "pending approval"
             : c.WaitingForPartsUntilDay > sim.Today ? "waiting for parts"
             : byCar.GetValueOrDefault(c.Id)?.Stage switch
             {
@@ -298,14 +345,12 @@ public partial class ReconWindow : HudWindow
                 ReconStage.WaitingForCar => "unavailable",
                 ReconStage.OnBreak => "paused for a break",
                 _ => null,
-            }).Where(reason => reason is not null).GroupBy(reason => reason)
-            .OrderByDescending(group => group.Count()).Select(group => $"{group.Count()} {group.Key}").ToList();
-        _delays.Visible = delays.Count > 0;
-        _delays.Text = string.Join("  ·  ", delays);
-        int inLine = _waiting.Length;
-        _pullAll.Visible = inLine >= 2;
-        _pullAll.Text = $"Take {inLine} out of line";
-        _pullAll.TooltipText = "Cancel the repair on every car still waiting its turn. Cars your mechanics have started on stay in the shop.";
+            };
+        _delayGroups = cars.GroupBy(Delay).Where(g => g.Key != null).OrderByDescending(g => g.Count())
+            .Select(g => (g.Key!, g.Select(c => c.Id).ToArray())).ToArray();
+        _delays.Visible = _delayGroups.Length > 0;
+        _delays.Text = string.Join("  ·  ", _delayGroups.Select(g => $"{g.Ids.Length} {g.Reason}"));
+        _queueMenu.Visible = cars.Count > 0;
         _reviewBatch.Visible = awaiting.Count > 0;
         string queueKey = string.Join(',', cars.Select(c => c.Id));
         if (queueKey != _queueKey)
@@ -336,6 +381,9 @@ public partial class ReconWindow : HudWindow
             _queueColumns.Set(item, 0, Ui.ShortCarName(sim.Describe(car), car.Year, car.IsFactoryNew), tip: sim.Describe(car));
             _queueColumns.Wrap(item, 0);
             string? mechanic = car.RepairMechanicId is { } id ? sim.FindStaff(id)?.Name : null;
+            var working = byCar.GetValueOrDefault(car.Id)?.TechName;
+            _queueColumns.Set(item, 11, working ?? mechanic ?? "—", tip: working != null ? $"Working on this car: {working}"
+                : mechanic != null ? $"Reserved for {mechanic}" : "No mechanic assigned.");
             _queueColumns.Set(item, 1, mechanic is null ? ShortStep(step) : $"• {ShortStep(step)}",
                 tip: mechanic is null ? step : $"{step} · Reserved for {mechanic}");
             var plan = car.ActiveReconPlan;

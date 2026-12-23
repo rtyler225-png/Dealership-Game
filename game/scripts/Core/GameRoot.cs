@@ -142,6 +142,16 @@ public partial class GameRoot : Node
                     previewDealId = deal.Id; break;
                 }
             }
+            if (preview == "shop" && args.Contains("--shop-batch"))
+            {
+                // Keep unstarted jobs alongside pending plans for queue controls in the shop audit.
+                foreach (var car in sim.Cars.Values.Where(c => c.Status == DealershipTycoon.Sim.Inventory.CarStatus.OnStall))
+                {
+                    if (sim.WaitingRepairIds().Count() >= 2) break;
+                    sim.Commands.Enqueue(new DealershipTycoon.Sim.Commands.SendToReconCommand(car.Id));
+                    sim.ProcessCommands();
+                }
+            }
             _session.SetSpeed(GameSpeed.Paused);
         }
         // A week of lending, so the Store loans page has loans to show.
