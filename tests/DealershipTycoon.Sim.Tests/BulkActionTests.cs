@@ -306,6 +306,44 @@ public class BulkActionTests
     }
 
     [Fact]
+    public void Auction_reserves_limit_the_fee_band_and_recheck_cash_after_each_win()
+    {
+        var sim = TestContent.NewGame();
+        InventoryTests.AddStalls(sim, 4);
+        var first = LotWithRival(sim, 0, 990);
+        var second = LotWithRival(sim, 1, 700);
+        long cash = sim.Ledger.Cash;
+        var batch = new PlaceBidsCommand([first.Id, second.Id], 100, CashReserve: cash - 75);
+        Assert.Equal(1000, batch.Quote(sim, first, sim.FindAnyCar(first.CarId)!).Bid);
+        Assert.Equal((2, 1, 1075L), batch.Preview(sim));
+        Assert.True(batch.Execute(sim).Succeeded);
+        Assert.Equal(LotStatus.Won, first.Status);
+        Assert.Equal(LotStatus.Open, second.Status);
+        Assert.Equal(batch.CashReserve, sim.Ledger.Cash);
+        Assert.Equal((0, 0, 0L), batch.Preview(sim));
+    }
+
+    [Fact]
+    public void Auction_loan_reserve_caps_bids_and_preserves_room_for_later_purchases()
+    {
+        var sim = TestContent.NewGame();
+        InventoryTests.AddStalls(sim, 4);
+        var first = LotWithRival(sim, 0, 700);
+        var second = LotWithRival(sim, 1, 700);
+        var order = new PlaceBidsCommand([first.Id, second.Id], 100, LoanReserve: sim.Ledger.FloorplanAvailable - 1100);
+        Assert.Equal(1100, order.Quote(sim, first, sim.FindAnyCar(first.CarId)!).Bid);
+        Assert.Equal(2, order.Preview(sim).Wins);
+        Assert.True(order.Preview(sim).Ceiling <= 1300);
+        Assert.False((order with { LoanReserve = -1 }).Execute(sim).Succeeded);
+        Assert.False((order with { CashReserve = -1 }).Execute(sim).Succeeded);
+        Assert.True(order.Execute(sim).Succeeded);
+        Assert.Equal(725, first.SoldFor);
+        Assert.Equal(LotStatus.Open, second.Status);
+        Assert.True(sim.Ledger.FloorplanAvailable >= order.LoanReserve);
+        Assert.True(new PlaceBidCommand(second.Id, 1000).Execute(sim).Succeeded);
+    }
+
+    [Fact]
     public void Only_wins_use_batch_limits_and_unused_money_flows_to_later_lots()
     {
         var sim = TestContent.NewGame();

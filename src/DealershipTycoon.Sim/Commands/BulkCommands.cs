@@ -187,7 +187,7 @@ public sealed record ConsignCarsCommand(IReadOnlyList<int> CarIds, bool NoMinimu
 /// can run out partway (those lots are skipped with the reason).
 /// </summary>
 public sealed record PlaceBidsCommand(IReadOnlyList<int> LotIds, double PctOfDealerPrice,
-    long Budget = 0, int MaxCars = 0, long MinimumGross = 0) : ISimCommand
+    long Budget = 0, int MaxCars = 0, long MinimumGross = 0, long CashReserve = 0, long LoanReserve = 0) : ISimCommand
 {
     /// <summary>
     /// Where the auction screen starts a max bid. A limit at the dealer price mostly wins the cars other dealers
@@ -202,7 +202,7 @@ public sealed record PlaceBidsCommand(IReadOnlyList<int> LotIds, double PctOfDea
             return CommandResult.Fail("Pick a max bid between 1% and 10,000% of what dealers usually pay.");
         }
 
-        if (Budget < 0 || MaxCars < 0 || MinimumGross < 0)
+        if (Budget < 0 || MaxCars < 0 || MinimumGross < 0 || CashReserve < 0 || LoanReserve < 0)
             return CommandResult.Fail("Purchase limits cannot be negative. Use zero for no limit.");
 
         int won = 0;
@@ -241,7 +241,63 @@ public sealed record PlaceBidsCommand(IReadOnlyList<int> LotIds, double PctOfDea
             bid = LimitHammer(sim, bid, Budget - spent);
             if (bid < lot.OpeningBid) return (0, "Not enough batch budget including fees.");
         }
+        if (!sim.State.Rules.Sandbox)
+        {
+            var (cash, loan) = Spendable(sim);
+            bid = Math.Min(bid, loan);
+            if (bid < lot.OpeningBid) return (0, "Opening bid exceeds the available car loan after reserves.");
+            if (sim.BuyerFeeFor(bid) > cash)
+            {
+                // Stop before the first fee band that would draw on the cash reserve.
+                long affordable = 0;
+                foreach (var band in sim.Content.Balance.Auction.BuyerFeeBands)
+                {
+                    if (band.Fee > cash) break;
+                    affordable = band.UpTo;
+                }
+                bid = Math.Min(bid, affordable);
+                if (bid < lot.OpeningBid) return (0, "Not enough cash for the opening buyer fee after reserves.");
+            }
+        }
         return (bid, null);
+    }
+
+    public (long Cash, long Loan) Spendable(Simulation sim) =>
+        (sim.Ledger.Cash > CashReserve ? sim.Ledger.Cash - CashReserve : 0,
+            Math.Max(0, sim.Ledger.FloorplanAvailable - LoanReserve));
+
+    /// <summary>Upper bounds using public opening bids and caps. Losses can leave room for later, pricier lots.</summary>
+    public (int Eligible, int Wins, long Ceiling) Preview(Simulation sim)
+    {
+        var costs = new List<long>();
+        var openings = new List<long>();
+        var picked = LotIds.ToHashSet();
+        foreach (var lot in sim.State.Auction.Lots)
+        {
+            if (lot.Status != LotStatus.Open || !picked.Contains(lot.Id) || sim.FindAnyCar(lot.CarId) is not { } car) continue;
+            var quote = Quote(sim, lot, car);
+            if (quote.Block is not null) continue;
+            costs.Add(quote.Bid + sim.BuyerFeeFor(quote.Bid));
+            openings.Add(lot.OpeningBid);
+        }
+        if (sim.State.Rules.Bankrupt) return (costs.Count, 0, 0);
+        int limit = Math.Min(sim.ParkingRoom, MaxCars > 0 ? MaxCars : costs.Count);
+        var (cash, loan) = Spendable(sim);
+        int wins = 0;
+        long neededLoan = 0, neededFees = 0;
+        foreach (long opening in openings.Order().Take(limit))
+        {
+            neededLoan += opening;
+            neededFees += sim.BuyerFeeFor(opening);
+            if (Budget > 0 && neededLoan + neededFees > Budget) break;
+            if (!sim.State.Rules.Sandbox && (neededLoan > loan || neededFees > cash)) break;
+            wins++;
+        }
+        long ceiling = costs.OrderDescending().Take(wins).Sum();
+        if (Budget > 0) ceiling = Math.Min(ceiling, Budget);
+        if (!sim.State.Rules.Sandbox)
+            ceiling = Math.Min(ceiling, loan + Math.Min(cash, wins * sim.BuyerFeeFor(loan)));
+        return (costs.Count, wins, ceiling);
     }
 
     // Cover every possible settlement up to the ceiling, including jumps between fee bands.

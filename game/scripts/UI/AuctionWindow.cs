@@ -43,6 +43,7 @@ public partial class AuctionWindow : HudWindow
     private PanelContainer _bulk = null!;
     private Label _bulkTitle = null!, _bulkTotal = null!;
     private SpinBox _bulkPct = null!, _batchBudget = null!, _maxWins = null!, _minGross = null!;
+    private SpinBox _keepCash = null!, _keepLoan = null!;
     private Button _bulkBid = null!, _bulkInspect = null!;
     private bool _devPick;
 
@@ -198,6 +199,8 @@ public partial class AuctionWindow : HudWindow
             _batchBudget.SetValueNoSignal(0);
             _maxWins.SetValueNoSignal(0);
             _minGross.SetValueNoSignal(0);
+            _keepCash.SetValueNoSignal(0);
+            _keepLoan.SetValueNoSignal(0);
             _bulkPct.SetValueNoSignal(PlaceBidsCommand.DefaultPctOfDealerPrice * 100);
             _pick.Set([]);
         };
@@ -227,6 +230,8 @@ public partial class AuctionWindow : HudWindow
             _batchBudget.SetValueNoSignal(settings.Budget);
             _maxWins.SetValueNoSignal(settings.MaxCars);
             _minGross.SetValueNoSignal(settings.MinimumGross);
+            _keepCash.SetValueNoSignal(settings.CashReserve);
+            _keepLoan.SetValueNoSignal(settings.LoanReserve);
             if (bid is { } amount) _absentee.SetValueNoSignal(amount);
             else if (FindLot(lotId) is { } lot && sim.FindAnyCar(lot.CarId) is { } car)
                 _absentee.SetValueNoSignal(SuggestedMaxBid(sim, car));
@@ -279,10 +284,17 @@ public partial class AuctionWindow : HudWindow
         _batchBudget = Ui.MoneyBox(0, 1_000_000_000, 0, allowGreater: false);
         _maxWins = new NumberBox { MinValue = 0, MaxValue = 9999, SelectAllOnFocus = true, CustomMinimumSize = new Vector2(84, 0) };
         _minGross = Ui.MoneyBox(0, 1_000_000_000, 0, allowGreater: false);
+        _keepCash = Ui.MoneyBox(0, 1_000_000_000, 0, allowGreater: false);
+        _keepLoan = Ui.MoneyBox(0, 1_000_000_000, 0, allowGreater: false);
+        _keepCash.Name = "AuctionCashReserve";
+        _keepLoan.Name = "AuctionLoanReserve";
+        _keepCash.TooltipText = "Keep this much cash after buyer fees. Inspections and manual bids are separate.";
+        _keepLoan.TooltipText = "Leave this much unused on your car loan after purchases. Manual bids are separate.";
         _batchBudget.TooltipText = "Total for this batch, including buyer fees. Zero means unlimited. Inspections are separate.";
         _maxWins.TooltipText = "Stop after this many purchases. Losing bids do not count. Zero means unlimited.";
         _minGross.TooltipText = "Retail guide minus the winning bid and buyer fee. Excludes future repairs, interest and selling costs. Zero disables this limit.";
-        foreach (var field in new[] { _bulkPct, _batchBudget, _maxWins, _minGross })
+        var limits = new[] { _bulkPct, _batchBudget, _maxWins, _minGross, _keepCash, _keepLoan };
+        foreach (var field in limits)
         {
             field.UpdateOnTextChanged = true;
             field.ValueChanged += _ => { _signature = string.Empty; Refresh(); };
@@ -290,7 +302,8 @@ public partial class AuctionWindow : HudWindow
         _bulkTotal = Ui.Text(string.Empty, 500, UiTheme.Muted, 13);
         _bulkBid = UiTheme.Primary(Ui.Button(string.Empty, () =>
         {
-            foreach (var field in new[] { _bulkPct, _batchBudget, _maxWins, _minGross }) field.Apply();
+            foreach (var field in limits)
+                if (field.GetLineEdit().HasFocus()) field.Apply();
             var ids = PickedOpen().Select(l => l.Id).ToList();
             _session.Issue(Batch(ids));
             _session.Sim.ProcessCommands();
@@ -301,6 +314,7 @@ public partial class AuctionWindow : HudWindow
             Ui.Row(8, _bulkTitle, SmallGhost("Clear", () => PickWhere(_ => false), "Clear the picked cars")),
             Ui.WrappingRow(6, Ui.Label("Bid up to"), _bulkPct, Ui.Label("of dealer price"), Ui.Label("Max wins"), _maxWins),
             Ui.WrappingRow(6, Ui.Label("Budget with fees"), _batchBudget, Ui.Label("Min. gross per car"), _minGross),
+            Ui.WrappingRow(6, Ui.Label("Keep cash"), _keepCash, Ui.Label("Keep loan room"), _keepLoan),
             _bulkTotal,
             Ui.Row(6, _bulkBid, _bulkInspect));
         _bulk = Ui.Callout(column, UiTheme.Accent);
@@ -349,7 +363,8 @@ public partial class AuctionWindow : HudWindow
         .Where(l => l.Status == LotStatus.Open && _pick.Picked.Contains(l.Id)), l => l.Id);
 
     private PlaceBidsCommand Batch(IReadOnlyList<int> ids) =>
-        new(ids, _bulkPct.Value / 100.0, (long)_batchBudget.Value, (int)_maxWins.Value, (long)_minGross.Value);
+        new(ids, _bulkPct.Value / 100.0, (long)_batchBudget.Value, (int)_maxWins.Value, (long)_minGross.Value,
+            (long)_keepCash.Value, (long)_keepLoan.Value);
 
     private void RefreshBulk(DealershipTycoon.Sim.Simulation sim, bool liveRunning)
     {
@@ -361,34 +376,14 @@ public partial class AuctionWindow : HudWindow
             return;
         }
 
-        var batch = Batch([]);
-        var costs = new List<long>();
-        var openings = new List<long>();
-        foreach (var lot in lots)
-        {
-            if (sim.FindAnyCar(lot.CarId) is not { } car) continue;
-            var quote = batch.Quote(sim, lot, car);
-            if (quote.Block is not null) continue;
-            costs.Add(quote.Bid + sim.BuyerFeeFor(quote.Bid));
-            openings.Add(lot.OpeningBid);
-        }
-        int limit = Math.Min(sim.ParkingRoom, batch.MaxCars > 0 ? batch.MaxCars : lots.Count);
-        int potential = 0;
-        long minimumLoan = 0, minimumFees = 0;
-        foreach (long opening in openings.Order().Take(limit))
-        {
-            minimumLoan += opening;
-            minimumFees += sim.BuyerFeeFor(opening);
-            if (batch.Budget > 0 && minimumLoan + minimumFees > batch.Budget) break;
-            if (!sim.State.Rules.Sandbox && (minimumLoan > sim.Ledger.FloorplanAvailable || !sim.CanAfford(minimumFees))) break;
-            potential++;
-        }
-        // Early losses can leave room for more expensive cars later in the list.
-        long ceiling = costs.OrderDescending().Take(potential).Sum();
-        if (batch.Budget > 0) ceiling = Math.Min(ceiling, batch.Budget);
-        _bulkTitle.Text = $"{lots.Count} picked · {costs.Count} eligible · Set a limit to 0 to turn it off";
+        var batch = Batch(lots.Select(l => l.Id).ToArray());
+        var (eligible, potential, ceiling) = batch.Preview(sim);
+        var (cash, loan) = batch.Spendable(sim);
+        _keepCash.Editable = _keepLoan.Editable = !sim.State.Rules.Sandbox;
+        _bulkTitle.Text = $"{lots.Count} picked · {eligible} eligible · Set a limit to 0 to turn it off";
         _bulkTotal.Text = $"Up to {potential} {(potential == 1 ? "win" : "wins")} and {Ui.Money(ceiling)} including fees. Bids follow table order. "
-            + $"Available loan {Ui.Money(sim.Ledger.FloorplanAvailable)}. Gross uses guide price before future costs.";
+            + (sim.State.Rules.Sandbox ? "Sandbox ignores cash and loan reserves."
+                : $"After reserves · {Ui.Money(loan)} loan and {Ui.Money(cash)} cash for fees. Inspections are separate.");
         var uninspected = lots.Count(l => !l.Inspected);
         long inspectCost = _session.Content.Balance.Auction.InspectionCost;
         _bulkInspect.Visible = uninspected > 0;
@@ -399,7 +394,7 @@ public partial class AuctionWindow : HudWindow
         _bulkBid.Text = "Bid on eligible cars";
         Ui.Allow(_bulkBid,
             liveRunning ? "Finish the car on the block first." : CantBid(sim) ??
-                (costs.Count == 0 ? "No bids meet the limits. Hover over a bid cap for details."
+                (eligible == 0 ? "No bids meet the limits. Hover over a bid cap for details."
                 : potential == 0 ? "The opening bids exceed your available loan or cash for fees." : null),
             "Bid in table order until you reach your limits. Only wins use the budget. Skipped lots stay open.");
     }
@@ -578,7 +573,8 @@ public partial class AuctionWindow : HudWindow
 
     private void StartLive()
     {
-        if (FindLot(_selectedLotId) is not { Status: LotStatus.Open })
+        if ((_search.Text.Length > 0 && !_shown.Contains(_selectedLotId)) ||
+            FindLot(_selectedLotId) is not { Status: LotStatus.Open })
         {
             return;
         }
@@ -604,6 +600,7 @@ public partial class AuctionWindow : HudWindow
 
     private void LeaveMaxBid()
     {
+        if (!_shown.Contains(_selectedLotId)) return;
         _absentee.Apply();
         if (FindLot(_selectedLotId) is { Status: LotStatus.Open } lot && _absentee.Value >= lot.OpeningBid)
             _session.Issue(new PlaceBidCommand(lot.Id, (long)_absentee.Value));
@@ -755,7 +752,7 @@ public partial class AuctionWindow : HudWindow
         }
 
         var buying = sim.State.Rules.AuctionBuying;
-        string signature = $"{house.ListDay}|{sim.Clock.CurrentDate.Year}|{buying}|{_columns.Signature}|" + string.Join(';', house.Lots.Select(l => $"{l.Id}{l.Status}{l.Inspected}"));
+        string signature = $"{house.ListDay}|{sim.Today}|{buying}|{sim.Ledger.Cash}|{sim.Ledger.FloorplanAvailable}|{sim.State.Rules.Sandbox}|{_columns.Signature}|" + string.Join(';', house.Lots.Select(l => $"{l.Id}{l.Status}{l.Inspected}"));
         if (signature != _signature)
         {
             var position = _shownWeek == house.ListDay ? Ui.CaptureListPosition(_tree) : default;
@@ -810,7 +807,7 @@ public partial class AuctionWindow : HudWindow
     private void RefreshDetails()
     {
         var sim = _session.Sim;
-        var lot = FindLot(_selectedLotId);
+        var lot = _shown.Contains(_selectedLotId) ? FindLot(_selectedLotId) : null;
         var car = lot is not null ? sim.FindAnyCar(lot.CarId) : null;
         _details.Visible = car is not null;
         _empty.Visible = car is null;
@@ -818,6 +815,7 @@ public partial class AuctionWindow : HudWindow
         {
             _empty.Text = sim.State.Auction.Lots.Count == 0
                 ? "No cars for sale right now. A new list comes twice a month."
+                : _shown.Count == 0 ? "No lots match your search. Clear the search to see all lots."
                 : "Pick a car from the list.";
             return;
         }

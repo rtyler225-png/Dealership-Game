@@ -2903,3 +2903,11 @@ Select a used car in Your cars to see why it qualifies for an automatic dealer s
 Disabled rules are marked off and show what would qualify if enabled. An enabled dealer sale takes priority over a price cut. The review uses current prices plus projected loan interest and principal. Changes in prices, shoppers or availability before midnight can change the outcome.
 
 206 targeted tests, 55 populated shop checks and 629 general headless UI checks passed. No scenario tuning or save changes.
+
+## Build 219 - Auction cash and loan reserves
+
+Use Keep cash and Keep loan room to protect funds when bidding on a batch. Both start at zero. The preview shows upper bounds on wins and spending using public opening prices, bid caps, fees, parking and available funds. The game rechecks affordability after each win, lowering bids to stay within available credit and buyer fee bands or skipping lots that are out of reach. Separate inspections and individual bids remain under manual control.
+
+An empty auction search now clears batch picks and hides the previous lot's actions. The keyboard shortcut for live bidding also checks that the lot is still visible. The UI audit now opens collapsed sections and checks empty auction results and recovery.
+
+855 simulation tests passed, excluding PerformanceSoakTests and ScenarioEconomyBalanceReport. 653 general headless UI checks passed. No scenario tuning or save format changes.

@@ -230,6 +230,21 @@ func exercise():
 					if matches:
 						matches[0].pressed.emit()
 						await inspect_panel(house, "pick matches")
+						var keep_cash = house.find_child("AuctionCashReserve", true, false)
+						var keep_loan = house.find_child("AuctionLoanReserve", true, false)
+						verify(keep_cash and keep_loan and keep_cash.value == 0 and keep_loan.value == 0, "auction reserves start at zero")
+						if keep_cash and keep_loan:
+							var available = not bid.disabled
+							keep_cash.value = 999999999
+							await inspect_panel(house, "auction fee reserve")
+							verify(bid.disabled, "cash reserve blocks auction fees")
+							keep_cash.value = 0
+							keep_loan.value = 999999999
+							await wait_frames(5)
+							verify(bid.disabled, "loan reserve blocks opening bids")
+							keep_loan.value = 0
+							await wait_frames(5)
+							verify(available and not bid.disabled, "auction eligibility restored after clearing reserves")
 	await key(KEY_I)
 	var inventory = panel_named("Your cars").find_children("*", "Tree", true, false)[0]
 	var protect = null
@@ -737,7 +752,7 @@ func run():
 						grid.item_selected.emit()
 						await inspect_panel(col, "row " + str(n))
 					for b in col.find_children("*", "Button", true, false):
-						if b.is_visible_in_tree() and b.text.begins_with("â–¸"):
+						if b.is_visible_in_tree() and b.text.begins_with("\u25b8"):
 							b.pressed.emit()
 							await inspect_panel(col, b.text)
 					grid.grab_focus()
@@ -763,6 +778,17 @@ func run():
 							await wait_frames(4)
 							verify(not submit.disabled and col.find_children("*", "Label", true, false).any(func(l): return l.text.begins_with("Up to 1 win and")), "preview one affordable purchase")
 							wins[0].value = 0
+						var auction_search = col.find_children("*", "LineEdit", true, false).filter(func(e): return e.placeholder_text == "Find a car")[0]
+						auction_search.text = "not_a_listed_auction_vehicle"
+						auction_search.text_changed.emit(auction_search.text)
+						await inspect_panel(col, "empty auction search")
+						verify(grid.get_root().get_child_count() == 0 and not submit.is_visible_in_tree(), "empty search clears batch picks")
+						verify(col.find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree() and l.text.begins_with("No lots match")), "no hidden auction target")
+						verify(not col.find_children("*", "Button", true, false).any(func(b): return b.is_visible_in_tree() and (b.text.begins_with("Inspect:") or b.text == "Bid live")), "empty search hides bidding controls")
+						auction_search.text = ""
+						auction_search.text_changed.emit("")
+						await wait_frames(5)
+						verify(grid.get_root().get_child_count() == total, "clear auction search restores lots")
 			if title == "Money":
 				var topics = col.find_children("*", "Tree", true, false)[0]
 				for item in topics.get_root().get_children():
