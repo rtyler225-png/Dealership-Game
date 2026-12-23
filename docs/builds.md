@@ -2911,3 +2911,11 @@ Use Keep cash and Keep loan room to protect funds when bidding on a batch. Both 
 An empty auction search now clears batch picks and hides the previous lot's actions. The keyboard shortcut for live bidding also checks that the lot is still visible. The UI audit now opens collapsed sections and checks empty auction results and recovery.
 
 855 simulation tests passed, excluding PerformanceSoakTests and ScenarioEconomyBalanceReport. 653 general headless UI checks passed. No scenario tuning or save format changes.
+
+## Build 220 - Review auction picks by skip reason
+
+Open Review picks in the auction batch panel to keep just the eligible cars or pick a group by the first buying rule or bid limit it fails. The table stays in the same order and scrolls to the first car in the group. You can adjust limits or inspect a group, then choose Restore original picks to return to the cars that are still visible and open. Making a fresh selection ends the review.
+
+Reviewing a group costs nothing. Eligibility is checked before any wins. Earlier purchases can still reduce the budget, available loan, cash for fees or remaining parking.
+
+669 general and 55 populated shop headless UI checks passed. No simulation or save changes.

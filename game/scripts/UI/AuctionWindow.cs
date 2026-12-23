@@ -45,6 +45,8 @@ public partial class AuctionWindow : HudWindow
     private SpinBox _bulkPct = null!, _batchBudget = null!, _maxWins = null!, _minGross = null!;
     private SpinBox _keepCash = null!, _keepLoan = null!;
     private Button _bulkBid = null!, _bulkInspect = null!;
+    private Button _reviewPicks = null!;
+    private int[] _beforeReview = [];
     private bool _devPick;
 
     private GameSession _session = null!;
@@ -125,7 +127,11 @@ public partial class AuctionWindow : HudWindow
         _columns = ColumnChooser.Attach(_tree, "auction", Columns, () => { _signature = string.Empty; Refresh(); });
         _pick = new MultiPick(_tree, id => FindLot(id) is { Status: LotStatus.Open });
         Ui.OnRowContextClick(_tree, OpenLotMenu);
-        _pick.Changed += () => RefreshBulk(_session.Sim, _session.Sim.LiveAuction is { Finished: false });
+        _pick.Changed += () =>
+        {
+            _beforeReview = [];
+            RefreshBulk(_session.Sim, _session.Sim.LiveAuction is { Finished: false });
+        };
         _tree.ItemSelected += () =>
         {
             if (!_suppressSelect && _tree.GetSelected() is { } item)
@@ -193,6 +199,7 @@ public partial class AuctionWindow : HudWindow
         {
             _signature = string.Empty;
             _shownWeek = null;
+            _beforeReview = [];
             _search.Text = string.Empty;
             _selectedLotId = _shownResultFor = 0;
             _speedBeforeAuction = null;
@@ -216,6 +223,7 @@ public partial class AuctionWindow : HudWindow
         var sim = _session.Sim;
         int week = sim.State.Auction.ListDay;
         int[] picked = PickedOpen().Select(lot => lot.Id).ToArray();
+        var beforeReview = _beforeReview;
         var settings = Batch([]);
         double? bid = lotId == _selectedLotId ? _absentee.Value : null;
         float listScroll = _tree.GetScroll().Y;
@@ -238,6 +246,7 @@ public partial class AuctionWindow : HudWindow
             _search.Text = search;
             _signature = string.Empty;
             _pick.Set(picked);
+            _beforeReview = beforeReview;
             Refresh();
             Ui.RestoreListScroll(_tree, listScroll);
             Ui.RestoreDetailScroll(_detailScroll, detailScroll);
@@ -251,7 +260,7 @@ public partial class AuctionWindow : HudWindow
         return button;
     }
 
-    /// <summary>The panel under the list that leaves a max bid on every picked car. Hidden until two or more are picked.</summary>
+    /// <summary>The panel under the list that leaves max bids on eligible picked cars.</summary>
     private Control BuildBulk()
     {
         _bulkInspect = Ui.Button(string.Empty, () =>
@@ -280,6 +289,9 @@ public partial class AuctionWindow : HudWindow
         });
         _bulkTitle = Ui.Label(string.Empty, UiTheme.Accent, 14);
         _bulkTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _reviewPicks = Ui.ActionsButton(ReviewPicks);
+        _reviewPicks.Text = "Review picks ▾";
+        _reviewPicks.TooltipText = "Narrow your picks by eligibility or skip reason. No bids or inspections are placed.";
         _bulkPct = new NumberBox { MinValue = 1, MaxValue = 10_000, Value = PlaceBidsCommand.DefaultPctOfDealerPrice * 100, Suffix = "%", SelectAllOnFocus = true, CustomMinimumSize = new Vector2(96, 0) };
         _batchBudget = Ui.MoneyBox(0, 1_000_000_000, 0, allowGreater: false);
         _maxWins = new NumberBox { MinValue = 0, MaxValue = 9999, SelectAllOnFocus = true, CustomMinimumSize = new Vector2(84, 0) };
@@ -311,7 +323,7 @@ public partial class AuctionWindow : HudWindow
             Refresh();
         }));
         var column = Ui.Column(6,
-            Ui.Row(8, _bulkTitle, SmallGhost("Clear", () => PickWhere(_ => false), "Clear the picked cars")),
+            Ui.Row(8, _bulkTitle, _reviewPicks, SmallGhost("Clear", () => PickWhere(_ => false), "Clear the picked cars")),
             Ui.WrappingRow(6, Ui.Label("Bid up to"), _bulkPct, Ui.Label("of dealer price"), Ui.Label("Max wins"), _maxWins),
             Ui.WrappingRow(6, Ui.Label("Budget with fees"), _batchBudget, Ui.Label("Min. gross per car"), _minGross),
             Ui.WrappingRow(6, Ui.Label("Keep cash"), _keepCash, Ui.Label("Keep loan room"), _keepLoan),
@@ -320,6 +332,39 @@ public partial class AuctionWindow : HudWindow
         _bulk = Ui.Callout(column, UiTheme.Accent);
         _bulk.Visible = false;
         return _bulk;
+    }
+
+    private void ReviewPicks(Vector2 position)
+    {
+        var sim = _session.Sim;
+        var lots = PickedOpen();
+        var batch = Batch([]);
+        var groups = lots.GroupBy(lot => sim.FindAnyCar(lot.CarId) is { } car
+            ? batch.Quote(sim, lot, car).Block : "Car no longer available.").ToList();
+        var options = new List<ContextOption>();
+        var original = _beforeReview.Length > 0 ? _beforeReview : lots.Select(l => l.Id).ToArray();
+        int week = sim.State.Auction.ListDay;
+        void Choose(int[] ids, bool restore)
+        {
+            if (sim != _session.Sim || week != sim.State.Auction.ListDay) return;
+            var available = ids.Where(id => _shown.Contains(id) && FindLot(id) is { Status: LotStatus.Open }).ToArray();
+            if (available.Length == 0) return;
+            _pick.Set(available);
+            _beforeReview = restore ? [] : original;
+            int first = PickedOpen().First().Id;
+            _signature = string.Empty;
+            SelectLot(first);
+            Ui.RevealListRow(_tree, first);
+        }
+        if (_beforeReview.Length > 0)
+            options.Add(new("Restore original picks", () => Choose(original, true)));
+        foreach (var group in groups.OrderBy(g => g.Key is not null).ThenByDescending(g => g.Count()))
+        {
+            var ids = group.Select(l => l.Id).ToArray();
+            string label = group.Key is null ? $"Keep eligible ({ids.Length})" : $"Pick {ids.Length} · {group.Key}";
+            options.Add(new(label, () => Choose(ids, false)));
+        }
+        if (options.Count > 0) _session.ShowContextMenu(position, options);
     }
 
     /// <summary>Picks exactly the cars still for sale that match.</summary>
@@ -370,7 +415,8 @@ public partial class AuctionWindow : HudWindow
     {
         var lots = PickedOpen();
         _pick.Picked.IntersectWith(lots.Select(l => l.Id));
-        _bulk.Visible = lots.Count >= 2 || lots.Count == 1 && sim.State.Rules.AuctionBuying.Enabled;
+        if (lots.Count == 0) _beforeReview = [];
+        _bulk.Visible = lots.Count >= 2 || lots.Count == 1 && (sim.State.Rules.AuctionBuying.Enabled || _beforeReview.Length > 0);
         if (!_bulk.Visible)
         {
             return;
@@ -380,7 +426,8 @@ public partial class AuctionWindow : HudWindow
         var (eligible, potential, ceiling) = batch.Preview(sim);
         var (cash, loan) = batch.Spendable(sim);
         _keepCash.Editable = _keepLoan.Editable = !sim.State.Rules.Sandbox;
-        _bulkTitle.Text = $"{lots.Count} picked · {eligible} eligible · Set a limit to 0 to turn it off";
+        _bulkTitle.Text = $"{lots.Count} picked · {eligible} eligible · {lots.Count - eligible} skipped";
+        _reviewPicks.Disabled = liveRunning;
         _bulkTotal.Text = $"Up to {potential} {(potential == 1 ? "win" : "wins")} and {Ui.Money(ceiling)} including fees. Bids follow table order. "
             + (sim.State.Rules.Sandbox ? "Sandbox ignores cash and loan reserves."
                 : $"After reserves · {Ui.Money(loan)} loan and {Ui.Money(cash)} cash for fees. Inspections are separate.");
@@ -730,6 +777,7 @@ public partial class AuctionWindow : HudWindow
                      + $"You can spend {Ui.Money(sim.Ledger.FloorplanAvailable)} with your car loan. "
                      + (daysToAuction <= 1 ? "New cars arrive tonight at midnight." : $"New cars in {daysToAuction} days.");
         _rules.Text = "You can only bid while you have a parking space for the car.\n"
+                      + "Set a batch limit to zero to turn it off. Review picks groups cars by the first limit they fail before any wins.\n"
                       + $"You pay an auction fee on every car you win: {Ui.Money(sim.BuyerFeeFor(500))} on a cheap car, "
                       + $"up to {Ui.Money(sim.BuyerFeeFor(50_000))} on an expensive one.\n"
                       + $"An inspection costs {Ui.Money(balance.InspectionCost)}. The other dealers don't see your report.\n"

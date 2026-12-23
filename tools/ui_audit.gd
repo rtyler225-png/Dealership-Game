@@ -72,6 +72,21 @@ func visible_button(caption):
 			return b
 	return null
 
+func review_auction_group(prefix):
+	var review = visible_button("Review picks ▾")
+	if not review: return false
+	review.pressed.emit()
+	await wait_frames(4)
+	for menu in root.find_children("*", "PopupMenu", true, false):
+		if not menu.visible: continue
+		for i in menu.item_count:
+			if menu.get_item_text(i).begins_with(prefix):
+				menu.id_pressed.emit(menu.get_item_id(i))
+				await wait_frames(4)
+				return true
+		menu.hide()
+	return false
+
 func panel_named(title):
 	for grip in root.find_children("ResizeGrip", "Control", true, false):
 		var column = grip.get_parent()
@@ -778,6 +793,23 @@ func run():
 							await wait_frames(4)
 							verify(not submit.disabled and col.find_children("*", "Label", true, false).any(func(l): return l.text.begins_with("Up to 1 win and")), "preview one affordable purchase")
 							wins[0].value = 0
+							var titles = col.find_children("*", "Label", true, false).filter(func(l): return l.text.contains(" picked · ") and l.text.ends_with(" skipped"))
+							verify(titles.size() == 1, "auction review counts")
+							if titles.size() == 1:
+								var counts = titles[0]
+								for cap in [500, 1000, 2000, 4000, 8000, 16000, 32000]:
+									budget[0].value = cap
+									await wait_frames(3)
+									if not submit.disabled and not counts.text.ends_with("· 0 skipped"): break
+								var original = counts.text
+								verify(not submit.disabled and not original.ends_with("· 0 skipped"), "mixed batch for review")
+								verify(await review_auction_group("Keep eligible"), "pick eligible group")
+								verify(counts.text.ends_with("· 0 skipped") and not submit.disabled, "eligible group can bid")
+								verify(await review_auction_group("Restore original picks") and counts.text == original, "restore auction picks")
+								verify(await review_auction_group("Pick "), "select a skip reason")
+								verify(submit.disabled and counts.text.contains("· 0 eligible") and grid.get_root().get_child_count() == total, "review skips without spending")
+								verify(await review_auction_group("Restore original picks") and counts.text == original, "restore after skip review")
+								budget[0].value = 0
 						var auction_search = col.find_children("*", "LineEdit", true, false).filter(func(e): return e.placeholder_text == "Find a car")[0]
 						auction_search.text = "not_a_listed_auction_vehicle"
 						auction_search.text_changed.emit(auction_search.text)
