@@ -2927,3 +2927,11 @@ Use Queue actions in Repairs to pick all jobs, waiting cars, mechanic reservatio
 With picks, queue removal only offers to cancel the selected unstarted jobs. Clear picks to see the option to clear the whole waiting line. Both actions ask for confirmation and recheck each job before removing it. Cars already in progress stay in the shop.
 
 72 populated shop checks, 669 general headless UI checks and 58 targeted simulation tests passed. The shop demo audit now includes two unstarted jobs alongside pending approvals. No simulation tuning or save changes.
+
+## Build 222 - Compare and balance mechanic workloads
+
+Select repair jobs and open Assign mechanic. Each mechanic shows their current assigned labor and the estimate if they take all your picks. Existing reservations count once. The estimate includes running jobs, saved partial work and reserved plans awaiting approval or parts. Undiagnosed cars count through inspection only. These are labor hours, so waits for parts, bays, shifts and breaks can extend delivery times.
+
+With multiple jobs and mechanics, Balance selected jobs offers a one-time split. The shop considers longer jobs first and picks the mechanic with the lowest resulting workload for each job, using their speed and specialties. Review the proposed hours and job counts before confirming. The shop rejects a changed split, leaves active work and other reservations alone, and preserves line order. Any mechanic releases reservations on selected jobs.
+
+80 populated shop checks, 669 general UI checks and 34 targeted simulation tests passed. No scenario tuning or save format changes.

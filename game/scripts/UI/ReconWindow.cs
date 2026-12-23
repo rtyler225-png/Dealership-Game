@@ -121,7 +121,7 @@ public partial class ReconWindow : HudWindow
         }));
         _openBuild = Ui.Button("Open Build mode", () => { session.SetMode(InteractionMode.Build); Close(); });
         _assignMechanic = Ui.Button("Assign mechanic", OpenMechanics,
-            "Reserve selected jobs for one mechanic. Jobs already in progress stay with their mechanic. Choose Any mechanic to release a reservation.");
+            "Compare assigned labor now and with these picks. Includes pending plans and inspections, excludes waits and undiscovered work. Any mechanic releases reservations.");
         var details = Ui.Column(8, Ui.Callout(Ui.Column(6, _progressSummary, _assignMechanic, _openStaff, _openBuild, _queueActions), UiTheme.Accent), _plansBox);
         _shopSplit = Ui.ListAndDetails(Ui.Column(6, _queue, _moveBar), details, 515, 470, out _detailScroll, minimumDetailsWidth: 435);
         Body.AddChild(_shopSplit);
@@ -200,22 +200,34 @@ public partial class ReconWindow : HudWindow
         var sim = _session.Sim;
         var ids = AssignmentTargets();
         if (ids.Length == 0) return;
-        void Assign(int? staffId)
+        void Assign(ISimCommand command)
         {
             if (_session.Sim != sim) return;
-            _session.Issue(new AssignRepairMechanicCommand(ids, staffId));
+            _session.Issue(command);
             sim.ProcessCommands();
             Refresh();
         }
-        var options = new List<ContextOption> { new("Any mechanic", () => Assign(null)) };
-        foreach (var tech in sim.Staff.Where(s => s.Role == "recon_tech")
-                     .OrderByDescending(s => sim.FindPerson(s.PersonId)?.Staff?.Task == StaffTask.Idle)
-                     .ThenBy(s => s.Name))
+        var preview = sim.PreviewRepairAssignments(ids);
+        var options = new List<ContextOption> { new("Any mechanic", () => Assign(new AssignRepairMechanicCommand(ids, null))) };
+        foreach (var load in preview.Loads.OrderBy(l => l.WithAllTicks).ThenBy(l => l.Mechanic.Name))
         {
+            var tech = load.Mechanic;
             int reserved = sim.Cars.Values.Count(c => c.RepairMechanicId == tech.Id);
             string specialty = tech.Specialty == StaffSpecialty.None ? "" : $" · {StaffWindow.SpecialtyName(tech)}";
-            options.Add(new($"{tech.Name} · {StaffWindow.Activity(sim, tech)}{specialty} · Diagnosis {tech.DiagnosticsSkill} · Repairs {tech.RepairSkill} · {reserved} reserved",
-                () => Assign(tech.Id)));
+            options.Add(new($"{tech.Name} · {StaffWindow.Activity(sim, tech)}{specialty} · Diagnosis {tech.DiagnosticsSkill} · Repairs {tech.RepairSkill} · {reserved} reserved · Labor {LaborTime(load.CurrentTicks)} → {LaborTime(load.WithAllTicks)}",
+                () => Assign(new AssignRepairMechanicCommand(ids, tech.Id))));
+        }
+        if (ids.Length > 1 && preview.Loads.Length > 1)
+        {
+            var changed = preview.Loads.Where(l => l.Picks > 0 || l.CurrentTicks != l.BalancedTicks)
+                .OrderByDescending(l => l.BalancedTicks).ToArray();
+            var lines = changed.Take(10)
+                .Select(l => $"{l.Mechanic.Name} · {l.Picks} selected · {LaborTime(l.CurrentTicks)} → {LaborTime(l.BalancedTicks)}");
+            string message = $"Balance {ids.Length} jobs by estimated labor?\n" + string.Join("\n", lines)
+                + (changed.Length > 10 ? $"\nAnd {changed.Length - 10} more mechanics." : "")
+                + "\nIncludes pending plans. Excludes waits and repairs not yet diagnosed.\nOnly selected reservations change. Queue order stays the same.";
+            options.Add(new("Balance selected jobs…", () => Assign(new BalanceRepairJobsCommand(preview.Assignments)),
+                Confirmation: message));
         }
         _session.ShowContextMenu(_assignMechanic.GetGlobalRect().Position + new Vector2(0, _assignMechanic.Size.Y), options);
     }

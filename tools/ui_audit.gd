@@ -546,6 +546,18 @@ func audit_queue(shop, mechanic):
 	verify(visible_button("Assign mechanic to 2 jobs") != null, "assign both pending jobs")
 	verify(await choose_menu(actions, "Pick 1 reserved for"), "find reserved job")
 	verify(visible_button("Assign mechanic to 1 job") != null, "reservation selection")
+	verify(await choose_menu(actions, "Pick 2 pending approval"), "select plans to balance")
+	for accept in [false, true]:
+		verify(await choose_menu("Assign mechanic to 2 jobs", "Balance selected jobs"), "review balanced labor")
+		var balance = root.find_children("*", "ConfirmationDialog", true, false).filter(func(d): return d.visible and d.dialog_text.contains("Balance 2 jobs") and d.dialog_text.contains(" → "))
+		verify(balance.size() == 1, "review workload change before reserving")
+		if balance.size() != 1: break
+		if accept: balance[0].confirmed.emit()
+		else: balance[0].canceled.emit()
+		balance[0].hide()
+		await wait_frames(5)
+		var reserved = tree.get_root().get_children().filter(func(row): return row.get_tooltip_text(mechanics[0]).begins_with("Reserved for"))
+		verify(reserved.size() == 1 + int(accept), "balance changes reservations only on confirmation")
 	verify(await choose_menu(actions, "Clear picks"), "reset queue selection")
 
 func audit_shop():
@@ -577,6 +589,7 @@ func audit_shop():
 		if menus.size() == 1:
 			var menu = menus[0]
 			var choice = menu.get_item_text(1)
+			verify(choice.contains("Labor ") and choice.contains(" → "), "current and projected mechanic labor")
 			verify(choice.contains("Heading to post") or choice.contains("Waiting for work"), "current mechanic activity")
 			menu.id_pressed.emit(1)
 			await wait_frames(6)

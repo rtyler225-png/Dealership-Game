@@ -542,9 +542,9 @@ internal static class ReconWork
     }
 
     // Only forecast work that the player knows about. Until assignment use standard labor times.
-    internal static long LaborLeft(Simulation sim, Car car, StaffMind? mind)
+    internal static long LaborLeft(Simulation sim, Car car, StaffMind? mind, StaffMember? candidate = null)
     {
-        var tech = (mind?.StaffId ?? car.RepairMechanicId) is { } techId ? sim.FindStaff(techId) : null;
+        var tech = candidate ?? ((mind?.StaffId ?? car.RepairMechanicId) is { } techId ? sim.FindStaff(techId) : null);
         double factor = tech is null ? 1 : LaborFactor(tech, tech.WorkSpeed(sim.Content));
         var task = mind?.ResumeTask ?? mind?.Task;
         long Current(string step, long duration)

@@ -145,6 +145,11 @@ public partial class GameRoot : Node
             if (preview == "shop" && args.Contains("--shop-batch"))
             {
                 // Keep unstarted jobs alongside pending plans for queue controls in the shop audit.
+                if (sim.State.Candidates.FirstOrDefault(c => c.Role == "recon_tech") is { } mechanic)
+                {
+                    sim.Commands.Enqueue(new DealershipTycoon.Sim.Commands.HireCommand(mechanic.Id));
+                    sim.ProcessCommands();
+                }
                 foreach (var car in sim.Cars.Values.Where(c => c.Status == DealershipTycoon.Sim.Inventory.CarStatus.OnStall))
                 {
                     if (sim.WaitingRepairIds().Count() >= 2) break;

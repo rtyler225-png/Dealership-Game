@@ -29,6 +29,8 @@ public static class SimLogFormatter
             $"MoveCarsCommand {{ Count = {c.CarIds.Count}, FirstStallId = {c.FirstStallId}, CarIds = [{SampleIds(c.CarIds)}] }}",
         SendCarsToReconCommand c =>
             $"SendCarsToReconCommand {{ Count = {c.CarIds.Count}, DeepTeardown = {c.DeepTeardown}, CarIds = [{SampleIds(c.CarIds)}] }}",
+        BalanceRepairJobsCommand c =>
+            $"BalanceRepairJobsCommand {{ Count = {c.Assignments.Count}, CarToStaff = [{string.Join(", ", c.Assignments.Take(SampleLimit).Select(a => $"{a.CarId}->{a.StaffId}"))}] }}",
         PullCarsFromRepairLineCommand c =>
             $"PullCarsFromRepairLineCommand {{ Count = {c.CarIds.Count}, CarIds = [{SampleIds(c.CarIds)}] }}",
         SkipRepairsOnCarsCommand c =>

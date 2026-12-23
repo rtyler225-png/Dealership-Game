@@ -12,6 +12,43 @@ namespace DealershipTycoon.Sim.Tests;
 public class RepairQueueFeedbackTests
 {
     [Fact]
+    public void Balancing_previews_without_double_counting_and_preserves_other_reservations_and_queue_order()
+    {
+        var sim = TestContent.NewGame(3);
+        DemoSetup.Build(sim);
+        sim.ProcessCommands();
+        var first = Assert.Single(sim.Staff, s => s.Role == "recon_tech");
+        var second = new StaffMember(sim.State.NewId(), "Second", "recon_tech", first.Skill, [], 100)
+            { RepairSkill = first.RepairSkill };
+        sim.State.MutableStaff.Add(second);
+        var ids = sim.Cars.Values.Where(c => c.Status == CarStatus.OnStall).Take(3).Select(c => c.Id).ToArray();
+        Assert.Equal(3, ids.Length);
+        foreach (int id in ids) Assert.True(new SendToReconCommand(id, true).Execute(sim).Succeeded);
+        Assert.True(new AssignRepairMechanicCommand(ids, first.Id).Execute(sim).Succeeded);
+        long each = sim.ForecastRepair(sim.Cars[ids[0]]).LaborTicks;
+        var preview = sim.PreviewRepairAssignments([ids[1], ids[0], ids[1]]);
+        var load = preview.Loads.Single(l => l.Mechanic.Id == first.Id);
+        Assert.Equal(3 * each, load.CurrentTicks);
+        Assert.Equal(load.CurrentTicks, load.WithAllTicks);
+        Assert.Equal(2, preview.Assignments.Length);
+        Assert.Contains(preview.Assignments, a => a.StaffId == second.Id);
+        Assert.All(ids, id => Assert.Equal(first.Id, sim.Cars[id].RepairMechanicId));
+        var command = new BalanceRepairJobsCommand(preview.Assignments);
+        Assert.True(command.Execute(sim).Succeeded);
+        Assert.Equal(ids, sim.WaitingRepairIds());
+        Assert.Equal(first.Id, sim.Cars[ids[2]].RepairMechanicId);
+        foreach (var tech in preview.Loads)
+            Assert.Equal(tech.BalancedTicks, ids.Select(id => sim.Cars[id]).Where(c => c.RepairMechanicId == tech.Mechanic.Id)
+                .Sum(c => sim.ForecastRepair(c).LaborTicks));
+        Assert.False(command.Execute(sim).Succeeded);
+        Assert.True(new AssignRepairMechanicCommand(ids, null).Execute(sim).Succeeded);
+        var stale = new BalanceRepairJobsCommand(sim.PreviewRepairAssignments(ids).Assignments);
+        Assert.True(sim.PullFromRepairLine(ids[2]).Succeeded);
+        Assert.False(stale.Execute(sim).Succeeded);
+        Assert.All(ids, id => Assert.Null(sim.Cars[id].RepairMechanicId));
+    }
+
+    [Fact]
     public void Dealer_sale_rechecks_the_approval_and_finances_then_frees_the_job()
     {
         var sim = TestContent.NewGame(3);
@@ -120,6 +157,11 @@ public class RepairQueueFeedbackTests
         mind.Task = StaffTask.UsingNeed;
         mind.ResumeRemaining = 234;
         Assert.Equal(new RepairForecast(234, true, true, null), sim.ForecastRepair(car));
+        var other = sim.Cars.Values.First(c => c.Status == CarStatus.OnStall && !sim.IsAwaitingRepair(c));
+        Assert.True(new SendToReconCommand(other.Id).Execute(sim).Succeeded);
+        var preview = sim.PreviewRepairAssignments([car.Id, other.Id]);
+        Assert.Equal(other.Id, Assert.Single(preview.Assignments).CarId);
+        Assert.Equal(234, Assert.Single(preview.Loads).CurrentTicks);
     }
 
     [Fact]

@@ -14,6 +14,18 @@ public sealed record AssignRepairMechanicCommand(IReadOnlyList<int> CarIds, int?
     public CommandResult Execute(Simulation sim) => sim.AssignRepairMechanic(CarIds, StaffId);
 }
 
+/// <summary>Only apply the reviewed split if the same jobs and assignments are still valid.</summary>
+public sealed record BalanceRepairJobsCommand(IReadOnlyList<RepairAssignment> Assignments) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        if (Assignments.Count == 0 || !sim.PreviewRepairAssignments(Assignments.Select(a => a.CarId)).Assignments.SequenceEqual(Assignments))
+            return CommandResult.Fail("The shop changed. Review mechanic workloads again.");
+        foreach (var job in Assignments) sim.Cars[job.CarId].RepairMechanicId = job.StaffId;
+        return CommandResult.Ok;
+    }
+}
+
 /// <summary>Moves an unstarted job to the front of the waiting line.</summary>
 public sealed record PrioritizeRepairCommand(int CarId) : ISimCommand
 {
