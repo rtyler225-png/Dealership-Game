@@ -77,17 +77,25 @@ public sealed partial class Simulation
         return new(reason, Gross: profit, CashAfterPayoff: cash);
     }
 
+    // A protected or recently acquired car still contributes to the shopper's choice.
+    public int AvailableUsedDisplay(IReadOnlySet<int>? specialistReturns = null) =>
+        Cars.Values.Count(c => specialistReturns?.Contains(c.Id) != true && StockBlock(c, false) == StockReason.Eligible);
+
     private IEnumerable<(Car Car, StockDecision Decision)> DealerReviews(int day, bool projectBill,
         IReadOnlySet<int>? specialistReturns = null, bool includeSkipped = false)
     {
-        int remaining = State.Rules.AutoWholesale.DailyLimit;
+        var rule = State.Rules.AutoWholesale;
+        int room = rule.KeepOnDisplay == 0 ? int.MaxValue : Math.Max(0, AvailableUsedDisplay(specialistReturns) - rule.KeepOnDisplay);
+        int remaining = Math.Min(rule.DailyLimit, room);
+        var limit = room < rule.DailyLimit ? StockReason.DisplayMinimum : StockReason.DailyLimit;
+        if (!includeSkipped && remaining == 0) yield break;
         foreach (var car in Cars.Values.OrderBy(c => c.AcquiredDay).ThenBy(c => c.Id))
         {
             if (specialistReturns?.Contains(car.Id) == true) continue;
             var decision = DealerCheck(car, day, projectBill);
             if (decision.Eligible)
             {
-                if (remaining == 0) decision = decision with { Reason = StockReason.DailyLimit };
+                if (remaining == 0) decision = decision with { Reason = limit };
                 else remaining--;
             }
             if (includeSkipped || decision.Eligible) yield return (car, decision);
@@ -101,8 +109,8 @@ public sealed partial class Simulation
     public StockReview ReviewStock(Car car)
     {
         var dealer = DealerCheck(car, NextBillingDay, true);
-        if (dealer.Eligible && !PreviewDealerSales().Any(s => s.CarId == car.Id))
-            dealer = dealer with { Reason = StockReason.DailyLimit };
+        if (dealer.Eligible && Cars.ContainsKey(car.Id))
+            dealer = DealerReviews(NextBillingDay, true, includeSkipped: true).First(x => x.Car.Id == car.Id).Decision;
         return ReviewStock(car, dealer);
     }
 

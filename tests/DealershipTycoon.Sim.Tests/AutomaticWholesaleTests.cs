@@ -34,6 +34,37 @@ public class AutomaticWholesaleTests
     }
 
     [Fact]
+    public void Display_minimum_counts_protected_stock_and_leaves_the_rest_for_price_reviews()
+    {
+        var sim = Stock(5);
+        var cars = sim.Cars.Values.OrderBy(c => c.Id).ToArray();
+        foreach (var car in cars) sim.SetSticker(car, 100_000);
+        cars[0].SkipAutoWholesale = true;
+        cars[4].HeldOffSale = true;
+        Assert.Equal(4, sim.AvailableUsedDisplay());
+        Assert.Equal(3, sim.AvailableUsedDisplay(new HashSet<int> { cars[3].Id }));
+        var rule = new WholesalePolicy(true, 1, 0, 5, 3);
+        Assert.True(new SetWholesalePolicyCommand(rule).Execute(sim).Succeeded);
+        Assert.True(new SetMarkdownPolicyCommand(new(true, 1, 1, 5, 0)).Execute(sim).Succeeded);
+        var review = sim.ReviewStock();
+        Assert.Equal(cars[1].Id, Assert.Single(sim.PreviewDealerSales()).CarId);
+        Assert.Equal(StockReason.Protected, review[cars[0].Id].Dealer.Reason);
+        Assert.Equal(StockReason.DisplayMinimum, review[cars[2].Id].Dealer.Reason);
+        Assert.True(review[cars[2].Id].Markdown.Eligible);
+        Assert.Equal(StockReason.OffSale, review[cars[4].Id].Dealer.Reason);
+        foreach (var car in cars) Assert.Equal(review[car.Id], sim.ReviewStock(car));
+        Midnight(sim);
+        Assert.Equal(3, sim.AvailableUsedDisplay());
+        Assert.Null(sim.FindCar(cars[1].Id));
+        Assert.Equal(95_000, cars[2].StickerPrice);
+        Assert.Empty(sim.PreviewDealerSales());
+        Midnight(sim);
+        Assert.Single(sim.Ledger.Disposals);
+        Assert.True(new SetWholesalePolicyCommand(rule with { KeepOnDisplay = 0 }).Execute(sim).Succeeded);
+        Assert.Equal(2, sim.PreviewDealerSales().Count);
+    }
+
+    [Fact]
     public void Review_explains_the_daily_limit_sale_priority_and_actual_midnight_outcomes()
     {
         var sim = Stock(4);
@@ -331,6 +362,7 @@ public class AutomaticWholesaleTests
             new StaffMember(1, "Sales", "salesperson", 1, [], 100), cars[0]);
         Assert.Equal(StockReason.Shopper, sim.ReviewStock(cars[0]).Dealer.Reason);
         Assert.Equal(StockReason.Shopper, sim.ReviewStock(cars[0]).Markdown.Reason);
+        Assert.Equal(1, sim.AvailableUsedDisplay());
         Assert.False(new SellQuotedCarsCommand(beforeShopper.Quotes).Execute(sim).Succeeded);
         Assert.Equal(2, sim.Cars.Count);
         Assert.Equal(cars[1].Id, Assert.Single(sim.CompareDealerSale(cars.Select(c => c.Id)).Quotes).CarId);
@@ -361,9 +393,11 @@ public class AutomaticWholesaleTests
     {
         var sim = Stock(1);
         var car = Assert.Single(sim.Cars.Values);
-        var rule = new WholesalePolicy(true, 25, -150, 2);
+        var rule = new WholesalePolicy(true, 25, -150, 2, 7);
         Assert.True(new SetWholesalePolicyCommand(rule).Execute(sim).Succeeded);
         Assert.False(new SetWholesalePolicyCommand(rule with { DailyLimit = 0 }).Execute(sim).Succeeded);
+        Assert.False(new SetWholesalePolicyCommand(rule with { KeepOnDisplay = -1 }).Execute(sim).Succeeded);
+        Assert.False(new SetWholesalePolicyCommand(rule with { KeepOnDisplay = 10_001 }).Execute(sim).Succeeded);
         Assert.True(new SetSkipAutoWholesaleCommand(car.Id, true).Execute(sim).Succeeded);
         var save = sim.CreateSave();
         Assert.Equal(SaveData.CurrentVersion, save.Version);
@@ -373,6 +407,9 @@ public class AutomaticWholesaleTests
         Assert.Equal(rule, loaded.State.Rules.AutoWholesale);
         Assert.True(loaded.Cars[car.Id].SkipAutoWholesale);
         Assert.Empty(loaded.PreviewDealerSales());
+        node["version"] = 48;
+        Assert.True(node["rules"]!["autoWholesale"]!.AsObject().Remove("keepOnDisplay"));
+        Assert.Equal(rule with { KeepOnDisplay = 0 }, Load().State.Rules.AutoWholesale);
         node["version"] = 44;
         node["rules"]!.AsObject().Remove("autoWholesale");
         node["extra"]!["cars"]![0]!.AsObject().Remove("skipAutoWholesale");

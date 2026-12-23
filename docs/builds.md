@@ -2945,3 +2945,13 @@ Use Dealer reasons or Price cut reasons to pick a group, then Use picks in Cars 
 The midnight table, manual dealer offer review and repair approval review now fit the window to visible columns when opened, within the available screen width and respecting manual window sizes.
 
 681 general UI checks, 83 populated shop checks and 38 targeted simulation tests passed. The headless audit frame limit is now 6000 to accommodate the expanded checks. No scenario tuning or save changes.
+
+## Build 224 - Keep used cars available for shoppers
+
+In Store policies → Selling → Automatic dealer sales, set Keep on display for shoppers. For example, with 12 available used cars and a minimum of 10, automatic dealer sales can take at most two, even if the daily limit is higher. Zero disables the minimum. The preview shows how many used cars would remain, and Midnight review explains which cars the minimum protects.
+
+Protected and recently acquired used cars count if shoppers can buy them. New cars, service vehicles, cars off sale, shop work and active deals do not count. The minimum only constrains automatic dealer sales. A retained car may still get a scheduled price cut, and manual sales remain available.
+
+Save format 49 preserves existing policies when loading older saves and defaults the new minimum to zero. No scenario settings changed.
+
+100 targeted simulation tests, 686 general headless UI checks and 83 populated shop checks passed.

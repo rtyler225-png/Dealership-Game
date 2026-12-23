@@ -28,6 +28,7 @@ internal readonly record struct StockReviewText(string Cell, string Detail, bool
             StockReason.GrossFloor => ("Gross floor", $"Projected gross {Ui.SignedMoney(check.Gross)} "
                 + (dealer ? "is below" : "leaves no room to cut at") + $" the {Ui.Money(floor)} minimum."),
             StockReason.DailyLimit => ("Daily limit", $"Qualifies, but the first {sales.DailyLimit} in oldest-first order take priority."),
+            StockReason.DisplayMinimum => ("Display minimum", $"Keep at least {sales.KeepOnDisplay} used cars available to shoppers after automatic sales."),
             StockReason.DealerFirst => ("Dealer first", "Scheduled dealer sale takes priority."),
             _ when dealer => ("Qualifies", $"Projected gross {Ui.SignedMoney(check.Gross)} · cash after payoff {Ui.SignedMoney(check.CashAfterPayoff)}."),
             _ => ("Qualifies", $"Projected cut {Ui.Money(check.Reduction)} to {Ui.Money(car.StickerPrice - check.Reduction)}."),

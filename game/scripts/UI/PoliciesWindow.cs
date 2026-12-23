@@ -40,7 +40,7 @@ public partial class PoliciesWindow : HudWindow
     private CheckBox _autoMarkdown = null!;
     private SpinBox _startAge = null!, _interval = null!, _cutPercent = null!, _minimumGross = null!;
     private Label _markdownPreview = null!;
-    private SpinBox _dealerAge = null!, _dealerGross = null!, _dealerLimit = null!;
+    private SpinBox _dealerAge = null!, _dealerGross = null!, _dealerLimit = null!, _keepDisplay = null!;
     private Label _dealerPreview = null!, _dealerActive = null!;
     private Button _toggleDealerSales = null!;
     private SpinBox _goodwill = null!;
@@ -183,6 +183,10 @@ public partial class PoliciesWindow : HudWindow
         selling.AddChild(Ui.Section("Automatic dealer sales", false, out var dealer));
         _dealerAge = Field(3650, "days");
         _dealerLimit = Field(100, "");
+        _keepDisplay = Field(10_000, "cars");
+        _keepDisplay.MinValue = 0;
+        _keepDisplay.Name = "KeepUsedDisplay";
+        _keepDisplay.TooltipText = "Zero disables the minimum. Counts used cars on sale without an active shopper, including protected cars. Manual sales are separate.";
         _dealerGross = Ui.MoneyBox(-1_000_000, 1_000_000, 0, allowGreater: false);
         _dealerGross.CustomMinimumSize = new Vector2(155, 0);
         _dealerPreview = Ui.Text("", 580, UiTheme.Accent, 14);
@@ -194,14 +198,15 @@ public partial class PoliciesWindow : HudWindow
         });
         dealer.AddChild(Ui.WrappingRow(6, Ui.Label("Minimum age"), _dealerAge, Ui.Label("Daily limit"), _dealerLimit));
         dealer.AddChild(Ui.Row(6, Ui.Label("Minimum gross per car"), _dealerGross));
+        dealer.AddChild(Ui.Row(6, Ui.Label("Keep on display for shoppers"), _keepDisplay, Ui.Label("0 = no minimum", UiTheme.Muted, 13)));
         dealer.AddChild(Ui.Text("At midnight, sell the oldest eligible used cars on display first. A negative minimum allows a loss. Offers must cover the remaining loan. Cars with shoppers, repairs or dealer sale protection stay. Stop automatic sales to change these limits.", 580, UiTheme.Muted, 13));
         dealer.AddChild(_dealerPreview);
         dealer.AddChild(Ui.WrappingRow(6, Ui.Button("Review cars", () => session.FollowLink("policies", "inventory", session.ShowDealerReview)), _toggleDealerSales));
-        foreach (var field in new[] { _dealerAge, _dealerLimit, _dealerGross })
+        foreach (var field in new[] { _dealerAge, _dealerLimit, _dealerGross, _keepDisplay })
             field.ValueChanged += _ =>
             {
                 if (!_applying && !_session.Sim.State.Rules.AutoWholesale.Enabled)
-                    SaveDealerRule(new WholesalePolicy(false, (int)_dealerAge.Value, (long)_dealerGross.Value, (int)_dealerLimit.Value));
+                    SaveDealerRule(new WholesalePolicy(false, (int)_dealerAge.Value, (long)_dealerGross.Value, (int)_dealerLimit.Value, (int)_keepDisplay.Value));
             };
         selling.AddChild(new HSeparator());
         selling.AddChild(Ui.Label("Comebacks", UiTheme.Accent, 16));
@@ -439,7 +444,7 @@ public partial class PoliciesWindow : HudWindow
             minimum.Apply();
             minimum.GetLineEdit().ReleaseFocus();
         }
-        foreach (var box in new[] { _offer, _goodwill, _defaultMarkup, _minDown, _storeApr, _startAge, _interval, _cutPercent, _minimumGross, _auctionAge, _auctionMiles, _dealerAge, _dealerGross, _dealerLimit })
+        foreach (var box in new[] { _offer, _goodwill, _defaultMarkup, _minDown, _storeApr, _startAge, _interval, _cutPercent, _minimumGross, _auctionAge, _auctionMiles, _dealerAge, _dealerGross, _dealerLimit, _keepDisplay })
         {
             if (!box.GetLineEdit().HasFocus()) continue;
             box.Apply();
@@ -514,17 +519,21 @@ public partial class PoliciesWindow : HudWindow
         _lending.SetPressedNoSignal(rules.LendingEnabled);
         var dealerRule = rules.AutoWholesale;
         _dealerActive.Visible = dealerRule.Enabled;
-        _dealerActive.Text = $"Automatic dealer sales on · {dealerRule.StartDays}+ days · up to {dealerRule.DailyLimit} per day · minimum gross {Ui.SignedMoney(dealerRule.MinimumGross)}";
+        _dealerActive.Text = $"Automatic dealer sales on · {dealerRule.StartDays}+ days · up to {dealerRule.DailyLimit} per day · minimum gross {Ui.SignedMoney(dealerRule.MinimumGross)}"
+            + (dealerRule.KeepOnDisplay > 0 ? $" · keep {dealerRule.KeepOnDisplay} on display" : "");
         _toggleDealerSales.Text = dealerRule.Enabled ? "Stop automatic dealer sales" : "Enable automatic dealer sales";
-        _dealerAge.Editable = _dealerLimit.Editable = _dealerGross.Editable = !dealerRule.Enabled;
+        _dealerAge.Editable = _dealerLimit.Editable = _dealerGross.Editable = _keepDisplay.Editable = !dealerRule.Enabled;
+        if (!_keepDisplay.GetLineEdit().HasFocus()) _keepDisplay.SetValueNoSignal(dealerRule.KeepOnDisplay);
         if (!_dealerAge.GetLineEdit().HasFocus()) _dealerAge.SetValueNoSignal(dealerRule.StartDays);
         if (!_dealerLimit.GetLineEdit().HasFocus()) _dealerLimit.SetValueNoSignal(dealerRule.DailyLimit);
         if (!_dealerGross.GetLineEdit().HasFocus()) _dealerGross.SetValueNoSignal(dealerRule.MinimumGross);
         if (_dealerPreview.IsVisibleInTree())
         {
             var sales = sim.PreviewDealerSales();
+            int display = sim.AvailableUsedDisplay();
             _dealerPreview.Text = (dealerRule.Enabled ? "Next midnight" : "If enabled") +
-                $" at current offers · {sales.Count} {(sales.Count == 1 ? "car" : "cars")} · gross {Ui.SignedMoney(sales.Sum(s => s.Profit))} · cash after payoff {Ui.SignedMoney(sales.Sum(s => s.CashAfterPayoff))}. Offers and availability can change.";
+                $" at current offers · {sales.Count} {(sales.Count == 1 ? "car" : "cars")} · gross {Ui.SignedMoney(sales.Sum(s => s.Profit))} · cash after payoff {Ui.SignedMoney(sales.Sum(s => s.CashAfterPayoff))}."
+                + $" Used cars available to shoppers now {display} → after sales {display - sales.Count}. Offers and availability can change.";
         }
         var markdown = rules.Markdowns;
         _autoMarkdown.SetPressedNoSignal(markdown.Enabled);

@@ -3,7 +3,7 @@ namespace DealershipTycoon.Sim.Inventory;
 public enum StockReason
 {
     Eligible, FactoryNew, Service, Protected, Repairs, Specialist, OffSale, Shopper,
-    TooYoung, BetweenReviews, BelowPayoff, GrossFloor, DailyLimit, DealerFirst,
+    TooYoung, BetweenReviews, BelowPayoff, GrossFloor, DailyLimit, DealerFirst, DisplayMinimum,
 }
 
 /// <summary>Eligibility is evaluated even with a rule disabled so players can preview changes.</summary>

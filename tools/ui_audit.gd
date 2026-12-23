@@ -188,12 +188,20 @@ func exercise():
 			await wait_frames(6)
 			var enable_sale = visible_button("Enable automatic dealer sales")
 			verify(enable_sale != null, "dealer sales start disabled")
+			var display_floor = panel_named("Store policies").find_child("KeepUsedDisplay", true, false)
+			verify(display_floor != null and display_floor.editable and display_floor.value == 0, "dealer display minimum starts disabled")
+			if display_floor:
+				display_floor.value = 12
+				await wait_frames(4)
 			if enable_sale:
 				enable_sale.pressed.emit()
 				await inspect_panel(panel_named("Store policies"), "dealer sales enabled")
+				verify(display_floor and not display_floor.editable and display_floor.value == 12, "active policy preserves display minimum")
+				verify(panel_named("Store policies").find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree() and l.text.contains("Used cars available to shoppers now") and l.text.contains("after sales")), "dealer preview shows available stock before and after")
 				var stop = visible_button("Stop automatic dealer sales")
 				verify(stop != null, "dealer sales can be stopped")
 				if stop: stop.pressed.emit()
+				verify(display_floor and display_floor.editable and display_floor.value == 12, "display minimum editable after stopping")
 			var review = visible_button("Review cars")
 			verify(review != null, "dealer sale preview link")
 			if review:
@@ -454,6 +462,7 @@ func exercise():
 	var saved = JSON.parse_string(FileAccess.get_file_as_string("user://saves/quicksave.json"))
 	if saved is Dictionary:
 		verify(not saved.rules.autoWholesale.enabled and saved.extra.cars.any(func(c): return c.id == protected_id and c.get("skipAutoWholesale", false)), "save dealer sale exemption and disabled policy")
+		verify(saved.rules.autoWholesale.get("keepOnDisplay", 0) == 12, "save used display minimum")
 		verify(saved.extra.cars.filter(func(c): return c.get("skipMarkdowns", false) and c.get("skipAutoWholesale", false) and not c.isFactoryNew).size() > 1, "save bulk protections")
 		verify(saved.rules.auctionBuying.enabled and saved.rules.auctionBuying.requireInspection, "save buying criteria")
 		verify(saved.rules.markdowns.enabled, "save markdown policy")

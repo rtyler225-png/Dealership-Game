@@ -8,7 +8,7 @@ public sealed record SetWholesalePolicyCommand(WholesalePolicy Policy) : ISimCom
 {
     public CommandResult Execute(Simulation sim)
     {
-        if (!Policy.Valid) return CommandResult.Fail("Check the minimum stock age, dealer gross and daily sale limit.");
+        if (!Policy.Valid) return CommandResult.Fail("Check the minimum stock age, dealer gross, daily sale limit and display minimum.");
         sim.State.Rules.AutoWholesale = Policy;
         return CommandResult.Ok;
     }
