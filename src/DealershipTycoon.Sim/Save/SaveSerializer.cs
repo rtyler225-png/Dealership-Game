@@ -53,6 +53,7 @@ public static class SaveSerializer
                         $"The save is from an older prototype build (save format {version}) and can't be loaded by this one.");
                 }
 
+                // v49 -> v50: a missing staff discount limit uses the content default.
                 // v48 -> v49: existing dealer policies keep zero used cars in reserve unless the player sets a minimum.
                 // v47 -> v48: missing repair advantage checks default to disabled and zero.
                 // v46 -> v47: old saves start with no recorded kit usage.

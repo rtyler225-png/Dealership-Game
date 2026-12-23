@@ -23,6 +23,9 @@ func inspect_panel(column, page):
 	for sc in panel.find_children("*", "ScrollContainer", true, false):
 		if sc.is_visible_in_tree() and sc.get_child_count() and (sc.get_h_scroll_bar().visible or sc.get_child(0).size.x > sc.size.x + 1):
 			issues.append(["scroll", sc.get_child(0).get_class(), sc.size.x, sc.get_h_scroll_bar().max_value])
+			for child in sc.find_children("*", "Control", true, false):
+				if child.is_visible_in_tree() and child.get_combined_minimum_size().x > sc.size.x:
+					print("Overflow ", child.get_path(), " ", child.get_combined_minimum_size().x)
 	for tree in panel.find_children("*", "Tree", true, false):
 		if not tree.is_visible_in_tree(): continue
 		var width = 0
@@ -56,15 +59,30 @@ func verify(ok, label):
 		failures += 1
 		print("AUDIT failed ", label)
 
-func key(code, ctrl := false):
+func key(code, ctrl := false, shift := false):
 	for down in [true, false]:
 		var event := InputEventKey.new()
 		event.keycode = code
 		event.physical_keycode = code
 		event.pressed = down
 		event.ctrl_pressed = ctrl
+		event.shift_pressed = shift
 		root.push_input(event, true)
 	await wait_frames(5)
+
+func click_arrow(box, up, shift):
+	var at = box.get_global_transform_with_canvas() * Vector2(box.size.x - 8, box.size.y * (0.25 if up else 0.75))
+	var motion = InputEventMouseMotion.new()
+	motion.position = at
+	root.push_input(motion, true)
+	for pressed in [true, false]:
+		var event = InputEventMouseButton.new()
+		event.position = at
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = pressed
+		event.shift_pressed = shift
+		root.push_input(event, true)
+	await wait_frames(4)
 
 func visible_button(caption):
 	for b in root.find_children("*", "Button", true, false):
@@ -178,6 +196,26 @@ func exercise():
 	if selling:
 		selling.pressed.emit()
 		await wait_frames(5)
+		var discount = panel_named("Store policies").find_child("StaffDiscount", true, false)
+		verify(discount != null and discount.value == 8, "default staff discount")
+		if discount:
+			discount.get_line_edit().grab_focus()
+			await wait_frames(5)
+			await key(KEY_UP)
+			verify(discount.value == 9, "keyboard increment one")
+			await key(KEY_DOWN, false, true)
+			verify(discount.value == 4, "keyboard shift decrement five")
+			await click_arrow(discount, true, true)
+			verify(discount.value == 9, "mouse shift increment five")
+			await click_arrow(discount, false, false)
+			verify(discount.value == 8, "mouse decrement resets to one")
+			discount.value = 4
+			await wait_frames(4)
+			visible_button("Reset staff discount").pressed.emit()
+			await wait_frames(4)
+			verify(discount.value == 8, "reset staff discount")
+			discount.value = 0
+			await wait_frames(4)
 		var markdown = visible_button("Automatically lower prices on aging used cars")
 		verify(markdown != null, "automatic markdown control")
 		if markdown: markdown.button_pressed = true
@@ -285,6 +323,7 @@ func exercise():
 			protected_id = item.get_metadata(0)
 			break
 	verify(protect != null, "individual price protection")
+	verify(panel_named("Your cars").find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree() and l.tooltip_text.begins_with("Staff can take up to $0 off asking")), "firm asking price in car details")
 	if protect: protect.button_pressed = true
 	var exclude = visible_button("Exclude from automatic dealer sales")
 	verify(exclude != null, "individual dealer sale exemption")
@@ -463,6 +502,7 @@ func exercise():
 	if saved is Dictionary:
 		verify(not saved.rules.autoWholesale.enabled and saved.extra.cars.any(func(c): return c.id == protected_id and c.get("skipAutoWholesale", false)), "save dealer sale exemption and disabled policy")
 		verify(saved.rules.autoWholesale.get("keepOnDisplay", 0) == 12, "save used display minimum")
+		verify(saved.rules.get("staffDiscountPercent", -1) == 0, "save firm asking price")
 		verify(saved.extra.cars.filter(func(c): return c.get("skipMarkdowns", false) and c.get("skipAutoWholesale", false) and not c.isFactoryNew).size() > 1, "save bulk protections")
 		verify(saved.rules.auctionBuying.enabled and saved.rules.auctionBuying.requireInspection, "save buying criteria")
 		verify(saved.rules.markdowns.enabled, "save markdown policy")
@@ -787,6 +827,8 @@ func audit_shop():
 						checks_found += 1
 						verify(inventory.get_root().get_children().all(func(row): return row.get_text(column).ends_with("Repairs") and row.get_tooltip_text(column).contains("Waiting for approval")), "blocked repair stock shows reason")
 				verify(checks_found == 2, "saved inventory review columns")
+				var floors = range(inventory.columns).filter(func(i): return inventory.get_column_title(i) == "Staff minimum")
+				verify(floors.size() == 1 and inventory.get_root().get_children().all(func(row): return row.get_text(floors[0]).begins_with("$") and row.get_tooltip_text(floors[0]).contains("Maximum discount")), "staff minimum in inventory table")
 				visible_button("Midnight review").pressed.emit()
 				await inspect_panel(cars_panel, "midnight review of pending repairs")
 				var review_tree = cars_panel.find_children("*", "Tree", true, false).filter(func(t): return t.is_visible_in_tree())[0]
@@ -801,7 +843,7 @@ func run():
 		return
 	var config = ConfigFile.new()
 	if "--preview=shop" in OS.get_cmdline_user_args():
-		config.set_value("columns", "cars", PackedStringArray(["Car", "Dealer check", "Cut check"]))
+		config.set_value("columns", "cars", PackedStringArray(["Car", "Dealer check", "Cut check", "Staff minimum"]))
 		config.set_value("columns", "repairs", PackedStringArray(["Car", "Status", "Mechanic", "Line"]))
 	config.set_value("widths:desk-transactions", "Car%20or%20payment", 370)
 	config.set_value("widths:desk-days", "Day", 240)
@@ -885,6 +927,16 @@ func run():
 						if b.is_visible_in_tree() and b.text.begins_with("\u25b8"):
 							b.pressed.emit()
 							await inspect_panel(col, b.text)
+					if title == "Your cars":
+						var car_split = col.find_children("*", "HSplitContainer", true, false)[0]
+						var previous_offsets = car_split.split_offsets
+						car_split.split_offsets = PackedInt32Array([-1])
+						for index in total:
+							grid.get_root().get_child(index).select(0)
+							grid.item_selected.emit()
+							await create_timer(0.25).timeout
+							await inspect_panel(col, "expanded details " + str(index))
+						car_split.split_offsets = previous_offsets
 					grid.grab_focus()
 					await key(KEY_A, true)
 					await inspect_panel(col, "bulk")

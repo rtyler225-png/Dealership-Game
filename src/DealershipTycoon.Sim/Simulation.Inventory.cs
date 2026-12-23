@@ -105,6 +105,18 @@ public sealed partial class Simulation
     /// <summary>The markup over retail guide used when pricing newly acquired stock.</summary>
     public double EffectiveDefaultMarkup => State.Rules.DefaultMarkup ?? Content.Balance.Inventory.DefaultMarkup;
 
+    public decimal StaffDiscountRate => State.Rules.StaffDiscountPercent is int percent
+        ? percent / 100m : (decimal)Content.Balance.Staff.MaxDiscount;
+
+    /// <summary>Lowest staff-negotiated sticker deal before trade allowance. Owner pricing overrides the gross floor.</summary>
+    public long StaffPriceFloor(Car car)
+    {
+        // Round the discount down to whole dollars so a fractional dollar never exceeds the cap.
+        long discounted = car.StickerPrice - (long)(car.StickerPrice * StaffDiscountRate);
+        long costFloor = car.TotalInvested + State.Rules.Markdowns.StaffMargin(car, Today);
+        return Math.Min(car.StickerPrice, Math.Max(costFloor, discounted));
+    }
+
     /// <summary>Takes ownership of a car bought for <paramref name="cost"/>, financed on the floorplan, and parks it.</summary>
     internal void AcquireCar(Car car, long cost, string how, long cashFees = 0)
     {

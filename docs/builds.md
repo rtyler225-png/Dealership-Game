@@ -2955,3 +2955,15 @@ Protected and recently acquired used cars count if shoppers can buy them. New ca
 Save format 49 preserves existing policies when loading older saves and defaults the new minimum to zero. No scenario settings changed.
 
 100 targeted simulation tests, 686 general headless UI checks and 83 populated shop checks passed.
+
+## Build 225 - Staff discount limits and compact car details
+
+Store policies → Selling now lets you set the maximum staff discount from 0% to 50%. Zero keeps asking prices firm. Reset restores the game's default, currently 8%. This limit applies to staff negotiations before trade allowances. Owner offers and store financing are separate.
+
+Staff minimum in car details and the optional inventory column show the lowest price staff will accept. Hover for the maximum dollar discount and gross at that price. Staff keep at least $100 gross, or the higher markdown minimum from its starting age while enabled, even for cars excluded from scheduled cuts. A lower posted price still stands without further discounts. Staff now round the discount down to whole dollars to stay within the cap.
+
+Car details wrap long names, history, cost information and action rows when you narrow the right pane. The UI audit now checks expanded details across the seeded inventory and sends keyboard and mouse arrow inputs with and without Shift.
+
+Save format 50. Existing saves use the content default until you set a discount. No scenario parameters changed.
+
+720 general UI checks, 84 populated shop checks and 859 simulation regression tests passed. The regression run excludes PerformanceSoakTests and ScenarioEconomyBalanceReport.

@@ -70,6 +70,55 @@ public class MarkdownTests
     }
 
     [Fact]
+    public void Staff_discount_is_a_hard_cap_even_between_dollars_and_respects_aged_stock_protection()
+    {
+        var sim = CustomerTests.StockedLot(1);
+        var car = Assert.Single(sim.Cars.Values);
+        car.AcquiredDay = sim.Today - 29;
+        long sticker = (car.TotalInvested + 10_000) / 100 * 100 + 1;
+        sim.SetSticker(car, sticker);
+        Assert.Equal(0.08m, sim.StaffDiscountRate);
+        Assert.Equal(sticker - sticker * 8 / 100, sim.StaffPriceFloor(car));
+        var staff = new StaffMember(1, "Sales", "salesperson", 1, [], 100);
+        var buyer = new CustomerMind { Budget = 1_000_000, TargetMaxPay = 1_000_000, CarsToBrowse = 1,
+            Entrance = default, Haggle = HaggleStyle.Grinder, PatienceMinutes = 10, WantedDemographic = null };
+        Assert.True(new SetStaffDiscountCommand(0).Execute(sim).Succeeded);
+        Assert.Equal(sticker, SalesWork.Negotiate(sim, staff, buyer, car).Price);
+        Assert.True(new SetStaffDiscountCommand(1).Execute(sim).Succeeded);
+        Assert.Equal(sticker - sticker / 100, SalesWork.Negotiate(sim, staff, buyer, car).Price);
+        Assert.True(new SetStaffDiscountCommand(50).Execute(sim).Succeeded);
+        foreach (int invalid in new[] { -1, 51 }) Assert.False(new SetStaffDiscountCommand(invalid).Execute(sim).Succeeded);
+        Assert.Equal(0.5m, sim.StaffDiscountRate);
+        sim.SetSticker(car, car.TotalInvested + 700);
+        Assert.True(new SetMarkdownPolicyCommand(new(true)).Execute(sim).Succeeded);
+        Assert.True(new SetSkipMarkdownsCommand(car.Id, true).Execute(sim).Succeeded);
+        Assert.Equal(car.TotalInvested + 100, sim.StaffPriceFloor(car));
+        car.AcquiredDay--;
+        Assert.Equal(car.TotalInvested + 500, sim.StaffPriceFloor(car));
+        sim.SetSticker(car, car.TotalInvested - 25);
+        Assert.Equal(car.StickerPrice, sim.StaffPriceFloor(car));
+        Assert.True(new SetStaffDiscountCommand(null).Execute(sim).Succeeded);
+        Assert.Equal(0.08m, sim.StaffDiscountRate);
+    }
+
+    [Fact]
+    public void Staff_discount_survives_reload_and_legacy_or_invalid_settings_use_the_default()
+    {
+        var sim = CustomerTests.StockedLot(1);
+        Assert.True(new SetStaffDiscountCommand(0).Execute(sim).Succeeded);
+        var save = sim.CreateSave();
+        Assert.Equal(SaveData.CurrentVersion, save.Version);
+        var root = JsonNode.Parse(SaveSerializer.Serialize(save))!;
+        decimal Load() => Simulation.FromSave(sim.Content, SaveSerializer.Deserialize(root.ToJsonString())).StaffDiscountRate;
+        Assert.Equal(0m, Load());
+        root["rules"]!["staffDiscountPercent"] = 77;
+        Assert.Equal(0.08m, Load());
+        root["version"] = 49;
+        root["rules"]!.AsObject().Remove("staffDiscountPercent");
+        Assert.Equal(0.08m, Load());
+    }
+
+    [Fact]
     public void Staff_respect_gross_floor_and_owner_stickers()
     {
         var sim = CustomerTests.StockedLot(1);

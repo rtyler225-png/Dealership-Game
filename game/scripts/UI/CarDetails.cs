@@ -68,8 +68,8 @@ public partial class CarDetails : VBoxContainer
     private CheckBox _skipDealerSale = null!;
     private Label _dealerComparison = null!;
     private Label _automation = null!;
-    private HBoxContainer _nudges = null!;
-    private HBoxContainer _guideRow = null!;
+    private Control _nudges = null!;
+    private Control _guideRow = null!;
     private Button _asIs = null!, _warranty = null!;
     private Label _guideNote = null!;
     private Button _tell = null!, _quiet = null!;
@@ -110,7 +110,7 @@ public partial class CarDetails : VBoxContainer
         bool allOpen = OS.GetCmdlineUserArgs().Contains("--card-more");
 
         // ---- What it is. ----
-        _name = Ui.Label(string.Empty, UiTheme.Accent, 18);
+        _name = Ui.Text(string.Empty, Width - 10, UiTheme.Accent, 18);
         _name.Visible = showName;
         AddChild(_name);
         _subtitle = Ui.Text(string.Empty, Width, UiTheme.Muted, 14);
@@ -183,7 +183,7 @@ public partial class CarDetails : VBoxContainer
                 _sticker.GetLineEdit().ReleaseFocus();
             }
         };
-        AddChild(Ui.Row(10, Ui.Term("Asking price"), _sticker));
+        AddChild(Ui.WrappingRow(10, Ui.Term("Asking price"), _sticker));
         _skipMarkdowns = new CheckBox
         {
             Text = "Skip automatic price cuts",
@@ -200,6 +200,7 @@ public partial class CarDetails : VBoxContainer
         _skipDealerSale = new CheckBox
         {
             Text = "Exclude from automatic dealer sales",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
             TooltipText = "Keep this car even if it meets the dealer sale criteria. Manual sales and price cuts are separate.",
         };
         _skipDealerSale.Toggled += skip =>
@@ -210,7 +211,7 @@ public partial class CarDetails : VBoxContainer
         AddChild(_skipDealerSale);
         _automation = Ui.Text("", Width - 10, UiTheme.Muted, 13);
         AddChild(_automation);
-        _nudges = Ui.Row(4,
+        _nudges = Ui.WrappingRow(4,
             Ui.Button("-500", () => Nudge(-500), "Lower the asking price by $500"),
             Ui.Button("-100", () => Nudge(-100), "Lower the asking price by $100"),
             Ui.Button("+100", () => Nudge(100), "Raise the asking price by $100"),
@@ -223,9 +224,10 @@ public partial class CarDetails : VBoxContainer
             $"Buyers may offer about {DealershipTycoon.Sim.Systems.Comebacks.WarrantyPremium:P0} of guide value more. "
             + $"Your asking price stays the same. You cover new problems for {DealershipTycoon.Sim.Systems.Comebacks.WindowDays} days, including worn parts.");
         _guideNote = Ui.Label(string.Empty, UiTheme.Muted, 13);
-        _guideRow = Ui.Row(6, Ui.Term("Buyers Guide"), _asIs, _warranty, _guideNote);
+        _guideRow = Ui.WrappingRow(6, Ui.Term("Buyers Guide"), _asIs, _warranty, _guideNote);
         AddChild(_guideRow);
-        AddChild(Ui.Facts(out _summary, "Cost so far", "Guide price", "Profit at asking"));
+        AddChild(Ui.Facts(out _summary, "Cost so far", "Guide price", "Profit at asking", "Staff minimum"));
+        _summary["Staff minimum"].MouseFilter = MouseFilterEnum.Pass;
 
         AddChild(Ui.Label("Known problems", UiTheme.Muted, 13));
         _issues = Ui.Text(string.Empty, Width, null, 13);
@@ -234,7 +236,7 @@ public partial class CarDetails : VBoxContainer
             "Buyers hear about the known problems and pay less for them. Nothing comes back on you.");
         _quiet = Ui.Button("Keep quiet", () => _session.Issue(new SetDisclosureCommand(CarId, false)),
             "Buyers pay as if the car were clean, unless a test drive gives it away. If it comes back, it costs you.");
-        _discloseRow = Ui.Row(6, Ui.Label("Known problems:", UiTheme.Muted, 13), _tell, _quiet);
+        _discloseRow = Ui.WrappingRow(6, Ui.Label("Known problems:", UiTheme.Muted, 13), _tell, _quiet);
         _discloseNote = Ui.Text(string.Empty, Width - 10, UiTheme.Negative, 13);
         AddChild(_discloseRow);
         AddChild(_discloseNote);
@@ -257,13 +259,20 @@ public partial class CarDetails : VBoxContainer
         AddChild(Ui.Section("Details", allOpen, out var details, "Engine, who it suits, mileage, condition"));
         _specs = Ui.Text(string.Empty, Width - 10, UiTheme.Muted, 13);
         details.AddChild(_specs);
-        _orphanBadge = Ui.Explain(Ui.Label("Maker went out of business: parts are scarce", UiTheme.Accent, 13),
+        _orphanBadge = Ui.Explain(Ui.Text("Maker went out of business: parts are scarce", Width - 10, UiTheme.Accent, 13),
             "Cars from defunct makers are worth less, and parts take longer to find.");
         details.AddChild(_orphanBadge);
         details.AddChild(Ui.Facts(out _facts, "VIN", "Suits", "Mileage", "Condition", "History", "Days on lot", "Where"));
+        // Ownership, auction fees and location descriptions can be much wider than the details pane.
+        foreach (var value in _facts.Values.Concat(_money.Values).Concat(_summary.Values))
+        {
+            value.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            value.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            value.CustomMinimumSize = new Vector2(110, 0);
+        }
         _historyNotes = Ui.Text(string.Empty, Width - 10, UiTheme.Muted, 12);
         details.AddChild(_historyNotes);
-        details.AddChild(Ui.Row(6,
+        details.AddChild(Ui.WrappingRow(6,
             Ui.Button("Window sheet", () =>
             {
                 if (OpenWindowSheetRequested is { } inlineOpen) inlineOpen(CarId);
@@ -287,7 +296,8 @@ public partial class CarDetails : VBoxContainer
                 MinValue = 0,
                 MaxValue = 100,
                 ShowPercentage = false,
-                CustomMinimumSize = new Vector2(150, 12),
+                CustomMinimumSize = new Vector2(60, 12),
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
                 SizeFlagsVertical = SizeFlags.ShrinkCenter,
             };
             var pct = Ui.Label("100%", null, 13);
@@ -300,7 +310,7 @@ public partial class CarDetails : VBoxContainer
         }
 
         health.AddChild(sysGrid);
-        _systemsNote = Ui.Label(string.Empty, UiTheme.Muted, 12);
+        _systemsNote = Ui.Text(string.Empty, Width - 10, UiTheme.Muted, 12);
         health.AddChild(_systemsNote);
 
         health.AddChild(Ui.Section("All 30 parts", false, out _partsBody, "Every part your mechanic has looked at"));
@@ -310,10 +320,14 @@ public partial class CarDetails : VBoxContainer
         for (int i = 0; i < VehicleComponentCatalog.PartCount; i++)
         {
             var n = Ui.Label(string.Empty, null, 12);
-            n.CustomMinimumSize = new Vector2(160, 0);
+            n.CustomMinimumSize = new Vector2(108, 0);
+            n.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            n.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             var h = Ui.Label(string.Empty, null, 12);
             h.CustomMinimumSize = new Vector2(34, 0);
             var s = Ui.Label(string.Empty, UiTheme.Muted, 12);
+            s.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            s.CustomMinimumSize = new Vector2(92, 0);
             partGrid.AddChild(n);
             partGrid.AddChild(h);
             partGrid.AddChild(s);
@@ -357,7 +371,7 @@ public partial class CarDetails : VBoxContainer
             b.AddThemeFontSizeOverride("font_size", 13);
         }
 
-        other.AddChild(Ui.Row(6, _auctionReserve, _auctionNoReserve));
+        other.AddChild(Ui.WrappingRow(6, _auctionReserve, _auctionNoReserve));
     }
 
     private Car? ShownCar => _session.Sim.FindCar(CarId);
@@ -469,6 +483,10 @@ public partial class CarDetails : VBoxContainer
         _summary["Guide price"].Modulate = !service && vsGuide > 12 ? UiTheme.Accent : Colors.White;
         _summary["Profit at asking"].Text = service ? "Not for sale (service truck)" : Ui.SignedMoney(margin);
         _summary["Profit at asking"].Modulate = service ? UiTheme.Muted : margin >= 0 ? UiTheme.Positive : UiTheme.Negative;
+        var floor = _session.Sim.StaffPriceFloor(car);
+        var minimum = _summary["Staff minimum"];
+        minimum.Text = service ? "—" : Ui.Money(floor);
+        minimum.TooltipText = service ? "" : $"Staff can take up to {Ui.Money(car.StickerPrice - floor)} off asking, leaving {Ui.SignedMoney(floor - car.TotalInvested)} gross before trade allowance. Your offers and store loans are separate.";
     }
 
     private void ShowPrice(Car car)

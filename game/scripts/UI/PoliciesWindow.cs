@@ -37,6 +37,7 @@ public partial class PoliciesWindow : HudWindow
     private CheckBox _refuseUpsideDown = null!;
     private OptionButton _defaultGuide = null!;
     private SpinBox _defaultMarkup = null!;
+    private SpinBox _staffDiscount = null!;
     private CheckBox _autoMarkdown = null!;
     private SpinBox _startAge = null!, _interval = null!, _cutPercent = null!, _minimumGross = null!;
     private Label _markdownPreview = null!;
@@ -156,6 +157,22 @@ public partial class PoliciesWindow : HudWindow
         selling.AddChild(Ui.Label("Default pricing", UiTheme.Accent, 16));
         selling.AddChild(Ui.Row(8, Ui.Label("Price new arrivals at guide +"), _defaultMarkup, applyAllBtn));
         selling.AddChild(Ui.Text("Applies automatically to new auction buys, trade-ins and repossessed cars as they arrive.", 620, UiTheme.Muted, 13));
+        _staffDiscount = new NumberBox
+        {
+            Name = "StaffDiscount", MinValue = 0, MaxValue = 50, Suffix = "%", SelectAllOnFocus = true,
+            CustomMinimumSize = new Vector2(96, 0), TooltipText = "Set to zero for firm asking prices. Your own offers and in-house financing are separate.",
+        };
+        void SetDiscount(int? percent)
+        {
+            if (_applying) return;
+            _session.Issue(new SetStaffDiscountCommand(percent));
+            _session.Sim.ProcessCommands();
+            Refresh();
+        }
+        _staffDiscount.ValueChanged += pct => SetDiscount((int)pct);
+        selling.AddChild(Ui.WrappingRow(8, Ui.Label("Maximum staff discount"), _staffDiscount,
+            Ui.Button("Reset staff discount", () => { CommitInputs(); SetDiscount(null); })));
+        selling.AddChild(Ui.Text("Staff keep at least $100 gross or the higher markdown minimum once it applies. If you post a lower price, staff can sell at that price without further discounts. See Staff minimum in Cars.", 620, UiTheme.Muted, 13));
         _autoMarkdown = new CheckBox { Text = "Automatically lower prices on aging used cars" };
         selling.AddChild(Ui.WrappingRow(6, _autoMarkdown, Ui.Button("View automation history", () =>
             session.FollowLink("policies", "catalog", () => session.ShowWikiPage("db:WorldLog:Inventory%20automation")))));
@@ -444,7 +461,7 @@ public partial class PoliciesWindow : HudWindow
             minimum.Apply();
             minimum.GetLineEdit().ReleaseFocus();
         }
-        foreach (var box in new[] { _offer, _goodwill, _defaultMarkup, _minDown, _storeApr, _startAge, _interval, _cutPercent, _minimumGross, _auctionAge, _auctionMiles, _dealerAge, _dealerGross, _dealerLimit, _keepDisplay })
+        foreach (var box in new[] { _offer, _goodwill, _defaultMarkup, _staffDiscount, _minDown, _storeApr, _startAge, _interval, _cutPercent, _minimumGross, _auctionAge, _auctionMiles, _dealerAge, _dealerGross, _dealerLimit, _keepDisplay })
         {
             if (!box.GetLineEdit().HasFocus()) continue;
             box.Apply();
@@ -517,6 +534,7 @@ public partial class PoliciesWindow : HudWindow
         }
 
         _lending.SetPressedNoSignal(rules.LendingEnabled);
+        if (!_staffDiscount.GetLineEdit().HasFocus()) _staffDiscount.SetValueNoSignal((double)(sim.StaffDiscountRate * 100));
         var dealerRule = rules.AutoWholesale;
         _dealerActive.Visible = dealerRule.Enabled;
         _dealerActive.Text = $"Automatic dealer sales on · {dealerRule.StartDays}+ days · up to {dealerRule.DailyLimit} per day · minimum gross {Ui.SignedMoney(dealerRule.MinimumGross)}"

@@ -72,6 +72,7 @@ public static class SimLogFormatter
         or SetMarkdownPolicyCommand
         or SetAuctionBuyingRuleCommand
         or SetDefaultMarkupCommand
+        or SetStaffDiscountCommand
         or SetLendingPolicyCommand
         or SetStoreLoanAprCommand
         or SetReconPolicyCommand
@@ -88,7 +89,7 @@ public static class SimLogFormatter
         string franchise = string.IsNullOrEmpty(r.FranchiseMakerId) ? "None" : $"{r.FranchiseMakerId}(d{r.FranchiseEndsDay})";
         int ads = sim.State.City.Campaigns.Count(c => c.Active);
         return $"MinCond={r.MinSaleCondition} HoldProb={r.HoldKnownProblems} Guide={r.DefaultBuyersGuide} DefaultMarkup={sim.EffectiveDefaultMarkup * 100:+0.#;-0.#;0}% Goodwill=${r.AsIsGoodwillLimit:N0} "
-            + $"TradeIns={r.AcceptTradeIns} TradeOffer={r.TradeInOfferPercent}% TradeMinCond={r.TradeInMinCondition} "
+            + $"StaffDiscount={sim.StaffDiscountRate * 100:0.##}% TradeIns={r.AcceptTradeIns} TradeOffer={r.TradeInOfferPercent}% TradeMinCond={r.TradeInMinCondition} "
             + $"TradeMaxMiles={r.TradeInMaxMiles} RefuseUpsideDown={r.RefuseUpsideDownTradeIns} "
             + $"Lending={r.LendingEnabled} Weakest={r.WeakestCredit} MinDown={r.MinDownPercent}% StoreApr={aprPct:0.0}% "
             + $"Franchise={franchise} Ads={ads} Sandbox={r.Sandbox}";

@@ -399,7 +399,7 @@ internal static class SalesWork
 
     /// <summary>
     /// The salesperson's pitch against the customer's limit. Skill and the Closer trait stretch what the customer
-    /// will pay; the store never goes below the max discount or below what the car cost.
+    /// will pay. Staff respect the discount limit and any tighter gross floor up to the posted price.
     /// </summary>
     internal static (bool Deal, long Price, string Reason) Negotiate(Simulation sim, StaffMember staff, CustomerMind cm, Car car, long tradePenalty = 0)
     {
@@ -419,10 +419,7 @@ internal static class SalesWork
         double effectiveMax = cm.TargetMaxPay * (1 + persuasion) * (0.97 + 0.06 * cm.Mood) * style * (0.95 + 0.05 * staff.NeedFactor);
         effectiveMax -= tradePenalty; // a lowball trade allowance or a loan bigger than it comes out of what they'll pay
 
-        // A posted price under cost is an owner-approved markdown. Staff can sell at that
-        // price, with no further discount below it.
-        long floor = Math.Min(car.StickerPrice,
-            (long)Math.Max(car.TotalInvested + sim.State.Rules.Markdowns.StaffMargin(car, sim.Today), car.StickerPrice * (1 - content.Balance.Staff.MaxDiscount)));
+        long floor = sim.StaffPriceFloor(car);
         if (effectiveMax < floor)
         {
             return (false, 0, "Couldn't agree on a price");

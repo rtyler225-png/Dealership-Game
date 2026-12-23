@@ -39,6 +39,7 @@ public partial class InventoryWindow : HudWindow
         new("Title", 86, false, "Title status: Clean, Rebuilt, Salvage, Lemon, or Flood."),
         new("Dealer check", 150, false, "Next midnight at current offers. Hover for the dealer sale decision.", Wrap: true),
         new("Cut check", 150, false, "Next midnight at current prices. Hover for the price cut decision.", Wrap: true),
+        new("Staff minimum", 134, false, "Lowest price staff can negotiate before trade allowance. Excludes store financing.", true),
     ];
     private static readonly int DefaultTableWidth = Ui.ListWidth(Columns.Where(d => d.Default).Select(d => d.Width));
 
@@ -560,6 +561,7 @@ public partial class InventoryWindow : HudWindow
         string signature = string.Join(';', cars.Select(c => $"{c.Car.Id},{c.Car.StickerPrice},{c.Car.TotalInvested},{c.Car.FloorplanOwed},{c.Car.TitleBrand},{c.Advice.Tag},{c.Car.SkipAutoWholesale},{c.Car.SkipMarkdowns},{_cuts.GetValueOrDefault(c.Car.Id)}"))
             + $"|{sim.Today}|{sim.NextBillingDay}|{sim.Ledger.CreditScore}|{sim.Market.PrimeRate}|{sim.State.Rules.FreezeMarket}|{_columns.Signature}";
         if (showChecks) signature += $"|{sim.State.Rules.AutoWholesale}|{sim.State.Rules.Markdowns}";
+        if (_columns.Shown("Staff minimum")) signature += $"|{sim.StaffDiscountRate}|{sim.State.Rules.Markdowns}";
         if (reviewChanged || signature != _signature)
         {
             var position = _signature.Length > 0 ? Ui.CaptureListPosition(_tree) : default;
@@ -612,6 +614,13 @@ public partial class InventoryWindow : HudWindow
             _columns.Set(item, "Car", Ui.ShortCarName(name, car.Year, car.IsFactoryNew), tip: name);
             item.SetMetadata(0, car.Id);
             _columns.Set(item, "Asking", car.IsServiceVehicle ? "Service" : Ui.Money(car.StickerPrice));
+            if (_columns.Shown("Staff minimum"))
+            {
+                long floor = sim.StaffPriceFloor(car);
+                _columns.Set(item, "Staff minimum", car.IsServiceVehicle ? "—" : Ui.Money(floor),
+                    tip: car.IsServiceVehicle ? "Service vehicle" : $"Maximum discount {Ui.Money(car.StickerPrice - floor)} · gross {Ui.SignedMoney(floor - car.TotalInvested)} before trade allowance.",
+                    sortValue: floor);
+            }
             _columns.Set(item, "Profit", car.IsServiceVehicle ? "—" : Ui.SignedMoney(margin), car.IsServiceVehicle ? UiTheme.Muted : margin >= 0 ? UiTheme.Positive : UiTheme.Negative);
             _columns.Set(item, "Condition", car.Condition.ToString(), UiTheme.Rate(car.Condition / 100.0), $"{car.Condition}/100 ({CarDetails.ConditionWord(car.Condition)})");
             _columns.Set(item, "Next step", advice.Tag, advice.Color, advice.Text, Urgency(advice.Color) * 100_000 - days);

@@ -70,7 +70,7 @@ internal static partial class SaveMapper
                 state.Rules.TradeInOfferPercent, state.Rules.TradeInMinCondition,
                 state.Rules.TradeInMaxMiles, state.Rules.RefuseUpsideDownTradeIns,
                 state.Rules.FranchiseMakerId, state.Rules.FranchiseEndsDay, state.Rules.StoreLoanApr, state.Rules.DefaultMarkup, state.Rules.Markdowns,
-                state.Rules.AuctionBuying, state.Rules.AutoWholesale, state.Rules.PartsRestock),
+                state.Rules.AuctionBuying, state.Rules.AutoWholesale, state.Rules.PartsRestock, state.Rules.StaffDiscountPercent),
             NextId = state.NextId,
             Extra = SaveExtra(state, content),
         };
@@ -180,6 +180,7 @@ internal static partial class SaveMapper
                 state.Rules.PartsRestock = restock.Snapshot();
             state.Rules.AuctionBuying = save.Rules.AuctionBuying is { Valid: true } buying ? buying : new();
             state.Rules.DefaultMarkup = save.Rules.DefaultMarkup is { } m && double.IsFinite(m) ? Math.Clamp(m, -0.99, 100.0) : null;
+            state.Rules.StaffDiscountPercent = save.Rules.StaffDiscountPercent is >= 0 and <= 50 ? save.Rules.StaffDiscountPercent : null;
             state.Rules.AsIsGoodwillLimit = Math.Max(0, save.Rules.AsIsGoodwillLimit);
             state.Rules.MinSaleCondition = Math.Clamp(save.Rules.MinSaleCondition, 0, 100);
             state.Rules.HoldKnownProblems = save.Rules.HoldKnownProblems;

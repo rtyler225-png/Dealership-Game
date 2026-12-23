@@ -49,6 +49,7 @@ public sealed class GameRules
 
     /// <summary>Store policy: default markup over retail guide applied to newly acquired cars (null uses balance default).</summary>
     public double? DefaultMarkup { get; internal set; }
+    public int? StaffDiscountPercent { get; internal set; }
 
     /// <summary>Store policy: As Is buyers who come back get repairs up to this much paid for; above it, they're refused.</summary>
     public long AsIsGoodwillLimit { get; internal set; } = Systems.Comebacks.DefaultGoodwillLimit;

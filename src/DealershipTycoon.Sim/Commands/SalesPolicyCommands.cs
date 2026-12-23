@@ -4,6 +4,16 @@ using DealershipTycoon.Sim.Systems;
 
 namespace DealershipTycoon.Sim.Commands;
 
+public sealed record SetStaffDiscountCommand(int? Percent) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        if (Percent is < 0 or > 50) return CommandResult.Fail("Choose a staff discount between 0% and 50%.");
+        sim.State.Rules.StaffDiscountPercent = Percent;
+        return CommandResult.Ok;
+    }
+}
+
 public sealed record SetWholesalePolicyCommand(WholesalePolicy Policy) : ISimCommand
 {
     public CommandResult Execute(Simulation sim)
