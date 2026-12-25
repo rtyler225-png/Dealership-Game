@@ -181,7 +181,7 @@ func table_click(tree, local, ctrl := false, shift := false, button := MOUSE_BUT
 			root.push_input(motion, true)
 	await wait_frames(4)
 
-func picked_staff(tree):
+func picked_ids(tree):
 	return tree.get_root().get_children().filter(func(row): return is_equal_approx(row.get_custom_bg_color(0).a, 0.22)).map(func(row): return row.get_metadata(0))
 
 func staff_table_input(tree, mode):
@@ -192,11 +192,11 @@ func staff_table_input(tree, mode):
 	var third = tree.get_item_area_rect(rows[2], 0).get_center()
 	await table_click(tree, first)
 	await table_click(tree, third, true)
-	verify(picked_staff(tree) == [rows[0].get_metadata(0), rows[2].get_metadata(0)], "Ctrl-click adds a nonadjacent applicant")
+	verify(picked_ids(tree) == [rows[0].get_metadata(0), rows[2].get_metadata(0)], "Ctrl-click adds a nonadjacent applicant")
 	await table_click(tree, third, true)
-	verify(picked_staff(tree) == [rows[0].get_metadata(0)], "Ctrl-click removes an applicant")
+	verify(picked_ids(tree) == [rows[0].get_metadata(0)], "Ctrl-click removes an applicant")
 	await table_click(tree, first, false, true)
-	var selection = picked_staff(tree)
+	var selection = picked_ids(tree)
 	verify(selection.size() == 3, "Shift-click selects a range")
 	var wages = 0
 	for i in 3: wages += int(rows[i].get_text(3).replace("$", "").replace(",", ""))
@@ -217,7 +217,7 @@ func staff_table_input(tree, mode):
 			verify(sorted_rows.map(func(row): return row.get_metadata(0)) == original, "restore unsorted staff order")
 		else:
 			verify(pay == expected and pay.min() != pay.max(), "sort pay numerically " + str(direction))
-		verify(picked_staff(tree).size() == selection.size() and selection.all(func(id): return id in picked_staff(tree)), "sorting keeps staff picks")
+		verify(picked_ids(tree).size() == selection.size() and selection.all(func(id): return id in picked_ids(tree)), "sorting keeps staff picks")
 	var width = tree.get_column_width(2)
 	await table_click(tree, Vector2(x - 1, header.y), false, false, MOUSE_BUTTON_LEFT, -12)
 	verify(tree.get_column_width(2) == width - 12 and tree.get_column_title(2) == "Skill", "resize skill without sorting")
@@ -231,26 +231,119 @@ func staff_table_input(tree, mode):
 				menu.id_pressed.emit(menu.get_item_id(i))
 				await wait_frames(5)
 				break
-		verify(tree.columns == 4 and picked_staff(tree) == selection, "hide pay column and preserve selection")
+		verify(tree.columns == 4 and picked_ids(tree) == selection, "hide pay column and preserve selection")
 		menu.id_pressed.emit(menu.get_item_id(menu.item_count - 1))
 		await wait_frames(5)
 		verify(tree.columns == 5 and tree.get_column_width(2) == width, "reset staff columns")
 	mode.select(0)
 	mode.item_selected.emit(0)
 	await wait_frames(4)
-	verify(picked_staff(tree).is_empty(), "employees do not inherit candidate picks")
+	verify(picked_ids(tree).is_empty(), "employees do not inherit candidate picks")
 	await table_click(tree, tree.get_item_area_rect(tree.get_root().get_first_child(), 0).get_center())
 	mode.select(1)
 	mode.item_selected.emit(1)
 	await wait_frames(4)
 	await table_click(tree, third, false, true)
-	verify(picked_staff(tree).size() == 1, "Shift-click starts at a visible applicant")
+	verify(picked_ids(tree).size() == 1, "Shift-click starts at a visible applicant")
 	await table_click(tree, first, false, true)
-	verify(picked_staff(tree).size() == 3, "new range after switching staff views")
+	verify(picked_ids(tree).size() == 3, "new range after switching staff views")
+	var group = picked_ids(tree)
+	var active = tree.get_selected().get_metadata(0)
+	var link = visible_button("View in Wiki")
+	verify(link != null, "applicant Wiki link")
+	if link:
+		link.pressed.emit()
+		await wait_frames(6)
+		var search = panel_named("World Wiki").find_children("*", "LineEdit", true, false).filter(func(l): return l.is_visible_in_tree() and l.placeholder_text.begins_with("Search the wiki"))[0]
+		search.grab_focus()
+		search.text = "applicant"
+		await key(KEY_A, true)
+		verify(search.get_selected_text() == "applicant" and picked_ids(tree) == group, "Ctrl+A stays in Wiki search")
+		search.clear()
+		mode.select(0)
+		mode.item_selected.emit(0)
+		await wait_frames(4)
+		tree.column_title_clicked.emit(3, MOUSE_BUTTON_LEFT)
+		verify(tree.get_column_title(3) != "Daily pay", "changed employee sort while Wiki is open")
+		var back = visible_button("Back to Staff")
+		verify(back != null, "return from applicant profile")
+		if back:
+			back.pressed.emit()
+			await wait_frames(6)
+			verify(tree.get_column_title(3) == "Daily pay" and tree.get_root().get_children().map(func(row): return row.get_metadata(0)) == original, "Back restores applicant sort")
+			verify(mode.selected == 1 and tree.get_selected().get_metadata(0) == active and picked_ids(tree) == group, "Back restores applicant group and active person")
+			await table_click(tree, first, false, true)
+			verify(picked_ids(tree) == group, "Back restores Shift-click anchor")
 	await key(KEY_A, true)
+	verify(picked_ids(tree).size() == tree.get_root().get_child_count(), "Ctrl+A returns to Staff")
 	await table_click(tree, first, false, true)
-	verify(picked_staff(tree).size() == 1, "Shift-click resets select all without a range anchor")
+	verify(picked_ids(tree).size() == 1, "Shift-click resets select all without a range anchor")
 	await table_click(tree, first)
+
+func loan_actions():
+	await key(KEY_F)
+	var money = panel_named("Money")
+	var lists = money.find_children("*", "Tree", true, false)
+	for row in lists[0].get_root().get_children():
+		if row.get_text(0) == "Store loans": row.select(0)
+	await wait_frames(6)
+	var loans = lists.filter(func(t): return t.is_visible_in_tree() and t.get_column_title(0) == "Buyer")
+	verify(loans.size() == 1, "open populated loans")
+	if loans.size() != 1: return
+	var tree = loans[0]
+	var filter = money.find_children("*", "OptionButton", true, false).filter(func(b): return b.get_item_text(0) == "All loans")[0]
+	filter.select(1)
+	filter.item_selected.emit(1)
+	await wait_frames(5)
+	var borrower = tree.get_root().get_first_child()
+	var name = borrower.get_text(0)
+	var id = borrower.get_metadata(0)
+	borrower.select(0)
+	tree.grab_focus()
+	await key(KEY_A, true)
+	var group = picked_ids(tree)
+	verify(group.size() > 1, "select behind borrowers")
+	for prefix in ["Order repo", "Write off", "Sell note"]:
+		var actions = money.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree() and b.text.begins_with(prefix))
+		verify(actions.size() == 1, "available loan action " + prefix)
+		if actions.size() != 1: continue
+		actions[0].pressed.emit()
+		await wait_frames(4)
+		var dialogs = root.find_children("*", "ConfirmationDialog", true, false).filter(func(d): return d.visible)
+		verify(dialogs.size() == 1 and dialogs[0].dialog_text.contains(name) and dialogs[0].dialog_text.contains("Balance owed: $"), "individual loan confirmation " + prefix)
+		for dialog in dialogs:
+			dialog.canceled.emit()
+			dialog.hide()
+		await wait_frames(4)
+		verify(picked_ids(tree) == group and tree.get_selected().get_metadata(0) == id, "cancel keeps loan selection " + prefix)
+	visible_button("Change terms").pressed.emit()
+	await wait_frames(6)
+	filter.select(3)
+	filter.item_selected.emit(3)
+	await wait_frames(5)
+	verify(tree.get_selected() == null and visible_button("Write off…") == null and visible_button("Order repo now…") == null, "filtered borrower loses actions")
+	var back = visible_button("Back to Money")
+	verify(back != null, "terms return link")
+	if back:
+		back.pressed.emit()
+		await wait_frames(6)
+		verify(filter.selected == 1 and picked_ids(tree) == group and tree.get_selected() != null and tree.get_selected().get_metadata(0) == id, "Back restores loan filter and borrowers")
+		var sale = money.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree() and b.text.begins_with("Sell note"))
+		if sale.size() == 1:
+			sale[0].pressed.emit()
+			await wait_frames(4)
+			var confirm = root.find_children("*", "ConfirmationDialog", true, false).filter(func(d): return d.visible and d.dialog_text.contains("Sell this note"))
+			verify(confirm.size() == 1, "note sale shows buyout decision")
+			if confirm.size() == 1:
+				confirm[0].confirmed.emit()
+				confirm[0].hide()
+				await create_timer(0.5).timeout
+				group.erase(id)
+				verify(picked_ids(tree) == group and tree.get_selected() == null and visible_button("Write off…") == null, "only confirmed borrower leaves overdue list")
+	filter.select(0)
+	filter.item_selected.emit(0)
+	lists[0].get_root().get_first_child().select(0)
+	await wait_frames(4)
 
 func exercise():
 	root.gui_release_focus()
@@ -291,6 +384,9 @@ func exercise():
 		var roster = tree.get_root().get_children()
 		verify(roster.any(func(r): return r.get_text(0) == applicant), "hired candidate joins roster")
 		verify(roster.size() == count + 1, "roster updates after hiring")
+	await key(KEY_X, true)
+	await loan_actions()
+	await key(KEY_X, true)
 	await key(KEY_Y)
 	var report = panel_named("Analytics & Reports")
 	var tabs = report.find_children("*", "TabContainer", true, false)[0]

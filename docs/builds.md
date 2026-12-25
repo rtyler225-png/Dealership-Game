@@ -2981,3 +2981,11 @@ Pick employees to see their combined wages per open day. Pick applicants to comp
 Shift-click now starts a fresh range when the original row disappears or Ctrl+A has cleared the range anchor. Ctrl+Shift-click keeps previous picks. The headless audit uses mouse and keyboard input to test selection across staff views, numeric pay sorting, resizing a column without sorting, hiding and restoring columns and checking the selected wages.
 
 851 general UI checks and 84 populated shop checks passed. No simulation or save changes.
+
+## Build 228 - Returning to tables and reviewing loan decisions
+
+Back restores the selected group, Shift-click starting row, sort and scroll position in Staff, Repairs, Market, Desk work and visitors, and Money tables. Rows that have left the list stay out of the selection. Store loans remembers the filter and Desk remembers the departure period.
+
+Filtering out a borrower now clears their details and actions. Empty filters explain how to see all loans. Selling a note, writing off a balance and ordering early repossession ask for confirmation with the borrower, car and balance. Selling also shows the cash offer and write-off. A changed balance, missed payment count, status or offer invalidates the confirmation.
+
+No simulation, balance or save changes.

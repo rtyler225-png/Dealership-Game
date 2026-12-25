@@ -112,6 +112,7 @@ public partial class StaffWindow : HudWindow
     {
         bool candidates = _candidates;
         int selected = _selected;
+        var restoreList = Ui.CaptureTableReturn(_list);
         return () =>
         {
             _candidates = candidates;
@@ -119,6 +120,7 @@ public partial class StaffWindow : HudWindow
             _selected = selected;
             _roster = "";
             Refresh();
+            restoreList();
         };
     }
 

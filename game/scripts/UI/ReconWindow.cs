@@ -267,12 +267,12 @@ public partial class ReconWindow : HudWindow
     public override Action CaptureReturn(int? sourceRow)
     {
         int id = sourceRow ?? _selectedCar;
-        float listScroll = _queue.GetScroll().Y;
+        var restoreQueue = Ui.CaptureTableReturn(_queue);
         int detailScroll = _detailScroll.ScrollVertical;
         return () =>
         {
             SelectRepair(id);
-            Ui.RestoreListScroll(_queue, listScroll);
+            restoreQueue();
             Ui.RestoreDetailScroll(_detailScroll, detailScroll);
         };
     }

@@ -135,20 +135,14 @@ public partial class FinancesWindow : HudWindow
             if (_selectedLoan != 0) _session.Issue(new ExtendLoanCommand(_selectedLoan));
         }, "Give this behind borrower 4 extra days and relieve one missed payment (once per loan). Improves local buyer sentiment.");
         _grantGraceBtn.Visible = false;
-        _earlyRepoBtn = UiTheme.Primary(Ui.Button("Order repo now", () =>
-        {
-            if (_selectedLoan != 0) _session.Issue(new RepossessLoanCommand(_selectedLoan));
-        }, "Dispatch repossession immediately instead of waiting for another missed payment."));
+        _earlyRepoBtn = UiTheme.Primary(Ui.Button("Order repo now…", () => ConfirmLoanAction(new RepossessLoanCommand(_selectedLoan)),
+            "Dispatch repossession immediately instead of waiting for another missed payment."));
         _earlyRepoBtn.Visible = false;
-        _sellLoanBtn = Ui.Button("Sell note", () =>
-        {
-            if (_selectedLoan != 0) _session.Issue(new SellLoanCommand(_selectedLoan));
-        }, "Sell this open note to an outside finance company for immediate lump-sum cash.");
+        _sellLoanBtn = Ui.Button("Sell note…", () => ConfirmLoanAction(new SellLoanCommand(_selectedLoan)),
+            "Sell this open note to an outside finance company for immediate lump-sum cash.");
         _sellLoanBtn.Visible = false;
-        _forgiveLoanBtn = Ui.Button("Write off", () =>
-        {
-            if (_selectedLoan != 0) _session.Issue(new ForgiveLoanCommand(_selectedLoan));
-        }, "Write off the remaining unpaid balance now and clear the receivable.");
+        _forgiveLoanBtn = Ui.Button("Write off…", () => ConfirmLoanAction(new ForgiveLoanCommand(_selectedLoan)),
+            "Write off the remaining unpaid balance now and clear the receivable.");
         _forgiveLoanBtn.Modulate = UiTheme.Negative;
         _forgiveLoanBtn.Visible = false;
         _noLoans = Ui.Text("No store loans yet.", 650, UiTheme.Muted, 13);
@@ -204,16 +198,24 @@ public partial class FinancesWindow : HudWindow
     {
         string page = _activePage;
         int selectedLoan = _selectedLoan;
+        int filter = _loanFilter.Selected;
+        var restoreList = page switch
+        {
+            "Store loans" => Ui.CaptureTableReturn(_loans),
+            "Upcoming bills" => Ui.CaptureTableReturn(_bills),
+            _ => null,
+        };
         return () =>
         {
             _openPage(page);
-            if (page == "Store loans" && selectedLoan != 0)
+            if (page == "Store loans")
             {
+                _loanFilter.Select(filter);
                 _selectedLoan = selectedLoan;
                 _shownLoans = null;
                 RefreshLoans(_session.Sim);
-                Ui.RevealListRow(_loans, selectedLoan);
             }
+            restoreList?.Invoke();
         };
     }
 
@@ -243,6 +245,33 @@ public partial class FinancesWindow : HudWindow
         _ => true,
     };
 
+    private void ConfirmLoanAction(ISimCommand command)
+    {
+        var sim = _session.Sim;
+        var loan = sim.Loans.FirstOrDefault(l => l.Id == _selectedLoan);
+        if (loan is not { Status: LoanStatus.Open, Owed: > 0 }) return;
+        long owed = loan.Owed;
+        long offer = StoreLoans.BuyoutValue(loan);
+        int missed = loan.PaymentsMissed;
+        string decision = command switch
+        {
+            SellLoanCommand => $"Sell this note for {Ui.Money(offer)} now?\nYou give up future payments and write off {Ui.Money(owed - offer)}.",
+            ForgiveLoanCommand => $"Forgive the full {Ui.Money(owed)} balance?\nThe buyer keeps the car. You receive no cash.",
+            RepossessLoanCommand => $"Start repossession now?\nMissed payments: {missed}. Towing costs may apply.",
+            _ => throw new ArgumentException(nameof(command)),
+        };
+        _session.RequestConfirm($"{loan.BuyerName} · {loan.CarDescription}\nBalance owed: {Ui.Money(owed)}\n{decision}", () =>
+        {
+            if (!ReferenceEquals(sim, _session.Sim) || loan.Status != LoanStatus.Open || loan.Owed != owed
+                || loan.PaymentsMissed != missed || StoreLoans.BuyoutValue(loan) != offer)
+            {
+                _session.Notify("The loan changed. Review it again before continuing.");
+                return;
+            }
+            _session.Issue(command);
+        });
+    }
+
     private void ShowLoanDetail(DealershipTycoon.Sim.Simulation sim)
     {
         var loan = sim.Loans.FirstOrDefault(l => l.Id == _selectedLoan);
@@ -259,7 +288,7 @@ public partial class FinancesWindow : HudWindow
         _earlyRepoBtn.Visible = isOpen && loan!.PaymentsMissed >= 1;
         long buyout = isOpen ? StoreLoans.BuyoutValue(loan!) : 0;
         _sellLoanBtn.Visible = isOpen && buyout > 0;
-        _sellLoanBtn.Text = $"Sell note ({Ui.Money(buyout)})";
+        _sellLoanBtn.Text = $"Sell note ({Ui.Money(buyout)})…";
         _forgiveLoanBtn.Visible = isOpen;
     }
 
@@ -322,9 +351,11 @@ public partial class FinancesWindow : HudWindow
         }
 
         Ui.RestoreTableSelection(_loans);
+        if (_loans.GetSelected() is null) _selectedLoan = 0;
         ShowLoanDetail(sim);
-        _loans.Visible = all.Count > 0;
-        _noLoans.Visible = all.Count == 0;
+        _loans.Visible = root.GetFirstChild() is not null;
+        _noLoans.Visible = !_loans.Visible;
+        _noLoans.Text = all.Count == 0 ? "No store loans yet." : "No loans match this filter. Choose All loans to see every borrower.";
         _loanFilter.Visible = all.Count > 0;
         Ui.RestoreListPosition(_loans, anchor);
     }

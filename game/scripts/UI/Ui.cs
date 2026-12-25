@@ -207,6 +207,20 @@ public static class Ui
         };
     }
 
+    // For Back links only. The caller restores the page and its detail row first.
+    public static Action CaptureTableReturn(Tree tree)
+    {
+        var restorePicks = TableSelection(tree).CaptureVisibleSelection();
+        var sort = ListSorter.Capture(tree);
+        var position = CaptureListPosition(tree);
+        return () =>
+        {
+            ListSorter.Restore(tree, sort);
+            restorePicks();
+            RestoreListPosition(tree, position);
+        };
+    }
+
     public static void ResetTableSelections(Node parent)
     {
         foreach (var tree in parent.FindChildren("*", "Tree", true, false).OfType<Tree>())

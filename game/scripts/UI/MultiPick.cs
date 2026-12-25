@@ -54,6 +54,24 @@ public class MultiPick<T> where T : notnull
     /// <summary>The picked rows changed.</summary>
     public event Action? Changed;
 
+    // Only restore rows that still exist after following a link and returning.
+    internal Action CaptureVisibleSelection()
+    {
+        var picked = Picked.ToArray();
+        var anchor = _anchor;
+        bool anchored = _hasAnchor;
+        return () =>
+        {
+            var visible = RowIds().ToHashSet();
+            Picked.Clear();
+            Picked.UnionWith(picked.Where(id => visible.Contains(id) && _pickable(id)));
+            _hasAnchor = anchored && visible.Contains(anchor);
+            _anchor = anchor;
+            Paint();
+            Changed?.Invoke();
+        };
+    }
+
     /// <summary>Picks exactly these rows (the quick-pick buttons).</summary>
     public void Set(IEnumerable<T> ids)
     {

@@ -186,14 +186,14 @@ public partial class MarketWindow : HudWindow
     {
         bool parts = _parts;
         string selected = _selected;
-        float scroll = _list.GetScroll().Y;
+        var restoreList = Ui.CaptureTableReturn(_list);
         return () =>
         {
             _parts = parts;
             _selected = selected;
             _key = "";
             Refresh();
-            Ui.RestoreListScroll(_list, scroll);
+            restoreList();
         };
     }
 

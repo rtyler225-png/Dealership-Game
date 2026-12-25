@@ -518,8 +518,13 @@ public sealed partial class DeskWindow : HudWindow
         string selected = _selectedKey;
         int? day = _pastDay;
         int visitor = _visitorId;
-        var workPosition = Ui.CaptureListPosition(_workList);
-        var salesPosition = Ui.CaptureListPosition(_visitors);
+        int departurePeriod = _departurePeriod.Selected;
+        var restoreList = tab switch
+        {
+            0 => Ui.CaptureTableReturn(_workList),
+            2 => Ui.CaptureTableReturn(_visitors),
+            _ => null,
+        };
         return () =>
         {
             _selectedKey = selected;
@@ -530,10 +535,10 @@ public sealed partial class DeskWindow : HudWindow
             _workList.Clear();
             _historyKey = null;
             ResetSalesPage();
+            _departurePeriod.Select(departurePeriod);
             _visitorId = visitor;
             Refresh();
-            if (tab == 0) Ui.RestoreListPosition(_workList, workPosition);
-            if (tab == 2) Ui.RestoreListPosition(_visitors, salesPosition);
+            restoreList?.Invoke();
         };
     }
 
