@@ -159,6 +159,99 @@ func drag_divider(panel, caption):
 		await inspect_panel(panel, caption + " drag " + str(delta))
 		verify(absf(left.size.x - original - maxf(delta, 0)) <= 2, caption + " mouse drag " + str(delta))
 
+func table_click(tree, local, ctrl := false, shift := false, button := MOUSE_BUTTON_LEFT, drag := 0):
+	var pos = tree.get_global_transform_with_canvas() * local
+	var motion = InputEventMouseMotion.new()
+	motion.position = pos
+	root.push_input(motion, true)
+	for pressed in [true, false]:
+		var click = InputEventMouseButton.new()
+		click.position = pos
+		click.button_index = button
+		click.pressed = pressed
+		click.ctrl_pressed = ctrl
+		click.shift_pressed = shift
+		root.push_input(click, true)
+		if pressed and drag != 0:
+			motion = InputEventMouseMotion.new()
+			motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+			motion.relative = Vector2(drag, 0)
+			pos += motion.relative
+			motion.position = pos
+			root.push_input(motion, true)
+	await wait_frames(4)
+
+func picked_staff(tree):
+	return tree.get_root().get_children().filter(func(row): return is_equal_approx(row.get_custom_bg_color(0).a, 0.22)).map(func(row): return row.get_metadata(0))
+
+func staff_table_input(tree, mode):
+	var rows = tree.get_root().get_children()
+	verify(rows.size() >= 3, "staff selection fixture")
+	if rows.size() < 3: return
+	var first = tree.get_item_area_rect(rows[0], 0).get_center()
+	var third = tree.get_item_area_rect(rows[2], 0).get_center()
+	await table_click(tree, first)
+	await table_click(tree, third, true)
+	verify(picked_staff(tree) == [rows[0].get_metadata(0), rows[2].get_metadata(0)], "Ctrl-click adds a nonadjacent applicant")
+	await table_click(tree, third, true)
+	verify(picked_staff(tree) == [rows[0].get_metadata(0)], "Ctrl-click removes an applicant")
+	await table_click(tree, first, false, true)
+	var selection = picked_staff(tree)
+	verify(selection.size() == 3, "Shift-click selects a range")
+	var wages = 0
+	for i in 3: wages += int(rows[i].get_text(3).replace("$", "").replace(",", ""))
+	var summary = panel_named("Staff").find_children("*", "Label", true, false).filter(func(l): return l.text.contains("total if hired"))
+	verify(summary.size() == 1 and summary[0].text.replace(",", "").contains("3 selected · $" + str(wages) + " extra"), "selected applicant wages")
+	var original = rows.map(func(row): return row.get_metadata(0))
+	var x = tree.get_theme_stylebox("panel").get_margin(SIDE_LEFT)
+	for i in 3: x += tree.get_column_width(i)
+	var header = Vector2(x + 20, tree.get_item_area_rect(rows[0], 0).position.y / 2)
+	for direction in [1, -1, 0]:
+		await table_click(tree, header)
+		var sorted_rows = tree.get_root().get_children()
+		var pay = sorted_rows.map(func(row): return int(row.get_text(3).replace("$", "").replace(",", "")))
+		var expected = pay.duplicate()
+		expected.sort()
+		if direction < 0: expected.reverse()
+		if direction == 0:
+			verify(sorted_rows.map(func(row): return row.get_metadata(0)) == original, "restore unsorted staff order")
+		else:
+			verify(pay == expected and pay.min() != pay.max(), "sort pay numerically " + str(direction))
+		verify(picked_staff(tree).size() == selection.size() and selection.all(func(id): return id in picked_staff(tree)), "sorting keeps staff picks")
+	var width = tree.get_column_width(2)
+	await table_click(tree, Vector2(x - 1, header.y), false, false, MOUSE_BUTTON_LEFT, -12)
+	verify(tree.get_column_width(2) == width - 12 and tree.get_column_title(2) == "Skill", "resize skill without sorting")
+	await table_click(tree, header, false, false, MOUSE_BUTTON_RIGHT)
+	var menus = root.find_children("*", "PopupMenu", true, false).filter(func(m): return m.visible)
+	verify(menus.size() == 1, "right click staff header opens columns")
+	if menus.size() == 1:
+		var menu = menus[0]
+		for i in menu.item_count:
+			if menu.get_item_text(i).ends_with("Daily pay"):
+				menu.id_pressed.emit(menu.get_item_id(i))
+				await wait_frames(5)
+				break
+		verify(tree.columns == 4 and picked_staff(tree) == selection, "hide pay column and preserve selection")
+		menu.id_pressed.emit(menu.get_item_id(menu.item_count - 1))
+		await wait_frames(5)
+		verify(tree.columns == 5 and tree.get_column_width(2) == width, "reset staff columns")
+	mode.select(0)
+	mode.item_selected.emit(0)
+	await wait_frames(4)
+	verify(picked_staff(tree).is_empty(), "employees do not inherit candidate picks")
+	await table_click(tree, tree.get_item_area_rect(tree.get_root().get_first_child(), 0).get_center())
+	mode.select(1)
+	mode.item_selected.emit(1)
+	await wait_frames(4)
+	await table_click(tree, third, false, true)
+	verify(picked_staff(tree).size() == 1, "Shift-click starts at a visible applicant")
+	await table_click(tree, first, false, true)
+	verify(picked_staff(tree).size() == 3, "new range after switching staff views")
+	await key(KEY_A, true)
+	await table_click(tree, first, false, true)
+	verify(picked_staff(tree).size() == 1, "Shift-click resets select all without a range anchor")
+	await table_click(tree, first)
+
 func exercise():
 	root.gui_release_focus()
 	await key(KEY_X, true)
@@ -182,6 +275,7 @@ func exercise():
 	staff_mode.select(1)
 	staff_mode.item_selected.emit(1)
 	await wait_frames(5)
+	await staff_table_input(tree, staff_mode)
 	var interview = visible_button("Interview candidate")
 	verify(interview != null, "applicant interview available")
 	if interview:

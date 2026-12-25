@@ -36,6 +36,7 @@ public partial class StaffWindow : HudWindow
         _mode.ItemSelected += index => { _candidates = index == 1; _selected = 0; _roster = ""; Refresh(); };
         _list = Ui.DataList("staff", ["Name", "Job", "Skill", "Daily pay", "Status / notes"], [140, 100, 82, 78, 120],
             new Vector2(530, 430), () => { _roster = ""; Refresh(); }, out _columns);
+        Ui.TableSelection(_list).Changed += RefreshPayroll;
         _list.ItemSelected += () => { if (_list.GetSelected() is { } item) { _selected = (int)item.GetMetadata(0); RefreshDetails(); } };
         Ui.OnRowContextClick(_list, OpenStaffMenu);
         Ui.OnRowDoubleClick(_list, id => _session.LocateStaff(id.AsInt32()));
@@ -149,10 +150,27 @@ public partial class StaffWindow : HudWindow
         _session.ShowContextMenu(position, options);
     }
 
+    private void RefreshPayroll()
+    {
+        var sim = _session.Sim;
+        long payroll = sim.Staff.Sum(s => s.DailyWage);
+        var picks = Ui.TableSelection(_list).Picked;
+        string text = $"{sim.Staff.Count} employees · {Ui.Money(payroll)} per open day · {sim.State.Candidates.Count} available to hire";
+        if (picks.Count > 0)
+        {
+            var people = _candidates ? sim.State.Candidates : sim.Staff;
+            long pay = people.Where(s => picks.Contains(s.Id.ToString())).Sum(s => s.DailyWage);
+            text += _candidates
+                ? $"\n{picks.Count} selected · {Ui.Money(pay)} extra per open day · {Ui.Money(payroll + pay)} total if hired"
+                : $"\n{picks.Count} selected · {Ui.Money(pay)} per open day";
+        }
+        else text += "\nCtrl-click or Shift-click to compare daily pay. Ctrl+A selects the whole list.";
+        _summary.Text = text;
+    }
+
     protected override void Refresh()
     {
         var sim = _session.Sim;
-        _summary.Text = $"{sim.Staff.Count} employees. Daily pay on open days: {Ui.Money(sim.Staff.Sum(s => s.DailyWage))}. {sim.State.Candidates.Count} people available to hire.";
         var people = (_candidates ? sim.State.Candidates : sim.Staff).ToList();
         string key = $"{_candidates}|" + string.Join(',', people.Select(s => $"{s.Id}:{(s.Interviewed ? 1 : 0)}:{s.SkillScore}"));
         if (key != _roster)
@@ -166,6 +184,7 @@ public partial class StaffWindow : HudWindow
             }
             Ui.RestoreTableSelection(_list);
         }
+        RefreshPayroll();
         foreach (var person in people)
         {
             var item = _items[person.Id];

@@ -84,6 +84,9 @@ public class MultiPick<T> where T : notnull
             int to = rows.IndexOf(id);
             if (from < 0 || to < 0)
             {
+                // A filtered-out row or a different roster cannot anchor a range.
+                if (!ctrl) Picked.Clear();
+                _hasAnchor = false;
                 AddIfPickable(id);
             }
             else
@@ -170,7 +173,12 @@ public class MultiPick<T> where T : notnull
 
     public void RestoreRows()
     {
-        if (_all is null) Picked.IntersectWith(RowIds());
+        if (_all is null)
+        {
+            var rows = RowIds();
+            Picked.IntersectWith(rows);
+            if (_hasAnchor && !rows.Contains(_anchor)) _hasAnchor = false;
+        }
         Paint();
     }
 
