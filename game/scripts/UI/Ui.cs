@@ -90,6 +90,16 @@ public static class Ui
         return grid;
     }
 
+    public static void WrapFactValues(IEnumerable<Label> values)
+    {
+        foreach (var value in values)
+        {
+            value.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            value.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            value.CustomMinimumSize = new Vector2(110, 0);
+        }
+    }
+
     /// <summary>
     /// A muted label for a term. If the glossary explains it, hovering shows the explanation (and the cursor turns
     /// into a help pointer so players learn they can hover).
@@ -299,7 +309,24 @@ public static class Ui
         details.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         AllowDetailsToWrap(details, minimum);
         scroll.AddChild(details);
-        return SplitPanes(list, scroll, fixedPane: scroll, detailsWidth);
+        var split = SplitPanes(list, scroll, fixedPane: scroll, detailsWidth);
+        var tables = details.FindChildren("*", "Tree", true, false).OfType<Tree>().ToArray();
+        if (tables.Length > 0)
+        {
+            // Protect a second spreadsheet without forcing a wide saved layout beyond the window.
+            var pane = scroll;
+            foreach (var table in tables) table.VisibilityChanged += split.QueueSort;
+            split.PreSortChildren += () =>
+            {
+                float preferred = minimum;
+                foreach (var table in tables)
+                    if (table.IsVisibleInTree())
+                        preferred = Math.Max(preferred, Math.Max(table.CustomMinimumSize.X, ColumnChooser.PreferredWidthFor(table)) + 16);
+                float room = split.Size.X - list.GetCombinedMinimumSize().X - split.GetThemeConstant("separation");
+                pane.CustomMinimumSize = new Vector2(Math.Clamp(preferred, minimum, Math.Max(minimum, room)), height);
+            };
+        }
+        return split;
     }
 
     private static void AllowDetailsToWrap(Control control, float paneMinimum)

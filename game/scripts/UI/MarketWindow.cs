@@ -78,6 +78,7 @@ public partial class MarketWindow : HudWindow
         var details = Ui.Column(8, Ui.Row(8, _title, _rowActions), Ui.Callout(_advice, UiTheme.Accent), _description,
             Ui.Facts(out _facts, "Current price", "Price guide", "Wait for an order", "In your stock"),
             _orderQuantity);
+        Ui.WrapFactValues(_facts.Values);
         _restockPanel = Ui.Section("Automatic parts orders", false, out var rules);
         details.AddChild(_restockPanel);
         SpinBox Field(string name, int min, int max)
@@ -123,7 +124,7 @@ public partial class MarketWindow : HudWindow
             () => session.ShowWikiPage("db:WorldLog:Automatic%20parts%20order"))));
         details.AddChild(Ui.Section("Economy and price guide", false, out var economy));
         _macro = Ui.Text("", 480, UiTheme.Muted, 13); economy.AddChild(_macro);
-        economy.AddChild(Ui.Row(8,
+        economy.AddChild(Ui.WrappingRow(8,
             Ui.Button("Credit & bank loans", () => _session.FollowLink("market", "finances", () => _session.ShowCredit())),
             Ui.Button("City & Demographics", () => _session.FollowLink("market", "analytics", () => _session.ShowAnalyticsTab(4)))));
         details.AddChild(Ui.Section("News", false, out _news));
@@ -279,9 +280,9 @@ public partial class MarketWindow : HudWindow
         {
             _newsKey = newsKey;
             foreach (var child in _news.GetChildren()) { _news.RemoveChild(child); child.QueueFree(); }
-            if (sim.Market.News.Count == 0) _news.AddChild(Ui.Text("No news yet.", 480, UiTheme.Muted, 13));
+            if (sim.Market.News.Count == 0) _news.AddChild(Ui.Text("No news yet.", 180, UiTheme.Muted, 13));
             foreach (var n in sim.Market.News)
-                _news.AddChild(Ui.Text($"{new DealershipTycoon.Sim.Core.GameDate(n.Year, n.Month, 1).FormatMonthYear()}: {n.Headline}\n{n.Summary}", 480, null, 13));
+                _news.AddChild(Ui.Text($"{new DealershipTycoon.Sim.Core.GameDate(n.Year, n.Month, 1).FormatMonthYear()}: {n.Headline}\n{n.Summary}", 180, null, 13));
         }
     }
 

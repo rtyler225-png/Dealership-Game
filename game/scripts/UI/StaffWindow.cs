@@ -65,7 +65,7 @@ public partial class StaffWindow : HudWindow
         {
             var cap = Ui.Label(caption, UiTheme.Muted, 13);
             cap.CustomMinimumSize = new Vector2(78, 0);
-            var bar = new ProgressBar { MinValue = 0, MaxValue = 100, ShowPercentage = false, CustomMinimumSize = new Vector2(180, 10), SizeFlagsVertical = SizeFlags.ShrinkCenter };
+            var bar = new ProgressBar { MinValue = 0, MaxValue = 100, ShowPercentage = false, CustomMinimumSize = new Vector2(90, 10), SizeFlagsVertical = SizeFlags.ShrinkCenter, SizeFlagsHorizontal = SizeFlags.ExpandFill };
             var pct = Ui.Label("100%", UiTheme.Muted, 13);
             pct.CustomMinimumSize = new Vector2(44, 0);
             pct.HorizontalAlignment = HorizontalAlignment.Right;
@@ -288,20 +288,20 @@ public partial class StaffWindow : HudWindow
     {
         foreach (var child in _traitBox.GetChildren()) { _traitBox.RemoveChild(child); child.QueueFree(); }
         if (person is null) return;
-        if (person.Traits.Count == 0) { _traitBox.AddChild(Ui.Text("Nothing stands out about them.", 370, UiTheme.Muted, 13)); return; }
+        if (person.Traits.Count == 0) { _traitBox.AddChild(Ui.Text("Nothing stands out about them.", 140, UiTheme.Muted, 13)); return; }
 
         int visibleCount = showAll ? person.Traits.Count : 1;
         for (int i = 0; i < visibleCount; i++)
         {
             string id = person.Traits[i];
             bool known = _session.Content.Traits.TryGet(id, out var def);
-            _traitBox.AddChild(Ui.Text(known ? $"{def!.Name}: {def.Description}" : id, 370, known ? ToneOf(def!) : UiTheme.Muted, 14));
+            _traitBox.AddChild(Ui.Text(known ? $"{def!.Name}: {def.Description}" : id, 140, known ? ToneOf(def!) : UiTheme.Muted, 14));
         }
 
         if (!showAll && person.Traits.Count > visibleCount)
         {
             int hidden = person.Traits.Count - visibleCount;
-            _traitBox.AddChild(Ui.Text($"+ {hidden} hidden trait{(hidden == 1 ? "" : "s")} (interview to uncover)", 370, UiTheme.Muted, 13));
+            _traitBox.AddChild(Ui.Text($"+ {hidden} hidden trait{(hidden == 1 ? "" : "s")} (interview to uncover)", 140, UiTheme.Muted, 13));
         }
     }
 

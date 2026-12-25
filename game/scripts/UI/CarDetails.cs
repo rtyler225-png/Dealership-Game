@@ -264,12 +264,7 @@ public partial class CarDetails : VBoxContainer
         details.AddChild(_orphanBadge);
         details.AddChild(Ui.Facts(out _facts, "VIN", "Suits", "Mileage", "Condition", "History", "Days on lot", "Where"));
         // Ownership, auction fees and location descriptions can be much wider than the details pane.
-        foreach (var value in _facts.Values.Concat(_money.Values).Concat(_summary.Values))
-        {
-            value.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-            value.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            value.CustomMinimumSize = new Vector2(110, 0);
-        }
+        Ui.WrapFactValues(_facts.Values.Concat(_money.Values).Concat(_summary.Values));
         _historyNotes = Ui.Text(string.Empty, Width - 10, UiTheme.Muted, 12);
         details.AddChild(_historyNotes);
         details.AddChild(Ui.WrappingRow(6,

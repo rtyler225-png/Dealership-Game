@@ -2967,3 +2967,9 @@ Car details wrap long names, history, cost information and action rows when you 
 Save format 50. Existing saves use the content default until you set a discount. No scenario parameters changed.
 
 720 general UI checks, 84 populated shop checks and 859 simulation regression tests passed. The regression run excludes PerformanceSoakTests and ScenarioEconomyBalanceReport.
+
+## Build 226 - Narrow split panels
+
+Staff traits and needs, auction controls, factory specifications and market information now fit narrower detail panes. Trading history and Money account for the saved widths of visible columns in the second table when limiting divider travel. Very wide layouts can still require scrolling when the window cannot fit both tables.
+
+The audit now checks narrow panels across the game and drags the Staff and Wiki dividers both ways using mouse input. 832 general headless checks and 84 populated repair shop checks passed. No simulation or save changes.

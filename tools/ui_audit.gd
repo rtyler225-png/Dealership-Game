@@ -38,6 +38,19 @@ func inspect_panel(column, page):
 		failures += 1
 		print("AUDIT ", title, " ", page, " ", issues)
 
+func inspect_narrow(column, page):
+	if root.content_scale_factor != 1.0 or root.content_scale_size.x != 1600: return
+	for split in column.find_children("*", "HSplitContainer", true, false):
+		if not split.is_visible_in_tree() or not split.get_child(0).visible or not split.get_child(1).visible: continue
+		var before = split.split_offsets
+		var details = split.get_child(1)
+		var width = details.size.x
+		split.split_offsets = PackedInt32Array([-1 if details is ScrollContainer else int(split.size.x)])
+		await inspect_panel(column, "narrow " + page)
+		verify(details.size.x <= width + 1 and details.size.x >= details.custom_minimum_size.x, "narrow divider " + page)
+		split.split_offsets = before
+		await wait_frames(4)
+
 func check_edges():
 	var screen = root.get_visible_rect()
 	for item in root.find_children("*", "Control", true, false):
@@ -115,6 +128,37 @@ func panel_named(title):
 			return column
 	return null
 
+func drag_divider(panel, caption):
+	var split = panel.find_children("*", "HSplitContainer", true, false)[0]
+	var left = split.get_child(0)
+	var right = split.get_child(1)
+	var original = left.size.x
+	var goal = minf(45, right.size.x - right.get_combined_minimum_size().x)
+	verify(goal > 5, caption + " has room to grow the table")
+	if goal <= 5: return
+	for delta in [goal, -goal]:
+		var grip = split.get_drag_area_controls()[0]
+		var start = grip.get_global_transform_with_canvas() * (grip.size / 2)
+		var move = InputEventMouseMotion.new()
+		move.position = start
+		root.push_input(move, true)
+		var click = InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.position = start
+		click.pressed = true
+		root.push_input(click, true)
+		move = InputEventMouseMotion.new()
+		move.button_mask = MOUSE_BUTTON_MASK_LEFT
+		move.relative = Vector2(delta, 0)
+		move.position = start + move.relative
+		root.push_input(move, true)
+		click = InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.position = move.position
+		root.push_input(click, true)
+		await inspect_panel(panel, caption + " drag " + str(delta))
+		verify(absf(left.size.x - original - maxf(delta, 0)) <= 2, caption + " mouse drag " + str(delta))
+
 func exercise():
 	root.gui_release_focus()
 	await key(KEY_X, true)
@@ -127,6 +171,7 @@ func exercise():
 	var rows = tree.get_root().get_children()
 	var count = rows.filter(func(row): return is_equal_approx(row.get_custom_bg_color(0).a, 0.22)).size()
 	verify(count == rows.size() and count > 0, "select all immediately after opening Staff")
+	await drag_divider(staff, "Staff")
 	staff.get_child(0).get_child(2).pressed.emit()
 	await wait_frames(4)
 	verify(not staff.get_child(2).visible, "roll up")
@@ -261,6 +306,7 @@ func exercise():
 		var wiki = panel_named("World Wiki")
 		verify(wiki.is_visible_in_tree() and wiki.find_children("*", "LineEdit", true, false).any(func(l): return l.text == "Inventory automation"), "open filtered automation history")
 		verify(wiki.find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree() and l.text.begins_with("0 results.")), "no automation history before first midnight")
+		await drag_divider(wiki, "Wiki")
 		await key(KEY_X, true)
 		await key(KEY_P)
 	var buying = visible_button("Buying")
@@ -905,6 +951,7 @@ func run():
 				for i in tabs.get_tab_count():
 					tabs.current_tab = i
 					await inspect_panel(col, tabs.get_tab_title(i))
+					await inspect_narrow(col, tabs.get_tab_title(i))
 					if title == "Analytics & Reports":
 						for t in tabs.find_children("*", "Tree", true, false):
 							if t.is_visible_in_tree() and t.get_root() and t.get_root().get_first_child():
@@ -993,12 +1040,14 @@ func run():
 				for item in topics.get_root().get_children():
 					item.select(0)
 					await inspect_panel(col, item.get_text(0))
+					await inspect_narrow(col, item.get_text(0))
 				topics.get_root().get_first_child().select(0)
 			for button in col.find_children("*", "Button", true, false):
 				if not button.is_visible_in_tree(): continue
 				if (title == "Store policies" and button.button_group) or button.text in ["Parts and stock", "Car prices", "Show database", "Hide database"]:
 					button.emit_signal("pressed")
 					await inspect_panel(col, button.text)
+					await inspect_narrow(col, button.text)
 					if button.text == "Parts and stock":
 						var panels = col.find_children("*", "Button", true, false).filter(func(b): return b.text.ends_with("Automatic parts orders"))
 						verify(panels.size() == 1, "automatic order settings")
@@ -1063,6 +1112,8 @@ func run():
 					mode.select(i)
 					mode.item_selected.emit(i)
 					await inspect_panel(col, mode.text)
+					await inspect_narrow(col, mode.text)
+			await inspect_narrow(col, title)
 		verify(opened == 16, "all windows open")
 	await exercise()
 	print("CHECKS ", checks, " failures ", failures)

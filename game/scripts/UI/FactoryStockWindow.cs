@@ -91,15 +91,16 @@ public partial class FactoryStockWindow : HudWindow
             SmallGhost("None", () => _pick.Set([]), "Clear the trim selection"));
         var left = Ui.Column(6, _pickRow, _list);
 
-        _title = Ui.Text("", 270, UiTheme.Accent, 20);
+        _title = Ui.Text("", 95, UiTheme.Accent, 20);
         _title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _specWiki = Ui.Button("View specs in Wiki", () =>
         {
             if (_selected.Length > 0) _session.FollowLink("factory", "catalog", () => _session.ShowWikiPage("spec:" + _selected));
         }, "Open this trim's factory specifications and history in the World Wiki");
         _advice = Ui.Text("", 360, null, 14);
-        var details = Ui.Column(8, Ui.Row(8, _title, _specWiki), Ui.Callout(_advice, UiTheme.Accent),
+        var details = Ui.Column(8, _title, _specWiki, Ui.Callout(_advice, UiTheme.Accent),
             Ui.Facts(out _facts, "Suits", "Body", "Engine", "Power", "Fuel economy", "Sticker price", "Factory invoice", "Delivery", "Profit at sticker", "On your lot now"));
+        Ui.WrapFactValues(_facts.Values);
         Body.AddChild(Ui.ListAndDetails(left, details, 400, 418));
         session.SimEventRaised += OnSimEvent;
     }

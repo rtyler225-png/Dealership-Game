@@ -67,7 +67,7 @@ public partial class AuctionWindow : HudWindow
     private PanelContainer _callout = null!;
     private StyleBoxFlat _calloutStyle = null!;
     private Label _advice = null!;
-    private HBoxContainer _actions = null!;
+    private Control _actions = null!;
     private Button _inspectButton = null!;
     private Button _liveButton = null!;
     private Button _lotWiki = null!;
@@ -474,7 +474,7 @@ public partial class AuctionWindow : HudWindow
         _liveButton = UiTheme.Primary(Ui.Button("Bid live", StartLive));
         _openCar = Ui.Button("Open bought car", () => OpenBoughtCar(_selectedLotId));
         _inspectButton = Ui.Button("Inspect", () => _session.Issue(new InspectLotCommand(_selectedLotId)));
-        _actions = Ui.Row(8, _liveButton, _inspectButton);
+        _actions = Ui.WrappingRow(8, _liveButton, _inspectButton);
         foreach (var button in new[] { _liveButton, _inspectButton })
         {
             button.CustomMinimumSize = new Vector2(0, 36);
@@ -486,11 +486,11 @@ public partial class AuctionWindow : HudWindow
         _absentee.ValueChanged += _ => RefreshMaxBidQuote();
         _absentee.GetLineEdit().TextSubmitted += _ => LeaveMaxBid();
         _absenteeButton = Ui.Button("Leave max bid", LeaveMaxBid);
-        var absenteeSection = Ui.Section("Can't stay for the sale? Leave a max bid", false, out var absenteeBody,
+        var absenteeSection = Ui.Section("Leave a max bid", false, out var absenteeBody,
             "The auctioneer bids for you, up to your limit");
         absenteeBody.AddChild(Ui.Text("The auctioneer bids for you, up to your limit. If your limit beats every other dealer, "
             + "you win it for one step over the next-best bid. You find out right away.", Width - 10, UiTheme.Muted, 13));
-        absenteeBody.AddChild(Ui.Row(8, Ui.Label("Up to"), _absentee, _absenteeButton));
+        absenteeBody.AddChild(Ui.WrappingRow(8, Ui.Label("Up to"), _absentee, _absenteeButton));
         absenteeBody.AddChild(_absenteeQuote);
         _absenteeSection = Ui.Column(6, new HSeparator(), absenteeSection);
 
@@ -502,11 +502,11 @@ public partial class AuctionWindow : HudWindow
 
     private void BuildBlock()
     {
-        _blockTitle = Ui.Label(string.Empty, UiTheme.Accent, 18);
+        _blockTitle = Ui.Text(string.Empty, 160, UiTheme.Accent, 18);
         _price = Ui.Label(string.Empty, Colors.White, 32);
         _calls = Ui.Label(string.Empty, UiTheme.Accent, 18);
         _calls.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        _leader = Ui.Label(string.Empty, null, 17);
+        _leader = Ui.Text(string.Empty, 160, null, 17);
 
         _bidButton = UiTheme.Primary(Ui.Button("Bid", () => Bid(1), "Raise the bid one step. Shortcut: Space"));
         _jumpButton = Ui.Button("Jump", () => Bid(AuctionBidCommand.JumpSteps), "Raise three steps at once: nervous dealers may fold. Shortcut: J");
@@ -528,9 +528,9 @@ public partial class AuctionWindow : HudWindow
 
         _block = Ui.Column(8,
             _blockTitle,
-            Ui.Row(16, _price, _calls),
+            Ui.WrappingRow(16, _price, _calls),
             _leader,
-            Ui.Row(8, _bidButton, _jumpButton, _dropButton, _doneButton, _openWonCar),
+            Ui.WrappingRow(8, _bidButton, _jumpButton, _dropButton, _doneButton, _openWonCar),
             _limit,
             new HSeparator(),
             Ui.Label("In the room", UiTheme.Muted, 13), _rivals,
@@ -992,9 +992,9 @@ public partial class AuctionWindow : HudWindow
             _rivalRows.Clear();
             foreach (var bidder in run.Bidders)
             {
-                var nameLabel = Ui.Label(bidder.Rival.Name);
-                nameLabel.CustomMinimumSize = new Vector2(200, 0);
-                var moodLabel = Ui.Label();
+                var nameLabel = Ui.Text(bidder.Rival.Name, 125);
+                nameLabel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+                var moodLabel = Ui.Text("", 110);
                 _rivals.AddChild(Ui.Row(8, nameLabel, moodLabel));
                 _rivalRows.Add((nameLabel, moodLabel));
             }
