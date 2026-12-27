@@ -566,35 +566,7 @@ func exercise():
 	if exclude: exclude.button_pressed = true
 	await create_timer(0.45).timeout
 	verify(panel_named("Your cars").find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree() and l.text.contains("Dealer sale off · Excluded for this car.") and l.text.contains("Price cut on · Excluded for this car.")), "car details separate inactive sale from active cut protection")
-	var car_panel = panel_named("Your cars")
-	var midnight = visible_button("Midnight review")
-	verify(midnight != null, "open midnight stock decisions")
-	if midnight:
-		midnight.pressed.emit()
-		await inspect_panel(car_panel, "midnight review")
-		var checks_table = car_panel.find_children("*", "Tree", true, false).filter(func(t): return t.is_visible_in_tree())[0]
-		var decisions = checks_table.get_root().get_children()
-		verify(decisions.size() == inventory.get_root().get_child_count(), "review includes skipped stock")
-		checks_table.grab_focus()
-		await key(KEY_A, true)
-		verify(decisions.all(func(row): return is_equal_approx(row.get_custom_bg_color(0).a, 0.22)), "select all midnight decisions")
-		verify(await choose_menu("Dealer reasons ▾", "Off · Protected"), "pick protected dealer stock with rule off")
-		verify(await choose_menu("Price cut reasons ▾", "Protected"), "pick protected markdown stock")
-		verify(str(checks_table.get_selected().get_metadata(0)) == str(protected_id), "inspect protected car")
-		visible_button("Automation history").pressed.emit()
-		await wait_frames(6)
-		var go_back = visible_button("Back to Cars")
-		verify(go_back != null and panel_named("World Wiki").find_children("*", "LineEdit", true, false).any(func(l): return l.text == "Inventory automation"), "review links to automation history")
-		if go_back:
-			go_back.pressed.emit()
-			await wait_frames(6)
-		var use = visible_button("Use picks in Cars")
-		verify(use != null and not use.disabled and str(checks_table.get_selected().get_metadata(0)) == str(protected_id), "history restores midnight review")
-		if use:
-			use.pressed.emit()
-			await wait_frames(6)
-			var kept = inventory.get_root().get_children().filter(func(row): return is_equal_approx(row.get_custom_bg_color(0).a, 0.22))
-			verify(kept.size() == 1 and kept[0].get_metadata(0) == protected_id, "transfer just the protected car")
+	verify(visible_button("Midnight review") == null, "midnight review sub-screen removed")
 	inventory.grab_focus()
 	await key(KEY_A, true)
 	await inspect_panel(panel_named("Your cars"), "hold versus dealer sale")
@@ -677,10 +649,7 @@ func exercise():
 		edit.text = "no_such_inventory_car"
 		edit.text_changed.emit(edit.text)
 		await wait_frames(5)
-		midnight.pressed.emit()
-		await inspect_panel(car_panel, "empty midnight review")
-		verify(visible_button("Use picks in Cars").disabled and visible_button("Dealer reasons ▾").disabled and visible_button("Price cut reasons ▾").disabled, "empty search blocks midnight selections")
-		visible_button("Back to cars").pressed.emit()
+		verify(inventory.get_root().get_child_count() == 0, "empty inventory search shows no rows")
 		edit.text = ""
 		edit.text_changed.emit("")
 		await wait_frames(5)
@@ -1065,12 +1034,6 @@ func audit_shop():
 				verify(checks_found == 2, "saved inventory review columns")
 				var floors = range(inventory.columns).filter(func(i): return inventory.get_column_title(i) == "Staff minimum")
 				verify(floors.size() == 1 and inventory.get_root().get_children().all(func(row): return row.get_text(floors[0]).begins_with("$") and row.get_tooltip_text(floors[0]).contains("Maximum discount")), "staff minimum in inventory table")
-				visible_button("Midnight review").pressed.emit()
-				await inspect_panel(cars_panel, "midnight review of pending repairs")
-				var review_tree = cars_panel.find_children("*", "Tree", true, false).filter(func(t): return t.is_visible_in_tree())[0]
-				var review_ids = review_tree.get_root().get_children().map(func(r): return str(r.get_metadata(0)))
-				verify(review_ids.size() == ids.size() and review_ids.all(func(id): return id in ids), "midnight review respects stock filter")
-				verify(review_tree.get_root().get_children().all(func(row): return row.get_text(1).ends_with("Repairs") and row.get_text(2).ends_with("Repairs") and row.get_text(3) == "—" and row.get_text(4) == "—"), "pending jobs excluded from midnight amounts")
 
 func run():
 	if not OS.get_user_data_dir().replace("\\", "/").contains("/build/ui-audit/"):

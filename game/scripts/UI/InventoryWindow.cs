@@ -133,9 +133,7 @@ public partial class InventoryWindow : HudWindow
             _markup,
             Ui.Button("Apply to every car", () => { _markup.Apply(); CarActions.PriceEveryCar(_session, _markup.Value / 100.0); },
                 "Set every asking price to the guide price plus this much. Around +8% leaves room for haggling.")));
-        var midnight = Ui.Button("Midnight review", OpenMidnight,
-            "Compare dealer sales and price cuts for the cars shown, including skipped cars.");
-        var left = Ui.Column(6, Ui.Row(6, _search, _filter, midnight), picks, _tree, BuildBulk(), pricing, BuildArrivals());
+        var left = Ui.Column(6, Ui.Row(6, _search, _filter), picks, _tree, BuildBulk(), pricing, BuildArrivals());
 
         _details = new CarDetails();
         _details.Bind(session, showName: true);
@@ -149,11 +147,9 @@ public partial class InventoryWindow : HudWindow
         _stockSplit = Ui.ListAndDetails(left, right, CarDetails.Width + 22, 540, out _detailScroll);
         Body.AddChild(_stockSplit);
         Body.AddChild(BuildDealerBreakdown());
-        Body.AddChild(BuildMidnight());
         session.SimulationReplaced += () =>
         {
             HideDealerBreakdown();
-            HideMidnight();
             _signature = string.Empty;
             _fallbackId = 0;
             _visibleIds.Clear();
@@ -165,7 +161,6 @@ public partial class InventoryWindow : HudWindow
             if (name == "inventory")
             {
                 HideDealerBreakdown();
-                HideMidnight();
                 RevealSelectedCar();
             }
         };
@@ -189,9 +184,6 @@ public partial class InventoryWindow : HudWindow
     public override Action CaptureReturn(int? sourceRow)
     {
         int carId = sourceRow ?? ShownCarId;
-        bool reviewing = _midnight.Visible;
-        var reviewPicks = Ui.TableSelection(_checks).Picked.ToHashSet();
-        var reviewPosition = reviewing ? Ui.PreserveTableState(_checks) : null;
         var sort = ListSorter.Capture(_tree);
         string search = _search.Text;
         int filter = _filter.Selected;
@@ -200,7 +192,6 @@ public partial class InventoryWindow : HudWindow
         int detailScroll = _detailScroll.ScrollVertical;
         return () =>
         {
-            if (reviewing) HideMidnight();
             ListSorter.Restore(_tree, sort);
             _search.Text = search;
             _filter.Select(filter);
@@ -212,12 +203,6 @@ public partial class InventoryWindow : HudWindow
             _pick.Set(picked.Where(_visibleIds.Contains));
             Ui.RestoreListScroll(_tree, listScroll);
             Ui.RestoreDetailScroll(_detailScroll, detailScroll);
-            if (reviewing)
-            {
-                OpenMidnight();
-                Ui.TableSelection(_checks).Set(_checkRows.Select(r => r.Id.ToString()).Where(reviewPicks.Contains));
-                reviewPosition?.Invoke();
-            }
         };
     }
 
@@ -401,13 +386,6 @@ public partial class InventoryWindow : HudWindow
     public override void _UnhandledInput(InputEvent input)
     {
         if (!Visible || Minimized || !IsFrontmost() || input is not InputEventKey { Pressed: true, Echo: false, CtrlPressed: true } chord) return;
-        if (_midnight.Visible)
-        {
-            if (chord.PhysicalKeycode != Key.A) return;
-            Ui.TableSelection(_checks).Set(_checkRows.Select(r => r.Id.ToString()));
-            GetViewport().SetInputAsHandled();
-            return;
-        }
         if (_dealerPage.Visible)
         {
             if (chord.PhysicalKeycode != Key.A) return;
@@ -514,7 +492,6 @@ public partial class InventoryWindow : HudWindow
     protected override void Refresh()
     {
         if (_dealerPage.Visible) { RefreshDealerBreakdown(); return; }
-        if (_midnight.Visible) { RefreshMidnight(); return; }
         var sim = _session.Sim;
         RefreshArrivals(sim);
         bool showChecks = _columns.Slot("Dealer check") >= 0 || _columns.Slot("Cut check") >= 0;

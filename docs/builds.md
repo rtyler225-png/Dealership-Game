@@ -2989,3 +2989,9 @@ Back restores the selected group, Shift-click starting row, sort and scroll posi
 Filtering out a borrower now clears their details and actions. Empty filters explain how to see all loans. Selling a note, writing off a balance and ordering early repossession ask for confirmation with the borrower, car and balance. Selling also shows the cash offer and write-off. A changed balance, missed payment count, status or offer invalidates the confirmation.
 
 No simulation, balance or save changes.
+
+## Build 229 - Remove redundant Midnight review screen
+
+Removed the separate `Midnight review` sub-screen and button from `Your cars`. Overnight dealer-sale and price-cut previews, individual and bulk protections, optional `Dealer check` / `Cut check` columns, and automation history remain available directly in `Your cars`, car details, and `Store policies → Selling`.
+
+865 general UI checks, 81 populated shop checks and 859 simulation regression tests passed (excluding `PerformanceSoakTests` and `ScenarioEconomyBalanceReport`). No simulation, balance or save changes.
