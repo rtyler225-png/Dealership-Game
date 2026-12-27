@@ -65,11 +65,21 @@ public static class UiTheme
 
         theme.SetColor("font_color", "Label", TextPrimary);
         theme.SetColor("font_color", "CheckBox", TextPrimary);
+        theme.SetColor("font_hover_color", "CheckBox", Colors.White);
+        theme.SetColor("font_pressed_color", "CheckBox", TextPrimary);
+        theme.SetColor("font_hover_pressed_color", "CheckBox", Colors.White);
+        theme.SetColor("font_disabled_color", "CheckBox", Muted with { A = 0.5f });
         theme.SetStylebox("normal", "CheckBox", new StyleBoxEmpty());
         theme.SetStylebox("hover", "CheckBox", new StyleBoxEmpty());
         theme.SetStylebox("pressed", "CheckBox", new StyleBoxEmpty());
         theme.SetStylebox("hover_pressed", "CheckBox", new StyleBoxEmpty());
+        theme.SetStylebox("disabled", "CheckBox", new StyleBoxEmpty());
         theme.SetStylebox("focus", "CheckBox", new StyleBoxEmpty());
+        theme.SetConstant("h_separation", "CheckBox", 8);
+        theme.SetIcon("unchecked", "CheckBox", CheckBoxIcon(checkedBox: false, disabled: false));
+        theme.SetIcon("checked", "CheckBox", CheckBoxIcon(checkedBox: true, disabled: false));
+        theme.SetIcon("unchecked_disabled", "CheckBox", CheckBoxIcon(checkedBox: false, disabled: true));
+        theme.SetIcon("checked_disabled", "CheckBox", CheckBoxIcon(checkedBox: true, disabled: true));
 
         var field = Color.FromHtml("#12161C");
         theme.SetStylebox("normal", "LineEdit", Box(field, 8, 4));
@@ -208,5 +218,66 @@ public static class UiTheme
     {
         var label = Ui.Label(text.ToUpperInvariant(), Muted, 12);
         return label;
+    }
+
+    private static ImageTexture CheckBoxIcon(bool checkedBox, bool disabled)
+    {
+        const int size = 18;
+        const float center = size * 0.5f;
+        const float halfSize = 8.0f;
+        const float radius = 3.0f;
+        const float border = 1.75f;
+        var image = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
+        var inner = new Vector2(halfSize - radius, halfSize - radius);
+
+        Color fill = checkedBox
+            ? (disabled ? Accent with { A = 0.45f } : Accent)
+            : (disabled ? Color.FromHtml("#141921") with { A = 0.45f } : Color.FromHtml("#141921"));
+        Color stroke = checkedBox
+            ? fill
+            : (disabled ? Muted with { A = 0.40f } : Color.FromHtml("#A6B4C6"));
+        Color mark = disabled ? OnAccent with { A = 0.70f } : OnAccent;
+
+        var a = new Vector2(4.6f, 9.3f);
+        var b = new Vector2(7.7f, 12.4f);
+        var c = new Vector2(13.4f, 5.9f);
+
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                var p = new Vector2(x + 0.5f, y + 0.5f);
+                var q = new Vector2(MathF.Abs(p.X - center) - inner.X, MathF.Abs(p.Y - center) - inner.Y);
+                float d = new Vector2(MathF.Max(q.X, 0f), MathF.Max(q.Y, 0f)).Length()
+                    + MathF.Min(MathF.Max(q.X, q.Y), 0f) - radius;
+                float outerAlpha = Math.Clamp(0.5f - d, 0f, 1f);
+                if (outerAlpha <= 0f)
+                {
+                    image.SetPixel(x, y, Colors.Transparent);
+                    continue;
+                }
+
+                float borderMix = Math.Clamp(d + border, 0f, 1f);
+                var color = fill.Lerp(stroke, borderMix);
+                if (checkedBox)
+                {
+                    float dist = MathF.Min(SegmentDistance(p, a, b), SegmentDistance(p, b, c));
+                    float checkMix = Math.Clamp(1.5f - dist, 0f, 1f);
+                    color = color.Lerp(mark, checkMix);
+                }
+
+                color.A *= outerAlpha;
+                image.SetPixel(x, y, color);
+            }
+        }
+
+        return ImageTexture.CreateFromImage(image);
+    }
+
+    private static float SegmentDistance(Vector2 p, Vector2 a, Vector2 b)
+    {
+        var ab = b - a;
+        float t = Math.Clamp((p - a).Dot(ab) / ab.LengthSquared(), 0f, 1f);
+        return p.DistanceTo(a + ab * t);
     }
 }

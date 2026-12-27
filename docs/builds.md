@@ -2995,3 +2995,9 @@ No simulation, balance or save changes.
 Removed the separate `Midnight review` sub-screen and button from `Your cars`. Overnight dealer-sale and price-cut previews, individual and bulk protections, optional `Dealer check` / `Cut check` columns, and automation history remain available directly in `Your cars`, car details, and `Store policies → Selling`.
 
 865 general UI checks, 81 populated shop checks and 859 simulation regression tests passed (excluding `PerformanceSoakTests` and `ScenarioEconomyBalanceReport`). No simulation, balance or save changes.
+
+## Build 230 - High-contrast checkbox icons
+
+Added custom 18×18 anti-aliased `CheckBox` icons in `UiTheme` for `unchecked`, `checked`, `unchecked_disabled`, and `checked_disabled` states (bright `#A6B4C6` border on `#141921` fill when unchecked; amber `#E8A33D` fill with dark checkmark when checked), plus explicit hover, pressed, and disabled font colors, a `disabled` stylebox, and `h_separation = 8`. This fixes nearly invisible unchecked checkboxes on dark panels across Store policies, Car details, Analytics, and Settings.
+
+867 general UI checks (including two new icon/contrast checks) and 81 populated shop checks passed. UI-only; no simulation, balance, or save changes.

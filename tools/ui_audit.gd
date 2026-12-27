@@ -559,6 +559,13 @@ func exercise():
 			protected_id = item.get_metadata(0)
 			break
 	verify(protect != null, "individual price protection")
+	if protect:
+		var unchecked_icon = protect.get_theme_icon("unchecked", "CheckBox")
+		var checked_icon = protect.get_theme_icon("checked", "CheckBox")
+		verify(unchecked_icon is ImageTexture and checked_icon is ImageTexture and unchecked_icon.get_size() == Vector2(18, 18) and checked_icon.get_size() == Vector2(18, 18), "custom checkbox icons loaded")
+		var border_px = unchecked_icon.get_image().get_pixel(9, 1)
+		var fill_px = checked_icon.get_image().get_pixel(3, 3)
+		verify(border_px.get_luminance() > 0.5 and fill_px.r > 0.8, "checkbox unchecked border and checked fill contrast")
 	verify(panel_named("Your cars").find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree() and l.tooltip_text.begins_with("Staff can take up to $0 off asking")), "firm asking price in car details")
 	if protect: protect.button_pressed = true
 	var exclude = visible_button("Exclude from automatic dealer sales")
