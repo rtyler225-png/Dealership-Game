@@ -149,6 +149,11 @@ public sealed record MoveCarCommand(int CarId, int StallId) : ISimCommand
         {
             car.HeldOffSale = car.HeldForStandard = false;
         }
+        else if (!car.IsServiceVehicle && !sim.IsAwaitingRepair(car) && stall.Role == Grid.StallRole.OffSale)
+        {
+            car.HeldOffSale = true;
+            car.HeldForStandard = false;
+        }
 
         sim.RequestCarMove(car, stall);
         return CommandResult.Ok;

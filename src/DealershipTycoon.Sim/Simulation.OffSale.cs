@@ -131,6 +131,30 @@ public sealed partial class Simulation
             .ThenBy(s => s.Id)
             .FirstOrDefault();
 
+    /// <summary>
+    /// True when a parked car is meant to be for sale (not held off sale, not a service vehicle, not awaiting
+    /// repair, and not mid-deal) but is sitting in an overflow or non-display space.
+    /// </summary>
+    internal bool NeedsDisplayStall(Car car) =>
+        car.Status == CarStatus.OnStall
+        && !car.IsServiceVehicle
+        && !car.HeldOffSale
+        && !IsAwaitingRepair(car)
+        && !HasShopper(car.Id)
+        && World.FindStall(car.StallId) is { Role: not StallRole.Display };
+
+    /// <summary>The highest-visibility free For sale space, or null when every display spot is occupied or reserved.</summary>
+    internal ParkingStall? FreeDisplayStall() =>
+        World.Floors.SelectMany(f => f.Stalls)
+            .Where(s => s.IsFree && s.Role == StallRole.Display)
+            .OrderByDescending(StallVisibility)
+            .ThenBy(s => s.Id)
+            .FirstOrDefault();
+
+    /// <summary>True when there is a queued porter move or an overflow sellable car waiting for an open display space.</summary>
+    internal bool HasPorterWork() =>
+        _porterJobs.Count > 0 || (FreeDisplayStall() is not null && Cars.Values.Any(NeedsDisplayStall));
+
     /// <summary>Sends a parked car to a better-suited space, if one is free.</summary>
     private void MoveToFittingSpace(Car car)
     {

@@ -33,6 +33,30 @@ internal static class PorterWork
             return true;
         }
 
+        // Move overflow sellable cars into open For sale spaces as soon as one frees up.
+        if (sim.FreeDisplayStall() is { } display)
+        {
+            var overflow = sim.Cars.Values
+                .Where(sim.NeedsDisplayStall)
+                .OrderBy(c => c.AcquiredDay)
+                .ThenBy(c => c.Id)
+                .FirstOrDefault();
+            if (overflow is not null)
+            {
+                display.ReservedForCarId = overflow.Id;
+                overflow.Status = CarStatus.Moving;
+                mind.CarId = overflow.Id;
+                mind.TargetStallId = display.Id;
+                mind.Task = StaffTask.GoingToCar;
+                if (sim.ViewingSpot(overflow, person.Position) is not { } spot || !sim.WalkTo(person, spot))
+                {
+                    person.StopMoving();
+                }
+
+                return true;
+            }
+        }
+
         // Idle porters also walk over and jump-start cars whose batteries went flat on the lot.
         var flatCar = sim.Cars.Values
             .Where(c => c.Status == CarStatus.OnStall && c.BatteryFlat && c.StallId != 0

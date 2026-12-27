@@ -366,7 +366,7 @@ internal sealed class StaffSystem : ISimSystem
                     break;
                 }
 
-                bool canTakeWorkOnTheWay = mind.Role == "salesperson" || mind.Role == "porter" && sim.PorterJobs.Count > 0;
+                bool canTakeWorkOnTheWay = mind.Role == "salesperson" || mind.Role == "porter" && sim.HasPorterWork();
                 if (canTakeWorkOnTheWay && now % SimTime.TicksPerMinute == 0 && FindWork(sim, person, mind)) break;
 
                 if (person.Advance(walk))
@@ -520,7 +520,7 @@ internal sealed class StaffSystem : ISimSystem
         {
             GoHome(sim, person, mind);
         }
-        else if (mind.Role == "porter" && sim.PorterJobs.Count > 0)
+        else if (mind.Role == "porter" && sim.HasPorterWork())
         {
             person.StopMoving();
             mind.Task = StaffTask.Idle;

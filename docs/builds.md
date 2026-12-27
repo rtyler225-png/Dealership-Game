@@ -3001,3 +3001,11 @@ Removed the separate `Midnight review` sub-screen and button from `Your cars`. O
 Added custom 18×18 anti-aliased `CheckBox` icons in `UiTheme` for `unchecked`, `checked`, `unchecked_disabled`, and `checked_disabled` states (bright `#A6B4C6` border on `#141921` fill when unchecked; amber `#E8A33D` fill with dark checkmark when checked), plus explicit hover, pressed, and disabled font colors, a `disabled` stylebox, and `h_separation = 8`. This fixes nearly invisible unchecked checkboxes on dark panels across Store policies, Car details, Analytics, and Settings.
 
 867 general UI checks (including two new icon/contrast checks) and 81 populated shop checks passed. UI-only; no simulation, balance, or save changes.
+
+## Build 231 - Porters refill open display spaces from overflow
+
+When Display (`For sale`) spaces are full and sellable cars overflow into `OffSale` or `ServiceQueue` spaces, on-shift porters now automatically drive the oldest overflow cars into Display spaces as soon as one opens up. Porters chain directly between overflow moves and turn around while returning to their post without skipping explicit move orders. Cars that are held off sale, held below arrival standard, awaiting repair, mid-deal, or service vehicles stay put.
+
+Manually moving a non-service, non-repair car into an `OffSale` space now marks it owner-held (`HeldOffSale = true`) so porters do not pull it back onto display. Firing a porter who is walking to a car re-queues that move so another porter finishes it (or it completes immediately if no porters remain). Updated `CarDetails` overflow status text and the porter role description.
+
+863 simulation regression tests (including 4 new `OffSaleTests`), 867 general UI checks, and 81 populated shop checks passed. No save format or balance changes (Save stays v50).

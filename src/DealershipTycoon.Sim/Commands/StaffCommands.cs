@@ -88,6 +88,11 @@ public sealed record FireCommand(int StaffId) : ISimCommand
                 sim.FreeLift(mind.LiftObjectId);
             }
 
+            if (mind.Role == "porter" && mind.Task == StaffTask.GoingToCar && mind.TargetStallId != 0)
+            {
+                sim.RequeuePorterMove(mind.CarId, mind.TargetStallId);
+            }
+
             sim.RemovePerson(person);
         }
 

@@ -44,6 +44,14 @@ public sealed partial class Simulation
         return true;
     }
 
+    internal void RequeuePorterMove(int carId, int stallId)
+    {
+        if (!_porterJobs.Contains((carId, stallId)))
+        {
+            _porterJobs.Add((carId, stallId));
+        }
+    }
+
     internal bool TakePorterJob(out int carId, out int stallId)
     {
         if (_porterJobs.Count == 0)
@@ -103,7 +111,7 @@ public sealed partial class Simulation
     internal bool CanTakeIntoShop(Car car) => car.Status == CarStatus.InRecon
         || car.Status is CarStatus.OnStall or CarStatus.AwaitingStall && !HasShopper(car.Id);
 
-    private bool HasShopper(int carId) =>
+    internal bool HasShopper(int carId) =>
         _deals.Values.Any(d => d.Status == DealStatus.Open && d.CarId == carId)
         || _people.Values.Any(p => p.Customer is { State: CustomerState.GoingToWait or CustomerState.WaitingForHelp
             or CustomerState.WithSalesperson or CustomerState.Signing } customer && customer.TargetCarId == carId)

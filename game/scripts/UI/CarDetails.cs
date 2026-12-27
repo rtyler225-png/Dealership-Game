@@ -793,7 +793,9 @@ public partial class CarDetails : VBoxContainer
                 : car.HeldOffSale
                 ? ("Off sale", "You took it off sale, so nobody can buy it. It still costs loan interest.", UiTheme.Muted)
                 : sim.World.FindStall(car.StallId)!.Role == StallRole.OffSale
-                ? ("Off sale", "It's parked in an Off sale space, so nobody can buy it. Put it on sale to change that.", UiTheme.Muted)
+                ? (sim.Staff.Any(s => s.Role == "porter")
+                    ? ("Overflow", "Parked in an Off sale space while For sale spaces are full. A porter will move it to For sale as soon as a spot opens.", UiTheme.Muted)
+                    : ("Off sale", "It's parked in an Off sale space, so nobody can buy it. Put it on sale once a For sale space opens, or hire a porter to move overflow cars automatically.", UiTheme.Muted))
                 : ("Not for sale here", $"Its space is marked \"{SpaceUse.Name(sim.World.FindStall(car.StallId)!.Role)}\", so nobody can buy it. Put it on sale, or take it off sale to keep it there.", UiTheme.Accent);
         }
 

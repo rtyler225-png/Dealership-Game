@@ -9,7 +9,7 @@
     },
     {
       "id": "porter", "name": "Porter",
-      "description": "Moves cars around the lot, into the repair shop and out to the road.",
+      "description": "Moves cars around the lot, refills open For sale spaces from overflow, and jump-starts flat batteries.",
       "dailyWageMin": 28, "dailyWageMax": 42
     },
     {
