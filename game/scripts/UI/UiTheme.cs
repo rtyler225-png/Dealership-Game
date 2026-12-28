@@ -123,6 +123,13 @@ public static class UiTheme
         theme.SetColor("font_color", "Tree", TextPrimary);
         theme.SetColor("font_selected_color", "Tree", Colors.White);
         theme.SetColor("guide_color", "Tree", PanelBorder with { A = 0.5f });
+
+        var hGrabber = SplitGrabberIcon(horizontal: true);
+        var vGrabber = SplitGrabberIcon(horizontal: false);
+        theme.SetIcon("grabber", "VSplitContainer", hGrabber);
+        theme.SetIcon("h_grabber", "VSplitContainer", hGrabber);
+        theme.SetIcon("grabber", "HSplitContainer", vGrabber);
+        theme.SetIcon("v_grabber", "HSplitContainer", vGrabber);
         return theme;
     }
 
@@ -218,6 +225,35 @@ public static class UiTheme
     {
         var label = Ui.Label(text.ToUpperInvariant(), Muted, 12);
         return label;
+    }
+
+    private static ImageTexture SplitGrabberIcon(bool horizontal)
+    {
+        int width = horizontal ? 44 : 6;
+        int height = horizontal ? 6 : 44;
+        var image = Image.CreateEmpty(width, height, false, Image.Format.Rgba8);
+        var color = PanelBorder.Lightened(0.35f);
+        if (horizontal)
+        {
+            for (int y = 2; y <= 3; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    image.SetPixel(x, y, x == 0 || x == width - 1 ? color with { A = 0.6f } : color);
+                }
+            }
+        }
+        else
+        {
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 2; x <= 3; x++)
+                {
+                    image.SetPixel(x, y, y == 0 || y == height - 1 ? color with { A = 0.6f } : color);
+                }
+            }
+        }
+        return ImageTexture.CreateFromImage(image);
     }
 
     private static ImageTexture CheckBoxIcon(bool checkedBox, bool disabled)

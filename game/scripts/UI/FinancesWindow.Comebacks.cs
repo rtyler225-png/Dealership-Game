@@ -7,6 +7,7 @@ namespace DealershipTycoon.Game.UI;
 public partial class FinancesWindow
 {
     private Tree _comebackHistory = null!;
+    private Control _comebackSplit = null!;
     private ColumnChooser _comebackColumns = null!;
     private Label _comebackDetail = null!, _noComebacks = null!;
     private Action _showComebackPage = () => { };
@@ -28,8 +29,11 @@ public partial class FinancesWindow
         var policies = Ui.Button("Review store policies", () =>
             _session.FollowLink("finances", "policies", () => _session.ShowPoliciesTab("Selling")),
             "The Selling tab has warranty defaults and the goodwill limit.");
-        return Ui.Column(8, Ui.Row(10, Ui.Label("Comebacks", UiTheme.Accent, 20), policies), _noComebacks,
-            _comebackHistory, Ui.Callout(_comebackDetail, UiTheme.Accent));
+        _comebackSplit = Ui.VerticalSplit(_comebackHistory, Ui.Callout(_comebackDetail, UiTheme.Accent),
+            preferredBottomHeight: 120, topMinHeight: 110, bottomMinHeight: 64);
+        var container = Ui.Column(8, Ui.Row(10, Ui.Label("Comebacks", UiTheme.Accent, 20), policies), _noComebacks, _comebackSplit);
+        container.SizeFlagsVertical = SizeFlags.ExpandFill;
+        return container;
     }
 
     public void ShowComebacks()
@@ -68,6 +72,7 @@ public partial class FinancesWindow
         }
         bool hasIncidents = root.GetFirstChild() is not null;
         _noComebacks.Visible = !hasIncidents;
+        _comebackSplit.Visible = hasIncidents;
         _comebackHistory.Visible = hasIncidents;
         if (hasIncidents && _comebackHistory.GetSelected() is null) root.GetFirstChild().Select(0);
         Ui.RestoreTableSelection(_comebackHistory);

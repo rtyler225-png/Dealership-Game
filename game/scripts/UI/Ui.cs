@@ -325,6 +325,11 @@ public static class Ui
         scroll.AddChild(details);
         var split = SplitPanes(list, scroll, fixedPane: scroll, detailsWidth);
         var tables = details.FindChildren("*", "Tree", true, false).OfType<Tree>().ToArray();
+        bool hasSplitOrTable = tables.Length > 0 || details.FindChildren("*", "VSplitContainer", true, false).Count > 0;
+        if (hasSplitOrTable)
+        {
+            details.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
+        }
         if (tables.Length > 0)
         {
             // Protect a second spreadsheet without forcing a wide saved layout beyond the window.
@@ -341,6 +346,111 @@ public static class Ui
             };
         }
         return split;
+    }
+
+    /// <summary>A two-pane vertical split whose divider resizes a table and its details pane.</summary>
+    public static VSplitContainer VerticalSplit(Control top, Control bottom, float preferredBottomHeight,
+        float topMinHeight = 100, float bottomMinHeight = 68)
+    {
+        top.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        top.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
+        float topMin = Math.Min(top.CustomMinimumSize.Y > 0 ? top.CustomMinimumSize.Y : topMinHeight, topMinHeight);
+        top.CustomMinimumSize = top.CustomMinimumSize with { Y = topMin };
+
+        Control bottomPane;
+        if (bottom is ScrollContainer existing)
+        {
+            existing.CustomMinimumSize = new Vector2(existing.CustomMinimumSize.X, bottomMinHeight);
+            existing.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            existing.SizeFlagsVertical = Control.SizeFlags.Fill;
+            bottomPane = existing;
+        }
+        else
+        {
+            var scroll = new ScrollContainer
+            {
+                HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+                VerticalScrollMode = ScrollContainer.ScrollMode.Auto,
+                CustomMinimumSize = new Vector2(0, bottomMinHeight),
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                SizeFlagsVertical = Control.SizeFlags.Fill,
+            };
+            bottom.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            scroll.AddChild(bottom);
+            bottomPane = scroll;
+        }
+
+        var split = new VSplitContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+        };
+        split.AddThemeConstantOverride("separation", 10);
+        split.AddThemeConstantOverride("autohide", 0);
+        split.AddChild(top);
+        split.AddChild(bottomPane);
+        split.SplitOffsets = [-Mathf.RoundToInt(preferredBottomHeight)];
+        foreach (var dragArea in split.GetDragAreaControls())
+            dragArea.TooltipText = "Drag vertically to resize";
+        return split;
+    }
+
+    /// <summary>A drag bar beneath a table or chart to adjust its height. Double-click to reset.</summary>
+    public static Control VerticalResizeGrip(Control target, float minHeight = 96, float maxHeight = 900)
+    {
+        float defaultHeight = Math.Max(minHeight, target.CustomMinimumSize.Y);
+        bool hovered = false;
+        bool dragging = false;
+        float dragHeight = defaultHeight;
+
+        var grip = new Control
+        {
+            Name = "VerticalResizeGrip",
+            CustomMinimumSize = new Vector2(0, 10),
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            MouseFilter = Control.MouseFilterEnum.Stop,
+            MouseDefaultCursorShape = Control.CursorShape.Vsize,
+            TooltipText = "Drag vertically to resize · Double-click to reset",
+        };
+        grip.Draw += () =>
+        {
+            float barWidth = Math.Min(44f, grip.Size.X);
+            float startX = (grip.Size.X - barWidth) * 0.5f;
+            float y = grip.Size.Y * 0.5f;
+            Color color = dragging || hovered ? UiTheme.Accent : UiTheme.PanelBorder.Lightened(0.35f);
+            grip.DrawLine(new Vector2(startX, y), new Vector2(startX + barWidth, y), color, 2f, true);
+        };
+        grip.MouseEntered += () => { hovered = true; grip.QueueRedraw(); };
+        grip.MouseExited += () => { hovered = false; grip.QueueRedraw(); };
+        grip.GuiInput += input =>
+        {
+            switch (input)
+            {
+                case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true, DoubleClick: true }:
+                    target.CustomMinimumSize = target.CustomMinimumSize with { Y = defaultHeight };
+                    dragging = false;
+                    grip.AcceptEvent();
+                    grip.QueueRedraw();
+                    break;
+                case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }:
+                    dragging = true;
+                    dragHeight = Math.Max(target.Size.Y, target.CustomMinimumSize.Y);
+                    grip.AcceptEvent();
+                    grip.QueueRedraw();
+                    break;
+                case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false }:
+                    dragging = false;
+                    grip.AcceptEvent();
+                    grip.QueueRedraw();
+                    break;
+                case InputEventMouseMotion motion when dragging:
+                    dragHeight = Math.Clamp(dragHeight + motion.Relative.Y, minHeight, maxHeight);
+                    target.CustomMinimumSize = target.CustomMinimumSize with { Y = dragHeight };
+                    grip.AcceptEvent();
+                    break;
+            }
+        };
+        return grip;
     }
 
     private static void AllowDetailsToWrap(Control control, float paneMinimum)

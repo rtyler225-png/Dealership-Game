@@ -3024,3 +3024,13 @@ Cleaned up overnight automation wording across `StockReviewText.cs`, `CarDetails
 - Collapsed disabled overnight automation on `CarDetails` to a single quiet line (`"Overnight automation: off (configure in Policies → Selling)."`) when both rules and car protections are off.
 
 877 general UI checks (including new Desk KPI card and urgency badge checks) and 81 populated shop checks passed. UI-only; no simulation, balance, or save-format changes (Save stays v50).
+
+## Build 233 - Vertical resizing for tables, split panes, and charts
+
+Added vertical resizing across stacked tables, detail cards, and charts so windows no longer leave fixed 150px tables stranded with empty space underneath:
+- Styled visible procedural grabber bars for `VSplitContainer` and `HSplitContainer` in `UiTheme.cs`.
+- Updated `Ui.ListAndDetails` so right-hand panes containing tables or `VSplitContainer` controls expand vertically with the window.
+- Added `Ui.VerticalSplit` (`VSplitContainer` with scrollable bottom card and tooltip) and wired it into **Dealership Desk → Trading history** (transactions vs. details), **Money → Store loans** (loans vs. details with wrapping action rows), and **Money → Comebacks** (incidents vs. details).
+- Added `Ui.VerticalResizeGrip` (drag vertically to resize height, double-click to reset) and wired it into **Money → Upcoming bills** and every table and primary line chart across all 5 tabs of **Analytics & Reports** (Overview & Trends, Financial Sheet, Sales & Funnel, Credit/Loans & Staff, and City & Demographics).
+
+885 general UI checks (including Desk `VSplitContainer` resizing and Analytics `VerticalResizeGrip` drag-shorter, drag-taller, and double-click reset) and 81 populated shop checks passed. UI-only; no simulation, balance, or save-format changes (Save stays v50).

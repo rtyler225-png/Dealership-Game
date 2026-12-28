@@ -390,6 +390,70 @@ func exercise():
 	await key(KEY_Y)
 	var report = panel_named("Analytics & Reports")
 	var tabs = report.find_children("*", "TabContainer", true, false)[0]
+	tabs.current_tab = 1
+	await wait_frames(6)
+	var grips = tabs.find_children("VerticalResizeGrip", "Control", true, false).filter(func(g): return g.is_visible_in_tree())
+	var sheet_trees = tabs.find_children("*", "Tree", true, false).filter(func(t): return t.is_visible_in_tree())
+	verify(grips.size() == 1 and sheet_trees.size() == 1, "analytics sheet vertical resize grip")
+	if grips.size() == 1 and sheet_trees.size() == 1:
+		var vgrip = grips[0]
+		var sheet_tree = sheet_trees[0]
+		var before_h = sheet_tree.custom_minimum_size.y
+		var at = vgrip.get_global_transform_with_canvas() * (vgrip.size * 0.5)
+		var press_up = InputEventMouseButton.new()
+		press_up.button_index = MOUSE_BUTTON_LEFT
+		press_up.pressed = true
+		press_up.position = at
+		root.push_input(press_up, true)
+		var move_up = InputEventMouseMotion.new()
+		move_up.button_mask = MOUSE_BUTTON_MASK_LEFT
+		move_up.position = at + Vector2(0, -100)
+		move_up.relative = Vector2(0, -100)
+		root.push_input(move_up, true)
+		var release_up = InputEventMouseButton.new()
+		release_up.button_index = MOUSE_BUTTON_LEFT
+		release_up.pressed = false
+		release_up.position = at + Vector2(0, -100)
+		root.push_input(release_up, true)
+		await wait_frames(4)
+		var after_short = sheet_tree.custom_minimum_size.y
+		verify(after_short <= before_h - 95, "drag analytics table shorter")
+		var mid_at = vgrip.get_global_transform_with_canvas() * (vgrip.size * 0.5)
+		var press = InputEventMouseButton.new()
+		press.button_index = MOUSE_BUTTON_LEFT
+		press.pressed = true
+		press.position = mid_at
+		root.push_input(press, true)
+		var move = InputEventMouseMotion.new()
+		move.button_mask = MOUSE_BUTTON_MASK_LEFT
+		move.position = mid_at + Vector2(0, 60)
+		move.relative = Vector2(0, 60)
+		root.push_input(move, true)
+		var release = InputEventMouseButton.new()
+		release.button_index = MOUSE_BUTTON_LEFT
+		release.pressed = false
+		release.position = mid_at + Vector2(0, 60)
+		root.push_input(release, true)
+		await wait_frames(4)
+		verify(sheet_tree.custom_minimum_size.y >= after_short + 55, "drag analytics table taller")
+		var reset_at = vgrip.get_global_transform_with_canvas() * (vgrip.size * 0.5)
+		var hover_reset = InputEventMouseMotion.new()
+		hover_reset.position = reset_at
+		root.push_input(hover_reset, true)
+		for click_idx in 2:
+			var c_down = InputEventMouseButton.new()
+			c_down.button_index = MOUSE_BUTTON_LEFT
+			c_down.pressed = true
+			c_down.double_click = click_idx == 1
+			c_down.position = reset_at
+			root.push_input(c_down, true)
+			var c_up = InputEventMouseButton.new()
+			c_up.button_index = MOUSE_BUTTON_LEFT
+			c_up.pressed = false
+			c_up.position = reset_at
+			root.push_input(c_up, true)
+		await wait_frames(4)
+		verify(is_equal_approx(sheet_tree.custom_minimum_size.y, before_h), "double-click resets analytics table height")
 	tabs.current_tab = 2
 	await wait_frames(6)
 	var deals = tabs.find_children("*", "Tree", true, false).filter(func(t): return t.get_column_title(0) == "Date")[0]
@@ -1130,6 +1194,19 @@ func run():
 					desk_tree.item_selected.emit()
 					await wait_frames(3)
 					verify(col.find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree() and l.text in ["URGENT", "ACTION NEEDED", "REVIEW"]), "desk urgency badge visible")
+				var desk_tabs = col.find_children("*", "TabContainer", true, false)[0]
+				desk_tabs.current_tab = 1
+				await wait_frames(4)
+				var vsplits = col.find_children("*", "VSplitContainer", true, false).filter(func(v): return v.is_visible_in_tree())
+				verify(vsplits.size() == 1, "desk trading history vertical split")
+				if vsplits.size() == 1:
+					var vs = vsplits[0]
+					var prev_v = vs.split_offsets
+					vs.split_offsets = PackedInt32Array([-180])
+					await inspect_panel(col, "desk vertical split resized")
+					vs.split_offsets = prev_v
+				desk_tabs.current_tab = 0
+				await wait_frames(4)
 			if display == [1600, 1.0] and title in ["Your cars", "Auction", "Repairs", "Factory orders and franchises", "Staff"]:
 				var grid = col.find_children("*", "Tree", true, false)[0]
 				if grid.is_visible_in_tree() and grid.get_root():

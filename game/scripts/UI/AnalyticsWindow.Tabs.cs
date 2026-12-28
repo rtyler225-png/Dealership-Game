@@ -88,6 +88,7 @@ public sealed partial class AnalyticsWindow
             SizeFlagsVertical = SizeFlags.ExpandFill,
         };
         inner.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        inner.SizeFlagsVertical = SizeFlags.ExpandFill;
         scroll.AddChild(inner);
         return scroll;
     }
@@ -141,6 +142,7 @@ public sealed partial class AnalyticsWindow
             kpiRow,
             Ui.Row(14, Ui.Label("Balance & equity trajectory", UiTheme.Accent, 15), _showCash, _showWorth, _showDebt, _showStock),
             _overviewLineChart,
+            Ui.VerticalResizeGrip(_overviewLineChart, minHeight: 120),
             bottomGrid);
 
         var tab = WrapScroll(content);
@@ -275,6 +277,7 @@ public sealed partial class AnalyticsWindow
                 new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill }, copyBtn),
             _sheetHint,
             _sheetTree,
+            Ui.VerticalResizeGrip(_sheetTree, minHeight: 140),
             Ui.Label("Live Balance Sheet (Assets vs Liabilities)", UiTheme.Accent, 14),
             _balanceBar);
 
@@ -415,9 +418,11 @@ public sealed partial class AnalyticsWindow
             topCharts,
             Ui.Row(8, Ui.Label("Segment Performance", UiTheme.Accent, 14), new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill }, copySegmentsBtn),
             _segmentTree,
+            Ui.VerticalResizeGrip(_segmentTree, minHeight: 96),
             Ui.Row(8, Ui.Label("Deal & Disposal Ledger", UiTheme.Accent, 14), _dealFilter, _dealSearch,
                 new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill }, _dealBuyerBtn, _dealModelBtn, copyDealsBtn),
-            _dealTree);
+            _dealTree,
+            Ui.VerticalResizeGrip(_dealTree, minHeight: 110));
 
         var tab = WrapScroll(content);
         tab.Name = "Sales & Funnel";
@@ -593,10 +598,12 @@ public sealed partial class AnalyticsWindow
         var content = Ui.Column(8,
             Ui.Row(8, Ui.Label("Credit & Leverage History", UiTheme.Accent, 14), _creditChartBtn, _debtChartBtn),
             _creditLineChart,
+            Ui.VerticalResizeGrip(_creditLineChart, minHeight: 120),
             Ui.Row(10, loanCol, revBox),
             Ui.Row(8, Ui.Label("Staff Productivity & Estimated ROI", UiTheme.Accent, 14),
                 new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill }, _openStaffBtn, _openStaffWikiBtn, copyStaffBtn),
-            _staffTree);
+            _staffTree,
+            Ui.VerticalResizeGrip(_staffTree, minHeight: 110));
 
         var tab = WrapScroll(content);
         tab.Name = "Credit, Loans & Staff";
@@ -810,13 +817,16 @@ public sealed partial class AnalyticsWindow
             kpiRow,
             Ui.Row(8, Ui.Label("Municipality & Traffic Trajectory", UiTheme.Accent, 14), _cityPopBtn, _cityTrafficBtn, _cityFleetBtn, _cityImpactBtn),
             _cityLineChart,
+            Ui.VerticalResizeGrip(_cityLineChart, minHeight: 120),
             Ui.Row(10, demoCol, fleetCol),
             Ui.Row(8, Ui.Label("Districts & Municipal Impact", UiTheme.Accent, 14),
                 new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill }, manageAdsBtn, copyDistrictsBtn),
             _districtTree,
+            Ui.VerticalResizeGrip(_districtTree, minHeight: 96),
             Ui.Row(8, Ui.Label("Simulated City Residents (Cohort)", UiTheme.Accent, 14), _cityDistrictFilter, _cityStatusFilter,
                 new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill }, _openCitizenWikiBtn),
-            _citizenTree);
+            _citizenTree,
+            Ui.VerticalResizeGrip(_citizenTree, minHeight: 110));
 
         var tab = WrapScroll(content);
         tab.Name = "City & Demographics";

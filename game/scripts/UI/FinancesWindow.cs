@@ -71,10 +71,14 @@ public partial class FinancesWindow : HudWindow
         var topics = Ui.List(["Look at"], [150], new Vector2(170, 400), sortable: false);
         var root = topics.CreateItem();
         var details = Ui.Column(8);
+        details.SizeFlagsVertical = SizeFlags.ExpandFill;
         var pages = new Dictionary<string, Control>();
         void Page(string title, params Control[] controls)
         {
-            var page = Ui.Column(8, controls); pages[title] = page; details.AddChild(page);
+            var page = Ui.Column(8, controls);
+            page.SizeFlagsVertical = SizeFlags.ExpandFill;
+            pages[title] = page;
+            details.AddChild(page);
             var item = topics.CreateItem(root); item.SetText(0, title); item.SetMetadata(0, title);
         }
         _overview = new GridContainer { Columns = 3 }; _overview.AddThemeConstantOverride("h_separation", 28);
@@ -98,6 +102,7 @@ public partial class FinancesWindow : HudWindow
             [75, 118, 77, 84, 68, 80, 96, 78, 80], new Vector2(630, 224),
             () => { _firstBill = -1; RefreshBills(); }, out _billColumns, defaultColumns: 7);
         Page("Upcoming bills", Ui.Label("Next seven midnights", UiTheme.Accent, 20), _billSummary, _bills,
+            Ui.VerticalResizeGrip(_bills, minHeight: 110),
             Ui.Button("Review cars with principal due", () => _session.FollowLink("finances", "inventory", _session.ShowPaydownReview)),
             Ui.Text("Running costs include wages, upkeep and ads. Interest and principal cover cars held in stock. Bank includes scheduled bank installments. Assumes current rates and on-time payments. Excludes sales, customer payments, repairs and new purchases including automatic parts orders.", 560, UiTheme.Muted, 13));
         _flows = new GridContainer { Columns = 3 }; _flows.AddThemeConstantOverride("h_separation", 24);
@@ -150,15 +155,16 @@ public partial class FinancesWindow : HudWindow
         _loanFilter = new OptionButton { FocusMode = FocusModeEnum.None };
         foreach (string choice in LoanFilters) _loanFilter.AddItem(choice);
         _loanFilter.ItemSelected += _ => { _shownLoans = null; RefreshLoans(_session.Sim); };
+        var loanDetailCard = Ui.Callout(Ui.Column(6, _loanDetail,
+                Ui.WrappingRow(6, _grantGraceBtn, _earlyRepoBtn, _sellLoanBtn, _forgiveLoanBtn),
+                Ui.WrappingRow(6, _openRepoCar, _openBuyerWiki)), UiTheme.Accent);
         Page("Store loans", Ui.Label("Store loans", UiTheme.Accent, 20),
             Ui.Text("Sell to buyers the banks turn down and collect the money yourself (Buy Here Pay Here). While you offer loans, extra shoppers come who need one.", 650, null, 14),
             Ui.Row(8, _terms, Ui.Button("Change terms", () => _session.FollowLink("finances", "policies", () => _session.ShowPoliciesTab("Store loans")), "Open Store policies: who you lend to and how much down")),
             _whoQualifies,
             _towLine,
-            new HSeparator(), _loanSummary, Ui.Row(8, Ui.Label("Show:"), _loanFilter), _noLoans, _loans,
-            Ui.Callout(Ui.Column(6, _loanDetail,
-                Ui.Row(6, _grantGraceBtn, _earlyRepoBtn, _sellLoanBtn, _forgiveLoanBtn),
-                Ui.Row(6, _openRepoCar, _openBuyerWiki)), UiTheme.Accent));
+            new HSeparator(), _loanSummary, Ui.Row(8, Ui.Label("Show:"), _loanFilter), _noLoans,
+            Ui.VerticalSplit(_loans, loanDetailCard, preferredBottomHeight: 155, topMinHeight: 110, bottomMinHeight: 80));
         Page("Store policies", Ui.Label("Store policies", UiTheme.Accent, 20),
             Ui.Text("Trade-ins, the Buyers Guide, store loan terms, new arrivals and default repairs now have their own window.", 650, null, 14),
             Ui.Button("Open Store policies", () => _session.FollowLink("finances", "policies", () => _session.ShowWindow("policies")), "Rules for the whole store (P)"));

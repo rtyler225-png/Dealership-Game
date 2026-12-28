@@ -205,7 +205,9 @@ public sealed partial class DeskWindow : HudWindow
             new Vector2(400, 150), () => RefreshDay(_pastDay ?? _session.Sim.Today), out _transactionColumns);
         var money = Ui.Button("Open Money", () => Follow("finances", () => _session.ShowWindow("finances")));
         var analytics = Ui.Button("Open Analytics", () => Follow("analytics", () => _session.ShowWindow("analytics")));
-        var historyDetail = Ui.Column(6, _selectedDay, _transactions, BuildTransactionCard());
+        var historyDetail = Ui.Column(6, _selectedDay,
+            Ui.VerticalSplit(_transactions, BuildTransactionCard(), preferredBottomHeight: 116, topMinHeight: 100, bottomMinHeight: 68));
+        historyDetail.SizeFlagsVertical = SizeFlags.ExpandFill;
         var historyRow = Ui.ListAndDetails(_days, historyDetail, 475, 262, out _, minimumDetailsWidth: 416);
         var page = Ui.Column(8, Ui.Row(8, Ui.Text("Last seven days. Gross is retail sales less the cost of those cars.", 510, UiTheme.Muted, 14), money, analytics), historyRow);
         page.Name = "Trading history";
