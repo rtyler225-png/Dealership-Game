@@ -1,4 +1,5 @@
 using DealershipTycoon.Sim.Building;
+using DealershipTycoon.Sim.Commands;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Dev;
 using DealershipTycoon.Sim.Economy;
@@ -22,26 +23,39 @@ public class GoalsTests
     [Fact]
     public void Goals_are_recorded_once_from_real_state_and_stay_done()
     {
-        var sim = CustomerTests.StockedLot(cars: 3);
-        var events = new List<SimEvent>();
-        for (int t = 0; t < SimTime.TicksPerMinute; t++) { sim.Tick(); sim.DrainEvents(events); }
-        Assert.True(sim.IsGoalDone(Goals.BuyThree));
-        Assert.Single(events.OfType<GoalCompleted>(), e => e.GoalId == Goals.BuyThree);
+        // A freshly created starter career has 3 pre-stocked cars, but Goal 1 is still undone.
+        var starter = PlayableScenarios.Create(TestContent.Database, "used_lot_1985", 3);
+        var starterEvents = new List<SimEvent>();
+        for (int t = 0; t < SimTime.TicksPerMinute; t++) { starter.Tick(); starter.DrainEvents(starterEvents); }
+        Assert.False(starter.IsGoalDone(Goals.BuyThree));
+        Assert.Empty(starterEvents.OfType<GoalCompleted>());
+
+        // Acquiring a car from auction completes BuyThree exactly once.
+        starter.State.Rules.Sandbox = true;
+        var lot = starter.State.Auction.Lots.OrderBy(l => l.RivalTopBid).First();
+        var buyEvents = InventoryTests.Run(starter, new PlaceBidCommand(lot.Id, lot.RivalTopBid + 100));
+        Assert.True(starter.IsGoalDone(Goals.BuyThree));
+        Assert.Single(buyEvents.OfType<GoalCompleted>(), e => e.GoalId == Goals.BuyThree);
+
+        // Further ticks do not re-publish the completed goal.
+        var laterEvents = new List<SimEvent>();
+        for (int t = 0; t < SimTime.TicksPerMinute; t++) { starter.Tick(); starter.DrainEvents(laterEvents); }
+        Assert.Empty(laterEvents.OfType<GoalCompleted>());
 
         // Selling a car for a profit, then enough profit overall.
-        sim.Ledger.MutableDisposals.Add(new CarDisposal(sim.Today, DisposalKind.Retail, "test", 5_000, 3_500, 4));
-        Goals.Check(sim);
-        Assert.True(sim.IsGoalDone(Goals.SellForProfit));
-        Assert.False(sim.IsGoalDone(Goals.ProfitTarget));
-        sim.Ledger.MutableDisposals.Add(new CarDisposal(sim.Today, DisposalKind.Auction, "test", 4_000, 3_400, 9));
-        Goals.Check(sim);
-        Assert.True(sim.IsGoalDone(Goals.ProfitTarget));
+        starter.Ledger.MutableDisposals.Add(new CarDisposal(starter.Today, DisposalKind.Retail, "test", 5_000, 3_500, 4));
+        Goals.Check(starter);
+        Assert.True(starter.IsGoalDone(Goals.SellForProfit));
+        Assert.False(starter.IsGoalDone(Goals.ProfitTarget));
+        starter.Ledger.MutableDisposals.Add(new CarDisposal(starter.Today, DisposalKind.Auction, "test", 4_000, 3_400, 9));
+        Goals.Check(starter);
+        Assert.True(starter.IsGoalDone(Goals.ProfitTarget));
 
         // Done means done: losing the cars and staff later doesn't undo anything.
-        sim.State.MutableCars.Clear();
-        sim.State.MutableStaff.Clear();
-        Goals.Check(sim);
-        Assert.True(sim.IsGoalDone(Goals.BuyThree));
+        starter.State.MutableCars.Clear();
+        starter.State.MutableStaff.Clear();
+        Goals.Check(starter);
+        Assert.True(starter.IsGoalDone(Goals.BuyThree));
     }
 
     [Fact]

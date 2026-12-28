@@ -281,8 +281,10 @@ public class StoreLoanTests
         sim.WriteOff(loan, loan.Owed, string.Empty);
         Goals.Check(sim);
 
-        // Two cars have been through the store, whatever happened to the money.
-        Assert.DoesNotContain(Goals.BuyThree, sim.State.CompletedGoals);
+        // Two cars sold through the store plus one write-off record; write-off reduces sales profit without duplicating car count.
+        Assert.Equal(2, sim.Ledger.Disposals.Count(d => d.Kind != DisposalKind.WriteOff));
+        Assert.Single(sim.Ledger.Disposals, d => d.Kind == DisposalKind.WriteOff);
+        Assert.True(Goals.SalesProfit(sim) < sim.Ledger.Disposals.Where(d => d.Kind == DisposalKind.Retail).Sum(d => d.Profit));
     }
 
     [Fact]

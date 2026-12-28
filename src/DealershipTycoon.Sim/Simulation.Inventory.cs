@@ -134,6 +134,7 @@ public sealed partial class Simulation
         Publish(new CarAcquired(Clock.Tick, car.Id, how));
         if (how != StartingStock)
         {
+            CompleteGoal(Systems.Goals.BuyThree);
             HoldIfBelowStandard(car);
         }
 

@@ -1203,7 +1203,7 @@ func run():
 		return
 	change_scene_to_file("res://scenes/FrontEnd.tscn")
 	await wait_frames(12)
-	verify(root.find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree() and l.text.contains("Playtest Build 242")), "FrontEnd shows current Build 242")
+	verify(root.find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree() and l.text.contains("Playtest Build ") and l.text.contains("Save v")), "FrontEnd shows build and save version")
 	root.content_scale_factor = 1.2
 	for group in ["New Game", "Load Game", "Settings", "Scenarios"]:
 		verify(visible_button(group) != null, group)

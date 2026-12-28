@@ -23,8 +23,7 @@ public static class PlayableScenarios
             StarterLot.Build(sim);
             // Three spaces, so one car for each of the three kinds of buyer most likely to walk in.
             foreach (string demographic in MostWanted(sim).Take(3)) Stock(sim, FirstSaleCar(sim, demographic));
-            // The lot comes stocked, so the first-week list starts at selling one.
-            sim.State.MutableCompletedGoals.Add(Goals.BuyThree);
+            // The starter lot begins with 0 goals done (Goal 1: sell a car for a profit, then restock).
             return;
         }
         sim.MarkEstablished(); // an established dealership already uses every system

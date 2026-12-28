@@ -229,6 +229,7 @@ public sealed partial class Simulation
         string description = Describe(car);
         Pay(LedgerCategory.CarPurchases, price, $"Private buy from {offer.SellerName}: {description}");
         Publish(new CarAcquired(Clock.Tick, car.Id, "private seller"));
+        CompleteGoal(Goals.BuyThree);
         Publish(new PrivateSellerBought(Clock.Tick, offer.Id, car.Id, description, offer.SellerName, price, offer.AcquisitionPlan));
 
         if (offer.AcquisitionPlan != TradeInPlan.Wholesale)

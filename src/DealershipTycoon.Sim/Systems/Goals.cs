@@ -22,7 +22,7 @@ public static class Goals
     public const long ProfitTargetDollars = 2_000;
 
     /// <summary>In the order a new dealer meets them.</summary>
-    public static readonly IReadOnlyList<string> All = [BuyThree, SellForProfit, HireSalesperson, BreakRoom, FixOne, ProfitTarget];
+    public static readonly IReadOnlyList<string> All = [SellForProfit, BuyThree, HireSalesperson, BreakRoom, FixOne, ProfitTarget];
 
     /// <summary>Profit from every car sold to a customer or at the auction, less what store loans wrote off.</summary>
     public static long SalesProfit(Simulation sim) =>
@@ -31,8 +31,6 @@ public static class Goals
     /// <summary>Reads state only; no randomness.</summary>
     internal static void Check(Simulation sim)
     {
-        // A written-off loan is a second record of a car already counted.
-        if (sim.Cars.Count + sim.Ledger.Disposals.Count(d => d.Kind != DisposalKind.WriteOff) >= 3) sim.CompleteGoal(BuyThree);
         if (sim.Staff.Any(s => s.Role == "salesperson")) sim.CompleteGoal(HireSalesperson);
         if (sim.RoomsOn(0).Rooms.Any(r => r.TypeId == "break_room")) sim.CompleteGoal(BreakRoom);
         if (sim.Ledger.Disposals.Any(d => d.Kind == DisposalKind.Retail && d.Profit > 0)) sim.CompleteGoal(SellForProfit);

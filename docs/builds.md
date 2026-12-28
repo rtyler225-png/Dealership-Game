@@ -3122,3 +3122,12 @@ Prepared the project for compiling and sharing a Windows playtest `.exe` with fr
 
 Save format stays **v52**.
 
+## Build 243 - Fix first-week tutorial goals & live action button
+
+Fixed two confusing bugs on the New Game first-week goals banner:
+- **Starts at Goal 1 of 6 (`Goals.cs`, `PlayableScenarios.cs`, `Simulation.Inventory.cs`, `Simulation.PrivateSellers.cs`):** Reordered `Goals.All` so `SellForProfit` comes first and `BuyThree` (kept under the same ID for Save v52 compatibility) comes second. Removed the starter-lot pre-completion of `BuyThree` and stopped `Goals.Check` from auto-completing it from the 3 pre-stocked starter cars; it now completes once the player actually acquires a car from auction, factory, or a walk-in private seller.
+- **Live action button instead of dead "Start time" (`GoalsPanel.cs`):** `Goals.SellForProfit` now reacts to game state — showing **Resume time** when paused, **Open deal** when a shopper is waiting to negotiate, and **Sales floor** when time is already running. Renamed `BuyThree` title to **"Buy a car to restock"** with updated copy.
+- **Tests:** Updated `StartingStockTests` and `GoalsTests` to assert a fresh starter career begins with 0 goals done (even after ticking a minute) and completes `BuyThree` once on a real purchase. Updated `tools/ui_audit.gd` to check the live `FrontEnd` build/save version format.
+
+Save format stays **v52**.
+
