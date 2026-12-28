@@ -3153,3 +3153,9 @@ Save format stays **v52**.
 - Blue history lines show the metric on each card. Month profit accumulates this month, shopper conversion tracks the selected period, and average retail profit includes only retail sales. Hover over a line for its time range.
 
 Save format stays **v52**.
+
+## Build 247 — Resize the borrower list in Money
+
+- Drag below the Store loans table to change its height even when the page has to scroll. Double-click the grip to restore the original height.
+
+Save format stays **v52**.

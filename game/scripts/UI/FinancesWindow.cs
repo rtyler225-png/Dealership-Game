@@ -53,6 +53,7 @@ public partial class FinancesWindow : HudWindow
     private int _selectedLoanCarId;
     private int _selectedLoanBuyerId;
     private Tree _loans = null!;
+    private Control _loanGrip = null!;
     private (int Count, int Day, long Owed, int Missed, int GraceUsed, int Filter)? _shownLoans;
     private ColumnChooser _loanColumns = null!;
     private Action _showLoanPage = () => { };
@@ -119,6 +120,9 @@ public partial class FinancesWindow : HudWindow
         _loans = Ui.DataList("store-loans", ["Buyer", "Car", "Credit", "Paid", "Owed", "Next", "Status"],
             [118, 150, 58, 48, 70, 70, 120], new Vector2(650, 150),
             () => { _shownLoans = null; RefreshLoans(_session.Sim); }, out _loanColumns);
+        // Let the page scroll instead of pinning a split between two minimum heights.
+        _loans.SizeFlagsVertical = SizeFlags.Fill;
+        _loanGrip = Ui.VerticalResizeGrip(_loans, minHeight: 110);
         _loans.ItemSelected += () =>
         {
             if (_loans.GetSelected() is { } picked) { _selectedLoan = picked.GetMetadata(0).AsInt32(); ShowLoanDetail(_session.Sim); }
@@ -164,7 +168,7 @@ public partial class FinancesWindow : HudWindow
             _whoQualifies,
             _towLine,
             new HSeparator(), _loanSummary, Ui.Row(8, Ui.Label("Show:"), _loanFilter), _noLoans,
-            Ui.VerticalSplit(_loans, loanDetailCard, preferredBottomHeight: 155, topMinHeight: 110, bottomMinHeight: 80));
+            Ui.Column(0, _loans, _loanGrip, loanDetailCard));
         Page("Store policies", Ui.Label("Store policies", UiTheme.Accent, 20),
             Ui.Text("Trade-ins, the Buyers Guide, store loan terms, new arrivals and default repairs now have their own window.", 650, null, 14),
             Ui.Button("Open Store policies", () => _session.FollowLink("finances", "policies", () => _session.ShowWindow("policies")), "Rules for the whole store (P)"));
@@ -360,6 +364,7 @@ public partial class FinancesWindow : HudWindow
         if (_loans.GetSelected() is null) _selectedLoan = 0;
         ShowLoanDetail(sim);
         _loans.Visible = root.GetFirstChild() is not null;
+        _loanGrip.Visible = _loans.Visible;
         _noLoans.Visible = !_loans.Visible;
         _noLoans.Text = all.Count == 0 ? "No store loans yet." : "No loans match this filter. Choose All loans to see every borrower.";
         _loanFilter.Visible = all.Count > 0;

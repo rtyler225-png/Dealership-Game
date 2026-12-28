@@ -159,7 +159,7 @@ func drag_divider(panel, caption):
 		await inspect_panel(panel, caption + " drag " + str(delta))
 		verify(absf(left.size.x - original - maxf(delta, 0)) <= 2, caption + " mouse drag " + str(delta))
 
-func table_click(tree, local, ctrl := false, shift := false, button := MOUSE_BUTTON_LEFT, drag := 0):
+func table_click(tree, local, ctrl := false, shift := false, button := MOUSE_BUTTON_LEFT, drag := 0, drag_y := 0):
 	var pos = tree.get_global_transform_with_canvas() * local
 	var motion = InputEventMouseMotion.new()
 	motion.position = pos
@@ -172,10 +172,10 @@ func table_click(tree, local, ctrl := false, shift := false, button := MOUSE_BUT
 		click.ctrl_pressed = ctrl
 		click.shift_pressed = shift
 		root.push_input(click, true)
-		if pressed and drag != 0:
+		if pressed and (drag != 0 or drag_y != 0):
 			motion = InputEventMouseMotion.new()
 			motion.button_mask = MOUSE_BUTTON_MASK_LEFT
-			motion.relative = Vector2(drag, 0)
+			motion.relative = Vector2(drag, drag_y)
 			pos += motion.relative
 			motion.position = pos
 			root.push_input(motion, true)
@@ -288,6 +288,21 @@ func loan_actions():
 	verify(loans.size() == 1, "open populated loans")
 	if loans.size() != 1: return
 	var tree = loans[0]
+	var loan_grips = money.find_children("VerticalResizeGrip", "Control", true, false).filter(func(g): return g.is_visible_in_tree())
+	verify(loan_grips.size() == 1, "borrower list has a height grip")
+	if loan_grips.size() == 1:
+		var grip = loan_grips[0]
+		var initial = tree.size.y
+		var pane = grip.get_parent()
+		while not pane is ScrollContainer:
+			pane = pane.get_parent()
+		for dy in [-30, 60, -30]:
+			pane.ensure_control_visible(grip)
+			await wait_frames(4)
+			var before = tree.size.y
+			await table_click(grip, grip.size / 2, false, false, MOUSE_BUTTON_LEFT, 0, dy)
+			verify(absf(tree.size.y - before - dy) <= 1, "borrower list height changes by " + str(dy))
+		verify(absf(tree.size.y - initial) <= 1, "restore borrower list height")
 	var filter = money.find_children("*", "OptionButton", true, false).filter(func(b): return b.get_item_text(0) == "All loans")[0]
 	filter.select(1)
 	filter.item_selected.emit(1)
