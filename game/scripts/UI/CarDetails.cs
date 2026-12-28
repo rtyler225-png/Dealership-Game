@@ -457,11 +457,20 @@ public partial class CarDetails : VBoxContainer
         if (_automation.Visible)
         {
             var sim = _session.Sim;
-            var review = sim.ReviewStock(car);
-            var sale = StockReviewText.Describe(sim, car, review.Dealer, dealer: true);
-            var cut = StockReviewText.Describe(sim, car, review.Markdown, dealer: false);
-            _automation.Text = $"Next midnight at current prices\n{sale.Detail}\n{cut.Detail}";
-            _automation.Modulate = sale.Scheduled || cut.Scheduled ? UiTheme.Accent : Colors.White;
+            if (!sim.State.Rules.AutoWholesale.Enabled && !sim.State.Rules.Markdowns.Enabled
+                && !car.SkipMarkdowns && !car.SkipAutoWholesale)
+            {
+                _automation.Text = "Overnight automation: off (configure in Policies → Selling).";
+                _automation.Modulate = UiTheme.Muted;
+            }
+            else
+            {
+                var review = sim.ReviewStock(car);
+                var sale = StockReviewText.Describe(sim, car, review.Dealer, dealer: true);
+                var cut = StockReviewText.Describe(sim, car, review.Markdown, dealer: false);
+                _automation.Text = $"Overnight rules (at current prices)\n{sale.Detail}\n{cut.Detail}";
+                _automation.Modulate = sale.Scheduled || cut.Scheduled ? UiTheme.Accent : Colors.White;
+            }
         }
         _asIs.Visible = _warranty.Visible = !service && !car.IsFactoryNew;
         _guideRow.Visible = !service;

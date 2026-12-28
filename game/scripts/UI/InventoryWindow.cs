@@ -37,8 +37,8 @@ public partial class InventoryWindow : HudWindow
         new("Body", 90, false, "Body style."),
         new("VIN", 142, false, "Vehicle Identification Number."),
         new("Title", 86, false, "Title status: Clean, Rebuilt, Salvage, Lemon, or Flood."),
-        new("Dealer check", 150, false, "Next midnight at current offers. Hover for the dealer sale decision.", Wrap: true),
-        new("Cut check", 150, false, "Next midnight at current prices. Hover for the price cut decision.", Wrap: true),
+        new("Auto dealer sale", 155, false, "Next midnight at current offers. Hover for the automatic dealer sale decision.", Wrap: true),
+        new("Auto price cut", 150, false, "Next midnight at current prices. Hover for the automatic price cut decision.", Wrap: true),
         new("Staff minimum", 134, false, "Lowest price staff can negotiate before trade allowance. Excludes store financing.", true),
     ];
     private static readonly int DefaultTableWidth = Ui.ListWidth(Columns.Where(d => d.Default).Select(d => d.Width));
@@ -494,7 +494,7 @@ public partial class InventoryWindow : HudWindow
         if (_dealerPage.Visible) { RefreshDealerBreakdown(); return; }
         var sim = _session.Sim;
         RefreshArrivals(sim);
-        bool showChecks = _columns.Slot("Dealer check") >= 0 || _columns.Slot("Cut check") >= 0;
+        bool showChecks = _columns.Slot("Auto dealer sale") >= 0 || _columns.Slot("Auto price cut") >= 0;
         var reviews = showChecks ? sim.ReviewStock() : null;
         bool reviewChanged = reviews is not null && (_stockReviews is null || reviews.Count != _stockReviews.Count ||
             reviews.Any(pair => !_stockReviews.TryGetValue(pair.Key, out var previous) || previous != pair.Value));
@@ -610,8 +610,8 @@ public partial class InventoryWindow : HudWindow
                 var review = _stockReviews[car.Id];
                 var sale = StockReviewText.Describe(sim, car, review.Dealer, dealer: true);
                 var markdown = StockReviewText.Describe(sim, car, review.Markdown, dealer: false);
-                _columns.Set(item, "Dealer check", sale.Cell, sale.Scheduled ? UiTheme.Accent : UiTheme.Muted, sale.Detail);
-                _columns.Set(item, "Cut check", markdown.Cell, markdown.Scheduled ? UiTheme.Accent : UiTheme.Muted, markdown.Detail);
+                _columns.Set(item, "Auto dealer sale", sale.Cell, sale.Scheduled ? UiTheme.Accent : UiTheme.Muted, sale.Detail);
+                _columns.Set(item, "Auto price cut", markdown.Cell, markdown.Scheduled ? UiTheme.Accent : UiTheme.Muted, markdown.Detail);
             }
             _columns.Set(item, "Price cut", cut > 0 ? Ui.Money(cut) : "—", sortValue: cut);
             if ((StockFilter)_filter.Selected == StockFilter.MarkdownReview)

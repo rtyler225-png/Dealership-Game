@@ -3009,3 +3009,18 @@ When Display (`For sale`) spaces are full and sellable cars overflow into `OffSa
 Manually moving a non-service, non-repair car into an `OffSale` space now marks it owner-held (`HeldOffSale = true`) so porters do not pull it back onto display. Firing a porter who is walking to a car re-queues that move so another porter finishes it (or it completes immediately if no porters remain). Updated `CarDetails` overflow status text and the porter role description.
 
 863 simulation regression tests (including 4 new `OffSaleTests`), 867 general UI checks, and 81 populated shop checks passed. No save format or balance changes (Save stays v50).
+
+## Build 232 - Dealership Desk overhaul and automation UI cleanup
+
+Overhauled the Dealership Desk (`DeskWindow.cs`, `DeskWindow.Sales.cs`):
+- Replaced the four plain header numbers with a health-coded 4-card top strip: **Cash** (7-day bills outlook, credit room tooltip), **Cars on sale** (`on sale / display spaces`, overflow/shop note), **Shoppers on lot** (salespeople on shift + road traffic/hr), and **Sold today** (retail gross or open/closed note).
+- Added 3-tier urgency classification (**URGENT** red, **ACTION NEEDED** amber, **REVIEW** yellow) across `Needs attention`, sorting urgent items first, showing a live urgency summary on the wrapping toolbar, and coloring the row text, detail badge, and detail-card border to match.
+- Suppressed false `"Not for sale"` alerts for cars sitting in `ServiceQueue` when a porter is employed and a `Display` space is free (porters move them automatically since Build 231).
+- Color-coded `Progress` (negotiating/signing, waiting without a salesperson) and `Mood` on `Sales floor`.
+
+Cleaned up overnight automation wording across `StockReviewText.cs`, `CarDetails.cs`, and `InventoryWindow.cs`:
+- Renamed optional columns `"Dealer check"` / `"Cut check"` to `"Auto dealer sale"` / `"Auto price cut"`.
+- Replaced cryptic `"Off · Qualifies"` / `"Repairs"` / `"Dealer first"` labels with plain English (`"Will sell"`, `"Cut $X"`, `"Off (would sell)"`, `"Off (would cut)"`, `"In repairs"`, `"Selling first"`, `"Daily cap"`, `"Display min"`, `"Auto dealer sale (ON/OFF)"`).
+- Collapsed disabled overnight automation on `CarDetails` to a single quiet line (`"Overnight automation: off (configure in Policies → Selling)."`) when both rules and car protections are off.
+
+877 general UI checks (including new Desk KPI card and urgency badge checks) and 81 populated shop checks passed. UI-only; no simulation, balance, or save-format changes (Save stays v50).

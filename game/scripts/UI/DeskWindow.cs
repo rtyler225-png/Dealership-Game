@@ -15,16 +15,20 @@ namespace DealershipTycoon.Game.UI;
 /// <summary>Live work that needs the owner and a short trading history drawn from the saved ledger.</summary>
 public sealed partial class DeskWindow : HudWindow
 {
+    private enum WorkUrgency { Urgent, Action, Review }
     private enum WorkKind { Money, Loan, Deal, DisplayParking, ReviewStock, Restock, Arbitration, Repair, Parking, Battery, Pricing, Staff, Hiring, Aging }
     private readonly record struct WorkKey(WorkKind Kind, int Id);
-    private sealed record Work(WorkKey Key, string Issue, string Subject, string Detail);
+    private sealed record Work(WorkKey Key, WorkUrgency Urgency, string Issue, string Subject, string Detail);
+    private readonly record struct MetricCard(PanelContainer Panel, Label Value, Label Note);
 
     private GameSession _session = null!;
     private TabContainer _pages = null!;
     private Tree _workList = null!, _days = null!, _transactions = null!;
     private ColumnChooser _workColumns = null!, _dayColumns = null!, _transactionColumns = null!;
-    private Label _floorMetric = null!, _retailMetric = null!, _shiftMetric = null!, _trafficMetric = null!;
+    private MetricCard _cashCard, _stockCard, _floorCard, _retailCard;
     private Label _subject = null!, _selectedWork = null!, _selectedDay = null!, _queueEmpty = null!;
+    private Label _workBadge = null!, _workSummary = null!;
+    private PanelContainer _workCard = null!;
     private ScrollContainer _workDetails = null!;
     private OptionButton _filter = null!;
     private Button _review = null!, _locate = null!, _jump = null!, _jumpAll = null!, _reprice = null!, _repriceAll = null!;
@@ -50,8 +54,11 @@ public sealed partial class DeskWindow : HudWindow
     {
         _session = session;
         BuildFrame("Dealership Desk", new Vector2(930, 0));
-        Body.AddChild(Ui.Row(10, Metric("Customers on site", out _floorMetric), Metric("Retail sold today", out _retailMetric),
-            Metric("Salespeople on shift", out _shiftMetric), Metric("Road traffic / hr", out _trafficMetric)));
+        Body.AddChild(Ui.Row(10,
+            Metric("Cash", out _cashCard),
+            Metric("Cars on sale", out _stockCard),
+            Metric("Shoppers on lot", out _floorCard),
+            Metric("Sold today", out _retailCard)));
         _pages = new TabContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         Body.AddChild(_pages);
         BuildWorkPage();
@@ -78,13 +85,43 @@ public sealed partial class DeskWindow : HudWindow
         if (OS.GetCmdlineUserArgs().Contains("--select-transaction")) _pages.CurrentTab = 1;
     }
 
-    private static Control Metric(string title, out Label value)
+    private static Control Metric(string title, out MetricCard card)
     {
-        value = Ui.Label(string.Empty, UiTheme.TextPrimary, 22);
-        var card = Ui.Callout(Ui.Column(1, Ui.Label(title, UiTheme.Muted, 13), value), UiTheme.PanelBorder);
-        card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        return card;
+        var value = Ui.Label(string.Empty, UiTheme.TextPrimary, 20);
+        var note = Ui.Label(string.Empty, UiTheme.Muted, 12);
+        note.ClipText = true;
+        note.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        var panel = Ui.Callout(Ui.Column(1, Ui.Label(title, UiTheme.Muted, 12), value, note), UiTheme.PanelBorder);
+        panel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        card = new MetricCard(panel, value, note);
+        return panel;
     }
+
+    private static void SetCard(MetricCard card, string value, string note, Color valueColor, Color borderColor, string? tip = null)
+    {
+        card.Value.Text = value;
+        card.Value.Modulate = valueColor;
+        card.Note.Text = note;
+        card.Panel.TooltipText = tip ?? string.Empty;
+        if (card.Panel.GetThemeStylebox("panel") is StyleBoxFlat style)
+        {
+            style.BorderColor = borderColor;
+        }
+    }
+
+    private static Color UrgencyColor(WorkUrgency urgency) => urgency switch
+    {
+        WorkUrgency.Urgent => UiTheme.Negative,
+        WorkUrgency.Action => UiTheme.Accent,
+        _ => UiTheme.Mixed,
+    };
+
+    private static string UrgencyLabel(WorkUrgency urgency) => urgency switch
+    {
+        WorkUrgency.Urgent => "URGENT",
+        WorkUrgency.Action => "ACTION NEEDED",
+        _ => "REVIEW",
+    };
 
     private void BuildWorkPage()
     {
@@ -115,6 +152,7 @@ public sealed partial class DeskWindow : HudWindow
             _session.ShowContextMenu(position, options);
         });
 
+        _workBadge = Ui.Label(string.Empty, UiTheme.Accent, 12);
         _subject = Ui.Text(string.Empty, 238, UiTheme.TextPrimary, 20);
         _selectedWork = Ui.Text(string.Empty, 238, UiTheme.Muted, 15);
         _review = UiTheme.Primary(Ui.Button(string.Empty, () =>
@@ -141,11 +179,12 @@ public sealed partial class DeskWindow : HudWindow
         _repriceAll = Ui.Button(string.Empty, () =>
             Reprice(_work.Where(item => item.Key.Kind == WorkKind.Pricing).Select(item => item.Key.Id).ToArray()),
             "Set every overpriced car in the current queue results to the guide price plus your usual markup.");
-        var card = Ui.Callout(Ui.Column(8, _subject, _selectedWork, _review, _locate, _jump, _reprice), UiTheme.Accent);
-        var workRow = Ui.ListAndDetails(_workList, card, 265, 0, out _workDetails);
+        _workCard = Ui.Callout(Ui.Column(8, _workBadge, _subject, _selectedWork, _review, _locate, _jump, _reprice), UiTheme.Accent);
+        var workRow = Ui.ListAndDetails(_workList, _workCard, 265, 0, out _workDetails);
         _queueEmpty = Ui.Text(string.Empty, 450, UiTheme.Muted, 15);
         _queueEmpty.CustomMinimumSize = new Vector2(450, 200);
-        var page = Ui.Column(8, Ui.Row(6, _filter, _jumpAll, _repriceAll), _queueEmpty, workRow);
+        _workSummary = Ui.Label(string.Empty, UiTheme.Muted, 13);
+        var page = Ui.Column(8, Ui.WrappingRow(6, _filter, _workSummary, _jumpAll, _repriceAll), _queueEmpty, workRow);
         page.Name = "Needs attention";
         _pages.AddChild(page);
     }
@@ -191,13 +230,57 @@ public sealed partial class DeskWindow : HudWindow
     protected override void Refresh()
     {
         var sim = _session.Sim;
-        _floorMetric.Text = sim.People.Values.Count(p => p.Customer is { State: not CustomerState.Leaving }).ToString();
-        _retailMetric.Text = Recent(sim.Ledger.Disposals, sim.Today, d => d.DayIndex).Count(d => d.Kind == DisposalKind.Retail).ToString();
-        _shiftMetric.Text = sim.StaffOnShift("salesperson").Count().ToString();
+        var outlook = sim.GetCashOutlook();
+        bool bankrupt = sim.State.Rules.Bankrupt && !sim.State.Rules.Sandbox;
+        int daysLeft = Math.Max(1, sim.Content.Balance.Career.BankruptcyDaysNegativeCash - sim.Ledger.DaysNegativeCash);
+        Color cashColor = bankrupt || sim.Ledger.Cash < 0 ? UiTheme.Negative
+            : !sim.State.Rules.Sandbox && outlook.CashAfterBills < 0 ? UiTheme.Mixed
+            : UiTheme.Positive;
+        string cashNote = bankrupt ? "Bankrupt"
+            : sim.Ledger.Cash < 0 ? $"Negative · {daysLeft}d left"
+            : $"7d bills: {Ui.Money(outlook.Bills)}";
+        SetCard(_cashCard, Ui.Money(sim.Ledger.Cash), cashNote, cashColor, cashColor,
+            $"Cash after 7d bills: {Ui.Money(outlook.CashAfterBills)} · Credit room: {Ui.Money(BankLoans.MaxBorrowable(sim))}");
+
+        int onSale = sim.Cars.Values.Count(sim.IsForSale);
+        int overflow = sim.Cars.Values.Count(c => c.Status == CarStatus.OnStall && !c.IsServiceVehicle && !c.HeldOffSale
+            && !sim.IsAwaitingRepair(c) && sim.World.FindStall(c.StallId) is { Role: not StallRole.Display });
+        int inShop = sim.Cars.Values.Count(c => c.Status is CarStatus.InRecon or CarStatus.Sublet || sim.IsAwaitingRepair(c));
+        Color stockColor = onSale == 0 ? UiTheme.Negative
+            : onSale < 3 || (sim.SaleSpaces >= 6 && onSale * 10 < sim.SaleSpaces * 4) || overflow > 0 ? UiTheme.Mixed
+            : UiTheme.Positive;
+        string stockNote = sim.SaleSpaces == 0 ? "No display spaces"
+            : overflow > 0 ? $"{overflow} overflow waiting"
+            : inShop > 0 ? $"{inShop} in repair shop"
+            : $"{sim.Cars.Count} total in stock";
+        SetCard(_stockCard, sim.SaleSpaces > 0 ? $"{onSale} / {sim.SaleSpaces}" : onSale.ToString(), stockNote, stockColor, stockColor);
+
+        int shoppers = sim.People.Values.Count(p => p.Customer is { State: not CustomerState.Leaving });
+        int salesOnShift = sim.StaffOnShift("salesperson").Count();
         double trafficHr = DealershipTycoon.Sim.City.CitySystem.CurrentRoadTrafficPerHour(sim);
-        double baselineHr = Math.Max(1.0, DealershipTycoon.Sim.City.CitySystem.BaselineOpenHourTraffic(sim));
-        _trafficMetric.Text = $"{trafficHr:0}/hr";
-        _trafficMetric.Modulate = trafficHr >= baselineHr ? UiTheme.Positive : trafficHr >= baselineHr * 0.8 ? UiTheme.TextPrimary : UiTheme.Muted;
+        Color floorValueColor = shoppers > 0 && salesOnShift == 0 ? UiTheme.Negative
+            : shoppers > 0 ? UiTheme.Positive
+            : UiTheme.TextPrimary;
+        Color floorBorder = shoppers > 0 && salesOnShift == 0 ? UiTheme.Negative
+            : shoppers > 0 ? UiTheme.Positive
+            : UiTheme.PanelBorder;
+        SetCard(_floorCard, shoppers.ToString(), $"{salesOnShift} sales · {trafficHr:0}/hr traffic", floorValueColor, floorBorder);
+
+        var todayRetail = Recent(sim.Ledger.Disposals, sim.Today, d => d.DayIndex).Where(d => d.Kind == DisposalKind.Retail).ToArray();
+        int retailCount = todayRetail.Length;
+        long retailGross = todayRetail.Sum(d => d.Profit);
+        Color retailValueColor = retailCount > 0 && retailGross < 0 ? UiTheme.Negative
+            : retailCount > 0 ? UiTheme.Positive
+            : retailCount == 0 && sim.IsStoreOpen && shoppers > 0 ? UiTheme.Mixed
+            : UiTheme.TextPrimary;
+        Color retailBorder = retailCount > 0 && retailGross < 0 ? UiTheme.Negative
+            : retailCount > 0 ? UiTheme.Positive
+            : retailCount == 0 && sim.IsStoreOpen && shoppers > 0 ? UiTheme.Mixed
+            : UiTheme.PanelBorder;
+        string retailNote = retailCount > 0 ? $"Gross {Ui.SignedMoney(retailGross)}"
+            : (sim.IsStoreOpen ? "No retail sales yet" : "Store closed");
+        SetCard(_retailCard, retailCount.ToString(), retailNote, retailValueColor, retailBorder);
+
         if (_pages.CurrentTab == 0) RefreshWork();
         else if (_pages.CurrentTab == 1) RefreshHistory();
         else RefreshSales();
@@ -215,13 +298,33 @@ public sealed partial class DeskWindow : HudWindow
             string label = $"{group.Label} ({count})";
             if (_filter.GetItemText(i) != label) _filter.SetItemText(i, label);
         }
+        int urgentCount = current.Count(item => item.Urgency == WorkUrgency.Urgent);
+        int actionCount = current.Count(item => item.Urgency == WorkUrgency.Action);
+        int reviewCount = current.Count(item => item.Urgency == WorkUrgency.Review);
+        if (current.Length == 0)
+        {
+            _workSummary.Text = "All clear";
+            _workSummary.Modulate = UiTheme.Positive;
+        }
+        else
+        {
+            var parts = new List<string>(3);
+            if (urgentCount > 0) parts.Add($"{urgentCount} urgent");
+            if (actionCount > 0) parts.Add($"{actionCount} action needed");
+            if (reviewCount > 0) parts.Add($"{reviewCount} review");
+            _workSummary.Text = string.Join(" · ", parts);
+            _workSummary.Modulate = urgentCount > 0 ? UiTheme.Negative : actionCount > 0 ? UiTheme.Accent : UiTheme.Mixed;
+        }
+
         var work = current.Where(item => kinds.Length == 0 || kinds.Contains(item.Key.Kind))
-            .OrderBy(item => item.Key.Kind).ToArray();
+            .OrderBy(item => item.Urgency)
+            .ThenBy(item => item.Key.Kind)
+            .ToArray();
         if (_work.SequenceEqual(work) && _workList.GetRoot() is not null) return;
         _work = work;
         _workList.Visible = work.Length > 0;
         _queueEmpty.Visible = work.Length == 0;
-        _queueEmpty.Text = filter == 0 ? "No owner actions right now." : "No actions in this category.";
+        _queueEmpty.Text = filter == 0 ? "All clear — no owner actions needed right now." : "No actions in this category.";
         int flatBatteries = work.Count(item => item.Key.Kind == WorkKind.Battery);
         _jumpAll.Text = $"Jump-start {flatBatteries} shown";
         _jumpAll.Visible = flatBatteries > 1;
@@ -238,7 +341,7 @@ public sealed partial class DeskWindow : HudWindow
             var row = _workList.CreateItem(root);
             string key = RowKey(item);
             row.SetMetadata(0, key);
-            _workColumns.Set(row, 0, item.Issue, item.Key.Kind is WorkKind.Money or WorkKind.Loan or WorkKind.Deal ? UiTheme.Accent : null);
+            _workColumns.Set(row, 0, item.Issue, UrgencyColor(item.Urgency));
             _workColumns.Set(row, 1, Ui.ShortCarName(item.Subject), tip: item.Subject);
             if (key == _selectedKey) selected = row;
         }
@@ -254,7 +357,7 @@ public sealed partial class DeskWindow : HudWindow
     private static IEnumerable<Work> ReadWork(Simulation sim)
     {
         if (sim.State.Rules.Bankrupt && !sim.State.Rules.Sandbox)
-            yield return new(new(WorkKind.Money, 1), "Bankrupt", "Your dealership",
+            yield return new(new(WorkKind.Money, 1), WorkUrgency.Urgent, "Bankrupt", "Your dealership",
                 "The bank pulled the plug after too long with negative cash. No more customers will come, and you can't borrow for cars. Load an earlier save or start a new career. To keep playing this one, turn on Sandbox in Settings.");
         else if (sim.Ledger.Cash < 0)
         {
@@ -263,24 +366,24 @@ public sealed partial class DeskWindow : HudWindow
             string bankHint = borrow >= BankLoans.MinLoanAmount
                 ? $"Bank borrowing room: {Ui.Money(borrow)}."
                 : "No bank loan room left — sell stock or go bankrupt (Game Over).";
-            yield return new(new(WorkKind.Money, 1), "Negative cash", "Store cash",
+            yield return new(new(WorkKind.Money, 1), WorkUrgency.Urgent, "Negative cash", "Store cash",
                 $"The store has {Ui.Money(sim.Ledger.Cash)} in cash ({daysLeft} day{(daysLeft == 1 ? "" : "s")} until Game Over). {bankHint} Open Money → Credit & bank loans.");
         }
         else if (!sim.State.Rules.Sandbox && !sim.State.Rules.Bankrupt && sim.GetCashOutlook() is { CashAfterBills: < 0 } outlook)
         {
             long borrow = BankLoans.MaxBorrowable(sim);
             string bankHint = borrow >= BankLoans.MinLoanAmount ? $" Up to {Ui.Money(borrow)} bank loan available." : "";
-            yield return new(new(WorkKind.Money, 1), "Bills ahead", "Store cash",
+            yield return new(new(WorkKind.Money, 1), WorkUrgency.Action, "Bills ahead", "Store cash",
                 $"The next seven days of bills cost about {Ui.Money(outlook.Bills)}.{bankHint} Open Money to see what's due or free up cash.");
         }
         var missedBank = sim.State.BankLoans.Where(l => l.Status == BankLoanStatus.Active && l.PaymentsMissed > 0).ToList();
         if (missedBank.Count > 0)
         {
-            yield return new(new(WorkKind.Money, 4), "Bank loan behind", "Bank loans",
+            yield return new(new(WorkKind.Money, 4), WorkUrgency.Urgent, "Bank loan behind", "Bank loans",
                 $"{missedBank.Count} bank loan{(missedBank.Count == 1 ? "" : "s")} missed a scheduled payment (3 misses causes default and locks credit). Open Credit & bank loans.");
         }
         if (sim.State.LicenceSuspendedUntilDay > sim.Today)
-            yield return new(new(WorkKind.Money, 2), "Licence suspended", "Dealer licence", "Customer visits are suspended. Open Money to check the suspension and complaints.");
+            yield return new(new(WorkKind.Money, 2), WorkUrgency.Urgent, "Licence suspended", "Dealer licence", "Customer visits are suspended. Open Money to check the suspension and complaints.");
         var overdue = sim.Loans.Where(l => l.Status == LoanStatus.Towing
             || (l.Status == LoanStatus.Open && l.PaymentsMissed > 0))
             .OrderByDescending(l => l.Status == LoanStatus.Towing)
@@ -290,20 +393,20 @@ public sealed partial class DeskWindow : HudWindow
         {
             if (loan.Status == LoanStatus.Towing)
             {
-                yield return new(new(WorkKind.Loan, loan.Id), "Tow dispatched", $"{loan.BuyerName} · {loan.CarDescription}",
+                yield return new(new(WorkKind.Loan, loan.Id), WorkUrgency.Action, "Tow dispatched", $"{loan.BuyerName} · {loan.CarDescription}",
                     $"Reposession tow en route (due day {loan.PickupDay + 1}; {Ui.Money(loan.Owed)} unpaid). Open Store loans to inspect.");
             }
             else
             {
                 string graceHint = loan.GraceUsed ? "Grace already used" : "Grant grace (+4d) available";
-                yield return new(new(WorkKind.Loan, loan.Id), "Late store loan", $"{loan.BuyerName} · {loan.CarDescription}",
+                yield return new(new(WorkKind.Loan, loan.Id), WorkUrgency.Action, "Late store loan", $"{loan.BuyerName} · {loan.CarDescription}",
                     $"{loan.PaymentsMissed} missed payment{(loan.PaymentsMissed == 1 ? "" : "s")} · {Ui.Money(loan.Owed)} owed ({graceHint}, Order repo, or Sell note for {Ui.Money(StoreLoans.BuyoutValue(loan))}).");
             }
         }
         foreach (var deal in sim.OpenDeals.Where(deal => deal.PlayerControlled))
         {
             if (sim.FindCar(deal.CarId) is not { } car) continue;
-            yield return new(new(WorkKind.Deal, deal.Id), "Your negotiation", sim.Describe(car),
+            yield return new(new(WorkKind.Deal, deal.Id), WorkUrgency.Urgent, "Your negotiation", sim.Describe(car),
                 $"The buyer is offering {Ui.Money(deal.CustomerOffer)}. Open the deal to respond.");
         }
 
@@ -311,20 +414,22 @@ public sealed partial class DeskWindow : HudWindow
         var reconStatuses = sim.ReconStatuses(out _);
         int noBay = reconStatuses.Count(s => s.Stage == ReconStage.NoBay);
         if (noBay > 0)
-            yield return new(new(WorkKind.Repair, -1), "No repair bay", "Repair shop",
+            yield return new(new(WorkKind.Repair, -1), WorkUrgency.Urgent, "No repair bay", "Repair shop",
                 $"{noBay} queued car{(noBay == 1 ? "" : "s")} waiting — build a room with a lift and toolbox to start repairs.");
         int noTech = reconStatuses.Count(s => s.Stage == ReconStage.NoTech);
         if (noTech > 0)
-            yield return new(new(WorkKind.Repair, -2), "No mechanic", "Repair shop",
+            yield return new(new(WorkKind.Repair, -2), WorkUrgency.Urgent, "No mechanic", "Repair shop",
                 $"{noTech} queued car{(noTech == 1 ? "" : "s")} waiting — hire a mechanic in Staff to start repairs.");
         int aged = sim.Content.Balance.Inventory.AgedCarDays;
+        bool porterCanAutoMove = sim.Staff.Any(s => s.Role == "porter")
+            && sim.World.Floors.SelectMany(f => f.Stalls).Any(s => s.IsFree && s.Role == StallRole.Display);
         foreach (var car in sim.Cars.Values)
         {
             string name = sim.Describe(car);
             if (car.IsServiceVehicle)
             {
                 if (!sim.CanDispatchTowTruck(out string whyDown) && car.Status is CarStatus.OnStall or CarStatus.AwaitingStall)
-                    yield return new(new(WorkKind.Repair, car.Id), "Tow truck down", name,
+                    yield return new(new(WorkKind.Repair, car.Id), WorkUrgency.Urgent, "Tow truck down", name,
                         $"Your tow truck can't roll ({whyDown}). Inspect or repair it in Cars before the next repossession.");
                 continue;
             }
@@ -332,34 +437,35 @@ public sealed partial class DeskWindow : HudWindow
             {
                 string defectName = sim.Content.Defects.TryGet(defectId, out var def) ? def.Name : defectId;
                 int daysLeft = Math.Max(1, car.ArbitrationUntilDay - sim.Today + 1);
-                yield return new(new(WorkKind.Arbitration, car.Id), "Return to auction", name,
+                yield return new(new(WorkKind.Arbitration, car.Id), WorkUrgency.Urgent, "Return to auction", name,
                     $"Unannounced {defectName.ToLowerInvariant()}: returnable for {Ui.Money(car.PurchaseCost)} hammer refund ({daysLeft} day{(daysLeft == 1 ? "" : "s")} left). Open Cars to file arbitration.");
             }
             if (car.ActiveReconPlan is { AwaitingApproval: true } plan)
-                yield return new(new(WorkKind.Repair, car.Id), "Approve repairs", name, $"The mechanic is waiting for approval on {Ui.Money(plan.EstimatedTotalCost)} in repairs.");
+                yield return new(new(WorkKind.Repair, car.Id), WorkUrgency.Action, "Approve repairs", name, $"The mechanic is waiting for approval on {Ui.Money(plan.EstimatedTotalCost)} in repairs.");
             if (car.Status == CarStatus.AwaitingStall)
-                yield return new(new(WorkKind.Parking, car.Id), "Waiting for parking", name, "Customers can't see this car until it has a space. Open Cars to move it when a space is available.");
+                yield return new(new(WorkKind.Parking, car.Id), WorkUrgency.Action, "Waiting for parking", name, "Customers can't see this car until it has a space. Open Cars to move it when a space is available.");
             if (car.HeldForStandard && !sim.IsAwaitingRepair(car) && car.Status is CarStatus.OnStall or CarStatus.AwaitingStall)
-                yield return new(new(WorkKind.Parking, car.Id), "Below standard", name, "It arrived below your standard for new arrivals, so it's off sale. Open Cars to fix it up or put it on sale.");
+                yield return new(new(WorkKind.Parking, car.Id), WorkUrgency.Action, "Below standard", name, "It arrived below your standard for new arrivals, so it's off sale. Open Cars to fix it up or put it on sale.");
             if (!car.HeldOffSale && !sim.IsAwaitingRepair(car) && car.Status == CarStatus.OnStall && !sim.IsForSale(car)
-                && sim.World.FindStall(car.StallId) is not { Role: StallRole.OffSale })
-                yield return new(new(WorkKind.Parking, car.Id), "Not for sale", name, "It's parked in a space shoppers don't look in. Open Cars to put it on sale, or take it off sale to keep it there.");
+                && sim.World.FindStall(car.StallId) is { Role: not StallRole.OffSale } nonDisplay
+                && !(nonDisplay.Role == StallRole.ServiceQueue && porterCanAutoMove))
+                yield return new(new(WorkKind.Parking, car.Id), WorkUrgency.Action, "Not for sale", name, "It's parked in a space shoppers don't look in. Open Cars to put it on sale, or take it off sale to keep it there.");
             if (sim.IsForSale(car) && car.BatteryFlat)
-                yield return new(new(WorkKind.Battery, car.Id), "Dead battery", name, "This car needs a jump start before customers can test-drive it.");
+                yield return new(new(WorkKind.Battery, car.Id), WorkUrgency.Action, "Dead battery", name, "This car needs a jump start before customers can test-drive it.");
             // One pricing item per car: a price that has drifted high is the more useful thing to say than its age.
             bool pricedHigh = sim.IsForSale(car) && !car.IsFactoryNew && sim.Guide.IsPricedHigh(car);
             if (pricedHigh)
-                yield return new(new(WorkKind.Pricing, car.Id), "Priced above market", name,
+                yield return new(new(WorkKind.Pricing, car.Id), WorkUrgency.Review, "Priced above market", name,
                     $"Asking {Ui.Money(car.StickerPrice)} against a guide of {Ui.Money(sim.Guide.Retail(car))}. "
                     + $"In stock {car.DaysInStock(sim.Today)} days. Most customers walk past a price this high.");
             if (!pricedHigh && sim.IsForSale(car) && car.DaysInStock(sim.Today) >= aged)
-                yield return new(new(WorkKind.Aging, car.Id), "Long time in stock", name, $"This car has been in stock for {car.DaysInStock(sim.Today)} days. Review its price and selling options.");
+                yield return new(new(WorkKind.Aging, car.Id), WorkUrgency.Review, "Long time in stock", name, $"This car has been in stock for {car.DaysInStock(sim.Today)} days. Review its price and selling options.");
         }
 
         foreach (var staff in sim.Staff.Where(s => s.BadDays > 0).OrderByDescending(s => s.BadDays))
-            yield return new(new(WorkKind.Staff, staff.Id), "Needs support", staff.Name, $"Recent difficult workdays: {staff.BadDays}. Check the employee's needs in Staff.");
+            yield return new(new(WorkKind.Staff, staff.Id), WorkUrgency.Action, "Needs support", staff.Name, $"Recent difficult workdays: {staff.BadDays}. Check the employee's needs in Staff.");
         if (sim.IsStoreOpen && !sim.Staff.Any(s => s.Role == "salesperson") && sim.CustomersOnLot > 0)
-            yield return new(new(WorkKind.Hiring, 0), "No salesperson", "Sales floor", "Customers are on the lot with no salesperson on staff. Open Staff to review candidates.");
+            yield return new(new(WorkKind.Hiring, 0), WorkUrgency.Urgent, "No salesperson", "Sales floor", "Customers are on the lot with no salesperson on staff. Open Staff to review candidates.");
     }
 
     private static Work? ReadStockWork(Simulation sim)
@@ -370,7 +476,7 @@ public sealed partial class DeskWindow : HudWindow
 
         const string floor = "Sales floor";
         if (sim.SaleSpaces == 0)
-            return new(new(WorkKind.DisplayParking, 0), "No For Sale spaces", floor,
+            return new(new(WorkKind.DisplayParking, 0), WorkUrgency.Urgent, "No For Sale spaces", floor,
                 sim.ParkingSpaces == 0 ? "Customers shop in For Sale spaces. Build one on paving."
                     : "Customers shop in For Sale spaces. Mark an existing parking space For Sale to start displaying cars.");
 
@@ -379,9 +485,9 @@ public sealed partial class DeskWindow : HudWindow
         {
             var ready = stock.Where(sim.CanPutOnSale).OrderByDescending(sim.MeetsSaleStandard).FirstOrDefault();
             if (ready is not null)
-                return new(new(WorkKind.ReviewStock, ready.Id), "No cars for sale", sim.Describe(ready),
+                return new(new(WorkKind.ReviewStock, ready.Id), WorkUrgency.Urgent, "No cars for sale", sim.Describe(ready),
                     "You already own this car. Review its condition and parking before putting it back on sale.");
-            return new(new(WorkKind.ReviewStock, 0), "No cars for sale", floor,
+            return new(new(WorkKind.ReviewStock, 0), WorkUrgency.Urgent, "No cars for sale", floor,
                 $"You have {stock.Length} car{(stock.Length == 1 ? "" : "s")} in stock. Check which can be parked or finished in the shop before buying more.");
         }
 
@@ -389,7 +495,7 @@ public sealed partial class DeskWindow : HudWindow
         int days = sim.DaysUntilNextAuction();
         string availability = open == 0 ? $"The next auction list arrives in {days} day{(days == 1 ? "" : "s")}."
             : $"The current auction list has {open} car{(open == 1 ? "" : "s")} left.";
-        return new(new(WorkKind.Restock, 0), "Restock the lot", floor,
+        return new(new(WorkKind.Restock, 0), WorkUrgency.Urgent, "Restock the lot", floor,
             $"You have no cars on sale. {availability} Your car loan has {Ui.Money(sim.Ledger.FloorplanAvailable)} available.");
     }
 
@@ -397,6 +503,16 @@ public sealed partial class DeskWindow : HudWindow
     {
         var work = FindWork(_selectedKey);
         _workDetails.Visible = work is not null;
+        if (work is not null)
+        {
+            var color = UrgencyColor(work.Urgency);
+            _workBadge.Text = UrgencyLabel(work.Urgency);
+            _workBadge.Modulate = color;
+            if (_workCard.GetThemeStylebox("panel") is StyleBoxFlat style)
+            {
+                style.BorderColor = color;
+            }
+        }
         _subject.Text = work?.Subject ?? string.Empty;
         _selectedWork.Text = work?.Detail ?? string.Empty;
         _review.Visible = work is not null;

@@ -151,6 +151,23 @@ public sealed partial class DeskWindow
         {
             var item = AddRow(_visitors, _visitorColumns, root, visitor.LookingFor, visitor.District, visitor.Stage, visitor.Mood, visitor.Salesperson);
             item.SetMetadata(0, visitor.Id);
+            if (_visitorColumns.Slot("Progress") is int progressSlot and >= 0)
+            {
+                if (visitor.Stage is "Negotiating" or "Signing paperwork")
+                    item.SetCustomColor(progressSlot, UiTheme.Accent);
+                else if (visitor.Stage == "Waiting for help" && visitor.StaffId == 0)
+                    item.SetCustomColor(progressSlot, UiTheme.Negative);
+            }
+            if (_visitorColumns.Slot("Mood") is int moodSlot and >= 0)
+            {
+                Color moodColor = visitor.Mood switch
+                {
+                    "Delighted" or "Pleased" => UiTheme.Positive,
+                    "Cautious" => UiTheme.Mixed,
+                    _ => UiTheme.Negative,
+                };
+                item.SetCustomColor(moodSlot, moodColor);
+            }
             if (visitor.Id == _visitorId) selected = item;
         }
         selected ??= root.GetFirstChild();

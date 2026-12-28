@@ -572,7 +572,7 @@ func exercise():
 	verify(exclude != null, "individual dealer sale exemption")
 	if exclude: exclude.button_pressed = true
 	await create_timer(0.45).timeout
-	verify(panel_named("Your cars").find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree() and l.text.contains("Dealer sale off · Excluded for this car.") and l.text.contains("Price cut on · Excluded for this car.")), "car details separate inactive sale from active cut protection")
+	verify(panel_named("Your cars").find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree() and l.text.contains("Auto dealer sale (OFF) · Excluded for this car.") and l.text.contains("Auto price cut (ON) · Excluded for this car.")), "car details separate inactive sale from active cut protection")
 	verify(visible_button("Midnight review") == null, "midnight review sub-screen removed")
 	inventory.grab_focus()
 	await key(KEY_A, true)
@@ -1035,9 +1035,9 @@ func audit_shop():
 				verify(cars_panel.find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree() and l.text.contains("including cleaning · Repair advantage")), "pending repair estimate in Cars")
 				var checks_found = 0
 				for column in inventory.columns:
-					if inventory.get_column_title(column) in ["Dealer check", "Cut check"]:
+					if inventory.get_column_title(column) in ["Auto dealer sale", "Auto price cut"]:
 						checks_found += 1
-						verify(inventory.get_root().get_children().all(func(row): return row.get_text(column).ends_with("Repairs") and row.get_tooltip_text(column).contains("Waiting for approval")), "blocked repair stock shows reason")
+						verify(inventory.get_root().get_children().all(func(row): return row.get_text(column).ends_with("In repairs") and row.get_tooltip_text(column).contains("Waiting for approval")), "blocked repair stock shows reason")
 				verify(checks_found == 2, "saved inventory review columns")
 				var floors = range(inventory.columns).filter(func(i): return inventory.get_column_title(i) == "Staff minimum")
 				verify(floors.size() == 1 and inventory.get_root().get_children().all(func(row): return row.get_text(floors[0]).begins_with("$") and row.get_tooltip_text(floors[0]).contains("Maximum discount")), "staff minimum in inventory table")
@@ -1049,7 +1049,7 @@ func run():
 		return
 	var config = ConfigFile.new()
 	if "--preview=shop" in OS.get_cmdline_user_args():
-		config.set_value("columns", "cars", PackedStringArray(["Car", "Dealer check", "Cut check", "Staff minimum"]))
+		config.set_value("columns", "cars", PackedStringArray(["Car", "Auto dealer sale", "Auto price cut", "Staff minimum"]))
 		config.set_value("columns", "repairs", PackedStringArray(["Car", "Status", "Mechanic", "Line"]))
 	config.set_value("widths:desk-transactions", "Car%20or%20payment", 370)
 	config.set_value("widths:desk-days", "Day", 240)
@@ -1120,6 +1120,16 @@ func run():
 								verify(t.get_selected() != null, t.get_column_title(0))
 						await inspect_panel(col, tabs.get_tab_title(i) + " selected")
 				tabs.current_tab = 0
+			if display == [1600, 1.0] and title == "Dealership Desk":
+				var desk_labels = col.find_children("*", "Label", true, false).filter(func(l): return l.is_visible_in_tree())
+				for kpi in ["Cash", "Cars on sale", "Shoppers on lot", "Sold today"]:
+					verify(desk_labels.any(func(l): return l.text == kpi), "desk KPI card " + kpi)
+				var desk_tree = col.find_children("*", "Tree", true, false)[0]
+				if desk_tree.is_visible_in_tree() and desk_tree.get_root() and desk_tree.get_root().get_first_child():
+					desk_tree.get_root().get_first_child().select(0)
+					desk_tree.item_selected.emit()
+					await wait_frames(3)
+					verify(col.find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree() and l.text in ["URGENT", "ACTION NEEDED", "REVIEW"]), "desk urgency badge visible")
 			if display == [1600, 1.0] and title in ["Your cars", "Auction", "Repairs", "Factory orders and franchises", "Staff"]:
 				var grid = col.find_children("*", "Tree", true, false)[0]
 				if grid.is_visible_in_tree() and grid.get_root():
