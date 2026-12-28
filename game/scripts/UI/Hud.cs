@@ -161,6 +161,7 @@ public partial class Hud : Control, ISessionView
         tray.GrowHorizontal = GrowDirection.Begin;
         tray.GrowVertical = GrowDirection.Begin;
         tray.TakeOver += session.RequestDeal;
+        tray.OpenPrivateOffer += session.RequestPrivateOffer;
 
         MoveChild(_toasts, _windows.GetIndex());
         _windows.Bind(session, CreateWindows(session));
@@ -406,6 +407,10 @@ public partial class Hud : Control, ISessionView
         var deal = new DealWindow();
         deal.Bind(session);
         yield return ("deal", deal);
+
+        var privateOffer = new PrivateOfferWindow();
+        privateOffer.Bind(session);
+        yield return ("private_offer", privateOffer);
     }
 
     /// <summary>The build tray sits right on top of the dock, full width, like the Sims' build mode.</summary>
@@ -797,6 +802,12 @@ public partial class Hud : Control, ISessionView
                                           + $"{Ui.Money(noSale.Reserve)} minimum. It's back on the lot ({Ui.Money(noSale.Fee)} fee)", false),
             CarReturnedByArbitration arb => ($"Returned {arb.Description} to the auction ({arb.DefectName}). "
                                              + $"Refunded {Ui.Money(arb.Refund)}, out {Ui.Money(arb.Lost)}", true),
+            PrivateSellerArrived seller => ($"Walk-in seller: {seller.SellerName} wants to sell "
+                                            + $"{(_session?.Sim.FindAnyCar(seller.CarId) is { } sc ? _session.Sim.Describe(sc) : "a car")} "
+                                            + $"(asking {Ui.Money(seller.AskingPrice)})", true),
+            PrivateOfferAppraised app => ($"Appraisal complete ({app.DefectsFound} problem{(app.DefectsFound == 1 ? "" : "s")}, "
+                                            + $"{app.SymptomsFound} symptom{(app.SymptomsFound == 1 ? "" : "s")} found)", null),
+            PrivateSellerBought bought => ($"Bought {bought.Description} from {bought.SellerName} for {Ui.Money(bought.Price)}", true),
             TowTruckUnavailable towDown => ($"Tow truck couldn't roll ({towDown.Reason}). Hired a tow company for {Ui.Money(DealershipTycoon.Sim.Systems.StoreLoans.RepossessionFee)}.", false),
             _ => null,
         };
@@ -810,6 +821,8 @@ public partial class Hud : Control, ISessionView
     private (string Label, Action Run)? ToastAction(SimEvent simEvent) => simEvent switch
     {
         CarStolen stolen => ("Review theft", () => _desk.ShowTradingDay((int)(stolen.Tick / SimTime.TicksPerDay))),
+        PrivateSellerArrived seller => ("Meet seller", () => _session!.RequestPrivateOffer(seller.OfferId)),
+        PrivateSellerBought bought when bought.Plan != DealershipTycoon.Sim.Deals.TradeInPlan.Wholesale => OpenCar(bought.CarId),
         ReconApprovalNeeded approval => ("Review repairs", () =>
         {
             if (_session!.Sim.FindCar(approval.CarId)?.ActiveReconPlan is { AwaitingApproval: true }) _session.ShowRepairs(approval.CarId);

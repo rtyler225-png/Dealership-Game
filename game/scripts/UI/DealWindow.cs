@@ -446,6 +446,7 @@ public partial class DealsTray : PanelContainer
     private string _shown = string.Empty;
 
     public event Action<int>? TakeOver;
+    public event Action<int>? OpenPrivateOffer;
 
     public void Bind(GameSession session)
     {
@@ -465,18 +466,39 @@ public partial class DealsTray : PanelContainer
 
         var sim = _session.Sim;
         var deals = sim.OpenDeals.Where(d => sim.FindCar(d.CarId) is not null).ToList();
-        string key = string.Join(';', deals.Select(d => $"{d.Id}{d.PlayerControlled}"));
+        var privateOffers = sim.OpenPrivateOffers.Where(o => sim.FindAnyCar(o.CarId) is not null).ToList();
+        string key = string.Join(';', deals.Select(d => $"{d.Id}{d.PlayerControlled}"))
+            + "|" + string.Join(';', privateOffers.Select(o => $"{o.Id}{o.AskingPrice}"));
         if (key == _shown)
         {
             return;
         }
 
         _shown = key;
-        Visible = deals.Count > 0;
+        Visible = deals.Count > 0 || privateOffers.Count > 0;
         foreach (var child in _list.GetChildren())
         {
             _list.RemoveChild(child);
             child.QueueFree();
+        }
+
+        foreach (var offer in privateOffers)
+        {
+            int offerId = offer.Id;
+            var car = sim.FindAnyCar(offer.CarId)!;
+            var tag = Ui.Label("Seller:", UiTheme.Positive);
+            tag.AddThemeFontSizeOverride("font_size", 14);
+            var label = Ui.Label($"{sim.Describe(car)} (asking {Ui.Money(offer.AskingPrice)})");
+            label.AddThemeFontSizeOverride("font_size", 14);
+            label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            var row = Ui.Row(8, tag, label, UiTheme.Primary(Ui.Button("Meet", () => OpenPrivateOffer?.Invoke(offerId), "Appraise and negotiate to buy this seller's car")));
+            row.MouseFilter = MouseFilterEnum.Stop;
+            Ui.OnContextClick(row, position => _session.ShowContextMenu(row.GetGlobalTransformWithCanvas() * position,
+            [
+                new("Meet seller (Appraise / Offer)", () => OpenPrivateOffer?.Invoke(offerId)),
+                new("Show seller on lot", () => _session.LocatePerson(offer.SellerPersonId)),
+            ]));
+            _list.AddChild(row);
         }
 
         foreach (var deal in deals)

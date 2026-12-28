@@ -22,3 +22,11 @@ public sealed record CarRepossessed(long Tick, int LoanId, int CarId, string Buy
 
 /// <summary>A repossession came up empty: <paramref name="Unpaid"/> is written off.</summary>
 public sealed record LoanCarLost(long Tick, int LoanId, string BuyerName, string Description, long Unpaid) : SimEvent(Tick);
+
+public sealed record PrivateSellerArrived(long Tick, int OfferId, int PersonId, int CarId, string SellerName, long AskingPrice) : SimEvent(Tick);
+
+public sealed record PrivateOfferAppraised(long Tick, int OfferId, int CarId, string AppraiserSummary, int DefectsFound, int SymptomsFound) : SimEvent(Tick);
+
+public sealed record PrivateSellerBought(long Tick, int OfferId, int CarId, string Description, string SellerName, long Price, Deals.TradeInPlan Plan) : SimEvent(Tick);
+
+public sealed record PrivateSellerLeft(long Tick, int OfferId, int PersonId, bool Sold, string Reason) : SimEvent(Tick);

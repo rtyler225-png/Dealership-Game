@@ -238,6 +238,53 @@ public static class PeopleDirectory
         }
     }
 
+    internal static void RecordPrivatePurchase(Simulation sim, Deals.PrivatePurchaseOffer offer, Car car, long price)
+    {
+        if (!sim.State.MutablePeopleRegistry.TryGetValue(offer.PersonProfileId, out var profile))
+        {
+            int id = offer.PersonProfileId > 0 ? offer.PersonProfileId : sim.State.NewId();
+            profile = new PersonProfile
+            {
+                Id = id,
+                Name = string.IsNullOrEmpty(offer.SellerName) ? "Private seller" : offer.SellerName,
+                Role = PersonRoleTag.Customer,
+                BirthYear = offer.BirthYear,
+                AnnualIncome = 0,
+                Occupation = string.IsNullOrEmpty(offer.Occupation) ? "Local resident" : offer.Occupation,
+                Hometown = string.IsNullOrEmpty(offer.Hometown) ? sim.State.City.CityName : offer.Hometown,
+                CreditScore = 700,
+                RivalDealerId = string.Empty,
+            };
+            sim.State.MutablePeopleRegistry[profile.Id] = profile;
+        }
+
+        string desc = sim.Describe(car);
+        profile.MutableOwnershipHistory.Add(new CarOwnershipRecord(
+            car.Id, desc, car.ModelId, Math.Max(0, sim.Today - 365), sim.Today, "Sold privately to store", price));
+
+        if (car.MutableTitleHistory.Count > 0 && car.MutableTitleHistory[^1].PersonId == 0)
+        {
+            var last = car.MutableTitleHistory[^1];
+            car.MutableTitleHistory[^1] = last with
+            {
+                PersonId = profile.Id,
+                OwnerName = profile.Name,
+                RoleNote = profile.Occupation,
+                ToYear = sim.Clock.CurrentDate.Year,
+                Event = "Sold privately",
+                Price = price,
+                OdometerAtEnd = car.ActualMileage,
+            };
+        }
+        else
+        {
+            car.MutableTitleHistory.Add(new CarTitleEntry(
+                profile.Id, profile.Name, profile.Occupation, Math.Max(car.Year, sim.Clock.CurrentDate.Year - 3),
+                sim.Clock.CurrentDate.Year, "Sold privately", price,
+                0, car.ActualMileage, "Sold privately to dealership", car.TitleBrand));
+        }
+    }
+
     internal static void RecordRepossession(Simulation sim, StoreLoan loan, Car car, int milesDriven = 0, bool roughHandled = false)
     {
         if (roughHandled && car.TitleBrand == "Clean")

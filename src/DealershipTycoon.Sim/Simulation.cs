@@ -38,6 +38,7 @@ public sealed partial class Simulation : ITickable
         _systems =
         [
             new CustomerSystem(),
+            new PrivateSellerSystem(),
             new StaffSystem(),
             new TheftSystem(),
             new DailySystem(),

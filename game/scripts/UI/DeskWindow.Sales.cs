@@ -6,7 +6,7 @@ namespace DealershipTycoon.Game.UI;
 
 public sealed partial class DeskWindow
 {
-    private sealed record Visitor(int Id, string LookingFor, string District, string Stage, string Mood, string Salesperson, int StaffId, int CarId, int DealId);
+    private sealed record Visitor(int Id, string LookingFor, string District, string Stage, string Mood, string Salesperson, int StaffId, int CarId, int DealId, int PrivateOfferId = 0);
 
     private Tree _visitors = null!;
     private ColumnChooser _visitorColumns = null!;
@@ -52,7 +52,8 @@ public sealed partial class DeskWindow
         });
         _openVisitorDeal = UiTheme.Primary(Ui.Button("Open deal", () =>
         {
-            if (SelectedVisitor() is { DealId: not 0 } visitor) OpenVisitorDeal(visitor.DealId);
+            if (SelectedVisitor() is { } visitor && (visitor.DealId != 0 || visitor.PrivateOfferId != 0))
+                OpenVisitorDeal(visitor.DealId);
         }));
         _openVisitorWiki = Ui.Button("View buyer in Wiki", () =>
         {
@@ -139,7 +140,10 @@ public sealed partial class DeskWindow
         var sim = _session.Sim;
         RefreshDepartures();
         var visitors = sim.People.Values.Where(p => p.Customer is { State: not CustomerState.Leaving })
-            .Select(p => ReadVisitor(sim, p, p.Customer!)).OrderBy(p => p.Id).ToArray();
+            .Select(p => ReadVisitor(sim, p, p.Customer!))
+            .Concat(sim.People.Values.Where(p => p.PrivateSeller is { State: not PrivateSellerState.Leaving })
+                .Select(p => ReadSellerVisitor(sim, p, p.PrivateSeller!)))
+            .OrderBy(p => p.Id).ToArray();
         if (_shownVisitors.SequenceEqual(visitors) && _visitors.GetRoot() is not null) return;
         _shownVisitors = visitors;
         var anchor = Ui.CaptureListPosition(_visitors);
@@ -210,6 +214,16 @@ public sealed partial class DeskWindow
             seller?.StaffId ?? 0, customer.TargetCarId, deal);
     }
 
+    private static Visitor ReadSellerVisitor(Simulation sim, Person person, PrivateSellerMind seller)
+    {
+        var offer = sim.FindPrivateOffer(seller.OfferId);
+        string carName = sim.FindAnyCar(seller.CarId) is { } car ? sim.Describe(car) : "Car";
+        string district = string.IsNullOrEmpty(seller.Hometown) ? "Local" : seller.Hometown;
+        double moodVal = offer?.Mood ?? 0.7;
+        string mood = moodVal >= 0.8 ? "Delighted" : moodVal >= 0.6 ? "Pleased" : moodVal >= 0.4 ? "Cautious" : "Impatient";
+        return new(person.Id, $"Selling: {carName}", district, "Waiting to sell", mood, "Owner", 0, seller.CarId, 0, seller.OfferId);
+    }
+
     private Visitor? SelectedVisitor() => _shownVisitors.FirstOrDefault(visitor => visitor.Id == _visitorId);
 
     private void RefreshVisitorDetail()
@@ -234,12 +248,20 @@ public sealed partial class DeskWindow
             + (cm?.Credit is { } credit ? $"\nNeeds a store loan · {credit} credit" : string.Empty)
             + bioLine;
         _findSalesperson.Visible = visitor.StaffId != 0;
-        _openVisitorDeal.Visible = visitor.DealId != 0;
-        _openVisitorWiki.Visible = hasWiki;
+        _openVisitorDeal.Visible = visitor.DealId != 0 || visitor.PrivateOfferId != 0;
+        _openVisitorDeal.Text = visitor.PrivateOfferId != 0 ? "Meet seller" : "Open deal";
+        _openVisitorWiki.Visible = hasWiki || (sim.FindPerson(visitor.Id)?.PrivateSeller is { } seller && sim.State.PeopleRegistry.ContainsKey(seller.PersonProfileId));
     }
 
     private void OpenVisitorDeal(int id)
     {
+        if (SelectedVisitor() is { PrivateOfferId: > 0 and var offerId })
+        {
+            if (_session.Sim.FindPrivateOffer(offerId) is { Status: DealershipTycoon.Sim.Deals.PrivateOfferStatus.Open })
+                Follow("private_offer", () => _session.RequestPrivateOffer(offerId));
+            else _session.Notify("That seller has left.");
+            return;
+        }
         if (_session.Sim.FindDeal(id) is { Status: DealershipTycoon.Sim.Deals.DealStatus.Open }) Follow("deal", () => _session.RequestDeal(id));
         else _session.Notify("That deal has finished.");
     }

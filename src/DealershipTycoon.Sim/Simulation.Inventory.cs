@@ -39,11 +39,12 @@ public sealed partial class Simulation
             .FirstOrDefault();
     }
 
-    /// <summary>Looks up a car across store stock, weekly auction listings, and active trade-in negotiations.</summary>
+    /// <summary>Looks up a car across store stock, weekly auction listings, active trade-in negotiations, and walk-in private sellers.</summary>
     public Car? FindAnyCar(int carId) =>
         State.Cars.GetValueOrDefault(carId)
         ?? State.AuctionCars.GetValueOrDefault(carId)
-        ?? _tradeInCars.GetValueOrDefault(carId);
+        ?? _tradeInCars.GetValueOrDefault(carId)
+        ?? _privateSellerCars.GetValueOrDefault(carId);
 
     public string Describe(Car car)
     {

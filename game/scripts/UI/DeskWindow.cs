@@ -16,7 +16,7 @@ namespace DealershipTycoon.Game.UI;
 public sealed partial class DeskWindow : HudWindow
 {
     private enum WorkUrgency { Urgent, Action, Review }
-    private enum WorkKind { Money, Loan, Deal, DisplayParking, ReviewStock, Restock, Arbitration, Repair, Parking, Battery, Pricing, Staff, Hiring, Aging }
+    private enum WorkKind { Money, Loan, Deal, PrivateSeller, DisplayParking, ReviewStock, Restock, Arbitration, Repair, Parking, Battery, Pricing, Staff, Hiring, Aging }
     private readonly record struct WorkKey(WorkKind Kind, int Id);
     private sealed record Work(WorkKey Key, WorkUrgency Urgency, string Issue, string Subject, string Detail);
     private readonly record struct MetricCard(PanelContainer Panel, Label Value, Label Note);
@@ -42,7 +42,7 @@ public sealed partial class DeskWindow : HudWindow
     private static readonly (string Label, WorkKind[] Kinds)[] Filters =
     [
         ("All work", []),
-        ("Deals", [WorkKind.Deal]),
+        ("Deals", [WorkKind.Deal, WorkKind.PrivateSeller]),
         ("Inventory", [WorkKind.DisplayParking, WorkKind.ReviewStock, WorkKind.Restock,
             WorkKind.Arbitration, WorkKind.Parking, WorkKind.Battery, WorkKind.Pricing, WorkKind.Aging]),
         ("Repairs", [WorkKind.Repair]),
@@ -411,6 +411,13 @@ public sealed partial class DeskWindow : HudWindow
             yield return new(new(WorkKind.Deal, deal.Id), WorkUrgency.Urgent, "Your negotiation", sim.Describe(car),
                 $"The buyer is offering {Ui.Money(deal.CustomerOffer)}. Open the deal to respond.");
         }
+        foreach (var offer in sim.OpenPrivateOffers)
+        {
+            if (sim.FindAnyCar(offer.CarId) is not { } car) continue;
+            string rivalNote = offer.RivalOffer > 0 ? $" Competing offer: {Ui.Money(offer.RivalOffer)} ({offer.RivalDealerName})." : string.Empty;
+            yield return new(new(WorkKind.PrivateSeller, offer.Id), WorkUrgency.Action, "Walk-in seller", $"{offer.SellerName} · {sim.Describe(car)}",
+                $"Asking {Ui.Money(offer.AskingPrice)} cash.{rivalNote} Appraise the car and make an offer.");
+        }
 
         if (ReadStockWork(sim) is { } stockWork) yield return stockWork;
         var reconStatuses = sim.ReconStatuses(out _);
@@ -554,6 +561,7 @@ public sealed partial class DeskWindow : HudWindow
         (WorkKind.Money, _) => "Open Money",
         (WorkKind.Loan, _) => "Manage store loan",
         (WorkKind.Deal, _) => "Open deal",
+        (WorkKind.PrivateSeller, _) => "Meet seller",
         (WorkKind.DisplayParking, _) => "Set up For Sale parking",
         (WorkKind.Restock, _) => "Open Auction",
         (WorkKind.Repair, -2) => "Hire a mechanic",
@@ -573,6 +581,10 @@ public sealed partial class DeskWindow : HudWindow
             case WorkKind.Deal:
                 if (_session.Sim.FindDeal(id) is { Status: DealStatus.Open }) Follow("deal", () => _session.RequestDeal(id));
                 else _session.Notify("That deal has finished.");
+                break;
+            case WorkKind.PrivateSeller:
+                if (_session.Sim.FindPrivateOffer(id) is { Status: PrivateOfferStatus.Open }) Follow("private_offer", () => _session.RequestPrivateOffer(id));
+                else _session.Notify("That seller has left.");
                 break;
             case WorkKind.Money when id == 2:
                 Follow("finances", () => _session.ShowComebacks());
@@ -619,6 +631,7 @@ public sealed partial class DeskWindow : HudWindow
         return work.Key.Kind switch
         {
             WorkKind.Deal when _session.Sim.FindDeal(id) is { Status: DealStatus.Open } deal => () => _session.LocateCar(deal.CarId),
+            WorkKind.PrivateSeller when _session.Sim.FindPrivateOffer(id) is { Status: PrivateOfferStatus.Open } offer => () => _session.LocatePerson(offer.SellerPersonId),
             WorkKind.Staff => () => _session.LocateStaff(id),
             WorkKind.ReviewStock when id != 0 => () => _session.LocateCar(id),
             WorkKind.Repair when id > 0 => () => _session.LocateCar(id),

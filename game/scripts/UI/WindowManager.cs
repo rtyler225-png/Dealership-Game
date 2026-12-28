@@ -57,6 +57,7 @@ public partial class WindowManager : Control
         session.LinkedWindowRequested += FollowLink;
         session.MapFocusPoint = OpenMapPoint;
         session.DealRequested += OpenDeal;
+        session.PrivateOfferRequested += OpenPrivateOffer;
         session.SimulationReplaced += () =>
         {
             CloseAll();
@@ -156,6 +157,7 @@ public partial class WindowManager : Control
             "catalog" => "Back to Wiki",
             "desk" => "Back to Desk",
             "deal" => "Back to deal",
+            "private_offer" => "Back to private offer",
             "finances" => "Back to Money",
             "inventory" => "Back to Cars",
             "market" => "Back to Market",
@@ -275,6 +277,16 @@ public partial class WindowManager : Control
         {
             Show(dealWindow);
             dealWindow.Show(dealId);
+        }
+    }
+
+    /// <summary>Opens the walk-in private seller screen for an offer.</summary>
+    public void OpenPrivateOffer(int offerId)
+    {
+        if (_windows.TryGetValue("private_offer", out var window) && window is PrivateOfferWindow offerWindow)
+        {
+            Show(offerWindow);
+            offerWindow.Show(offerId);
         }
     }
 

@@ -376,6 +376,11 @@ public sealed partial class GameSession
 
     public void RequestDeal(int dealId) => DealRequested?.Invoke(dealId);
 
+    /// <summary>Asks the HUD to open the walk-in private seller screen for an offer.</summary>
+    public event Action<int>? PrivateOfferRequested;
+
+    public void RequestPrivateOffer(int offerId) => PrivateOfferRequested?.Invoke(offerId);
+
     /// <summary>Game-level actions the root handles (save, load, new game, quit).</summary>
     public event Action<GameAction>? ActionRequested;
 

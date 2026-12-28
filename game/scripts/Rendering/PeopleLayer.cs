@@ -48,6 +48,8 @@ public partial class PeopleLayer : Node2D, ISessionView
         {
             if (session.Sim.OpenDeals.FirstOrDefault(d => d.CustomerPersonId == person.Id || d.SalespersonPersonId == person.Id) is { } deal)
                 session.RequestDeal(deal.Id);
+            else if (person.PrivateSeller is { } seller && session.Sim.FindPrivateOffer(seller.OfferId) is { Status: DealershipTycoon.Sim.Deals.PrivateOfferStatus.Open })
+                session.RequestPrivateOffer(seller.OfferId);
             else if (person.Customer is not null)
                 session.ShowSalesFloor(person.Id);
             else if (person.Staff is { } staff)
@@ -73,6 +75,14 @@ public partial class PeopleLayer : Node2D, ISessionView
             options.Add(new("View on Sales floor", () => session.ShowSalesFloor(person.Id)));
             if (session.Sim.State.PeopleRegistry.ContainsKey(customer.PersonProfileId))
                 options.Add(new($"Open Wiki dossier ({customer.Name})", () => session.ShowWikiPage("person:" + customer.PersonProfileId)));
+        }
+        if (person.PrivateSeller is { } rightSeller)
+        {
+            if (session.Sim.FindPrivateOffer(rightSeller.OfferId) is { Status: DealershipTycoon.Sim.Deals.PrivateOfferStatus.Open })
+                options.Add(new("Meet seller (Appraise / Offer)", () => session.RequestPrivateOffer(rightSeller.OfferId)));
+            if (session.Sim.State.PeopleRegistry.ContainsKey(rightSeller.PersonProfileId))
+                options.Add(new($"Open Wiki dossier ({rightSeller.Name})", () => session.ShowWikiPage("person:" + rightSeller.PersonProfileId)));
+            options.Add(new("View car in Wiki", () => session.ShowWikiPage("car:" + rightSeller.CarId)));
         }
         if (session.Sim.OpenDeals.FirstOrDefault(d => d.CustomerPersonId == person.Id || d.SalespersonPersonId == person.Id) is { } openDeal)
             options.Add(new(openDeal.PlayerControlled ? "Open deal" : "Take over deal", () => session.RequestDeal(openDeal.Id)));
@@ -229,6 +239,16 @@ public partial class PeopleLayer : Node2D, ISessionView
             bool inDeal = sim.OpenDeals.Any(deal => deal.SalespersonPersonId == person.Id);
             line3 = inDeal ? "Click to open deal · Right-click for menu" : "Click for Staff · Right-click for menu";
         }
+        else if (person.PrivateSeller is { } seller)
+        {
+            string name = string.IsNullOrEmpty(seller.Name) ? "Walk-in seller" : seller.Name;
+            string district = string.IsNullOrEmpty(seller.Hometown) ? string.Empty : $" · {seller.Hometown}";
+            line1 = $"{name}{district}";
+            string carText = sim.FindAnyCar(seller.CarId) is { } car ? sim.Describe(car) : "Car";
+            line2 = $"Walk-in seller · {carText}";
+            line2Color = UI.UiTheme.Positive;
+            line3 = "Click to appraise & make an offer";
+        }
         else
         {
             return;
@@ -261,8 +281,15 @@ public partial class PeopleLayer : Node2D, ISessionView
         DrawString(font, new Vector2(x, y3), line3, HorizontalAlignment.Left, -1, hintSize, UI.UiTheme.Muted);
     }
 
-    private static (Color Color, string Letter) Look(Person person, VisualTheme theme)
+    private (Color Color, string Letter) Look(Person person, VisualTheme theme)
     {
+        if (person.PrivateSeller is { } seller)
+        {
+            double mood = _session?.Sim.FindPrivateOffer(seller.OfferId)?.Mood ?? 0.7;
+            var color = new Color(0.18f, 0.72f, 0.62f).Lerp(new Color(0.95f, 0.55f, 0.20f), (float)Math.Clamp(0.7 - mood, 0, 0.7) / 0.7f);
+            return (color, "$");
+        }
+
         if (person.Customer is { } customer)
         {
             // Customers fade toward red as they lose patience.

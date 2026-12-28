@@ -6,6 +6,7 @@ public enum PersonKind
 {
     Customer,
     Staff,
+    PrivateSeller,
 }
 
 /// <summary>
@@ -54,6 +55,8 @@ public sealed class Person
     public CustomerMind? Customer { get; internal set; }
 
     public StaffMind? Staff { get; internal set; }
+
+    public PrivateSellerMind? PrivateSeller { get; internal set; }
 
     internal void Think(string thought, long untilTick, bool? positive = null)
     {
