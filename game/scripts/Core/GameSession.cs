@@ -209,7 +209,7 @@ public sealed partial class GameSession
         {
             if (!_skippingNight) _overnightThefts = 0;
             _skippingNight = true;
-            ticks = Sim.AdvanceClosedTime(Sim.NextOpeningTick(), Content.Balance.Time.MaxTicksPerFrame);
+            ticks = Sim.AdvanceClosedTime(Sim.NextOpeningTick(), Math.Min(Content.Balance.Time.MaxTicksPerFrame, 80), yieldAtMidnight: true);
         }
         else
         {

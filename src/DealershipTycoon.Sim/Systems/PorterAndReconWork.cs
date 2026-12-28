@@ -13,6 +13,8 @@ namespace DealershipTycoon.Sim.Systems;
 /// <summary>A porter walks to a car and drives it to the stall it was asked to go to.</summary>
 internal static class PorterWork
 {
+    internal const int LotStartDays = 10;
+
     public static bool TryStart(Simulation sim, Person person, StaffMind mind)
     {
         while (sim.TakePorterJob(out int carId, out int stallId))
@@ -76,6 +78,27 @@ internal static class PorterWork
             return true;
         }
 
+        // Proactively start parked cars that have been sitting unstarted so weak batteries don't go flat.
+        var staleCar = sim.Cars.Values
+            .Where(c => c.Status == CarStatus.OnStall && !c.BatteryFlat && c.DaysSinceStarted >= LotStartDays && c.StallId != 0
+                        && !sim.HasShopper(c.Id)
+                        && !sim.People.Values.Any(p => p.Staff is { Role: "porter", Task: StaffTask.GoingToCar, TargetStallId: 0 } other && other.CarId == c.Id))
+            .OrderByDescending(c => c.DaysSinceStarted)
+            .ThenBy(c => c.Id)
+            .FirstOrDefault();
+        if (staleCar is not null)
+        {
+            mind.CarId = staleCar.Id;
+            mind.TargetStallId = 0;
+            mind.Task = StaffTask.GoingToCar;
+            if (sim.ViewingSpot(staleCar, person.Position) is not { } spot || !sim.WalkTo(person, spot))
+            {
+                person.StopMoving();
+            }
+
+            return true;
+        }
+
         return false;
     }
 
@@ -84,7 +107,7 @@ internal static class PorterWork
         var car = sim.FindCar(mind.CarId);
         if (mind.TargetStallId == 0)
         {
-            if (car is null || !car.BatteryFlat)
+            if (car is null || (!car.BatteryFlat && (car.DaysSinceStarted < LotStartDays || car.Status != CarStatus.OnStall)))
             {
                 StaffSystem.BackToPost(sim, person, mind);
                 return;
@@ -92,14 +115,28 @@ internal static class PorterWork
 
             if (person.Advance(walk))
             {
-                sim.JumpStartCar(car.Id);
-                staff.CarsMoved++;
-                if (staff.GainExperience(0.20))
+                if (car.BatteryFlat)
                 {
-                    sim.Publish(new StaffSkillImproved(sim.Clock.Tick, staff.Id, staff.Name, staff.SkillScore));
+                    sim.JumpStartCar(car.Id);
+                    staff.CarsMoved++;
+                    if (staff.GainExperience(0.20))
+                    {
+                        sim.Publish(new StaffSkillImproved(sim.Clock.Tick, staff.Id, staff.Name, staff.SkillScore));
+                    }
+
+                    person.Think("Jump-started it", sim.Clock.Tick + SimTime.TicksPerMinute * 8, true);
+                }
+                else
+                {
+                    car.DaysSinceStarted = 0;
+                    if (staff.GainExperience(0.08))
+                    {
+                        sim.Publish(new StaffSkillImproved(sim.Clock.Tick, staff.Id, staff.Name, staff.SkillScore));
+                    }
+
+                    person.Think("Warmed up the battery", sim.Clock.Tick + SimTime.TicksPerMinute * 8, true);
                 }
 
-                person.Think("Jump-started it", sim.Clock.Tick + SimTime.TicksPerMinute * 8, true);
                 StaffSystem.BackToPost(sim, person, mind);
             }
 

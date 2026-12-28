@@ -73,4 +73,19 @@ public class OvernightSkipTests
         Assert.Empty(sim.Cars);
         Assert.Equal(cash - TheftSystem.Deductible, sim.Ledger.Cash);
     }
+
+    [Fact]
+    public void Advance_closed_time_yields_at_midnight_when_requested()
+    {
+        var sim = TestContent.NewGame();
+        var save = sim.CreateSave();
+        long midnight = SimTime.TicksPerDay;
+        sim = Simulation.FromSave(sim.Content, save with { Clock = save.Clock with { Tick = midnight - 5 } });
+
+        int ran = sim.AdvanceClosedTime(sim.NextOpeningTick(), tickBudget: 80, yieldAtMidnight: true);
+
+        Assert.Equal(5, ran);
+        Assert.Equal(midnight, sim.Clock.Tick);
+        Assert.Equal(0, sim.Clock.Tick % SimTime.TicksPerDay);
+    }
 }

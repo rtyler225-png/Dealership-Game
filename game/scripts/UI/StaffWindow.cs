@@ -259,7 +259,7 @@ public partial class StaffWindow : HudWindow
         string job = person.Role switch
         {
             "salesperson" => "Helps customers, takes test drives and negotiates sales.",
-            "porter" => "Moves cars between parking spaces and the shop.",
+            "porter" => "Moves cars around the lot, refills open For sale spaces, and keeps batteries charged.",
             _ => "Inspects, repairs and cleans cars in your repair shop.",
         };
         bool needsHelp = Math.Min(person.Energy, Math.Min(person.Hunger, person.Bladder)) < 25;
@@ -371,11 +371,26 @@ public partial class StaffWindow : HudWindow
     private string HiringWarning(StaffMember person)
     {
         var sim = _session.Sim;
+        var warnings = new List<string>();
         if (person.Role == "recon_tech" && sim.ReconLiftCount == 0)
-            return " Warning: you have no repair bay yet, so a mechanic would be paid to wait. Build a bay first.";
+            warnings.Add("you have no repair bay yet, so a mechanic would be paid to wait — build a bay first");
         if (person.Role == "porter" && sim.ReconLiftCount == 0 && sim.SaleSpaces < 6)
-            return " Warning: on a lot this small there is little to move, so a porter mostly waits on pay.";
-        return string.Empty;
+            warnings.Add("on a lot this small there is little to move, so a porter mostly waits on pay");
+
+        var rooms = sim.RoomsOn(0);
+        bool HasFacility(string tag, string roomType) => sim.World.Ground.Objects.Any(o =>
+            _session.Content.Objects.TryGet(o.DefId, out var def) && def.Tags.Contains(tag)
+            && rooms.RoomAt(new DealershipTycoon.Sim.Grid.TileCoord(o.Footprint.X, o.Footprint.Y))?.TypeId == roomType);
+        bool hasRestroom = HasFacility("toilet", "restroom");
+        bool hasBreakRoom = HasFacility("table", "break_room") && HasFacility("coffee_machine", "break_room");
+        if (!hasRestroom && !hasBreakRoom)
+            warnings.Add("you have no restroom or break room yet, so staff will burn out and quit");
+        else if (!hasRestroom)
+            warnings.Add("you have no restroom yet, so staff needs will drop and they may quit");
+        else if (!hasBreakRoom)
+            warnings.Add("you have no break room with a table and coffee machine yet, so staff will tire out and may quit");
+
+        return warnings.Count == 0 ? string.Empty : " Warning: " + string.Join("; ", warnings) + ".";
     }
 
     private string RoleName(string role) => _session.Content.Roles.TryGet(role, out var def) ? def.Name : role;

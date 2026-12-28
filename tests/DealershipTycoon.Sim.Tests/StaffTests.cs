@@ -169,6 +169,23 @@ public class StaffTests
     }
 
     [Fact]
+    public void Idle_porters_warm_up_long_sitting_lot_cars_before_batteries_go_flat()
+    {
+        var sim = CustomerTests.StockedLot(cars: 1);
+        Hire(sim, "porter");
+        RunTicks(sim, SimTime.TicksPerMinute * 70); // open at 9:00, porter clocks in
+
+        var car = sim.Cars.Values.First(c => c.Status == CarStatus.OnStall);
+        car.BatteryFlat = false;
+        car.DaysSinceStarted = 12;
+
+        RunTicks(sim, SimTime.TicksPerHour);
+
+        Assert.False(car.BatteryFlat);
+        Assert.Equal(0, car.DaysSinceStarted);
+    }
+
+    [Fact]
     public void Recon_finds_and_fixes_problems_and_raises_condition()
     {
         var sim = CustomerTests.StockedLot(cars: 12); // enough that one of them has something wrong

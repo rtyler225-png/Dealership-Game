@@ -3040,3 +3040,12 @@ Added vertical resizing across stacked tables, detail cards, and charts so windo
 Fixed `PoliciesWindow` setting `ButtonPressed = true` on the initial `Selling` tab before `UiTheme.Tab(...)` enabled `ToggleMode`, which caused Godot to ignore the initial highlight. Now calls `tab.SetPressedNoSignal(true)` after `UiTheme.Tab(...)` so `Selling` shows its active amber underline immediately on open.
 
 886 general UI checks (including a new initial `Selling` tab highlight check) and 81 populated shop checks passed. UI-only; no simulation, balance, or save-format changes (Save stays v50).
+
+## Build 235 - Smooth morning rollover, staff facility warnings, and porter battery warmups
+
+Fixed three rough spots found in the Build 234 headless playtest:
+- **Smooth morning rollover:** Added `yieldAtMidnight` to `Simulation.AdvanceClosedTime` and capped `GameSession` closed-hours fast-forward to `Math.Min(MaxTicksPerFrame, 80)` ticks per frame yielding right after midnight. Re-running full-day `crossroads_mid` dropped `PerfHitches` from `1` (`42.0ms` peak) to `0` (`29.3ms` peak, `avgFps=144.6`, `0` dropped frames).
+- **Staff facility hiring warnings:** `StaffWindow.HiringWarning` now warns before hiring when the lot has no restroom or no break room (with a table and coffee machine), combined cleanly with the existing mechanic/porter lot-size warnings. Updated the porter job summary in `StaffWindow.cs`.
+- **Proactive porter battery warmups:** Idle porters now walk out to parked cars unstarted for `10+` days (`PorterWork.LotStartDays = 10`) that have no active shopper, resetting `DaysSinceStarted = 0` so weak batteries don't die in front of shoppers.
+
+865 simulation regression tests (including 2 new tests in `OvernightSkipTests` and `StaffTests`), 886 general UI checks, and 81 populated shop checks passed. No save-format or economy-parameter changes (Save stays v50).

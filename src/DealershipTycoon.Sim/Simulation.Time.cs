@@ -22,13 +22,17 @@ public sealed partial class Simulation
     }
 
     /// <summary>Runs a bounded batch of ordinary closed-hours ticks. Stops if the store or lot becomes active.</summary>
-    public int AdvanceClosedTime(long targetTick, int tickBudget)
+    public int AdvanceClosedTime(long targetTick, int tickBudget, bool yieldAtMidnight = false)
     {
         int ticks = 0;
         while (ticks < tickBudget && Clock.Tick < targetTick && NightSkipBlock is null)
         {
             Tick();
             ticks++;
+            if (yieldAtMidnight && Clock.Tick % SimTime.TicksPerDay == 0)
+            {
+                break;
+            }
         }
         return ticks;
     }
