@@ -67,6 +67,11 @@ public static class Glossary
         ["Road traffic"] = "Hourly vehicles passing your lot on the main road, shaped by rush hours, weekends, and city commuting; heavier traffic brings more walk-in shoppers.",
         ["Fleet share"] = "Percentage of households across the city currently driving a vehicle bought from your dealership.",
         ["30-day warranty"] = "Short-term mechanical coverage on a used car that boosts buyer trust and closing odds (even mid-deal), while making your store cover breakdowns for 30 days.",
+        ["Salvage title"] = "A branded title issued after an insurance total loss (collision, flood, or theft recovery). Cuts book value by 22% and must be disclosed.",
+        ["Scrap yard"] = "Unlockable budget auction selling cheap, rough, ungraded cars as-is with no pre-sale inspections or arbitration.",
+        ["Repo auction"] = "Unlockable lender remarketing auction selling bank repossessions at lower bids and fees — often neglected, so inspect first.",
+        ["Salvage auction"] = "Unlockable rebuilder auction selling insurance write-offs, flood cars, and theft recoveries with salvage titles and no arbitration.",
+        ["Walk-in seller"] = "A local resident (marked with a teal $) who walks onto your lot to sell their personal car outright for cash, sometimes holding a competing dealer offer.",
     };
 
     /// <summary>The explanation for a term, or null if there isn't one.</summary>

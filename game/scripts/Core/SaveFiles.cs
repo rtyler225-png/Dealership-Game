@@ -11,6 +11,7 @@ public static class SaveFiles
 {
     public const string Directory = "user://saves";
     public const string QuickSaveName = "quicksave";
+    public const string AutoSaveName = "autosave";
 
     public static string PathFor(string name) => $"{Directory}/{name}.json";
 
@@ -42,6 +43,7 @@ public static class SaveFiles
 
         string upper = name.ToUpperInvariant();
         if (upper == "QUICKSAVE") return "Quicksave is reserved for F5.";
+        if (upper == "AUTOSAVE") return "Autosave is reserved for automatic checkpoints.";
         if (upper is "CON" or "PRN" or "AUX" or "NUL" || upper.Length == 4
             && (upper.StartsWith("COM", StringComparison.Ordinal) || upper.StartsWith("LPT", StringComparison.Ordinal))
             && upper[^1] is >= '1' and <= '9') return "Choose a different save name.";

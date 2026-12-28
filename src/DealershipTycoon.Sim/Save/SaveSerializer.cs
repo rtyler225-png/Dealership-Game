@@ -53,6 +53,7 @@ public static class SaveSerializer
                         $"The save is from an older prototype build (save format {version}) and can't be loaded by this one.");
                 }
 
+                // v51 -> v52: recon plan items record whether the player manually overrode their repair method; older saves default to false.
                 // v50 -> v51: auction lots record which house listed them; older saves load as Local.
                 // v49 -> v50: a missing staff discount limit uses the content default.
                 // v48 -> v49: existing dealer policies keep zero used cars in reserve unless the player sets a minimum.

@@ -642,6 +642,7 @@ public partial class GameMenuWindow : HudWindow
     {
         BuildFrame("Game", new Vector2(320, 0));
         Body.AddChild(UiTheme.Primary(Ui.Button("Save game", () => session.ShowWindow("save"))));
+        Body.AddChild(Ui.Button("Load game", () => session.RequestAction(GameAction.LoadMenu)));
         Body.AddChild(Ui.Button("Quicksave (F5)", () => session.RequestAction(GameAction.QuickSave)));
         Body.AddChild(Ui.Button("Quickload (F9)", () => session.RequestAction(GameAction.QuickLoad)));
         Body.AddChild(Ui.Button("Settings", () => session.ShowWindow("settings")));
@@ -649,6 +650,12 @@ public partial class GameMenuWindow : HudWindow
         Body.AddChild(Ui.Button("Quit to desktop", () => session.RequestAction(GameAction.Quit)));
         Body.AddChild(new HSeparator());
         Body.AddChild(Ui.Button("Controls (F1)", () => session.RequestWindow("controls"), "Every key and mouse control"));
+        Body.AddChild(UiTheme.Ghost(Ui.Button("Open logs folder", () =>
+        {
+            string folder = ProjectSettings.GlobalizePath("user://logs");
+            Directory.CreateDirectory(folder);
+            OS.ShellOpen(folder);
+        }, "Open the session log folder to share playtest logs or bug reports")));
         var edgePan = new CheckBox { Text = "Pan when the mouse touches the window edge", FocusMode = FocusModeEnum.None, ButtonPressed = GameSettings.EdgePan };
         edgePan.Toggled += on => GameSettings.EdgePan = on;
         void SyncEdgePan() => edgePan.SetPressedNoSignal(GameSettings.EdgePan);

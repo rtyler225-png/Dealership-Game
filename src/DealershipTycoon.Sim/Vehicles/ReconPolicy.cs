@@ -77,7 +77,8 @@ public sealed class ReconPlanItem
         long projectedRetailGain,
         bool isMisdiagnosis = false,
         PartId? actualRootPartId = null,
-        bool completed = false)
+        bool completed = false,
+        bool manuallyEdited = false)
     {
         PartId = partId;
         Tier = tier;
@@ -87,6 +88,7 @@ public sealed class ReconPlanItem
         IsMisdiagnosis = isMisdiagnosis;
         ActualRootPartId = actualRootPartId;
         Completed = completed;
+        ManuallyEdited = manuallyEdited;
     }
 
     public PartId PartId { get; }
@@ -97,6 +99,7 @@ public sealed class ReconPlanItem
     public bool IsMisdiagnosis { get; internal set; }
     public PartId? ActualRootPartId { get; internal set; }
     public bool Completed { get; internal set; }
+    public bool ManuallyEdited { get; internal set; }
 
     /// <summary>
     /// Cost basis of a Parts Room kit this item used to skip its order wait (0 if none). The kit was paid for when

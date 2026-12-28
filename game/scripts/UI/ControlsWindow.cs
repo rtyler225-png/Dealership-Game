@@ -25,6 +25,7 @@ public partial class ControlsWindow : HudWindow
             ("Double-click a person in a list", "Show them on the lot"),
             ("Hover a person on the lot", "Inspect name, district, mood, or current task"),
             ("Left click a person on the lot", "Open their deal, Sales floor row, or Staff card"),
+            ("Left click a $ marker on the lot", "Meet a walk-in private seller (appraise & make a cash offer)"),
             ("Drag a car to a parking space", "Move it there"),
             ("Right-click an item or row", "Show actions for it"),
             ("Right-click a person on the lot", "View staff, open shopper on Sales floor, or open Wiki dossier"),
@@ -52,6 +53,8 @@ public partial class ControlsWindow : HudWindow
             ("Drag a column title / edge", "Move / resize a column"),
             ("Right-click a column title", "Choose visible columns"),
             ("Drag a divider", "Resize adjacent panels"),
+            ("Drag horizontal dividers or grips", "Resize tables & charts vertically (double-click a grip to reset)"),
+            ("Click an underlined dock tab", "Close that open window (or unroll it if minimized)"),
             ("↑ / ↓ in a number field", "Change by 1, or by 5 with Shift"),
             ("Esc", "Close the front window, or open the Menu"),
             ("Ctrl+X", "Close every window"),
@@ -67,7 +70,7 @@ public partial class ControlsWindow : HudWindow
             ("Enter on a car in the list", "Put it on the block"),
         ]),
         ("Deals", [
-            ("Enter in the price box", "Counter-offer"),
+            ("Enter in the price or offer box", "Send counter-offer or cash offer"),
         ]),
     ];
 

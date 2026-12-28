@@ -42,7 +42,8 @@ public partial class FrontEnd : Control
         resume.Visible = latest is not null;
         resume.TooltipText = latest is null ? string.Empty : $"Resume “{latest}”, your most recent save.";
         Nav("New Game",ShowNewGame); Nav("Load Game",ShowLoad); Nav("Scenarios",ShowScenarios); Nav("Settings",ShowSettings); Nav("Quit to Desktop",()=>GetTree().Quit());
-        nav.AddChild(Ui.Spacer(18)); nav.AddChild(Ui.Text("1985\nA procedural car world and a dealership of your own.",245,UiTheme.Muted,14));
+        nav.AddChild(Ui.Spacer(18));
+        nav.AddChild(Ui.Text($"1985\nA procedural car world and a dealership of your own.\n\nPlaytest Build 240 · Save v{SaveData.CurrentVersion}", 245, UiTheme.Muted, 14));
         var panel=new PanelContainer { CustomMinimumSize=new Vector2(670,480) };
         var scroll=new ScrollContainer { HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,CustomMinimumSize=new Vector2(640,450) };
         _page=Ui.Column(12);_page.SizeFlagsHorizontal=SizeFlags.ExpandFill;scroll.AddChild(_page);panel.AddChild(scroll);
@@ -92,10 +93,10 @@ public partial class FrontEnd : Control
     private void ShowWelcome()
     {
         Clear("Your next dealership");
-        _page.AddChild(Ui.Text("New Game starts a fresh career with a small office and a few parking spaces. Buy your first cars and build the business from there.",600,null,16));
+        _page.AddChild(Ui.Text("First time playing? Click New Game for a small office, three starter cars, and guided first-week goals that walk you through buying, hiring, repairs, and sales.",600,null,16));
         _page.AddChild(new HSeparator());
-        _page.AddChild(Ui.Text("Want to get straight into running a dealership? Scenarios gives you three ready-to-play businesses: a small used lot, a mixed new-and-used dealer, or a fully developed auto center.",600,null,16));
-        _page.AddChild(Ui.Text("Each world generates its own makers, models and history. Your Wiki keeps track as it develops.",600,UiTheme.Muted,14));
+        _page.AddChild(Ui.Text("Want to jump straight into a busy lot? Scenarios offers three established dealerships: a small used lot, a mixed new-and-used dealer, or a full regional auto center.",600,null,16));
+        _page.AddChild(Ui.Text("Tips: Press F1 anytime for controls, F5/F9 to quicksave and quickload, and the game autosaves at the start of each month. Share logs from Menu → Open logs folder if you spot a bug.",600,UiTheme.Muted,14));
     }
     private LineEdit SeedBox()
     {

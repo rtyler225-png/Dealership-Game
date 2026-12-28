@@ -486,7 +486,7 @@ public partial class ReconWindow : HudWindow
         {
             var p = c.ActiveReconPlan!;
             return $"{c.Id}:{c.BuyersGuide}:{c.DiscloseProblems}:{sim.State.Rules.AsIsGoodwillLimit}:{sim.ArbitrableDefect(c)}:{sim.CanSkipRepairs(c)}:{sim.CanEditRepairMethods(c)}:{p.AwaitingApproval}:{p.EstimatedTotalCost}:{quote}:{c.FloorplanOwed}:{c.Status}:"
-                   + string.Join(',', p.Items.Select(i => $"{(int)i.PartId}:{(int)i.Tier}:{i.Completed}"));
+                   + string.Join(',', p.Items.Select(i => $"{(int)i.PartId}:{(int)i.Tier}:{i.Completed}:{(i.ManuallyEdited ? 1 : 0)}"));
         }));
         IReadOnlyList<RepairMethodQuote> methods = _comparePart is { } pick &&
             planCars.FirstOrDefault() is { } selected && selected.Id == pick.CarId
@@ -578,33 +578,69 @@ public partial class ReconWindow : HudWindow
             _plansBox.AddChild(Ui.Text(editable
                 ? "Choose methods before parts are ordered or work starts. Skip leaves that repair undone."
                 : "Methods are locked once parts are ordered or work starts. Unused kits return to stock if you cancel.", 275, UiTheme.Muted, 13));
-            _plansBox.AddChild(Ui.Row(10, Ui.Text("Repair", 165, UiTheme.Muted, 13),
-                Ui.Text("Cost", 70, UiTheme.Muted, 13), Ui.Label("Method", UiTheme.Muted, 13)));
+            var headerPart = Ui.Label("Repair", UiTheme.Muted, 12);
+            headerPart.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            var headerCost = Ui.Label("Cost", UiTheme.Muted, 12);
+            headerCost.CustomMinimumSize = new Vector2(54, 0);
+            headerCost.HorizontalAlignment = HorizontalAlignment.Right;
+            var headerMethod = Ui.Label("Method", UiTheme.Muted, 12);
+            headerMethod.CustomMinimumSize = new Vector2(126, 0);
+            _plansBox.AddChild(Ui.Row(8, headerPart, headerCost, headerMethod));
+
             foreach (var item in plan.Items)
             {
-                string partName = sim.Content.VehicleParts[(int)item.PartId].Name;
-                if (!item.Completed)
+                string partNameOnly = sim.Content.VehicleParts[(int)item.PartId].Name;
+                bool isBad = DiagnosticEngine.IsKnownBad(car.Part(item.PartId));
+                string condText = item.Completed ? "Fixed" : isBad ? "Bad" : "Worn";
+                Color condColor = item.Completed ? UiTheme.Positive : isBad ? UiTheme.Negative : UiTheme.Mixed;
+
+                var partLabel = Ui.Text(partNameOnly, 115, UiTheme.TextPrimary, 13);
+                partLabel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+
+                var condLabel = Ui.Label(condText, condColor, 12);
+                var metaRow = Ui.Row(6, condLabel);
+                if (item.ManuallyEdited)
                 {
-                    partName += DiagnosticEngine.IsKnownBad(car.Part(item.PartId)) ? " (bad)" : " (worn)";
+                    var customTag = Ui.Label("Custom", UiTheme.Accent, 11);
+                    customTag.TooltipText = "Manually chosen — store repair policy changes won't overwrite this part.";
+                    customTag.MouseFilter = MouseFilterEnum.Pass;
+                    metaRow.AddChild(customTag);
                 }
 
-                var partLabel = Ui.Text(partName, 165, null, 13);
+                var costLabel = Ui.Label(item.Tier == RepairTier.Skip ? "$0" : Ui.Money(item.EstimatedCost),
+                    item.Tier == RepairTier.Skip ? UiTheme.Muted : UiTheme.TextPrimary, 13);
+                costLabel.CustomMinimumSize = new Vector2(54, 0);
+                costLabel.HorizontalAlignment = HorizontalAlignment.Right;
+                costLabel.SizeFlagsVertical = SizeFlags.ShrinkCenter;
 
-                var costLabel = Ui.Label(item.Tier == RepairTier.Skip ? "$0" : Ui.Money(item.EstimatedCost), UiTheme.Muted, 13);
-                costLabel.CustomMinimumSize = new Vector2(70, 0);
+                var leftCol = Ui.Column(2, partLabel, metaRow);
+                leftCol.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+
+                PanelContainer WrapCard(Control rowContent)
+                {
+                    var card = new PanelContainer();
+                    var style = UiTheme.Box(new Color(0.13f, 0.16f, 0.20f, 0.92f), 8, 5);
+                    style.BorderColor = UiTheme.PanelBorder;
+                    style.SetBorderWidthAll(1);
+                    card.AddThemeStyleboxOverride("panel", style);
+                    card.AddChild(rowContent);
+                    return card;
+                }
 
                 if (item.Completed || !editable)
                 {
                     string method = FormatTier(item.Tier);
-                    _plansBox.AddChild(Ui.Row(10, partLabel, costLabel,
-                        Ui.Text(item.Completed ? $"Done ({method})" : item.StockKitCredit > 0 ? $"{method} · kit reserved" : method,
-                            135, item.Completed ? UiTheme.Positive : UiTheme.Muted, 13)));
+                    var methodLabel = Ui.Text(item.Completed ? $"Done ({method})" : item.StockKitCredit > 0 ? $"{method} · kit reserved" : method,
+                        126, item.Completed ? UiTheme.Positive : UiTheme.Muted, 12);
+                    methodLabel.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+                    _plansBox.AddChild(WrapCard(Ui.Row(8, leftCol, costLabel, methodLabel)));
                 }
                 else
                 {
                     int carId = car.Id;
                     var partId = item.PartId;
-                    var choices = new OptionButton { FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(145, 0) };
+                    var choices = new OptionButton { FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(126, 28), SizeFlagsVertical = SizeFlags.ShrinkCenter };
+                    choices.AddThemeFontSizeOverride("font_size", 13);
                     foreach (var tier in TierCycleOrder.Where(t => DiagnosticEngine.IsRepairTierAllowed(sim.Content, car, partId, t)))
                     {
                         choices.AddItem(FormatTier(tier), (int)tier);
@@ -618,12 +654,16 @@ public partial class ReconWindow : HudWindow
                     }
                     choices.ItemSelected += index => ApplyMethod((RepairTier)choices.GetItemId((int)index));
                     bool comparing = _comparePart == (carId, partId);
-                    var compare = Ui.Button(comparing ? "Hide options" : "Compare", () =>
+                    var compare = UiTheme.Ghost(Ui.Button(comparing ? "Hide options" : "Compare", () =>
                     {
                         _comparePart = comparing ? null : (carId, partId);
                         Callable.From(Refresh).CallDeferred();
-                    }, $"Compare methods for {partName} without changing the plan.");
-                    _plansBox.AddChild(Ui.Row(10, Ui.Column(2, partLabel, compare), costLabel, choices));
+                    }, $"Compare methods for {partNameOnly} without changing the plan."));
+                    compare.AddThemeFontSizeOverride("font_size", 12);
+                    compare.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+                    compare.Modulate = comparing ? UiTheme.Accent : UiTheme.Muted;
+                    metaRow.AddChild(compare);
+                    _plansBox.AddChild(WrapCard(Ui.Row(8, leftCol, costLabel, choices)));
                     if (comparing) ShowMethods(car, item.Tier, quote, ApplyMethod);
                 }
             }
@@ -637,12 +677,15 @@ public partial class ReconWindow : HudWindow
             ? "30-day warranty" : $"As Is · Goodwill up to {Ui.Money(_session.Sim.State.Rules.AsIsGoodwillLimit)}";
         box.AddChild(Ui.Text($"Sale terms · {terms}", 310, UiTheme.Accent, 14));
         box.AddChild(Ui.Text("30-day comeback risk covers this part alone if sold immediately. Gross excludes claims.", 310, UiTheme.Muted, 13));
-        foreach (var option in _methods.OrderByDescending(m => m.Plan.ProjectedRetailProfit))
+        var orderedMethods = _methods.OrderByDescending(m => m.Plan.ProjectedRetailProfit).ToList();
+        for (int mi = 0; mi < orderedMethods.Count; mi++)
         {
+            var option = orderedMethods[mi];
             var plan = option.Plan;
             long delta = plan.ProjectedRetailProfit - baseline.ProjectedRetailProfit;
             var button = Ui.Button(FormatTier(option.Tier), () => apply(option.Tier));
             button.CustomMinimumSize = new Vector2(130, 0);
+            button.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             button.Disabled = option.Tier == current;
             string change = button.Disabled ? "Current" : Ui.SignedMoney(delta);
             var stats = Ui.Column(1,
@@ -668,6 +711,7 @@ public partial class ReconWindow : HudWindow
                     : "Concealed faults can trigger penalties.", 205, UiTheme.Negative, 13));
             else if (option.Tier == RepairTier.Salvage && !car.IsFactoryNew)
                 stats.AddChild(Ui.Text("Wear claims apply only under warranty.", 205, UiTheme.Muted, 13));
+            if (mi > 0) box.AddChild(new HSeparator());
             box.AddChild(Ui.Row(8, method, stats));
         }
         _plansBox.AddChild(Ui.Callout(box, UiTheme.Accent));

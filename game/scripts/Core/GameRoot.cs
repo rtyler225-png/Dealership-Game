@@ -96,6 +96,22 @@ public partial class GameRoot : Node
         }
 
         _session.ActionRequested += OnAction;
+        _session.SimEventRaised += e =>
+        {
+            if (e is MonthStarted && _session.Sim.LiveAuctionBlock is null && DisplayServer.GetName() != "headless")
+            {
+                try
+                {
+                    SaveFiles.Save(_session.Sim, SaveFiles.AutoSaveName);
+                    _session.LogDiagnostic("save", $"AutoSave ok slot={SaveFiles.AutoSaveName} day={_session.Sim.Today} cash={_session.Sim.Ledger.Cash}");
+                    _session.Notify("Autosaved");
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    GD.PushWarning($"Could not write autosave: {ex.Message}");
+                }
+            }
+        };
         if (args.Contains("--take-first-deal") || args.Contains("--take-trade-deal"))
         {
             bool taken = false;
@@ -377,36 +393,47 @@ public partial class GameRoot : Node
                 QuickLoad();
                 break;
             case GameAction.LoadMenu:
-                UI.FrontEnd.InitialPage = "load";
-                GetTree().ChangeSceneToFile("res://scenes/FrontEnd.tscn");
+                ConfirmLeave("Load another game", "Load game", () =>
+                {
+                    UI.FrontEnd.InitialPage = "load";
+                    GetTree().ChangeSceneToFile("res://scenes/FrontEnd.tscn");
+                });
                 break;
             case GameAction.NewGame:
             case GameAction.NewDemoGame:
                 StartNewGame(action == GameAction.NewDemoGame);
                 break;
             case GameAction.MainMenu:
-                ConfirmMainMenu();
+                ConfirmLeave("Return to main menu", "Return to main menu", () =>
+                    GetTree().ChangeSceneToFile("res://scenes/FrontEnd.tscn"));
                 break;
             case GameAction.Quit:
-                GetTree().Quit();
+                ConfirmLeave("Quit to desktop", "Quit to desktop", () => GetTree().Quit());
                 break;
         }
     }
 
-    private void ConfirmMainMenu()
+    private void ConfirmLeave(string title, string okButtonText, Action leave)
     {
         if (_session is null) return;
         if (_session.Sim.State.Rules.Bankrupt)
         {
-            GetTree().ChangeSceneToFile("res://scenes/FrontEnd.tscn");
+            leave();
             return;
         }
-        var speed = _session.Runner.Speed; _session.SetSpeed(GameSpeed.Paused);
-        var dialog = new ConfirmationDialog { Title = "Return to main menu", DialogText = "Unsaved progress will be lost. Save your game first if you want to keep it.", OkButtonText = "Return to main menu", Theme = UI.UiTheme.Create() };
+        var speed = _session.Runner.Speed;
+        _session.SetSpeed(GameSpeed.Paused);
+        var dialog = new ConfirmationDialog
+        {
+            Title = title,
+            DialogText = "Unsaved progress will be lost. Save your game first if you want to keep it.",
+            OkButtonText = okButtonText,
+            Theme = UI.UiTheme.Create(),
+        };
         AddChild(dialog);
         dialog.Canceled += () => { _session.SetSpeed(speed); dialog.QueueFree(); };
-        dialog.Confirmed += () => GetTree().ChangeSceneToFile("res://scenes/FrontEnd.tscn");
-        dialog.PopupCentered(new Vector2I(470,180));
+        dialog.Confirmed += () => { dialog.QueueFree(); leave(); };
+        dialog.PopupCentered(new Vector2I(470, 180));
     }
 
     private void StartNewGame(bool demo)

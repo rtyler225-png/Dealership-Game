@@ -381,6 +381,38 @@ public sealed partial class Simulation
         rule.Preset = preset;
         rule.EnableAutoCutoff = enableAutoCutoff;
         rule.AutoCutoffMaxPctOfRetail = autoCutoffMaxPctOfRetail;
+
+        var bayTools = DiagnosticEngine.CollectBayToolTags(this);
+        foreach (var car in State.Cars.Values)
+        {
+            if (!CanEditRepairMethods(car) || State.ReconPolicies.ForRetail(Guide.Retail(car)).Band != band)
+            {
+                continue;
+            }
+
+            var plan = car.ActiveReconPlan!;
+            bool changed = false;
+            foreach (var item in plan.Items)
+            {
+                if (item.Completed || item.ManuallyEdited)
+                {
+                    continue;
+                }
+
+                var nextTier = DiagnosticEngine.PolicyTierForItem(Content, State.Catalog, car, item.PartId, preset, item.IsMisdiagnosis);
+                if (item.Tier != nextTier)
+                {
+                    item.Tier = nextTier;
+                    changed = true;
+                }
+            }
+
+            if (changed)
+            {
+                plan.RecalculateTotals(Content, State.Catalog, car, State.PartsMarket, bayTools);
+            }
+        }
+
         return CommandResult.Ok;
     }
 
@@ -410,7 +442,7 @@ public sealed partial class Simulation
                 return CommandResult.Ok;
             }
 
-            item = new ReconPlanItem(partId, tier, 0, 0, 0);
+            item = new ReconPlanItem(partId, tier, 0, 0, 0, manuallyEdited: true);
             plan.MutableItems.Add(item);
         }
         else if (item.Completed)
@@ -420,6 +452,7 @@ public sealed partial class Simulation
         else
         {
             item.Tier = tier;
+            item.ManuallyEdited = true;
         }
 
         plan.RecalculateTotals(Content, State.Catalog, car, State.PartsMarket, DiagnosticEngine.CollectBayToolTags(this));

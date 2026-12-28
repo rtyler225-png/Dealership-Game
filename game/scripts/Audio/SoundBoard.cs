@@ -20,6 +20,7 @@ public partial class SoundBoard : Node, ISessionView
     {
         _sounds["sale"] = Build(CashRegister());
         _sounds["good"] = Build(Chime(880, 1320));
+        _sounds["doorbell"] = Build(Chime(660, 880));
         _sounds["bad"] = Build(Buzz());
 
         for (int i = 0; i < 4; i++)
@@ -39,7 +40,10 @@ public partial class SoundBoard : Node, ISessionView
                 case CarSold:
                     Play("sale");
                     break;
-                case AuctionWon or StaffHired or ReconFinished:
+                case PrivateSellerArrived:
+                    Play("doorbell");
+                    break;
+                case AuctionWon or StaffHired or ReconFinished or PrivateSellerBought or DealershipTycoon.Sim.Systems.SystemUnlocked or DealershipTycoon.Sim.Systems.GoalCompleted or CarReturnedByArbitration:
                     Play("good");
                     break;
                 case CarStolen or StaffLeft { Quit: true } or WentBankrupt or CashNegative:

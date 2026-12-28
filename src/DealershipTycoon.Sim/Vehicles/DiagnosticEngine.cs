@@ -511,6 +511,30 @@ public static class DiagnosticEngine
         return newlyDiscoveredQuirk;
     }
 
+    internal static RepairTier PolicyTierForItem(
+        ContentDatabase content,
+        WorldCatalog catalog,
+        Car car,
+        PartId partId,
+        ReconPreset preset,
+        bool isMisdiagnosis)
+    {
+        bool isKnownIssue = car.ActiveQuirkIds.Any(id =>
+            catalog.FindQuirk(id) is { TargetPartId: var target } && target == partId && catalog.IsKnownIssue(id));
+        var tier = ChooseTierForPolicy(content, catalog, car, partId, preset, isKnownIssue);
+        if (isMisdiagnosis && tier == RepairTier.Skip)
+        {
+            tier = RepairTier.BudgetAftermarket;
+        }
+
+        if (!IsRepairTierAllowed(content, car, partId, tier))
+        {
+            tier = RepairTier.Oem;
+        }
+
+        return tier;
+    }
+
     private static RepairTier ChooseTierForPolicy(
         ContentDatabase content,
         WorldCatalog catalog,
