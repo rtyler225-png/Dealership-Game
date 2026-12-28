@@ -5,6 +5,7 @@ using DealershipTycoon.Sim.Deals;
 using DealershipTycoon.Sim.Events;
 using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.People;
+using DealershipTycoon.Sim.Save;
 using DealershipTycoon.Sim.Systems;
 
 namespace DealershipTycoon.Sim.Tests;
@@ -22,10 +23,101 @@ public class PrivateSellerTests
         return sim;
     }
 
+    private static void AdvanceUntil(Simulation sim, Func<bool> done)
+    {
+        for (int i = 0; i < 120 * SimTime.TicksPerMinute && !done(); i++)
+        {
+            sim.Tick();
+            sim.DrainEvents([]);
+        }
+        Assert.True(done(), string.Join(", ", sim.StaffOnShift("salesperson").Select(s => sim.FindPerson(s.PersonId)?.Staff?.Task)) + $" / offers {sim.OpenPrivateOffers.Count}");
+    }
+
+    [Fact]
+    public void Salesperson_appraises_and_buys_without_owner_and_respects_the_guide()
+    {
+        var sim = OpenLot(59);
+        sim.State.Rules.MinSaleCondition = 0;
+        var seller = PrivateSellerSystem.Spawn(sim, PrivateSellerArchetype.NeedsCash)!;
+        var offer = sim.FindPrivateOffer(seller.PrivateSeller!.OfferId)!;
+        AdvanceUntil(sim, () => offer.Appraised);
+        Assert.NotNull(sim.FindStaff(offer.SalespersonId));
+        Assert.Equal(0, offer.Round);
+        long guide = sim.Guide.AuctionWholesale(sim.FindAnyCar(offer.CarId)!);
+        AdvanceUntil(sim, () => offer.Status != PrivateOfferStatus.Open);
+        Assert.Equal(PrivateOfferStatus.Accepted, offer.Status);
+        Assert.InRange(offer.AgreedPrice, 25, guide);
+        Assert.NotNull(sim.FindCar(offer.CarId));
+    }
+
+    [Fact]
+    public void Owner_can_interrupt_after_appraisal_and_return_the_seller_to_staff()
+    {
+        var sim = OpenLot(59);
+        sim.State.Rules.MinSaleCondition = 0;
+        var seller = PrivateSellerSystem.Spawn(sim, PrivateSellerArchetype.NeedsCash)!;
+        var offer = sim.FindPrivateOffer(seller.PrivateSeller!.OfferId)!;
+        AdvanceUntil(sim, () => offer.Appraised);
+        Assert.True(new ControlPrivateOfferCommand(offer.Id, true).Execute(sim).Succeeded);
+        long end = sim.Clock.Tick + 10 * SimTime.TicksPerMinute;
+        AdvanceUntil(sim, () => sim.Clock.Tick >= end);
+        Assert.Equal(0, offer.SalespersonId);
+        Assert.Equal(0, offer.Round);
+        Assert.True(new ControlPrivateOfferCommand(offer.Id, false).Execute(sim).Succeeded);
+        AdvanceUntil(sim, () => offer.Status != PrivateOfferStatus.Open);
+        Assert.Equal(PrivateOfferStatus.Accepted, offer.Status);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Automatic_purchases_recheck_standards_and_cash_after_appraisal(bool lowCash)
+    {
+        var sim = OpenLot(59);
+        var seller = PrivateSellerSystem.Spawn(sim, PrivateSellerArchetype.NeedsCash)!;
+        var offer = sim.FindPrivateOffer(seller.PrivateSeller!.OfferId)!;
+        AdvanceUntil(sim, () => offer.Appraised);
+        if (lowCash)
+        {
+            sim.State.Rules.MinSaleCondition = 0;
+            sim.Pay(Economy.LedgerCategory.Recon, sim.GetCashOutlook().CashAfterBills, "Reserve remaining cash for bills");
+        }
+        else
+        {
+            sim.State.Rules.MinSaleCondition = 90;
+            sim.FindAnyCar(offer.CarId)!.Condition = 40;
+        }
+        AdvanceUntil(sim, () => offer.Status != PrivateOfferStatus.Open);
+        Assert.Equal(PrivateOfferStatus.Declined, offer.Status);
+        Assert.Equal(0, offer.Round);
+        Assert.Null(sim.FindCar(offer.CarId));
+    }
+
+    [Fact]
+    public void Private_buying_can_be_disabled_and_saved()
+    {
+        var sim = OpenLot(59);
+        new SetPrivateBuyingCommand(false).Execute(sim);
+        var save = sim.CreateSave();
+        Assert.Equal(SaveData.CurrentVersion, save.Version);
+        var loaded = Simulation.FromSave(sim.Content, SaveSerializer.Deserialize(SaveSerializer.Serialize(save)));
+        Assert.False(loaded.State.Rules.AutoBuyPrivateCars);
+        var legacy = System.Text.Json.Nodes.JsonNode.Parse(SaveSerializer.Serialize(save))!;
+        legacy["version"] = 52;
+        Assert.True(legacy["rules"]!.AsObject().Remove("autoBuyPrivateCars"));
+        Assert.True(Simulation.FromSave(sim.Content, SaveSerializer.Deserialize(legacy.ToJsonString())).State.Rules.AutoBuyPrivateCars);
+        var seller = PrivateSellerSystem.Spawn(sim, PrivateSellerArchetype.NeedsCash)!;
+        var offer = sim.FindPrivateOffer(seller.PrivateSeller!.OfferId)!;
+        AdvanceUntil(sim, () => offer.Status != PrivateOfferStatus.Open);
+        Assert.False(offer.Appraised);
+        Assert.Equal(0, offer.Round);
+    }
+
     [Fact]
     public void Walk_in_seller_spawns_separately_from_customers_and_leaves_at_closing()
     {
         var sim = OpenLot(43);
+        sim.State.Rules.AutoBuyPrivateCars = false;
         int customersBefore = sim.CustomersOnLot;
 
         var seller = PrivateSellerSystem.Spawn(sim, PrivateSellerArchetype.FairLocal);

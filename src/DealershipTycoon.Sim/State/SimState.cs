@@ -25,6 +25,7 @@ public sealed class GameRules
     public bool EverSandbox { get; internal set; }
 
     /// <summary>Store policy: salespeople take customers' trade-ins on deals.</summary>
+    public bool AutoBuyPrivateCars { get; internal set; } = true;
     public bool AcceptTradeIns { get; internal set; } = true;
 
     /// <summary>What the store offers for a trade-in, as a percentage of its trade-in guide value.</summary>

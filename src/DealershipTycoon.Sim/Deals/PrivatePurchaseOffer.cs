@@ -44,6 +44,8 @@ public sealed class PrivatePurchaseOffer
     public long AgreedPrice { get; internal set; }
     public int Round { get; internal set; }
     public double Mood { get; internal set; } = 0.75;
+    public bool PlayerControlled { get; internal set; }
+    public int SalespersonId { get; internal set; }
     public bool Appraised { get; internal set; }
     public string AppraiserSummary { get; internal set; } = string.Empty;
     public int DefectsSpottedOnAppraisal { get; internal set; }

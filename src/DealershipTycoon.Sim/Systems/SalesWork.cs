@@ -1,6 +1,7 @@
 using DealershipTycoon.Sim.Content;
 using DealershipTycoon.Sim.Core;
 using DealershipTycoon.Sim.Events;
+using DealershipTycoon.Sim.Deals;
 using DealershipTycoon.Sim.Grid;
 using DealershipTycoon.Sim.Inventory;
 using DealershipTycoon.Sim.People;
@@ -20,6 +21,30 @@ internal static class SalesWork
         if (!sim.IsStoreOpen) return false;
         var waiting = sim.People.Values.Where(p => p.OnMap && p.Customer is
             { SalespersonId: 0, State: CustomerState.WaitingForHelp });
+        if (sim.State.Rules.AutoBuyPrivateCars && sim.HasPrivateOffers && !waiting.Any())
+        {
+            foreach (var seller in sim.People.Values.Where(p => p.PrivateSeller is { State: PrivateSellerState.Arriving or PrivateSellerState.Waiting })
+                         .OrderBy(p => p.PrivateSeller!.WaitStarted).ThenBy(p => p.Id))
+            {
+                if (sim.FindPrivateOffer(seller.PrivateSeller!.OfferId) is not
+                    { Status: PrivateOfferStatus.Open, PlayerControlled: false } offer) continue;
+                if (sim.FindStaff(offer.SalespersonId) is { } assigned &&
+                    sim.FindPerson(assigned.PersonId)?.Staff is { Task: StaffTask.MeetingSeller } active &&
+                    active.CustomerId == seller.Id) continue;
+                if (!WalkToTalk(sim, person, TileCoord.FromWorld(seller.Position))) continue;
+                if (seller.PrivateSeller!.State == PrivateSellerState.Arriving)
+                {
+                    seller.StopMoving();
+                    seller.PrivateSeller.State = PrivateSellerState.Waiting;
+                    seller.PrivateSeller.WaitStarted = sim.Clock.Tick;
+                }
+                offer.SalespersonId = mind.StaffId;
+                mind.CustomerId = seller.Id;
+                mind.Task = StaffTask.MeetingSeller;
+                mind.TaskUntil = 0;
+                return true;
+            }
+        }
         var browsing = sim.People.Values.Where(p => p.OnMap && p.Customer is
             { SalespersonId: 0, GreetedBySalesperson: false, State: CustomerState.Arriving or CustomerState.Browsing or CustomerState.Looking }
             && !(p.Customer.Credit is not null && StoreLoans.WhyNot(sim, p.Customer) is not null));
@@ -73,9 +98,59 @@ internal static class SalesWork
         return false;
     }
 
+    private static void MeetSeller(Simulation sim, StaffMember staff, Person person, StaffMind mind, double walk)
+    {
+        var seller = sim.FindPerson(mind.CustomerId)?.PrivateSeller;
+        var offer = seller is null ? null : sim.FindPrivateOffer(seller.OfferId);
+        void Finish()
+        {
+            if (offer?.SalespersonId == staff.Id) offer.SalespersonId = 0;
+            StaffSystem.BackToPost(sim, person, mind);
+        }
+
+        if (!sim.IsStoreOpen || !sim.State.Rules.AutoBuyPrivateCars || seller?.State != PrivateSellerState.Waiting ||
+            offer is not { Status: PrivateOfferStatus.Open, PlayerControlled: false } || offer.SalespersonId != staff.Id ||
+            sim.FindAnyCar(offer.CarId) is not { } car)
+        {
+            Finish();
+            return;
+        }
+
+        if (mind.TaskUntil == 0)
+        {
+            if (!person.Advance(walk)) return;
+            if (!offer.Appraised) sim.AppraisePrivateOffer(offer.Id);
+            // Leave a visible intervention window after the appraisal, even when the asking price is low.
+            mind.TaskUntil = sim.Clock.Tick + 8 * SimTime.TicksPerMinute;
+            person.Think("Appraising a seller's car", mind.TaskUntil, null);
+            return;
+        }
+        if (sim.Clock.Tick < mind.TaskUntil) return;
+
+        // Only the public, as-inspected guide informs bids. The normal negotiation decides acceptance.
+        long limit = Math.Min(offer.AskingPrice, sim.Guide.AuctionWholesale(car));
+        long price = offer.Round == 0 ? Math.Min(limit, MarketGuide.RoundTo(limit * 0.90, 25)) : limit;
+        bool canBuy = !sim.State.Rules.Bankrupt && !Comebacks.Suspended(sim) && sim.ParkingRoom > 0 &&
+            sim.MeetsSaleStandard(car) && price >= 25 && price > offer.LastOffer &&
+            (sim.State.Rules.Sandbox || sim.GetCashOutlook().CashAfterBills >= price);
+        if (canBuy && sim.OfferPrivatePurchase(offer.Id, price).Succeeded &&
+            offer.Status == PrivateOfferStatus.Open && price < limit)
+        {
+            mind.TaskUntil = sim.Clock.Tick + 4 * SimTime.TicksPerMinute;
+            return;
+        }
+        if (offer.Status == PrivateOfferStatus.Open) sim.DeclinePrivateOffer(offer.Id);
+        Finish();
+    }
+
     public static void Update(Simulation sim, StaffMember staff, Person person, StaffMind mind, double walk, double speed)
     {
         long now = sim.Clock.Tick;
+        if (mind.Task == StaffTask.MeetingSeller)
+        {
+            MeetSeller(sim, staff, person, mind, walk);
+            return;
+        }
         var customer = sim.FindPerson(mind.CustomerId);
         if (customer?.Customer is not { } cm)
         {

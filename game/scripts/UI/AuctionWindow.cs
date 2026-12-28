@@ -325,33 +325,37 @@ public partial class AuctionWindow : HudWindow
         return button;
     }
 
+    private void InspectSelection()
+    {
+        var lots = PickedOpen();
+        if (lots.Count == 0 && _shown.Contains(_selectedLotId) && FindLot(_selectedLotId) is { Status: LotStatus.Open } lot)
+            lots.Add(lot);
+        Inspect(lots);
+    }
+
+    private void Inspect(List<AuctionLot> lots)
+    {
+        var sim = _session.Sim;
+        var ids = lots.Where(l => !l.Inspected && AuctionHouses.Profile(l.House).AllowsInspection)
+            .Select(l => l.Id).ToArray();
+        if (ids.Length == 0 || sim.LiveAuction is { Finished: false }) return;
+        long cost = ids.Length * sim.InspectionCostFor(lots[0].House);
+        void Run()
+        {
+            if (_session.Sim != sim) return;
+            _session.Issue(lots.Count == 1 ? new InspectLotCommand(ids[0]) : new InspectLotsCommand(ids));
+            sim.ProcessCommands();
+            Refresh();
+        }
+        if (cost < 1_000) { Run(); return; }
+        string expiry = sim.DaysUntilNextAuction() <= 1 ? " This auction list resets tonight at midnight." : "";
+        _session.RequestConfirm($"Inspect {ids.Length} cars for {Ui.Money(cost)} cash?{expiry}", Run);
+    }
+
     /// <summary>The panel under the list that leaves max bids on eligible picked cars.</summary>
     private Control BuildBulk()
     {
-        _bulkInspect = Ui.Button(string.Empty, () =>
-        {
-            var ids = PickedOpen().Where(l => !l.Inspected).Select(l => l.Id).ToList();
-            if (ids.Count == 0) return;
-            void RunInspect()
-            {
-                _session.Issue(new InspectLotsCommand(ids));
-                _session.Sim.ProcessCommands();
-                Refresh();
-            }
-            long cost = ids.Count * _session.Sim.InspectionCostFor(_activeHouse);
-            if (cost >= 1_000)
-            {
-                int daysLeft = _session.Sim.DaysUntilNextAuction();
-                string expiry = daysLeft <= 1 ? " This auction list resets tonight at midnight." : string.Empty;
-                _session.RequestConfirm(
-                    $"Inspect {ids.Count} cars for {Ui.Money(cost)} cash?{expiry}",
-                    RunInspect);
-            }
-            else
-            {
-                RunInspect();
-            }
-        });
+        _bulkInspect = Ui.Button(string.Empty, InspectSelection);
         _bulkTitle = Ui.Label(string.Empty, UiTheme.Accent, 14);
         _bulkTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _reviewPicks = Ui.ActionsButton(ReviewPicks);
@@ -481,6 +485,8 @@ public partial class AuctionWindow : HudWindow
         var lots = PickedOpen();
         _pick.Picked.IntersectWith(lots.Select(l => l.Id));
         if (lots.Count == 0) _beforeReview = [];
+        if (_inspectButton is not null && FindLot(_selectedLotId) is { } focus)
+            RefreshInspectionButton(lots, focus);
         _bulk.Visible = lots.Count >= 2 || lots.Count == 1 && (sim.State.Rules.AuctionBuying.Enabled || _beforeReview.Length > 0);
         if (!_bulk.Visible)
         {
@@ -500,7 +506,8 @@ public partial class AuctionWindow : HudWindow
         long inspectCost = sim.InspectionCostFor(_activeHouse);
         _bulkInspect.Visible = uninspected > 0 && inspectCost > 0;
         _bulkInspect.Text = $"Inspect {uninspected}: {Ui.Money(inspectCost * uninspected)}";
-        Ui.Allow(_bulkInspect, liveRunning ? "Finish the car on the block first." : null,
+        Ui.Allow(_bulkInspect, liveRunning ? "Finish the car on the block first."
+            : !sim.CanAfford(inspectCost * uninspected) ? "Not enough cash for all picked inspections." : null,
             $"A mechanic looks each one over before the sale ({Ui.Money(inspectCost)} a car) and finds most problems the auction didn't announce. "
             + "The other dealers don't see your reports.");
         _bulkBid.Text = "Bid on eligible cars";
@@ -538,7 +545,7 @@ public partial class AuctionWindow : HudWindow
 
         _liveButton = UiTheme.Primary(Ui.Button("Bid live", StartLive));
         _openCar = Ui.Button("Open bought car", () => OpenBoughtCar(_selectedLotId));
-        _inspectButton = Ui.Button("Inspect", () => _session.Issue(new InspectLotCommand(_selectedLotId)));
+        _inspectButton = Ui.Button("Inspect", InspectSelection);
         _actions = Ui.WrappingRow(8, _liveButton, _inspectButton);
         foreach (var button in new[] { _liveButton, _inspectButton })
         {
@@ -650,7 +657,7 @@ public partial class AuctionWindow : HudWindow
                 options.Add(new(inspect, () =>
                 {
                     SelectLot(id);
-                    _session.Issue(group ? new InspectLotsCommand(targets) : new InspectLotCommand(id));
+                    Inspect(picked);
                 }, sim.CanAfford(cost) ? null : "You don't have enough cash for the inspections."));
             }
 
@@ -1044,13 +1051,22 @@ public partial class AuctionWindow : HudWindow
         _actions.Visible = isOpen;
         _openCar.Visible = lot.Status == LotStatus.Won && sim.FindCar(lot.CarId) is not null;
         _absenteeSection.Visible = isOpen;
-        _inspectButton.Visible = profile.AllowsInspection && !lot.Inspected;
-        _inspectButton.Text = $"Inspect: {Ui.Money(inspectCost)}";
-        _inspectButton.TooltipText = "A mechanic looks it over before the sale and finds most problems the auction didn't announce. "
-                                     + "The other dealers don't get the report.";
+        RefreshInspectionButton(PickedOpen(), lot);
         string? cantBid = CantBid(sim);
         Ui.Allow(_liveButton, cantBid, "Put the car on the block and bid against the other dealers. Shortcut: Enter");
         RefreshMaxBidQuote();
+    }
+
+    private void RefreshInspectionButton(List<AuctionLot> lots, AuctionLot focus)
+    {
+        if (lots.Count == 0) lots.Add(focus);
+        int count = lots.Count(l => !l.Inspected && AuctionHouses.Profile(l.House).AllowsInspection);
+        long cost = count * _session.Sim.InspectionCostFor(focus.House);
+        _inspectButton.Visible = count > 0;
+        _inspectButton.Text = lots.Count > 1 || lots[0].Id != focus.Id
+            ? $"Inspect selected ({count}) · {Ui.Money(cost)}" : $"Inspect: {Ui.Money(cost)}";
+        Ui.Allow(_inspectButton, _session.Sim.CanAfford(cost) ? null : "Not enough cash for inspections.",
+            "Inspect selected cars for undisclosed problems. Already inspected cars are skipped.");
     }
 
     private static string PurchaseCostText(Simulation sim, long hammer, AuctionHouseKind house) =>

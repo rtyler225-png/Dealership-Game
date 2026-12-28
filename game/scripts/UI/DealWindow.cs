@@ -468,7 +468,7 @@ public partial class DealsTray : PanelContainer
         var deals = sim.OpenDeals.Where(d => sim.FindCar(d.CarId) is not null).ToList();
         var privateOffers = sim.OpenPrivateOffers.Where(o => sim.FindAnyCar(o.CarId) is not null).ToList();
         string key = string.Join(';', deals.Select(d => $"{d.Id}{d.PlayerControlled}"))
-            + "|" + string.Join(';', privateOffers.Select(o => $"{o.Id}{o.AskingPrice}"));
+            + "|" + string.Join(';', privateOffers.Select(o => $"{o.Id}:{o.AskingPrice}:{o.PlayerControlled}:{o.SalespersonId}:{sim.State.Rules.AutoBuyPrivateCars && sim.HasSalesStaffOnShift}"));
         if (key == _shown)
         {
             return;
@@ -486,12 +486,13 @@ public partial class DealsTray : PanelContainer
         {
             int offerId = offer.Id;
             var car = sim.FindAnyCar(offer.CarId)!;
-            var tag = Ui.Label("Seller:", UiTheme.Positive);
+            bool automatic = sim.State.Rules.AutoBuyPrivateCars && sim.HasSalesStaffOnShift && !offer.PlayerControlled;
+            var tag = Ui.Label(automatic ? (sim.FindStaff(offer.SalespersonId)?.Name ?? "Waiting for staff") : "Seller:", UiTheme.Positive);
             tag.AddThemeFontSizeOverride("font_size", 14);
             var label = Ui.Label($"{sim.Describe(car)} (asking {Ui.Money(offer.AskingPrice)})");
             label.AddThemeFontSizeOverride("font_size", 14);
             label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            var row = Ui.Row(8, tag, label, UiTheme.Primary(Ui.Button("Meet", () => OpenPrivateOffer?.Invoke(offerId), "Appraise and negotiate to buy this seller's car")));
+            var row = Ui.Row(8, tag, label, UiTheme.Primary(Ui.Button(automatic ? "Take over" : "Meet", () => OpenPrivateOffer?.Invoke(offerId), "Appraise and negotiate to buy this seller's car")));
             row.MouseFilter = MouseFilterEnum.Stop;
             Ui.OnContextClick(row, position => _session.ShowContextMenu(row.GetGlobalTransformWithCanvas() * position,
             [

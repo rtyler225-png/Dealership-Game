@@ -22,6 +22,8 @@ public sealed partial class Simulation
 
     public PrivatePurchaseOffer? FindPrivateOffer(int id) => _privateOffers.GetValueOrDefault(id);
 
+    internal bool HasPrivateOffers => _privateOffers.Count != 0;
+
     public int PrivateSellersOnLot => _people.Values.Count(p => p.Kind == PersonKind.PrivateSeller);
 
     internal void RegisterPrivateOffer(PrivatePurchaseOffer offer, Car car)

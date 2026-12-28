@@ -826,7 +826,7 @@ public partial class Hud : Control, ISessionView
     private (string Label, Action Run)? ToastAction(SimEvent simEvent) => simEvent switch
     {
         CarStolen stolen => ("Review theft", () => _desk.ShowTradingDay((int)(stolen.Tick / SimTime.TicksPerDay))),
-        PrivateSellerArrived seller => ("Meet seller", () => _session!.RequestPrivateOffer(seller.OfferId)),
+        PrivateSellerArrived seller => (_session!.Sim.State.Rules.AutoBuyPrivateCars ? "Take over" : "Meet seller", () => _session!.RequestPrivateOffer(seller.OfferId)),
         PrivateSellerBought bought when bought.Plan != DealershipTycoon.Sim.Deals.TradeInPlan.Wholesale => OpenCar(bought.CarId),
         ReconApprovalNeeded approval => ("Review repairs", () =>
         {

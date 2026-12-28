@@ -70,6 +70,10 @@ public sealed record FireCommand(int StaffId) : ISimCommand
                 return CommandResult.Fail($"{staff.Name} is out driving. Try again in a minute.");
             }
 
+            if (mind.Task == StaffTask.MeetingSeller && sim.FindPerson(mind.CustomerId)?.PrivateSeller is { } seller &&
+                sim.FindPrivateOffer(seller.OfferId) is { } offer && offer.SalespersonId == staff.Id)
+                offer.SalespersonId = 0;
+
             // A negotiation in progress ends with them; otherwise it stays open with nobody to sign it.
             if (sim.FindDeal(mind.DealId) is { } deal)
             {

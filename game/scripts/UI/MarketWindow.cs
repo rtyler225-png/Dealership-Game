@@ -31,6 +31,8 @@ public partial class MarketWindow : HudWindow
     private Label _preview = null!;
     private Label _summary = null!, _title = null!, _advice = null!, _description = null!, _macro = null!;
     private Button _carsTab = null!, _partsTab = null!, _rowActions = null!;
+    private Button _setEach = null!;
+    private Label _orderCaption = null!;
     private SpinBox _orderUnits = null!;
     private Control _orderQuantity = null!, _orderPanel = null!;
     private Label _orderStatus = null!;
@@ -67,10 +69,13 @@ public partial class MarketWindow : HudWindow
         _title = Ui.Text("", 480, UiTheme.Accent, 20);
         _advice = Ui.Text("", 450, null, 14);
         _description = Ui.Text("", 480, UiTheme.Muted, 14);
-        _rowActions = Ui.ActionsButton(position => OpenRowMenu(_selected, position));
-        _orderUnits = new NumberBox { MinValue = 0, MaxValue = 10, SelectAllOnFocus = true, UpdateOnTextChanged = true };
+        _rowActions = Ui.ActionsButton(position => OpenRowMenu(_parts ? OrderTargets().FirstOrDefault() ?? _selected : _selected, position));
+        _orderUnits = new NumberBox { Name = "PartsOrderUnits", MinValue = 0, MaxValue = 10, SelectAllOnFocus = true, UpdateOnTextChanged = true };
         _orderUnits.ValueChanged += SetOrderQuantity;
-        _orderQuantity = Ui.Row(8, Ui.Label("Units to order"), _orderUnits);
+        _orderCaption = Ui.Label("Units to order");
+        _setEach = Ui.Button("Set each", () => SetOrderQuantity(_orderUnits.Value),
+            "The selected types have different quantities. Apply the displayed quantity to every selected type.");
+        _orderQuantity = Ui.WrappingRow(8, _orderCaption, _orderUnits, _setEach);
         _orderStatus = Ui.Text("", 420, UiTheme.Muted, 13);
         _buyOrder = Ui.Button("Buy order", SubmitOrder);
         _clearOrder = Ui.Button("Clear order", ClearOrder);
@@ -111,7 +116,7 @@ public partial class MarketWindow : HudWindow
         _bulkTargets = Ui.Column(6, Ui.Row(6, Ui.Label("Target per type"), _batchUnits), _batchPeak,
             _batchSummary, _applyTargets, Ui.Button("Clear selection", () => Ui.TableSelection(_list).Set([])));
         rules.AddChild(_bulkTargets);
-        Ui.TableSelection(_list).Changed += RefreshBatch;
+        Ui.TableSelection(_list).Changed += () => { if (_parts) SyncOrderQuantity(); RefreshBatch(); };
         _batchUnits.ValueChanged += _ => RefreshBatch();
         _batchPeak.Toggled += _ => RefreshBatch();
         rules.AddChild(Ui.Row(6, Ui.Label("Daily budget ($)"), _budget));
@@ -140,6 +145,7 @@ public partial class MarketWindow : HudWindow
             new("View market details", () =>
             {
                 if (!_items.TryGetValue(id, out var item)) return;
+                Ui.TableSelection(_list).Set([id]);
                 item.Select(0);
                 _selected = id;
                 SyncOrderQuantity();
@@ -149,22 +155,28 @@ public partial class MarketWindow : HudWindow
         };
         if (_parts)
         {
+            var picks = SelectedParts();
+            string[] targets = picks.Contains(id) ? picks : [id];
             foreach (int quantity in new[] { 1, 5 })
             {
-                var basket = new Dictionary<string, int> { [id] = quantity };
+                bool group = targets.Length > 1;
+                string amount = group ? $"{quantity} each ({targets.Length} types)" : quantity.ToString();
+                var basket = targets.ToDictionary(key => key, _ => quantity);
                 var quote = OrderPartsStockCommand.Quote(sim, basket);
-                options.Add(new($"Buy {quantity} for {Ui.Money(quote.Cost)}",
-                    () => _session.Issue(new BuyPartsStockCommand(id, quantity, quote.Cost)),
-                    _orderPending ? "Wait for the current order." : quote.BlockedReason));
-                int added = _order.GetValueOrDefault(id) + quantity;
-                options.Add(new($"Add {quantity} to order", () =>
+                options.Add(new($"Buy {amount} for {Ui.Money(quote.Cost)}",
+                    () => _session.Issue(group ? new OrderPartsStockCommand(basket, quote.Cost)
+                        : new BuyPartsStockCommand(id, quantity, quote.Cost)),
+                    _orderPending ? "Wait for the current order." : quote.BlockedReason,
+                    group ? $"Buy {quote.Units} parts across {targets.Length} types for {Ui.Money(quote.Cost)} now? Your draft order stays separate." : null));
+                options.Add(new($"Add {amount} to order", () =>
                 {
                     if (_orderPending || !_parts) return;
-                    _order[id] = added;
-                    if (_selected == id) SyncOrderQuantity();
+                    foreach (string key in targets) _order[key] = _order.GetValueOrDefault(key) + quantity;
+                    SyncOrderQuantity();
                     RefreshOrder();
                 }, _orderPending ? "Wait for the current order."
-                    : added > PartsMarketState.PartsCapacity(sim) ? "There isn't enough shelf space." : null));
+                    : targets.Any(key => _order.GetValueOrDefault(key) + quantity > PartsMarketState.PartsCapacity(sim))
+                        ? "There isn't enough shelf space." : null));
             }
         }
         _session.ShowContextMenu(position, options);
@@ -385,9 +397,21 @@ public partial class MarketWindow : HudWindow
             + "Lowest stock first. Orders recalculate at midnight after bills. " + (rule.Enabled ? "Stop to edit." : "Automatic orders are off.");
     }
 
+    private string[] OrderTargets()
+    {
+        var ids = SelectedParts();
+        return ids.Length > 0 || !_items.ContainsKey(_selected) ? ids : [_selected];
+    }
+
     private void SyncOrderQuantity()
     {
-        int units = _order.GetValueOrDefault(_selected);
+        if (!_parts) return;
+        var ids = OrderTargets();
+        int units = ids.Length == 0 ? 0 : _order.GetValueOrDefault(ids[0]);
+        bool mixed = ids.Any(id => _order.GetValueOrDefault(id) != units);
+        _orderCaption.Text = ids.Length > 1 ? $"Units each ({ids.Length} types)" : "Units to order";
+        _setEach.Visible = mixed;
+        if (mixed) _orderCaption.Text += " · mixed";
         _orderUnits.SetValueNoSignal(0);
         _orderUnits.MaxValue = Math.Max(units, PartsMarketState.PartsCapacity(_session.Sim));
         _orderUnits.SetValueNoSignal(units);
@@ -397,8 +421,16 @@ public partial class MarketWindow : HudWindow
     {
         if (!_parts || _orderPending || _selected.Length == 0) return;
         int units = (int)value;
-        if (units > 0) _order[_selected] = units;
-        else _order.Remove(_selected);
+        foreach (string id in OrderTargets())
+        {
+            if (units > 0) _order[id] = units;
+            else _order.Remove(id);
+        }
+        if (_setEach.Visible)
+        {
+            _setEach.Visible = false;
+            _orderCaption.Text = $"Units each ({OrderTargets().Length} types)";
+        }
         RefreshOrder();
     }
 
@@ -413,6 +445,7 @@ public partial class MarketWindow : HudWindow
         _orderStatus.Text = _orderPending ? "Placing order…" : quote.BlockedReason ?? $"{quote.FreeSpaces - quote.Units} storage spaces free after purchase.";
         Ui.Allow(_buyOrder, _orderPending ? "Order in progress." : quote.BlockedReason, "Buy all parts in this order.");
         _clearOrder.Disabled = _orderPending || _order.Count == 0;
+        _setEach.Disabled = _orderPending;
         _orderUnits.Editable = !_orderPending;
     }
 

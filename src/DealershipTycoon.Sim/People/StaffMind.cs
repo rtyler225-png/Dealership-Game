@@ -36,6 +36,7 @@ public enum StaffTask
 
     /// <summary>Going home.</summary>
     Leaving,
+    MeetingSeller,
 }
 
 public enum NeedKind

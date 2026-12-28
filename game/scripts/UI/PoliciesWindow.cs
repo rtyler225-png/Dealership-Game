@@ -29,6 +29,7 @@ public partial class PoliciesWindow : HudWindow
     private static readonly double[] CutoffCycleOrder = [0.25, 0.35, 0.50, 0.70];
 
     private GameSession _session = null!;
+    private CheckBox _privateBuying = null!;
     private CheckBox _tradeIns = null!;
     private VBoxContainer _tradeBox = null!;
     private SpinBox _offer = null!;
@@ -360,6 +361,10 @@ public partial class PoliciesWindow : HudWindow
 
         // New arrivals.
         var arrivalsBody = Page("Buying", "Auction buying criteria and which arrivals go straight on sale");
+        _privateBuying = new CheckBox { Text = "Let salespeople buy from walk-in sellers", FocusMode = FocusModeEnum.None };
+        _privateBuying.Toggled += enabled => _session.Issue(new SetPrivateBuyingCommand(enabled));
+        arrivalsBody.AddChild(_privateBuying);
+        arrivalsBody.AddChild(Ui.Text("Free salespeople appraise cars and offer up to dealer value. They require a parking space, your arrival standard and enough cash for seven days of bills. Open a seller's offer to take over.", 620, UiTheme.Muted, 13));
         _standard = new OptionButton { FocusMode = FocusModeEnum.None };
         foreach (var (min, label) in Standards) _standard.AddItem(min == 0 ? label : $"{label} ({min}+)");
         _standard.ItemSelected += _ => SetStandard();
@@ -524,6 +529,7 @@ public partial class PoliciesWindow : HudWindow
     {
         var sim = _session.Sim;
         var rules = sim.State.Rules;
+        _privateBuying.SetPressedNoSignal(rules.AutoBuyPrivateCars);
         _tradeIns.SetPressedNoSignal(rules.AcceptTradeIns);
         _tradeBox.Visible = rules.AcceptTradeIns;
         if (!_offer.GetLineEdit().HasFocus() && !_minCondition.GetPopup().Visible && !_maxMiles.GetPopup().Visible)

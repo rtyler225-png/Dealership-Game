@@ -139,7 +139,9 @@ public class OffSaleTests
     public void Nobody_buys_a_car_that_is_off_sale()
     {
         var sim = Lot();
-        InventoryTests.Run(sim, new TakeCarsOffSaleCommand(sim.Cars.Keys.ToList()));
+        var offSale = sim.Cars.Keys.ToArray();
+        Assert.NotEmpty(offSale);
+        InventoryTests.Run(sim, new TakeCarsOffSaleCommand(offSale));
         var events = new List<SimEvent>();
 
         for (int i = 0; i < SimTime.TicksPerDay * 3; i++)
@@ -149,7 +151,8 @@ public class OffSaleTests
         }
 
         sim.DrainEvents(events);
-        Assert.Empty(events.OfType<CarSold>());
+        // Walk-in sellers may replenish stock after the original group was taken off sale.
+        Assert.DoesNotContain(events.OfType<CarSold>(), sale => offSale.Contains(sale.CarId));
     }
 
     [Fact]

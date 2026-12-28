@@ -25,3 +25,24 @@ public sealed record DeclinePrivateOfferCommand(int OfferId) : ISimCommand
 {
     public CommandResult Execute(Simulation sim) => sim.DeclinePrivateOffer(OfferId);
 }
+
+public sealed record SetPrivateBuyingCommand(bool Enabled) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        sim.State.Rules.AutoBuyPrivateCars = Enabled;
+        return CommandResult.Ok;
+    }
+}
+
+public sealed record ControlPrivateOfferCommand(int OfferId, bool TakeOver) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        if (sim.FindPrivateOffer(OfferId) is not { Status: PrivateOfferStatus.Open } offer)
+            return CommandResult.Fail("That seller is no longer waiting.");
+        offer.PlayerControlled = TakeOver;
+        if (!TakeOver) offer.AcquisitionPlan = TradeInPlan.Keep;
+        return CommandResult.Ok;
+    }
+}

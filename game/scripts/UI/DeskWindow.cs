@@ -415,8 +415,10 @@ public sealed partial class DeskWindow : HudWindow
         {
             if (sim.FindAnyCar(offer.CarId) is not { } car) continue;
             string rivalNote = offer.RivalOffer > 0 ? $" Competing offer: {Ui.Money(offer.RivalOffer)} ({offer.RivalDealerName})." : string.Empty;
-            yield return new(new(WorkKind.PrivateSeller, offer.Id), WorkUrgency.Action, "Walk-in seller", $"{offer.SellerName} · {sim.Describe(car)}",
-                $"Asking {Ui.Money(offer.AskingPrice)} cash.{rivalNote} Appraise the car and make an offer.");
+            bool automatic = sim.State.Rules.AutoBuyPrivateCars && !offer.PlayerControlled && sim.HasSalesStaffOnShift;
+            string action = automatic ? "Sales staff will handle this. Meet the seller to take over." : "Appraise the car and make an offer.";
+            yield return new(new(WorkKind.PrivateSeller, offer.Id), automatic ? WorkUrgency.Review : WorkUrgency.Action, "Walk-in seller", $"{offer.SellerName} · {sim.Describe(car)}",
+                $"Asking {Ui.Money(offer.AskingPrice)} cash.{rivalNote} {action}");
         }
 
         if (ReadStockWork(sim) is { } stockWork) yield return stockWork;

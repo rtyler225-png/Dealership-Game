@@ -1,5 +1,5 @@
 # Run from PowerShell on Windows with the local Godot .NET console build.
-param([switch]$Shop)
+param([switch]$Shop, [switch]$Bulk)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $godot = Get-ChildItem (Join-Path $root '.tools') -Filter 'Godot_v*_mono_win64_console.exe' -Recurse |
@@ -12,7 +12,7 @@ if ($LASTEXITCODE) { throw 'Game build failed.' }
 $panels = 'desk','inventory','auction','recon','staff','catalog','market','finances',
           'analytics','policies','factory','settings','save','controls','menu','deal'
 $flags = $panels | ForEach-Object { "--window=$_" }
-$launch = if ($Shop) { '--demo','--seed=3','--preview=shop','--shop-batch' } else { @('--preview=loans','--menu') + $flags }
+$launch = if ($Bulk) { '--scenario=crossroads_mid','--seed=3','--window=market','--audit-bulk' } elseif ($Shop) { '--demo','--seed=3','--preview=shop','--shop-batch' } else { @('--preview=loans','--menu') + $flags }
 $game = Join-Path $root 'game'
 $script = Join-Path $PSScriptRoot 'ui_audit.gd'
 $previous = $env:APPDATA

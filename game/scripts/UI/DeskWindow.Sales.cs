@@ -221,7 +221,10 @@ public sealed partial class DeskWindow
         string district = string.IsNullOrEmpty(seller.Hometown) ? "Local" : seller.Hometown;
         double moodVal = offer?.Mood ?? 0.7;
         string mood = moodVal >= 0.8 ? "Delighted" : moodVal >= 0.6 ? "Pleased" : moodVal >= 0.4 ? "Cautious" : "Impatient";
-        return new(person.Id, $"Selling: {carName}", district, "Waiting to sell", mood, "Owner", 0, seller.CarId, 0, seller.OfferId);
+        var staff = offer is null ? null : sim.FindStaff(offer.SalespersonId);
+        bool automatic = sim.State.Rules.AutoBuyPrivateCars && sim.HasSalesStaffOnShift && offer?.PlayerControlled == false;
+        return new(person.Id, $"Selling: {carName}", district, staff is null ? "Waiting to sell" : "Negotiating",
+            mood, staff?.Name ?? (automatic ? "Waiting for staff" : "Owner"), staff?.Id ?? 0, seller.CarId, 0, seller.OfferId);
     }
 
     private Visitor? SelectedVisitor() => _shownVisitors.FirstOrDefault(visitor => visitor.Id == _visitorId);

@@ -44,7 +44,7 @@ public partial class ReconWindow : HudWindow
     private Control _moveBar = null!;
     private int[] _waiting = [];
     private Button _openStaff = null!, _openBuild = null!, _openParts = null!;
-    private Control _queueActions = null!;
+    private Button _queueActions = null!;
     private Button _assignMechanic = null!;
     private Tree _queue = null!;
     private ColumnChooser _queueColumns = null!;
@@ -102,8 +102,13 @@ public partial class ReconWindow : HudWindow
         _plansBox = Ui.Column(8);
         _plansBox.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _progressSummary = Ui.Text("", 275, null, 14);
-        _queueActions = Ui.Button("Take this car out of line", () => _session.Issue(new PullCarsFromRepairLineCommand([_selectedCar])),
-            "Cancel this repair so the car can return to stock.");
+        _queueActions = Ui.Button("Take this car out of line", () =>
+        {
+            if (Ui.TableSelection(_queue).Picked.Count == 0)
+                _session.Issue(new PullCarsFromRepairLineCommand([_selectedCar]));
+            else if (PickedJobs() is { Length: > 0 } jobs)
+                _session.RequestConfirm(RemovalPrompt(jobs.Length), () => RemoveJobs(jobs));
+        }, "Remove waiting cars from the repair line. Started jobs are skipped.");
         _moveHint = Ui.Text("", 420, UiTheme.Muted, 13);
         Button MoveButton(string text, RepairMove move, string tip) =>
             _moves[move] = Ui.Button(text, () => MoveJobs(move), tip);
@@ -166,17 +171,8 @@ public partial class ReconWindow : HudWindow
         foreach (var group in _delayGroups) Pick(group.Reason, group.Ids);
         Pick("reserved for a mechanic", _queueItems.Keys.Where(id => sim.FindCar(id)?.RepairMechanicId != null).ToArray());
         if (selection.Picked.Count > 0) options.Add(new("Clear picks", () => selection.Set([])));
-        void Remove(string label, int[] ids)
-        {
-            string cars = ids.Length == 1 ? "1 car" : $"{ids.Length} cars";
-            options.Add(new(label, () =>
-            {
-                if (_session.Sim != sim) return;
-                _session.Issue(new PullCarsFromRepairLineCommand(ids));
-                sim.ProcessCommands();
-                Refresh();
-            }, Confirmation: $"Cancel repairs for {cars} in line? Cars that have already started work will stay in the shop."));
-        }
+        void Remove(string label, int[] ids) =>
+            options.Add(new(label, () => RemoveJobs(ids), Confirmation: RemovalPrompt(ids.Length)));
         var picked = PickedJobs();
         if (_waiting.Length > 0 && (selection.Picked.Count == 0 || picked.Length > 0))
         {
@@ -232,6 +228,16 @@ public partial class ReconWindow : HudWindow
         _session.ShowContextMenu(_assignMechanic.GetGlobalRect().Position + new Vector2(0, _assignMechanic.Size.Y), options);
     }
 
+    private static string RemovalPrompt(int count) =>
+        $"Cancel repairs for {count} {(count == 1 ? "car" : "cars")} in line? Cars that have already started work will stay in the shop.";
+
+    private void RemoveJobs(int[] ids)
+    {
+        _session.Issue(new PullCarsFromRepairLineCommand(ids));
+        _session.Sim.ProcessCommands();
+        Refresh();
+    }
+
     private int[] PickedJobs()
     {
         var picked = Ui.TableSelection(_queue).Picked;
@@ -243,9 +249,13 @@ public partial class ReconWindow : HudWindow
         int assignable = AssignmentTargets().Length;
         _assignMechanic.Visible = assignable > 0 && _session.Sim.Staff.Any(s => s.Role == "recon_tech");
         _assignMechanic.Text = $"Assign mechanic to {assignable} {(assignable == 1 ? "job" : "jobs")}";
+        var jobs = PickedJobs();
+        bool hasPicks = Ui.TableSelection(_queue).Picked.Count > 0;
+        _queueActions.Visible = hasPicks ? jobs.Length > 0 :
+            _session.Sim.FindCar(_selectedCar) is { } car && _session.Sim.CanPullFromRepairLine(car);
+        _queueActions.Text = hasPicks ? $"Take {jobs.Length} selected out of line…" : "Take this car out of line";
         _moveBar.Visible = _waiting.Length > 1;
         if (!_moveBar.Visible) return;
-        var jobs = PickedJobs();
         int excluded = Ui.TableSelection(_queue).Picked.Count - jobs.Length;
         _moveHint.Text = jobs.Length == 0 ? "Select waiting cars to change the line. Ctrl+A selects all."
             : $"{jobs.Length} selected in line. " + (excluded > 0 ? $"{excluded} outside the line excluded." : "Sorting columns only changes the view.");
@@ -297,16 +307,37 @@ public partial class ReconWindow : HudWindow
             new("Show on lot", () => _session.LocateCar(id)),
             new("Open in Cars", () => CarActions.OpenInCars(_session, id, "recon", id)),
         };
-        if (sim.CanPullFromRepairLine(car))
-            options.Add(new("Take out of repair line", () => _session.Issue(new PullCarsFromRepairLineCommand([id]))));
-        if (sim.CanPrioritizeRepair(car))
-            options.Add(new("Move to front of repair line", () => _session.Issue(new PrioritizeRepairCommand(id))));
-        if (car.ActiveReconPlan is { AwaitingApproval: true } plan)
-            options.Add(new($"Approve repairs · {Ui.Money(plan.EstimatedTotalCost)}", () => _session.Issue(new ApproveReconPlanCommand(id))));
-        if (sim.ArbitrableDefect(car) is not null)
-            options.Add(new("Return to auction", () => _session.Issue(new FileArbitrationCommand(id))));
-        if (sim.CanSkipRepairs(car))
-            options.Add(new("Skip repairs and sell as it is", () => _session.Issue(new SkipRepairsOnCarsCommand([id]))));
+        var picks = Ui.TableSelection(_queue).Picked;
+        if (picks.Count > 1 && picks.Contains(id.ToString()))
+        {
+            var jobs = PickedJobs();
+            if (jobs.Length > 0)
+            {
+                options.Add(new($"Take {jobs.Length} selected out of line…", () => RemoveJobs(jobs),
+                    Confirmation: RemovalPrompt(jobs.Length)));
+                options.Add(new($"Move {jobs.Length} selected to front", () =>
+                    _session.Issue(new MoveRepairsCommand(jobs, RepairMove.Front))));
+            }
+            var selected = _queueItems.Keys.Where(key => picks.Contains(key.ToString())).Select(sim.FindCar).OfType<Car>().ToArray();
+            var plans = selected.Where(c => c.ActiveReconPlan?.AwaitingApproval == true).Select(c => c.Id).ToArray();
+            if (plans.Length > 0) options.Add(new($"Review {plans.Length} selected approvals…", () => OpenBatch(plans)));
+            var skip = selected.Where(sim.CanSkipRepairs).Select(c => c.Id).ToArray();
+            if (skip.Length > 0) options.Add(new($"Skip repairs on {skip.Length} selected…", () =>
+                _session.Issue(new SkipRepairsOnCarsCommand(skip)), Confirmation: $"Skip repairs on {skip.Length} cars and sell them as they are?"));
+        }
+        else
+        {
+            if (sim.CanPullFromRepairLine(car))
+                options.Add(new("Take out of repair line", () => _session.Issue(new PullCarsFromRepairLineCommand([id]))));
+            if (sim.CanPrioritizeRepair(car))
+                options.Add(new("Move to front of repair line", () => _session.Issue(new PrioritizeRepairCommand(id))));
+            if (car.ActiveReconPlan is { AwaitingApproval: true } plan)
+                options.Add(new($"Approve repairs · {Ui.Money(plan.EstimatedTotalCost)}", () => _session.Issue(new ApproveReconPlanCommand(id))));
+            if (sim.ArbitrableDefect(car) is not null)
+                options.Add(new("Return to auction", () => _session.Issue(new FileArbitrationCommand(id))));
+            if (sim.CanSkipRepairs(car))
+                options.Add(new("Skip repairs and sell as it is", () => _session.Issue(new SkipRepairsOnCarsCommand([id]))));
+        }
         _session.ShowContextMenu(position, options);
     }
 
@@ -443,7 +474,6 @@ public partial class ReconWindow : HudWindow
         _openStaffStage = stage;
         _openStaff.Visible = stage is ReconStage.NoTech or ReconStage.NoTechOnShift;
         _openBuild.Visible = stage == ReconStage.NoBay;
-        _queueActions.Visible = selectedCar is not null && sim.CanPullFromRepairLine(selectedCar);
         if (positions.TryGetValue(_selectedCar, out int positionInLine))
             _progressSummary.Text = $"In line {positionInLine} of {_waiting.Length}. " + _progressSummary.Text;
         if (selectedForecast is not null) _progressSummary.Text += "\n" + ForecastText(selectedForecast);
@@ -482,7 +512,8 @@ public partial class ReconWindow : HudWindow
             .ThenBy(c => c.Id)
             .ToList();
 
-        string sig = string.Join(';', planCars.Select(c =>
+        bool group = Ui.TableSelection(_queue).Picked.Count > 1;
+        string sig = group + string.Join(';', planCars.Select(c =>
         {
             var p = c.ActiveReconPlan!;
             return $"{c.Id}:{c.BuyersGuide}:{c.DiscloseProblems}:{sim.State.Rules.AsIsGoodwillLimit}:{sim.ArbitrableDefect(c)}:{sim.CanSkipRepairs(c)}:{sim.CanEditRepairMethods(c)}:{p.AwaitingApproval}:{p.EstimatedTotalCost}:{quote}:{c.FloorplanOwed}:{c.Status}:"
@@ -541,7 +572,8 @@ public partial class ReconWindow : HudWindow
                     header.AddChild(Ui.Text("Worn parts still work. Replacing them usually costs more than it adds to the price; it mostly helps a car you sell with a warranty.", 275, UiTheme.Muted, 13));
                 }
                 int id = car.Id;
-                var approve = Ui.Button("Approve repairs", () => _session.Issue(new ApproveReconPlanCommand(id)));
+                var approve = group ? Ui.Button("Review selected approvals…", () => OpenBatch(null))
+                    : Ui.Button("Approve repairs", () => _session.Issue(new ApproveReconPlanCommand(id)));
                 var sale = new SellPendingRepairCommand(id, quote.ImmediateWholesaleValue, car.FloorplanOwed, car.TotalInvested);
                 string confirm = $"Sell {sim.Describe(car)} to a dealer for {Ui.Money(sale.Offer)}?\n"
                     + $"Gross {Ui.SignedMoney(quote.ImmediateWholesaleProfit)} · cash after payoff {Ui.SignedMoney(sale.Offer - sale.Payoff)}.\n"

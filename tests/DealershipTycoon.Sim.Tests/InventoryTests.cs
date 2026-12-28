@@ -201,6 +201,7 @@ public class InventoryTests
         Assert.Equal(0, Systems.TheftSystem.RiskFor(sim, car));
         sim.State.Rules.Sandbox = false;
         sim.State.Rules.FreezeMarket = true;
+        sim.State.Rules.AutoBuyPrivateCars = false; // Isolate scheduled bills from discretionary purchases.
         car.AcquiredDay = sim.Today - sim.Content.Balance.Floorplan.CurtailmentDays + 1;
         Run(sim, new SetStickerPriceCommand(car.Id, 1_000_000));
         long initialCash = sim.Ledger.Cash;

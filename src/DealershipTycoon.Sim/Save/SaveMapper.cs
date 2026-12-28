@@ -70,7 +70,7 @@ internal static partial class SaveMapper
                 state.Rules.TradeInOfferPercent, state.Rules.TradeInMinCondition,
                 state.Rules.TradeInMaxMiles, state.Rules.RefuseUpsideDownTradeIns,
                 state.Rules.FranchiseMakerId, state.Rules.FranchiseEndsDay, state.Rules.StoreLoanApr, state.Rules.DefaultMarkup, state.Rules.Markdowns,
-                state.Rules.AuctionBuying, state.Rules.AutoWholesale, state.Rules.PartsRestock, state.Rules.StaffDiscountPercent),
+                state.Rules.AuctionBuying, state.Rules.AutoWholesale, state.Rules.PartsRestock, state.Rules.StaffDiscountPercent, state.Rules.AutoBuyPrivateCars),
             NextId = state.NextId,
             Extra = SaveExtra(state, content),
         };
@@ -171,6 +171,7 @@ internal static partial class SaveMapper
             state.Rules.FranchiseEndsDay = save.Rules.FranchiseEndsDay;
             state.Rules.Bankrupt = save.Rules.Bankrupt;
             state.Rules.EverSandbox = save.Rules.EverSandbox;
+            state.Rules.AutoBuyPrivateCars = save.Rules.AutoBuyPrivateCars;
             state.Rules.AcceptTradeIns = save.Rules.AcceptTradeIns;
             state.Rules.FreezeMarket = save.Rules.FreezeMarket;
             state.Rules.DefaultBuyersGuide = Enum.TryParse<BuyersGuide>(save.Rules.DefaultBuyersGuide, out var guide) ? guide : BuyersGuide.AsIs;

@@ -32,6 +32,7 @@ public partial class PrivateOfferWindow : HudWindow
     private Label _planSummary = null!;
     private SpinBox _offerBox = null!;
     private Button _offerButton = null!;
+    private Button _delegate = null!;
     private Button _declineButton = null!;
     private Button _openCarButton = null!;
     private Button _closeButton = null!;
@@ -127,6 +128,11 @@ public partial class PrivateOfferWindow : HudWindow
             Ui.Button("Match ask", () => SetChipValue(offer => offer.AskingPrice)),
             Ui.Button("-$100", () => SetChipValue(_ => Math.Max(25, (long)_offerBox.Value - 100))));
 
+        _delegate = Ui.Button("Hand back to sales staff", () =>
+        {
+            _session.Issue(new ControlPrivateOfferCommand(_offerId, false));
+            Close();
+        }, "Resume automatic negotiation. Staff keep the car if they buy it.");
         _negotiateBox = Ui.Column(8,
             Ui.Label("If you buy this car:", UiTheme.Muted, 13),
             planRow,
@@ -136,7 +142,7 @@ public partial class PrivateOfferWindow : HudWindow
             Ui.Row(8, _offerBox, _offerButton),
             chips,
             _blockLabel,
-            Ui.Row(8, _declineButton));
+            Ui.WrappingRow(8, _declineButton, _delegate));
 
         _openCarButton = UiTheme.Primary(Ui.Button("Open bought car", () =>
         {
@@ -202,6 +208,8 @@ public partial class PrivateOfferWindow : HudWindow
         _offerId = offerId;
         if (CurrentOffer() is { } offer && _session.Sim.FindAnyCar(offer.CarId) is { } car)
         {
+            if (offer.Status == PrivateOfferStatus.Open)
+                _session.Issue(new ControlPrivateOfferCommand(offer.Id, true));
             long initial = Math.Max(25, Math.Min(offer.AskingPrice, _session.Sim.Guide.AuctionWholesale(car)));
             _offerBox.SetValueNoSignal(initial);
         }
@@ -282,6 +290,7 @@ public partial class PrivateOfferWindow : HudWindow
         };
 
         bool isOpen = offer.Status == PrivateOfferStatus.Open;
+        _delegate.Visible = sim.State.Rules.AutoBuyPrivateCars;
         _negotiateBox.Visible = isOpen;
         _doneBox.Visible = !isOpen;
         _openCarButton.Visible = offer.Status == PrivateOfferStatus.Accepted && sim.FindCar(offer.CarId) is not null;

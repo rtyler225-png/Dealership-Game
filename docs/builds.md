@@ -3159,3 +3159,10 @@ Save format stays **v52**.
 - Drag below the Store loans table to change its height even when the page has to scroll. Double-click the grip to restore the original height.
 
 Save format stays **v52**.
+
+## Build 248 — Sales staff handle walk-in sellers and menus respect group selections
+
+- Salespeople appraise and negotiate with walk-in sellers by default. Take over from the seller tray, return an offer to staff, or disable automatic purchases in Store policies → Buying. Staff cap offers at dealer value, check parking and arrival standards and leave seven days of bills covered.
+- Parts order quantities, auction inspections and repair queue actions respect group selections. Large inspections and group repair cancellations use confirmation dialogs.
+
+Save format **v53** adds the buying switch. Older saves load with it on.

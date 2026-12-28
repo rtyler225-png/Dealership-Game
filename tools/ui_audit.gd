@@ -620,6 +620,13 @@ func exercise():
 	if buying:
 		buying.pressed.emit()
 		await wait_frames(6)
+		var buying_sellers = visible_button("Let salespeople buy from walk-in sellers")
+		verify(buying_sellers != null and buying_sellers.button_pressed, "walk-in seller automation enabled")
+		if buying_sellers:
+			for enabled in [false, true]:
+				buying_sellers.button_pressed = enabled
+				await wait_frames(8)
+				verify(buying_sellers.button_pressed == enabled, "walk-in buying setting " + str(enabled))
 		var criteria = visible_button("Apply criteria to batch bids")
 		var inspected = visible_button("Require inspection")
 		verify(criteria != null and not criteria.button_pressed and inspected != null, "buying criteria default off")
@@ -656,6 +663,10 @@ func exercise():
 				await inspect_panel(house, "inspection required")
 				var bid = visible_button("Bid on eligible cars")
 				verify(bid != null and bid.disabled, "ineligible before inspection")
+				var lots = house.find_children("*", "Tree", true, false).filter(func(t): return t.is_visible_in_tree())[0]
+				var first_lot = lots.get_root().get_first_child()
+				await table_click(lots, lots.get_item_area_rect(first_lot, 0).get_center())
+				verify(picked_ids(lots).size() == 1, "plain click narrows auction inspection to one lot")
 				var inspect = house.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree() and b.text.begins_with("Inspect:"))
 				verify(inspect.size() == 1, "individual report available")
 				if inspect:
@@ -938,6 +949,15 @@ func exercise():
 			verify(market.find_child("StockTarget", true, false).value == 4 and visible_button("Enable automatic orders") != null, "apply peak without enabling spending")
 		parts.grab_focus()
 		await key(KEY_A, true)
+		var qty = market.find_child("PartsOrderUnits", true, false)
+		verify(qty != null and picked_ids(parts).size() > 1, "select several parts for a manual order")
+		if qty and qty.max_value >= 1:
+			qty.value = 1
+			await wait_frames(4)
+			verify(parts.get_root().get_children().all(func(r): return r.get_text(3) == "1"), "order one of every selected part")
+			qty.value = 0
+			await wait_frames(4)
+			verify(parts.get_root().get_children().all(func(r): return r.get_text(3) == ""), "clear selected order lines")
 		await inspect_panel(market, "batch stock targets")
 		var batch = market.find_child("BatchStockTarget", true, false)
 		var review = visible_button("Review target changes")
@@ -991,6 +1011,18 @@ func audit_queue(shop, mechanic):
 	var waiting = tree.get_root().get_children().filter(func(r): return is_equal_approx(r.get_custom_bg_color(0).a, 0.22))
 	verify(waiting.size() == 2, "line excludes started work")
 	if waiting.size() != 2: return
+	var remove_group = visible_button("Take 2 selected out of line…")
+	verify(remove_group != null, "repair details use both waiting jobs")
+	if remove_group:
+		remove_group.pressed.emit()
+		await wait_frames(3)
+		var removal = root.find_children("*", "ConfirmationDialog", true, false).filter(func(d): return d.visible and d.dialog_text.contains("Cancel repairs for 2 cars"))
+		verify(removal.size() == 1, "review selected repair removal")
+		if removal:
+			removal[0].canceled.emit()
+			removal[0].hide()
+			await wait_frames(4)
+			verify(picked_ids(tree).size() == 2 and tree.get_root().get_child_count() == size_before, "canceled group removal keeps both jobs")
 	var target = waiting[0].get_metadata(0)
 	var other = waiting[1].get_metadata(0)
 	var click = InputEventMouseButton.new()
@@ -1218,6 +1250,66 @@ func audit_shop():
 				var floors = range(inventory.columns).filter(func(i): return inventory.get_column_title(i) == "Staff minimum")
 				verify(floors.size() == 1 and inventory.get_root().get_children().all(func(row): return row.get_text(floors[0]).begins_with("$") and row.get_tooltip_text(floors[0]).contains("Maximum discount")), "staff minimum in inventory table")
 
+func audit_bulk():
+	root.size = Vector2i(1600, 900)
+	root.content_scale_size = Vector2i(1600, 900)
+	change_scene_to_file("res://scenes/Main.tscn")
+	await wait_frames(55)
+	var panel = panel_named("Market")
+	visible_button("Parts and stock").pressed.emit()
+	await wait_frames(6)
+	var parts = panel.find_children("*", "Tree", true, false)[0]
+	var rows = parts.get_root().get_children()
+	await table_click(parts, parts.get_item_area_rect(rows[0], 0).get_center())
+	await table_click(parts, parts.get_item_area_rect(rows[2], 0).get_center(), true)
+	verify(await choose_menu("Actions ▾", "Add 1 each"), "add 1 to selected parts")
+	verify(rows[0].get_text(3) == "1" and rows[2].get_text(3) == "1" and rows[1].get_text(3) == "", "only picked lines added")
+	verify(await choose_menu("Actions ▾", "Buy 1 each"), "group purchase")
+	var popup = root.find_children("*", "ConfirmationDialog", true, false).filter(func(d): return d.visible)
+	verify(popup.size() == 1, "group purchase confirmation")
+	if popup:
+		popup[0].confirmed.emit()
+		popup[0].hide()
+		await create_timer(0.5).timeout
+		verify(rows[0].get_text(2) == "1" and rows[2].get_text(2) == "1" and rows[1].get_text(2) == "0", "group purchase changes two selected categories")
+		verify(rows[0].get_text(3) == "1" and rows[2].get_text(3) == "1", "keeps draft order")
+	await key(KEY_X, true)
+	await key(KEY_U)
+	await wait_frames(8)
+	var auction = panel_named("Auction")
+	var grid = auction.find_children("*", "Tree", true, false)[0]
+	var lots = grid.get_root().get_children()
+	await table_click(grid, grid.get_item_area_rect(lots[0], 0).get_center())
+	await table_click(grid, grid.get_item_area_rect(lots[2], 0).get_center(), true)
+	var inspect = auction.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree() and b.text.begins_with("Inspect selected (2)"))
+	verify(inspect.size() == 1, "two lot inspection")
+	if inspect:
+		inspect[0].pressed.emit()
+		await wait_frames(8)
+		verify(not inspect[0].is_visible_in_tree(), "both inspections finished")
+	await key(KEY_X, true)
+	await key(KEY_H)
+	visible_button("People you can hire").pressed.emit()
+	await wait_frames(5)
+	var staff = panel_named("Staff").find_children("*", "Tree", true, false)[0]
+	var applicants = staff.get_root().get_children()
+	var ids = applicants.map(func(r): return r.get_metadata(0))
+	await table_click(staff, staff.get_item_area_rect(applicants[0], 0).get_center())
+	await table_click(staff, staff.get_item_area_rect(applicants[2], 0).get_center(), true)
+	var hire = visible_button("Hire selected (2)…")
+	verify(hire != null, "two selected hires")
+	if hire:
+		hire.pressed.emit()
+		await wait_frames(4)
+		var dialogs = root.find_children("*", "ConfirmationDialog", true, false).filter(func(d): return d.visible)
+		verify(dialogs.size() == 1, "confirm payroll")
+		if dialogs:
+			dialogs[0].confirmed.emit()
+			dialogs[0].hide()
+			await create_timer(0.5).timeout
+			var remaining = staff.get_root().get_children().map(func(r): return r.get_metadata(0))
+			verify(remaining.size() == ids.size() - 2 and ids[0] not in remaining and ids[2] not in remaining and ids[1] in remaining, "only selected applicants hired")
+
 func run():
 	if not OS.get_user_data_dir().replace("\\", "/").contains("/build/ui-audit/"):
 		push_error("Run with isolated APPDATA under build/ui-audit.")
@@ -1233,8 +1325,11 @@ func run():
 	config.set_value("widths:comebacks", "Incident", 660)
 	config.save("user://columns.cfg")
 	root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
-	if "--preview=shop" in OS.get_cmdline_user_args():
-		await audit_shop()
+	if "--preview=shop" in OS.get_cmdline_user_args() or "--audit-bulk" in OS.get_cmdline_user_args():
+		if "--audit-bulk" in OS.get_cmdline_user_args():
+			await audit_bulk()
+		else:
+			await audit_shop()
 		print("CHECKS ", checks, " failures ", failures)
 		current_scene.queue_free()
 		await create_timer(0.1).timeout
@@ -1351,6 +1446,15 @@ func run():
 					grid.grab_focus()
 					await key(KEY_A, true)
 					await inspect_panel(col, "bulk")
+					if title == "Factory orders and franchises":
+						var quantities = col.find_children("*", "SpinBox", true, false).filter(func(q): return q.is_visible_in_tree())
+						if quantities and total > 1:
+							quantities[0].value = 2
+							await wait_frames(4)
+							verify(grid.get_root().get_children().all(func(row): return row.get_text(4) == "2"), "factory group quantity applies to all visible trims")
+							quantities[0].value = 0
+							await wait_frames(4)
+							verify(grid.get_root().get_children().all(func(row): return row.get_text(4) == ""), "factory group clear removes every quantity")
 					if title == "Auction":
 						var submit = visible_button("Bid on eligible cars")
 						var fields = col.find_children("*", "SpinBox", true, false)
@@ -1388,6 +1492,18 @@ func run():
 								verify(submit.disabled and counts.text.contains("· 0 eligible") and grid.get_root().get_child_count() == total, "review skips without spending")
 								verify(await review_auction_group("Restore original picks") and counts.text == original, "restore after skip review")
 								budget[0].value = 0
+						var inspect_many = col.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree() and b.text.begins_with("Inspect selected ("))
+						verify(inspect_many.size() == 1, "auction details offer inspection for selected lots")
+						if inspect_many and not inspect_many[0].disabled:
+							inspect_many[0].pressed.emit()
+							await wait_frames(5)
+							var costs = root.find_children("*", "ConfirmationDialog", true, false).filter(func(d): return d.visible and d.dialog_text.begins_with("Inspect "))
+							verify(costs.size() == 1, "large inspection requires confirmation from details")
+							if costs:
+								costs[0].canceled.emit()
+								costs[0].hide()
+								await wait_frames(4)
+								verify(inspect_many[0].is_visible_in_tree(), "canceled inspection preserves targets")
 						var auction_search = col.find_children("*", "LineEdit", true, false).filter(func(e): return e.placeholder_text == "Find a car")[0]
 						auction_search.text = "not_a_listed_auction_vehicle"
 						auction_search.text_changed.emit(auction_search.text)
