@@ -282,8 +282,8 @@ public partial class Hud : Control, ISessionView
         var tab = UiTheme.Tab(new Button { Text = text, TooltipText = tooltip }, padX: 6);
         tab.Pressed += () =>
         {
-            tab.SetPressedNoSignal(_windows.IsOpen(window));
             _session?.RequestWindow(window);
+            tab.SetPressedNoSignal(_windows.IsOpen(window));
         };
         _screenTabs[window] = tab;
         return tab;

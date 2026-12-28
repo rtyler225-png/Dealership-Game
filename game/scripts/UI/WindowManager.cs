@@ -6,8 +6,8 @@ namespace DealershipTycoon.Game.UI;
 /// <summary>
 /// Owns the HUD's panels, Software Inc / RollerCoaster Tycoon style: any number can be open at once. A new one opens
 /// above the dock, to the right of the ones already there; the player can drag them anywhere and roll them up to
-/// their title bars. Clicking a panel brings it to the front. A screen's hotkey or dock tab brings it forward, or
-/// closes it if it's already in front. Esc closes the front panel (or opens the Menu when none is open); Ctrl+X
+/// their title bars. Clicking a panel brings it to the front. A screen's hotkey or dock tab opens or unrolls it, or
+/// closes it if it's already open. Esc closes the front panel (or opens the Menu when none is open); Ctrl+X
 /// closes them all.
 /// </summary>
 public partial class WindowManager : Control
@@ -303,8 +303,8 @@ public partial class WindowManager : Control
             return;
         }
 
-        // Already up front and unrolled: the key or tab closes it.
-        if (window.Visible && !window.Minimized && _stack.LastOrDefault() == window)
+        // Already open and unrolled: the key or dock tab closes it even when another window is in front.
+        if (window.Visible && !window.Minimized)
         {
             window.Close();
             return;
@@ -432,6 +432,17 @@ public partial class WindowManager : Control
         }
 
         if (@event is not InputEventMouseButton { Pressed: true } button)
+        {
+            return;
+        }
+
+        // Don't reorder windows when clicking outside the window layer (dock tabs, overlays, menus).
+        if (button.Position.Y >= GetViewportRect().Size.Y - Hud.DockHeight)
+        {
+            return;
+        }
+
+        if (GetViewport().GuiGetHoveredControl() is { } hovered && !IsAncestorOf(hovered))
         {
             return;
         }

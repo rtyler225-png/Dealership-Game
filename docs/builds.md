@@ -3074,3 +3074,12 @@ Implemented Pillar 1, part 2 — completing distinct single-lot car sourcing alo
 - **Tests:** Added `PrivateSellerTests` (6 tests covering spawn/closing cleanup, `BestAppraiser` hierarchy, problem-car appraisal, haggling & outright cash purchase with title/owner history, `KeepAndRecon`/`Wholesale` plans, and decline/lowball/cash blocks).
 
 Clean build (`0` warnings, `0` errors), **877/877** non-soak sim tests passing, **918** general UI checks (`0` failures), and **81** populated shop checks (`0` failures). Live-only entities; Save stays **v51**.
+
+## Build 238 - Fix bottom dock tabs closing open windows
+
+Fixed clicking an underlined bottom dock button failing to close an open window when multiple windows are open:
+- `WindowManager.Toggle`: closed a window only when it was `_stack.LastOrDefault()`, so clicking the dock tab for any non-frontmost open window called `Show(window)` instead of closing it. Now closes any visible, unrolled window (rolled-up windows still unroll to front).
+- `WindowManager._Input`: prevented clicks on the bottom dock or controls outside `WindowManager` from reordering background windows right before `Toggle` runs.
+- `Hud.ScreenTab`: synced `tab.SetPressedNoSignal(_windows.IsOpen(window))` *after* `_session?.RequestWindow(window)` instead of before, removing the extra yellow-underline flash on close.
+
+Added multi-window dock-tab close assertions to `tools/ui_audit.gd`. Clean build (`0` warnings, `0` errors), **923** general UI checks (`0` failures), and **81** populated shop checks (`0` failures). UI-only; Save stays **v51**.

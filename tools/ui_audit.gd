@@ -351,6 +351,22 @@ func exercise():
 	var staff = panel_named("Staff")
 	verify(not staff.is_visible_in_tree(), "close all")
 	await key(KEY_H)
+	await key(KEY_F)
+	var money = panel_named("Money")
+	var staff_tab = visible_button("Staff")
+	var money_tab = visible_button("Money")
+	verify(staff.is_visible_in_tree() and money.is_visible_in_tree(), "both Staff and Money open")
+	verify(staff_tab != null and staff_tab.button_pressed and money_tab != null and money_tab.button_pressed, "both dock tabs underlined")
+	if staff_tab:
+		staff_tab.pressed.emit()
+		await wait_frames(4)
+		verify(not staff.is_visible_in_tree() and not staff_tab.button_pressed, "background dock tab closes Staff")
+		verify(money.is_visible_in_tree() and money_tab and money_tab.button_pressed, "Money remains open after closing Staff")
+	if money_tab:
+		money_tab.pressed.emit()
+		await wait_frames(4)
+		verify(not money.is_visible_in_tree() and not money_tab.button_pressed, "frontmost dock tab closes Money")
+	await key(KEY_H)
 	verify(staff.is_visible_in_tree(), "open Staff")
 	await key(KEY_A, true)
 	var tree = staff.find_children("*", "Tree", true, false)[0]
