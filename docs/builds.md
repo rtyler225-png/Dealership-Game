@@ -3083,3 +3083,9 @@ Fixed clicking an underlined bottom dock button failing to close an open window 
 - `Hud.ScreenTab`: synced `tab.SetPressedNoSignal(_windows.IsOpen(window))` *after* `_session?.RequestWindow(window)` instead of before, removing the extra yellow-underline flash on close.
 
 Added multi-window dock-tab close assertions to `tools/ui_audit.gd`. Clean build (`0` warnings, `0` errors), **923** general UI checks (`0` failures), and **81** populated shop checks (`0` failures). UI-only; Save stays **v51**.
+
+## Build 239 - Staff window sub-tabs instead of dropdown
+
+Replaced the `Your employees` / `People you can hire` `OptionButton` dropdown in `StaffWindow` with `Store policies`–style `UiTheme.Tab` sub-tabs (`Your employees` and `People you can hire`) in a `ButtonGroup` directly below the payroll summary line, calling `SetPressedNoSignal` after `UiTheme.Tab` so the active tab always highlights immediately. Updated `tools/ui_audit.gd` to click the new sub-tabs and assert initial highlight and `Back to Staff` tab restoration.
+
+Clean build (`0` warnings, `0` errors), **924** general UI checks (`0` failures), and **81** populated shop checks (`0` failures). UI-only; Save stays **v51**.

@@ -184,7 +184,7 @@ func table_click(tree, local, ctrl := false, shift := false, button := MOUSE_BUT
 func picked_ids(tree):
 	return tree.get_root().get_children().filter(func(row): return is_equal_approx(row.get_custom_bg_color(0).a, 0.22)).map(func(row): return row.get_metadata(0))
 
-func staff_table_input(tree, mode):
+func staff_table_input(tree, employees_tab, candidates_tab):
 	var rows = tree.get_root().get_children()
 	verify(rows.size() >= 3, "staff selection fixture")
 	if rows.size() < 3: return
@@ -235,13 +235,11 @@ func staff_table_input(tree, mode):
 		menu.id_pressed.emit(menu.get_item_id(menu.item_count - 1))
 		await wait_frames(5)
 		verify(tree.columns == 5 and tree.get_column_width(2) == width, "reset staff columns")
-	mode.select(0)
-	mode.item_selected.emit(0)
+	employees_tab.pressed.emit()
 	await wait_frames(4)
 	verify(picked_ids(tree).is_empty(), "employees do not inherit candidate picks")
 	await table_click(tree, tree.get_item_area_rect(tree.get_root().get_first_child(), 0).get_center())
-	mode.select(1)
-	mode.item_selected.emit(1)
+	candidates_tab.pressed.emit()
 	await wait_frames(4)
 	await table_click(tree, third, false, true)
 	verify(picked_ids(tree).size() == 1, "Shift-click starts at a visible applicant")
@@ -260,8 +258,7 @@ func staff_table_input(tree, mode):
 		await key(KEY_A, true)
 		verify(search.get_selected_text() == "applicant" and picked_ids(tree) == group, "Ctrl+A stays in Wiki search")
 		search.clear()
-		mode.select(0)
-		mode.item_selected.emit(0)
+		employees_tab.pressed.emit()
 		await wait_frames(4)
 		tree.column_title_clicked.emit(3, MOUSE_BUTTON_LEFT)
 		verify(tree.get_column_title(3) != "Daily pay", "changed employee sort while Wiki is open")
@@ -271,7 +268,7 @@ func staff_table_input(tree, mode):
 			back.pressed.emit()
 			await wait_frames(6)
 			verify(tree.get_column_title(3) == "Daily pay" and tree.get_root().get_children().map(func(row): return row.get_metadata(0)) == original, "Back restores applicant sort")
-			verify(mode.selected == 1 and tree.get_selected().get_metadata(0) == active and picked_ids(tree) == group, "Back restores applicant group and active person")
+			verify(candidates_tab.button_pressed and not employees_tab.button_pressed and tree.get_selected().get_metadata(0) == active and picked_ids(tree) == group, "Back restores applicant group and active person")
 			await table_click(tree, first, false, true)
 			verify(picked_ids(tree) == group, "Back restores Shift-click anchor")
 	await key(KEY_A, true)
@@ -380,11 +377,12 @@ func exercise():
 	await key(KEY_ESCAPE)
 	await key(KEY_H)
 	verify(staff.get_child(2).is_visible_in_tree(), "reopen rolled-up Staff")
-	var staff_mode = staff.find_children("*", "OptionButton", true, false)[0]
-	staff_mode.select(1)
-	staff_mode.item_selected.emit(1)
+	var employees_tab = staff.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree() and b.text == "Your employees")[0]
+	var candidates_tab = staff.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree() and b.text == "People you can hire")[0]
+	verify(employees_tab.button_pressed and not candidates_tab.button_pressed, "initial Staff sub-tab highlighted")
+	candidates_tab.pressed.emit()
 	await wait_frames(5)
-	await staff_table_input(tree, staff_mode)
+	await staff_table_input(tree, employees_tab, candidates_tab)
 	var interview = visible_button("Interview candidate")
 	verify(interview != null, "applicant interview available")
 	if interview:
@@ -394,8 +392,7 @@ func exercise():
 		verify(not interview.is_visible_in_tree(), "interview reveals applicant skills")
 		visible_button("Hire this person").pressed.emit()
 		await create_timer(0.4).timeout
-		staff_mode.select(0)
-		staff_mode.item_selected.emit(0)
+		employees_tab.pressed.emit()
 		await wait_frames(5)
 		var roster = tree.get_root().get_children()
 		verify(roster.any(func(r): return r.get_text(0) == applicant), "hired candidate joins roster")
@@ -1394,12 +1391,11 @@ func run():
 					picker.item_selected.emit(i)
 					await inspect_panel(col, picker.text)
 			if title == "Staff":
-				var mode = col.find_children("*", "OptionButton", true, false)[0]
-				for i in [1, 0]:
-					mode.select(i)
-					mode.item_selected.emit(i)
-					await inspect_panel(col, mode.text)
-					await inspect_narrow(col, mode.text)
+				for label in ["People you can hire", "Your employees"]:
+					var staff_tab = col.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree() and b.text == label)[0]
+					staff_tab.pressed.emit()
+					await inspect_panel(col, label)
+					await inspect_narrow(col, label)
 			await inspect_narrow(col, title)
 		verify(opened == 16, "all windows open")
 	await exercise()

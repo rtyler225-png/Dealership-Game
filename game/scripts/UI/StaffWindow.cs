@@ -18,7 +18,7 @@ public partial class StaffWindow : HudWindow
     private Control _needsBox = null!;
     private VBoxContainer _traitBox = null!;
     private Button _interview = null!, _hire = null!, _actions = null!, _wiki = null!;
-    private OptionButton _mode = null!;
+    private Button _employeesTab = null!, _candidatesTab = null!;
     private int _selected;
     private bool _candidates;
     private string _roster = "";
@@ -31,9 +31,14 @@ public partial class StaffWindow : HudWindow
         BuildFrame("Staff", new Vector2(1000, 0));
         _summary = Ui.Text("", 940, UiTheme.Muted, 14);
         Body.AddChild(_summary);
-        _mode = new OptionButton { FocusMode = FocusModeEnum.None };
-        _mode.AddItem("Your employees"); _mode.AddItem("People you can hire"); _mode.Select(_candidates ? 1 : 0);
-        _mode.ItemSelected += index => { _candidates = index == 1; _selected = 0; _roster = ""; Refresh(); };
+        var tabGroup = new ButtonGroup();
+        _employeesTab = UiTheme.Tab(new Button { Text = "Your employees", TooltipText = "Current dealership staff", ButtonGroup = tabGroup });
+        _candidatesTab = UiTheme.Tab(new Button { Text = "People you can hire", TooltipText = "Applicants available to interview and hire", ButtonGroup = tabGroup });
+        _employeesTab.SetPressedNoSignal(!_candidates);
+        _candidatesTab.SetPressedNoSignal(_candidates);
+        _employeesTab.Pressed += () => SwitchView(false);
+        _candidatesTab.Pressed += () => SwitchView(true);
+        Body.AddChild(Ui.Row(2, _employeesTab, _candidatesTab));
         _list = Ui.DataList("staff", ["Name", "Job", "Skill", "Daily pay", "Status / notes"], [140, 100, 82, 78, 120],
             new Vector2(530, 430), () => { _roster = ""; Refresh(); }, out _columns);
         Ui.TableSelection(_list).Changed += RefreshPayroll;
@@ -82,8 +87,23 @@ public partial class StaffWindow : HudWindow
         // Skill, traits and history are always on show: a hiring choice is made from them.
         var details = Ui.Column(8, Ui.Row(8, _name, _actions), _role, _skill, _skillBar, _xpLabel, _subSkills, _specialty, UiTheme.Caption("Personality"), _traitBox,
             Ui.Callout(_advice, UiTheme.Accent), Ui.WrappingRow(8, _interview, _hire, _wiki), UiTheme.Caption("Experience"), _history, _needsBox, _workRecord);
-        Body.AddChild(Ui.ListAndDetails(Ui.Column(8, _mode, _list), details, 405, 470));
+        Body.AddChild(Ui.ListAndDetails(_list, details, 405, 470));
         Body.AddChild(Ui.Text("New people apply on auction days; a bigger lot and more cars sold bring more of them. Employees need a restroom and a break room to stay productive and grow more skilled as they work.", 940, UiTheme.Muted, 13));
+    }
+
+    private void SwitchView(bool candidates)
+    {
+        _candidates = candidates;
+        SyncTabs();
+        _selected = 0;
+        _roster = "";
+        Refresh();
+    }
+
+    private void SyncTabs()
+    {
+        _employeesTab.SetPressedNoSignal(!_candidates);
+        _candidatesTab.SetPressedNoSignal(_candidates);
     }
 
     private void ShowPerson(int id)
@@ -93,7 +113,7 @@ public partial class StaffWindow : HudWindow
         if (!candidate && sim.FindStaff(id) is null) return;
 
         _candidates = candidate;
-        _mode.Select(candidate ? 1 : 0);
+        SyncTabs();
         _selected = id;
         if (_items.TryGetValue(id, out var row)) row.Select(0);
         Refresh();
@@ -102,7 +122,7 @@ public partial class StaffWindow : HudWindow
     public void ShowCandidates()
     {
         _candidates = true;
-        _mode.Select(1);
+        SyncTabs();
         _selected = 0;
         _roster = "";
         Refresh();
@@ -116,7 +136,7 @@ public partial class StaffWindow : HudWindow
         return () =>
         {
             _candidates = candidates;
-            _mode.Select(candidates ? 1 : 0);
+            SyncTabs();
             _selected = selected;
             _roster = "";
             Refresh();
@@ -172,6 +192,7 @@ public partial class StaffWindow : HudWindow
 
     protected override void Refresh()
     {
+        SyncTabs();
         var sim = _session.Sim;
         var people = (_candidates ? sim.State.Candidates : sim.Staff).ToList();
         string key = $"{_candidates}|" + string.Join(',', people.Select(s => $"{s.Id}:{(s.Interviewed ? 1 : 0)}:{s.SkillScore}"));
