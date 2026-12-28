@@ -74,6 +74,11 @@ internal sealed class DailySystem : ISimSystem
         {
             AuctionSystem.PostList(sim);
         }
+        else if (sim.State.Auction.ListDay >= 0 && AuctionHouses.All.Any(h =>
+            h != AuctionHouseKind.Local && sim.IsAuctionHouseUnlocked(h) && sim.State.Auction.Lots.All(l => l.House != h)))
+        {
+            AuctionSystem.TopUp(sim);
+        }
 
         sim.Publish(new DailyCharges(clock.Tick, interest, upkeep + wages, curtailments));
         sim.Log.Write(clock.Tick, SimLog.Categories.Day,
@@ -443,71 +448,97 @@ internal static class AuctionSystem
         sim.Publish(new AuctionListPosted(sim.Clock.Tick, house.Lots.Count));
     }
 
-    /// <summary>Adds cars until this week's list is as long as a store this size draws.</summary>
+    /// <summary>Adds cars until each unlocked house's list is as long as a store this size draws. Local always runs first for RNG parity.</summary>
     public static void TopUp(Simulation sim)
     {
-        int wanted = sim.AuctionLotsPerWeek;
-        for (int i = sim.State.Auction.Lots.Count; i < wanted; i++)
+        foreach (var houseKind in AuctionHouses.All)
         {
-            AddLot(sim);
+            if (!sim.IsAuctionHouseUnlocked(houseKind))
+            {
+                continue;
+            }
+
+            int have = sim.State.Auction.Lots.Count(l => l.House == houseKind);
+            int wanted = sim.AuctionLotsFor(houseKind);
+            for (int i = have; i < wanted; i++)
+            {
+                AddLot(sim, houseKind);
+            }
         }
     }
 
-    private static void AddLot(Simulation sim)
+    private static void AddLot(Simulation sim, AuctionHouseKind houseKind)
     {
         var house = sim.State.Auction;
+        var profile = AuctionHouses.Profile(houseKind);
         var rng = sim.State.Random;
         var balance = sim.Content.Balance;
         int year = sim.Clock.CurrentDate.Year;
-        var car = CarFactory.Create(sim.Content, sim.State.Catalog, rng, sim.State.NewId(), year);
+        var car = houseKind == AuctionHouseKind.Local
+            ? CarFactory.Create(sim.Content, sim.State.Catalog, rng, sim.State.NewId(), year)
+            : CarFactory.CreateForAuctionHouse(sim.Content, sim.State.Catalog, rng, sim.State.NewId(), year, houseKind);
 
         // The auction announces some problems; the rest stay hidden. What it announced is remembered for
-        // arbitration: a serious problem it didn't announce lets the buyer send the car back.
+        // arbitration: a serious problem it didn't announce lets the buyer send the car back (when the house allows it).
         foreach (var defect in car.Defects)
         {
-            defect.Known = rng.Chance(0.5);
-            if (defect.Known)
+            defect.Known = rng.Chance(profile.AnnouncedDefectChance);
+            if (defect.Known && profile.AllowsArbitration)
             {
                 car.MutableAnnouncedAtSale.Add(defect.DefectId);
             }
         }
 
-        SymptomEngine.ObserveOnAuctionPreview(sim.Content, car, rng, inspectorSkill: 0.30);
+        SymptomEngine.ObserveOnAuctionPreview(sim.Content, car, rng, inspectorSkill: profile.PreviewInspectorSkill);
         sim.State.MutableAuctionCars.Add(car.Id, car);
 
-        double grade = Math.Clamp(Math.Round((car.Condition / 20.0 + CarFactory.Normal(rng, 0, 0.3)) * 2) / 2, 1, 5);
+        double grade = profile.HasGrade
+            ? Math.Clamp(Math.Round((car.Condition / 20.0 + CarFactory.Normal(rng, 0, 0.3)) * 2) / 2, 1, 5)
+            : 0;
 
         long announced = sim.Guide.AuctionWholesale(car);
-        var rivals = MakeRivals(sim, car, announced, rng);
+        var rivals = MakeRivals(sim, car, announced, rng, houseKind);
 
-        // Open where the room will take it, while keeping salvage-floor opening + buyer fee >= salvage value.
-        long antiArbitrageFloor = Math.Max(100, MarketGuide.RoundTo(MarketGuide.SalvageFloor - sim.BuyerFeeFor(MarketGuide.SalvageFloor) + 25, 25));
+        // Open where the room will take it, while keeping salvage-floor opening + buyer fee >= salvage value for Local.
+        double openingShare = profile.OpeningShare > 0 ? profile.OpeningShare : balance.Auction.OpeningShare;
+        long antiArbitrageFloor = houseKind == AuctionHouseKind.Local
+            ? Math.Max(100, MarketGuide.RoundTo(MarketGuide.SalvageFloor - sim.BuyerFeeFor(MarketGuide.SalvageFloor, houseKind) + 25, 25))
+            : 100;
         double cap = rivals.Count == 0 ? announced : rivals.Min(r => r.MaxBid) * 0.85;
-        long rawOpening = MarketGuide.RoundTo(Math.Min(announced * balance.Auction.OpeningShare, cap), 25);
-        long maxAllowedByRivals = rivals.Count == 0 ? long.MaxValue : rivals.Min(r => r.MaxBid) - 25;
+        long rawOpening = MarketGuide.RoundTo(Math.Min(announced * openingShare, cap), 25);
+        long maxAllowedByRivals = rivals.Count == 0 ? long.MaxValue : Math.Max(100, rivals.Min(r => r.MaxBid) - 25);
         long opening = Math.Clamp(rawOpening, Math.Min(antiArbitrageFloor, maxAllowedByRivals), Math.Max(antiArbitrageFloor, maxAllowedByRivals));
-        house.MutableLots.Add(new AuctionLot(sim.State.NewId(), car.Id, grade, rivals, opening));
+        house.MutableLots.Add(new AuctionLot(sim.State.NewId(), car.Id, grade, rivals, opening, houseKind));
     }
 
     /// <summary>
     /// Two to four other dealers who want <paramref name="car"/>. Each half-sees the hidden problems (some see more
     /// than others) and has their own limit and nerve. Used for the auction's lots and the store's consigned cars.
     /// </summary>
-    internal static List<AuctionRival> MakeRivals(Simulation sim, Car car, long announced, Core.SimRandom rng)
+    internal static List<AuctionRival> MakeRivals(
+        Simulation sim,
+        Car car,
+        long announced,
+        Core.SimRandom rng,
+        AuctionHouseKind houseKind = AuctionHouseKind.Local)
     {
         var balance = sim.Content.Balance;
+        var profile = AuctionHouses.Profile(houseKind);
         double truth = sim.Guide.TrueRetail(car) * balance.Market.WholesaleRate;
-        double spread = balance.Auction.RivalBidSpread;
+        double spread = profile.RivalBidSpread > 0 ? profile.RivalBidSpread : balance.Auction.RivalBidSpread;
         int count = rng.Range(balance.Auction.MinRivals, balance.Auction.MaxRivals + 1);
-        var names = sim.State.RivalDealers.Select(d => d.Name).ToList();
+        var names = profile.SpecialistRivals.Count > 0
+            ? profile.SpecialistRivals.ToList()
+            : sim.State.RivalDealers.Select(d => d.Name).ToList();
         var rivals = new List<AuctionRival>();
         for (int r = 0; r < count && names.Count > 0; r++)
         {
             string name = names[rng.NextInt(names.Count)];
             names.Remove(name);
             double sharp = 0.3 + rng.NextDouble() * 0.4;
-            double estimate = announced * (1 - sharp) + truth * sharp;
-            long max = Math.Max(MarketGuide.SalvageFloor, MarketGuide.RoundTo(estimate * (1 + (rng.NextDouble() * 2 - 1) * spread), 25));
+            double estimate = (announced * (1 - sharp) + truth * sharp) * profile.RivalBidMultiplier;
+            long minMax = houseKind == AuctionHouseKind.Local ? MarketGuide.SalvageFloor : 150;
+            long max = Math.Max(minMax, MarketGuide.RoundTo(estimate * (1 + (rng.NextDouble() * 2 - 1) * spread), 25));
             rivals.Add(new AuctionRival(name, max, 0.2 + rng.NextDouble() * 0.75));
         }
 

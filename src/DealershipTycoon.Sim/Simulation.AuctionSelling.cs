@@ -11,8 +11,13 @@ namespace DealershipTycoon.Sim;
 // reserve, and arbitration (returning a car whose serious problem the auction didn't announce).
 public sealed partial class Simulation
 {
-    /// <summary>The buyer's fee at <paramref name="hammer"/>, from the price-band table (flat fee if none).</summary>
-    public long BuyerFeeFor(long hammer) => FeeFor(Content.Balance.Auction.BuyerFeeBands, hammer, Content.Balance.Auction.BuyerFee);
+    /// <summary>The buyer's fee at <paramref name="hammer"/>, from the price-band table (flat fee if none), scaled for the house.</summary>
+    public long BuyerFeeFor(long hammer, AuctionHouseKind house = AuctionHouseKind.Local)
+    {
+        long baseFee = FeeFor(Content.Balance.Auction.BuyerFeeBands, hammer, Content.Balance.Auction.BuyerFee);
+        if (house == AuctionHouseKind.Local) return baseFee;
+        return Math.Max(25, MarketGuide.RoundTo(baseFee * AuctionHouses.Profile(house).BuyerFeeMultiplier, 5));
+    }
 
     /// <summary>The seller's fee at <paramref name="hammer"/> when the store sells a car at auction.</summary>
     public long SellerFeeFor(long hammer) => FeeFor(Content.Balance.Auction.SellerFeeBands, hammer, Content.Balance.Auction.BuyerFee);
@@ -30,15 +35,17 @@ public sealed partial class Simulation
         return bands.Count > 0 ? bands[^1].Fee : fallback;
     }
 
-    /// <summary>Takes a won lot onto the books: buyer's fee in cash, hammer price on the floorplan, arbitration window open.</summary>
+    /// <summary>Takes a won lot onto the books: buyer's fee in cash, hammer price on the floorplan, arbitration window open if the house allows it.</summary>
     internal void CompleteAuctionPurchase(AuctionLot lot, Car car, long price)
     {
         RecordPlayerAuctionWin(lot);
         State.MutableAuctionCars.Remove(car.Id);
-        car.AuctionBuyerFee = BuyerFeeFor(price);
+        car.AuctionBuyerFee = BuyerFeeFor(price, lot.House);
         Pay(LedgerCategory.AuctionFees, car.AuctionBuyerFee, $"Auction fee: {Describe(car)}");
         AcquireCar(car, price, "auction");
-        car.ArbitrationUntilDay = Today + Content.Balance.Auction.ArbitrationDays;
+        car.ArbitrationUntilDay = AuctionHouses.Profile(lot.House).AllowsArbitration
+            ? Today + Content.Balance.Auction.ArbitrationDays
+            : 0;
         Publish(new AuctionWon(Clock.Tick, lot.Id, car.Id, price));
     }
 

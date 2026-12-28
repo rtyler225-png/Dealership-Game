@@ -519,8 +519,9 @@ public sealed class MarketGuide
             : 1.0;
 
         double demandFactor = (0.9 + 0.2 * popularity) * (1.0 - orphanDiscount) * collectorFactor * segmentIndex * importFactor;
+        double titleBrandFactor = string.Equals(car.TitleBrand, "Salvage", StringComparison.OrdinalIgnoreCase) ? 0.78 : 1.0;
 
-        return Math.Max(SalvageFloor, value * mileageFactor * conditionFactor * componentFactor * bulletproofFactor * demandFactor);
+        return Math.Max(SalvageFloor, value * mileageFactor * conditionFactor * componentFactor * bulletproofFactor * demandFactor * titleBrandFactor);
     }
 
     private static double MileageBandFactor(double miles, double expectedMiles)

@@ -360,6 +360,8 @@ public sealed record AuctionLotSave(int Id, int CarId, double Grade, long RivalT
     public bool Inspected { get; init; }
 
     public string? SoldTo { get; init; }
+
+    public string House { get; init; } = nameof(AuctionHouseKind.Local);
 }
 
 public sealed record AuctionRivalSave(string Name, long MaxBid, double Nerve);
@@ -482,6 +484,7 @@ internal static partial class SaveMapper
                 OpeningBid = l.OpeningBid,
                 Inspected = l.Inspected,
                 SoldTo = l.SoldTo,
+                House = l.House.ToString(),
             })
             .ToList(),
         DailyHistory = state.DailyHistory
@@ -853,7 +856,8 @@ internal static partial class SaveMapper
             var rivals = lot.Rivals?.Select(r => new AuctionRival(r.Name, r.MaxBid, r.Nerve)).ToList()
                          ?? [new AuctionRival("Another dealer", lot.RivalTopBid, 0.6)];
             long opening = lot.OpeningBid > 0 ? lot.OpeningBid : Math.Max(100, MarketGuide.RoundTo(lot.RivalTopBid * 0.55, 25));
-            state.Auction.MutableLots.Add(new AuctionLot(lot.Id, lot.CarId, lot.Grade, rivals, opening)
+            var house = Enum.TryParse<AuctionHouseKind>(lot.House, out var parsedHouse) ? parsedHouse : AuctionHouseKind.Local;
+            state.Auction.MutableLots.Add(new AuctionLot(lot.Id, lot.CarId, lot.Grade, rivals, opening, house)
             {
                 Status = status,
                 SoldFor = lot.SoldFor,

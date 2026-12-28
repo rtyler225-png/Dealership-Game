@@ -22,13 +22,13 @@ public sealed partial class Simulation
     public AuctionLot? FindLot(int lotId) => State.Auction.Lots.FirstOrDefault(l => l.Id == lotId);
 
     /// <summary>Whether a public bid price fits the store's parking, credit and cash. No rival limits are used.</summary>
-    public string? AuctionPurchaseBlock(long price)
+    public string? AuctionPurchaseBlock(long price, AuctionHouseKind house = AuctionHouseKind.Local)
     {
         if (State.Rules.Bankrupt) return "The bank has stopped lending you money for cars.";
         if (ParkingRoom == 0) return NoParkingRoom;
         if (!State.Rules.Sandbox && price > Ledger.FloorplanAvailable)
             return $"The bank will only lend you ${Ledger.FloorplanAvailable:N0} more.";
-        long fee = BuyerFeeFor(price);
+        long fee = BuyerFeeFor(price, house);
         return CanAfford(fee) ? null : $"You need ${fee:N0} cash for the buyer's fee.";
     }
 
@@ -42,6 +42,11 @@ public sealed partial class Simulation
         if (FindLot(lotId) is not { Status: LotStatus.Open } lot)
         {
             return CommandResult.Fail("That lot isn't up for bidding anymore.");
+        }
+
+        if (!IsAuctionHouseUnlocked(lot.House))
+        {
+            return CommandResult.Fail($"The {AuctionHouses.Profile(lot.House).Name.ToLowerInvariant()} isn't unlocked yet.");
         }
 
         if (State.Rules.Bankrupt)
@@ -150,7 +155,8 @@ public sealed partial class Simulation
         }
 
         long price = run.PriceForBid(steps);
-        if (AuctionPurchaseBlock(price) is { } reason) return CommandResult.Fail(reason);
+        var lot = FindLot(run.LotId)!;
+        if (AuctionPurchaseBlock(price, lot.House) is { } reason) return CommandResult.Fail(reason);
 
         run.Price = price;
         run.HasBid = true;
@@ -271,12 +277,22 @@ public sealed partial class Simulation
             return CommandResult.Fail("That lot isn't up for bidding anymore.");
         }
 
+        if (!IsAuctionHouseUnlocked(lot.House))
+        {
+            return CommandResult.Fail($"The {AuctionHouses.Profile(lot.House).Name.ToLowerInvariant()} isn't unlocked yet.");
+        }
+
+        if (!AuctionHouses.Profile(lot.House).AllowsInspection)
+        {
+            return CommandResult.Fail("This house sells cars as-is with no pre-sale inspections.");
+        }
+
         if (lot.Inspected)
         {
             return CommandResult.Fail("You've already had it inspected.");
         }
 
-        long cost = Content.Balance.Auction.InspectionCost;
+        long cost = InspectionCostFor(lot.House);
         if (!CanAfford(cost))
         {
             return CommandResult.Fail($"An inspection costs ${cost:N0}.");

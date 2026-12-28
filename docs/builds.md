@@ -3049,3 +3049,17 @@ Fixed three rough spots found in the Build 234 headless playtest:
 - **Proactive porter battery warmups:** Idle porters now walk out to parked cars unstarted for `10+` days (`PorterWork.LotStartDays = 10`) that have no active shopper, resetting `DaysSinceStarted = 0` so weak batteries don't die in front of shoppers.
 
 865 simulation regression tests (including 2 new tests in `OvernightSkipTests` and `StaffTests`), 886 general UI checks, and 81 populated shop checks passed. No save-format or economy-parameter changes (Save stays v50).
+
+## Build 236 - Unlockable specialist auction houses (Scrap yard, Repo, Salvage)
+
+Implemented Pillar 1, part 1 (Phase 4b): expanded the single weekly auction into four distinct houses (`AuctionHouseKind`: `Local`, `ScrapYard`, `Repo`, `Salvage`) with achievement-based unlocks, distinct vehicle/condition/title/rival/fee/arbitration profiles, Save v51 persistence, Auction UI house picker and locked-house progress view, and intro cards.
+
+- **House profiles (`AuctionHouses.cs`):**
+  - **Local dealer auction:** unchanged mixed trade-ins, graded, optional $60 inspection, 3-day arbitration, standard fees, local rival dealers.
+  - **Scrap yard (`Unlocks.ScrapYardAuction`):** unlocked by building a Repair Shop and hiring a mechanic — or handling 1 customer comeback. Older, rough (condition <= 45), high-wear/non-running lots, ungraded (`As-is`), no inspections, no arbitration, 50% buyer fees, scrap-yard rivals.
+  - **Repo auction (`Unlocks.RepoAuction`):** unlocked by 10 retail sales and 55% reputation. Bank repossessions with neglect wear and dead batteries, graded, optional inspection, 3-day arbitration, 85% buyer fees, lender remarketing rivals.
+  - **Salvage auction (`Unlocks.SalvageAuction`):** unlocked by Repair Shop + mechanic + 15 retail sales. Collision, flood, and theft recovery write-offs with `"Salvage"` title brand (`-22%` retail guide factor in `MarketGuide`), graded, 125% inspection cost, no arbitration, 115% buyer fees, rebuilder rivals.
+- **Rules & Save v51:** `AuctionLot.House` persists in `AuctionLotSave` (`SaveData.CurrentVersion = 51`); v50 saves load existing lots as `Local`. `Unlocks.CheckDaily` stays RNG-free; `DailySystem` tops up newly unlocked specialist houses immediately after midnight checks. `AuctionBuyingRule` blocks ungraded lots when `MinGrade > 0` and uninspectable lots when `RequireInspection` is enabled. `PlaceBidCommand`, `PlaceBidsCommand`, `StartAuctionCommand`, and `InspectLotCommand` enforce house unlocks, per-house buyer fees, inspection pricing, and arbitration rights.
+- **UI & tests:** Added wrapping house tabs, rules banner, and locked-house progress checklist to `AuctionWindow` (`GameSession.ShowAuctionHouse` + `IntroCards`). Added `Salvage` negative title highlight in `CarDetails`. Added `AuctionHouseTests` (6 tests), updated `GrowthTests` and `ArchitectureTests`, and added house-tab checks in `tools/ui_audit.gd`.
+
+Clean build (`0` warnings, `0` errors), **871/871** non-soak sim tests passing (including 6 new tests in `AuctionHouseTests`), **878** general UI checks (`0` failures), and **81** populated shop checks (`0` failures). Save format bumped v50 → v51.

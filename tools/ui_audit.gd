@@ -577,6 +577,26 @@ func exercise():
 			await key(KEY_U)
 			await create_timer(0.4).timeout
 			var house = panel_named("Auction")
+			var house_tabs := {}
+			for b in house.find_children("*", "Button", true, false):
+				if b.is_visible_in_tree() and b.text in ["Local", "Scrap yard", "Repo", "Salvage"]:
+					house_tabs[b.text] = b
+			for tab_name in ["Local", "Scrap yard", "Repo", "Salvage"]:
+				verify(house_tabs.has(tab_name), "auction house tab " + tab_name)
+			if house_tabs.has("Scrap yard"):
+				house_tabs["Scrap yard"].pressed.emit()
+				await inspect_panel(house, "scrap yard auction")
+				var scrap_inspect = house.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree() and b.text.begins_with("Inspect:"))
+				verify(scrap_inspect.size() == 0, "scrap yard hides inspect button")
+			if house_tabs.has("Repo"):
+				house_tabs["Repo"].pressed.emit()
+				await inspect_panel(house, "repo auction")
+			if house_tabs.has("Salvage"):
+				house_tabs["Salvage"].pressed.emit()
+				await inspect_panel(house, "salvage auction")
+			if house_tabs.has("Local"):
+				house_tabs["Local"].pressed.emit()
+				await wait_frames(4)
 			var pending = house.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree() and b.text.begins_with("Pick for inspection ("))
 			verify(pending.size() == 1 and not pending[0].disabled, "uninspected candidates")
 			if pending and not pending[0].disabled:

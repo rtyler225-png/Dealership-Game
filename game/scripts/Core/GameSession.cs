@@ -331,6 +331,10 @@ public sealed partial class GameSession
     public event Action<string>? AuctionSearchRequested;
     public void SearchAuction(string words) => AuctionSearchRequested?.Invoke(words);
 
+    /// <summary>Opens the Auction window directly on the requested auction house tab.</summary>
+    public event Action<DealershipTycoon.Sim.Inventory.AuctionHouseKind>? AuctionHouseRequested;
+    public void ShowAuctionHouse(DealershipTycoon.Sim.Inventory.AuctionHouseKind house) => AuctionHouseRequested?.Invoke(house);
+
     public event Action<string, string, int?, Action>? LinkedWindowRequested;
 
     public void FollowLink(string source, string destination, Action open, int? sourceRow = null)

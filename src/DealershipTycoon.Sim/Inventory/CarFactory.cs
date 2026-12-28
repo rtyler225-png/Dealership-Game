@@ -56,9 +56,59 @@ public static class CarFactory
     /// <param name="demographic">Draw only a car for this kind of buyer, if the world has ever built one.</param>
     /// <param name="preferredModelId">When set (e.g. returning customer trade-in), draw this model when available.</param>
     public static Car Create(ContentDatabase content, WorldCatalog catalog, SimRandom rng, int id, int currentYear,
-        string? demographic = null, string? preferredModelId = null)
+        string? demographic = null, string? preferredModelId = null) =>
+        CreateCore(content, catalog, rng, id, currentYear, demographic, preferredModelId, targetAgeOverride: null, maxAgeOverride: 10, minAgeOverride: 1);
+
+    /// <summary>Creates a car tailored to a specific auction house's stock profile. Local delegates directly to <see cref="Create"/> for RNG parity.</summary>
+    public static Car CreateForAuctionHouse(
+        ContentDatabase content,
+        WorldCatalog catalog,
+        SimRandom rng,
+        int id,
+        int currentYear,
+        AuctionHouseKind house)
     {
-        var specs = catalog.SpecsUpTo(currentYear - 1, Math.Max(1970, currentYear - 10)).ToList();
+        if (house == AuctionHouseKind.Local)
+        {
+            return Create(content, catalog, rng, id, currentYear);
+        }
+
+        if (house == AuctionHouseKind.ScrapYard)
+        {
+            var car = CreateCore(content, catalog, rng, id, currentYear, null, null,
+                targetAgeOverride: rng.Range(7, 16), maxAgeOverride: 16, minAgeOverride: 4);
+            ApplyScrapYardProfile(content, car, rng, currentYear);
+            return car;
+        }
+
+        if (house == AuctionHouseKind.Repo)
+        {
+            var car = CreateCore(content, catalog, rng, id, currentYear, null, null,
+                targetAgeOverride: rng.Range(2, 8), maxAgeOverride: 8, minAgeOverride: 1);
+            ApplyRepoProfile(content, car, rng, currentYear);
+            return car;
+        }
+
+        if (house == AuctionHouseKind.Salvage)
+        {
+            var car = CreateCore(content, catalog, rng, id, currentYear, null, null,
+                targetAgeOverride: rng.Range(1, 10), maxAgeOverride: 10, minAgeOverride: 1);
+            ApplySalvageProfile(content, car, rng, currentYear);
+            return car;
+        }
+
+        return Create(content, catalog, rng, id, currentYear);
+    }
+
+    private static Car CreateCore(ContentDatabase content, WorldCatalog catalog, SimRandom rng, int id, int currentYear,
+        string? demographic, string? preferredModelId, int? targetAgeOverride, int maxAgeOverride, int minAgeOverride)
+    {
+        var specs = catalog.SpecsUpTo(currentYear - minAgeOverride, Math.Max(1970, currentYear - maxAgeOverride)).ToList();
+        if (specs.Count == 0)
+        {
+            specs = catalog.SpecsUpTo(currentYear - 1, Math.Max(1970, currentYear - 10)).ToList();
+        }
+
         if (specs.Count == 0)
         {
             specs = catalog.SpecsUpTo(currentYear).ToList();
@@ -78,7 +128,7 @@ public static class CarFactory
         }
 
         // Most used stock is 2 to 6 years old, weighted by sales volume.
-        int targetAge = Math.Clamp((int)Math.Round(Normal(rng, 4, 2)), 1, 10);
+        int targetAge = targetAgeOverride ?? Math.Clamp((int)Math.Round(Normal(rng, 4, 2)), 1, 10);
         int targetYear = currentYear - targetAge;
         var spec = PickWeighted(rng, specs, s =>
         {
@@ -316,6 +366,165 @@ public static class CarFactory
             {
                 car.MutableDefects.Add(new CarDefect(legacyId, known: false));
             }
+        }
+    }
+
+    private static void ApplyScrapYardProfile(ContentDatabase content, Car car, SimRandom rng, int currentYear)
+    {
+        PartId[] wearParts =
+        [
+            PartId.BodyPanelsPaint, PartId.FrameSubframe, PartId.Brakes, PartId.Tires,
+            PartId.ShocksBushings, PartId.Battery, PartId.Alternator, PartId.StarterMotor,
+            PartId.Radiator, PartId.ExhaustMufflerCat, PartId.GlassWindshield,
+        ];
+        int hitCount = rng.Range(4, 8);
+        var pool = wearParts.ToList();
+        for (int i = 0; i < hitCount && pool.Count > 0; i++)
+        {
+            int idx = rng.NextInt(pool.Count);
+            var partId = pool[idx];
+            pool.RemoveAt(idx);
+            int health = rng.Range(8, 35);
+            var part = car.Part(partId);
+            part.ExactHealth = Math.Min(part.ExactHealth, health);
+            part.FaultState = PartState.FaultForHealth(part.Health);
+            part.Knowledge = PartKnowledge.Unknown;
+        }
+
+        if (rng.Chance(0.55))
+        {
+            car.BatteryFlat = true;
+        }
+
+        if (rng.Chance(0.35))
+        {
+            car.LotPuddleType = rng.Chance(0.55) ? "oil" : "coolant";
+        }
+
+        car.RecalculateCondition(content);
+        if (car.Condition > 45)
+        {
+            car.Condition = rng.Range(22, 46);
+        }
+
+        SyncLegacyDefects(content, car);
+        EnsureMinimumDefects(content, car, rng, 2);
+        car.MutableTitleHistory.Add(new CarTitleEntry(
+            0,
+            "Scrap Yard Intake",
+            "Auto wrecker",
+            currentYear,
+            currentYear,
+            "Sold to scrap yard",
+            0,
+            0,
+            car.ActualMileage,
+            "Sold to scrap yard — high-wear / non-running lot",
+            car.TitleBrand));
+    }
+
+    private static void ApplyRepoProfile(ContentDatabase content, Car car, SimRandom rng, int currentYear)
+    {
+        PartId[] neglectParts =
+        [
+            PartId.Battery, PartId.Brakes, PartId.Tires, PartId.OilPumpSeals,
+            PartId.TransCoolerFluid, PartId.BodyPanelsPaint,
+        ];
+        foreach (var partId in neglectParts)
+        {
+            var part = car.Part(partId);
+            double drop = rng.Range(8, 25);
+            part.ExactHealth = Math.Max(14, part.ExactHealth - drop);
+            part.FaultState = PartState.FaultForHealth(part.Health);
+            part.Knowledge = PartKnowledge.Unknown;
+        }
+
+        if (rng.Chance(0.45))
+        {
+            car.BatteryFlat = true;
+        }
+
+        car.RecalculateCondition(content);
+        SyncLegacyDefects(content, car);
+        car.MutableTitleHistory.Add(new CarTitleEntry(
+            0,
+            "Lender Remarketing",
+            "Repossessing bank",
+            currentYear,
+            currentYear,
+            "Bank repossession",
+            0,
+            0,
+            car.ActualMileage,
+            "Bank repossession — lender remarketing",
+            car.TitleBrand));
+    }
+
+    private static void ApplySalvageProfile(ContentDatabase content, Car car, SimRandom rng, int currentYear)
+    {
+        double roll = rng.NextDouble();
+        PartId[] damaged;
+        int minHealth;
+        int maxHealth;
+        string summary;
+        if (roll < 0.55)
+        {
+            damaged = [PartId.BodyPanelsPaint, PartId.FrameSubframe, PartId.GlassWindshield, PartId.Radiator, PartId.ShocksBushings];
+            minHealth = 10;
+            maxHealth = 35;
+            summary = "Major collision — insurance total loss, salvage title";
+        }
+        else if (roll < 0.80)
+        {
+            damaged = [PartId.Battery, PartId.Alternator, PartId.StarterMotor, PartId.WiringHvac, PartId.FuelPumpTank, PartId.DistributorIgnition];
+            minHealth = 10;
+            maxHealth = 36;
+            car.BatteryFlat = true;
+            summary = "Flood total loss — water intrusion, salvage title";
+        }
+        else
+        {
+            damaged = [PartId.Tires, PartId.GlassWindshield, PartId.BodyPanelsPaint, PartId.Battery, PartId.Brakes];
+            minHealth = 12;
+            maxHealth = 41;
+            summary = "Stolen & recovered — insurance write-off, salvage title";
+        }
+
+        foreach (var partId in damaged)
+        {
+            var part = car.Part(partId);
+            part.ExactHealth = Math.Min(part.ExactHealth, rng.Range(minHealth, maxHealth));
+            part.FaultState = PartState.FaultForHealth(part.Health);
+            part.Knowledge = PartKnowledge.Unknown;
+        }
+
+        car.TitleBrand = "Salvage";
+        car.RecalculateCondition(content);
+        SyncLegacyDefects(content, car);
+        EnsureMinimumDefects(content, car, rng, 1);
+        car.MutableTitleHistory.Add(new CarTitleEntry(
+            0,
+            "Insurance Total Loss",
+            "Salvage carrier",
+            currentYear,
+            currentYear,
+            "Salvage title issued",
+            0,
+            0,
+            car.ActualMileage,
+            summary,
+            "Salvage"));
+    }
+
+    private static void EnsureMinimumDefects(ContentDatabase content, Car car, SimRandom rng, int minimum)
+    {
+        var existing = car.Defects.Select(d => d.DefectId).ToHashSet(StringComparer.Ordinal);
+        var candidates = content.Defects.Select(d => d.Id).Where(id => !existing.Contains(id)).ToList();
+        while (car.MutableDefects.Count < minimum && candidates.Count > 0)
+        {
+            int pick = rng.NextInt(candidates.Count);
+            car.MutableDefects.Add(new CarDefect(candidates[pick], known: false));
+            candidates.RemoveAt(pick);
         }
     }
 

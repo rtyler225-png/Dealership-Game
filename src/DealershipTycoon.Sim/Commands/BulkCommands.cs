@@ -217,7 +217,7 @@ public sealed record PlaceBidsCommand(IReadOnlyList<int> LotIds, double PctOfDea
             var result = new PlaceBidCommand(id, quote.Bid).Execute(sim);
             if (result.Succeeded && lot.Status == LotStatus.Won)
             {
-                spent += lot.SoldFor + sim.BuyerFeeFor(lot.SoldFor);
+                spent += lot.SoldFor + sim.BuyerFeeFor(lot.SoldFor, lot.House);
                 won++;
             }
             return result;
@@ -227,18 +227,20 @@ public sealed record PlaceBidsCommand(IReadOnlyList<int> LotIds, double PctOfDea
     /// <summary>Public estimates only. Retail already accounts for known problems.</summary>
     public (long Bid, string? Block) Quote(Simulation sim, AuctionLot lot, Car car, long spent = 0)
     {
+        if (!sim.IsAuctionHouseUnlocked(lot.House))
+            return (0, $"The {AuctionHouses.Profile(lot.House).Name.ToLowerInvariant()} isn't unlocked yet.");
         if (sim.State.Rules.AuctionBuying.Block(lot, car, sim.Clock.CurrentDate.Year) is { } reason)
             return (0, reason);
         long bid = MaxBidFor(sim.Guide.AuctionWholesale(car), PctOfDealerPrice);
         if (bid < lot.OpeningBid) return (0, "Max bid below opening price.");
         if (MinimumGross > 0)
         {
-            bid = LimitHammer(sim, bid, sim.Guide.Retail(car) - MinimumGross);
+            bid = LimitHammer(sim, bid, sim.Guide.Retail(car) - MinimumGross, lot.House);
             if (bid < lot.OpeningBid) return (0, "Below minimum projected gross.");
         }
         if (Budget > 0)
         {
-            bid = LimitHammer(sim, bid, Budget - spent);
+            bid = LimitHammer(sim, bid, Budget - spent, lot.House);
             if (bid < lot.OpeningBid) return (0, "Not enough batch budget including fees.");
         }
         if (!sim.State.Rules.Sandbox)
@@ -246,13 +248,13 @@ public sealed record PlaceBidsCommand(IReadOnlyList<int> LotIds, double PctOfDea
             var (cash, loan) = Spendable(sim);
             bid = Math.Min(bid, loan);
             if (bid < lot.OpeningBid) return (0, "Opening bid exceeds the available car loan after reserves.");
-            if (sim.BuyerFeeFor(bid) > cash)
+            if (sim.BuyerFeeFor(bid, lot.House) > cash)
             {
                 // Stop before the first fee band that would draw on the cash reserve.
                 long affordable = 0;
                 foreach (var band in sim.Content.Balance.Auction.BuyerFeeBands)
                 {
-                    if (band.Fee > cash) break;
+                    if (sim.BuyerFeeFor(band.UpTo, lot.House) > cash) break;
                     affordable = band.UpTo;
                 }
                 bid = Math.Min(bid, affordable);
@@ -270,25 +272,27 @@ public sealed record PlaceBidsCommand(IReadOnlyList<int> LotIds, double PctOfDea
     public (int Eligible, int Wins, long Ceiling) Preview(Simulation sim)
     {
         var costs = new List<long>();
-        var openings = new List<long>();
+        var openings = new List<(long Price, long Fee)>();
         var picked = LotIds.ToHashSet();
+        AuctionHouseKind feeHouse = AuctionHouseKind.Local;
         foreach (var lot in sim.State.Auction.Lots)
         {
             if (lot.Status != LotStatus.Open || !picked.Contains(lot.Id) || sim.FindAnyCar(lot.CarId) is not { } car) continue;
             var quote = Quote(sim, lot, car);
             if (quote.Block is not null) continue;
-            costs.Add(quote.Bid + sim.BuyerFeeFor(quote.Bid));
-            openings.Add(lot.OpeningBid);
+            costs.Add(quote.Bid + sim.BuyerFeeFor(quote.Bid, lot.House));
+            openings.Add((lot.OpeningBid, sim.BuyerFeeFor(lot.OpeningBid, lot.House)));
+            if (sim.BuyerFeeFor(100_000, lot.House) > sim.BuyerFeeFor(100_000, feeHouse)) feeHouse = lot.House;
         }
         if (sim.State.Rules.Bankrupt) return (costs.Count, 0, 0);
         int limit = Math.Min(sim.ParkingRoom, MaxCars > 0 ? MaxCars : costs.Count);
         var (cash, loan) = Spendable(sim);
         int wins = 0;
         long neededLoan = 0, neededFees = 0;
-        foreach (long opening in openings.Order().Take(limit))
+        foreach (var (opening, fee) in openings.OrderBy(o => o.Price + o.Fee).Take(limit))
         {
             neededLoan += opening;
-            neededFees += sim.BuyerFeeFor(opening);
+            neededFees += fee;
             if (Budget > 0 && neededLoan + neededFees > Budget) break;
             if (!sim.State.Rules.Sandbox && (neededLoan > loan || neededFees > cash)) break;
             wins++;
@@ -296,12 +300,12 @@ public sealed record PlaceBidsCommand(IReadOnlyList<int> LotIds, double PctOfDea
         long ceiling = costs.OrderDescending().Take(wins).Sum();
         if (Budget > 0) ceiling = Math.Min(ceiling, Budget);
         if (!sim.State.Rules.Sandbox)
-            ceiling = Math.Min(ceiling, loan + Math.Min(cash, wins * sim.BuyerFeeFor(loan)));
+            ceiling = Math.Min(ceiling, loan + Math.Min(cash, wins * sim.BuyerFeeFor(loan, feeHouse)));
         return (costs.Count, wins, ceiling);
     }
 
     // Cover every possible settlement up to the ceiling, including jumps between fee bands.
-    internal static long LimitHammer(Simulation sim, long bid, long available)
+    internal static long LimitHammer(Simulation sim, long bid, long available, AuctionHouseKind house = AuctionHouseKind.Local)
     {
         if (available <= 0) return 0;
         long start = 1;
@@ -309,12 +313,12 @@ public sealed record PlaceBidsCommand(IReadOnlyList<int> LotIds, double PctOfDea
         {
             if (band.UpTo < start) continue;
             long end = Math.Min(bid, band.UpTo);
-            long affordable = available - band.Fee;
+            long affordable = available - sim.BuyerFeeFor(band.UpTo, house);
             if (affordable < end) return Math.Max(start - 1, affordable);
             if (end == bid) return bid;
             start = end + 1;
         }
-        return Math.Clamp(available - sim.BuyerFeeFor(bid), start - 1, bid);
+        return Math.Clamp(available - sim.BuyerFeeFor(bid, house), start - 1, bid);
     }
 
     /// <summary>The max bid left on a car dealers usually pay <paramref name="dealerPrice"/> for.</summary>

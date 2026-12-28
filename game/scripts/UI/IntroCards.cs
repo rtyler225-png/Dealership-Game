@@ -89,6 +89,18 @@ public partial class IntroCards : PanelContainer
                 + "around. Fixing cars up before you sell finds most problems first. Set each car's Buyers Guide in Cars, "
                 + "and the defaults under Policies.",
                 "Open Policies", () => _session.ShowPoliciesTab("Selling")),
+            Unlocks.ScrapYardAuction => ("Scrap yard open",
+                "You can now buy worn-out and non-running cars at the Scrap yard. Prices and buyer fees are low, "
+                + "but cars sell ungraded, uninspected, and as-is with no arbitration.",
+                "Open Scrap yard", () => _session.ShowAuctionHouse(DealershipTycoon.Sim.Inventory.AuctionHouseKind.ScrapYard)),
+            Unlocks.RepoAuction => ("Repo auction open",
+                "Banks and lenders now invite you to their Repo auction. Opening bids and buyer fees are lower than "
+                + "the local sale, though repossessions are often neglected — inspect before you bid.",
+                "Open Repo auction", () => _session.ShowAuctionHouse(DealershipTycoon.Sim.Inventory.AuctionHouseKind.Repo)),
+            Unlocks.SalvageAuction => ("Salvage auction open",
+                "The Salvage auction is now open: insurance write-offs, flood recoveries, and theft recoveries with "
+                + "salvage titles. Big margins if your shop can rebuild them, higher fees, and no arbitration.",
+                "Open Salvage auction", () => _session.ShowAuctionHouse(DealershipTycoon.Sim.Inventory.AuctionHouseKind.Salvage)),
             _ => ("", "", "", null),
         };
         if (title.Length == 0)

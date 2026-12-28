@@ -23,7 +23,7 @@ public class GrowthTests
         var big = PlayableScenarios.Create(TestContent.Database, "regional_late", 3);
 
         Assert.True(big.SaleSpaces > small.SaleSpaces);
-        Assert.Equal(big.AuctionLotsPerWeek, big.State.Auction.Lots.Count);
+        Assert.Equal(big.AuctionLotsPerWeek, big.State.Auction.Lots.Count(l => l.House == Inventory.AuctionHouseKind.Local));
         Assert.Equal(big.ApplicantsPerWeek, big.State.Candidates.Count);
         Assert.True(big.State.Auction.Lots.Count >= 50, $"{big.State.Auction.Lots.Count} auction cars");
         Assert.True(big.State.Candidates.Count >= 18, $"{big.State.Candidates.Count} applicants");
@@ -42,7 +42,13 @@ public class GrowthTests
     {
         var sim = PlayableScenarios.Create(TestContent.Database, scenario, 3);
 
-        Assert.Equal((int)Math.Ceiling(sim.ParkingSpaces * 1.25), sim.State.Auction.Lots.Count);
+        var localCount = sim.State.Auction.Lots.Count(l => l.House == Inventory.AuctionHouseKind.Local);
+        Assert.Equal((int)Math.Ceiling(sim.ParkingSpaces * 1.25), localCount);
+        foreach (var kind in Inventory.AuctionHouses.All)
+        {
+            Assert.True(sim.IsAuctionHouseUnlocked(kind), $"{scenario} should unlock {kind}");
+            Assert.Equal(sim.AuctionLotsFor(kind), sim.State.Auction.Lots.Count(l => l.House == kind));
+        }
     }
 
     [Fact]

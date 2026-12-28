@@ -317,7 +317,7 @@ public partial class ArchitectureTests
                          restored.Parts.Select(p => (p.PartId, p.Health, p.ExactHealth, p.FaultState, p.QualityTier, p.InstalledMileage, p.LastServicedMileage, p.Knowledge, p.QuirkCured, p.PatchedDay)));
         }
         Assert.Equal(sim.State.AuctionCars.Keys.Order(), loadedA.State.AuctionCars.Keys.Order());
-        Assert.Equal(sim.State.Auction.Lots.Select(l => (l.Id, l.CarId, l.Status)), loadedA.State.Auction.Lots.Select(l => (l.Id, l.CarId, l.Status)));
+        Assert.Equal(sim.State.Auction.Lots.Select(l => (l.Id, l.CarId, l.House, l.Status)), loadedA.State.Auction.Lots.Select(l => (l.Id, l.CarId, l.House, l.Status)));
         Assert.Equal(sim.Staff.Select(s => s.Id), loadedA.Staff.Select(s => s.Id));
         Assert.Equal(sim.World.Ground.Stalls.OrderBy(s => s.Id).Select(s => (s.Id, s.Role, s.CarId)),
                      loadedA.World.Ground.Stalls.OrderBy(s => s.Id).Select(s => (s.Id, s.Role, s.CarId)));

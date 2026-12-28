@@ -7,6 +7,14 @@ public enum LotStatus
     Lost,
 }
 
+public enum AuctionHouseKind
+{
+    Local = 0,
+    ScrapYard = 1,
+    Repo = 2,
+    Salvage = 3,
+}
+
 /// <summary>
 /// Another dealer in the room. <see cref="MaxBid"/> is the most they'll pay and is never shown; the player reads
 /// it from how they behave as the price climbs. <see cref="Nerve"/> (0 to 1) is how well they hold up when
@@ -22,21 +30,33 @@ public sealed class AuctionLot
 {
     private readonly List<AuctionRival> _rivals;
 
-    public AuctionLot(int id, int carId, double grade, IReadOnlyList<AuctionRival> rivals, long openingBid)
+    public AuctionLot(
+        int id,
+        int carId,
+        double grade,
+        IReadOnlyList<AuctionRival> rivals,
+        long openingBid,
+        AuctionHouseKind house = AuctionHouseKind.Local)
     {
         Id = id;
         CarId = carId;
         Grade = grade;
         _rivals = rivals.ToList();
         OpeningBid = openingBid;
+        House = house;
     }
 
     public int Id { get; }
 
     public int CarId { get; }
 
-    /// <summary>Auction condition grade, 1.0 (rough) to 5.0 (like new), in half steps.</summary>
+    /// <summary>Which auction house lists this lot.</summary>
+    public AuctionHouseKind House { get; }
+
+    /// <summary>Auction condition grade, 1.0 (rough) to 5.0 (like new) in half steps, or 0 when sold ungraded (as-is).</summary>
     public double Grade { get; }
+
+    public bool HasGrade => Grade > 0;
 
     public IReadOnlyList<AuctionRival> Rivals => _rivals;
 

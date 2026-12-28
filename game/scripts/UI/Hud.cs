@@ -353,6 +353,7 @@ public partial class Hud : Control, ISessionView
 
         var auction = new AuctionWindow();
         auction.Bind(session);
+        session.AuctionHouseRequested += house => { session.ShowWindow("auction"); auction.ShowHouse(house); };
         yield return ("auction", auction);
 
         var recon = new ReconWindow();

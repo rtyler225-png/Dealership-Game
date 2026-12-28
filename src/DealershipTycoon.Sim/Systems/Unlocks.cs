@@ -15,11 +15,35 @@ public static class Unlocks
     public const string AuctionSelling = "auction_selling";
     public const string TradeIns = "trade_ins";
     public const string Comebacks = "comebacks";
+    public const string ScrapYardAuction = "auction_scrap_yard";
+    public const string RepoAuction = "auction_repo";
+    public const string SalvageAuction = "auction_salvage";
 
-    public static readonly IReadOnlyList<string> All = [Market, PartsWaits, AuctionSelling, TradeIns, Comebacks];
+    public static readonly IReadOnlyList<string> All =
+    [
+        Market,
+        PartsWaits,
+        AuctionSelling,
+        TradeIns,
+        Comebacks,
+        ScrapYardAuction,
+        RepoAuction,
+        SalvageAuction,
+    ];
 
     /// <summary>Days a car can sit before selling it at the auction is suggested.</summary>
     public const int SlowSellerDays = 10;
+
+    /// <summary>Achievement thresholds for specialist auction houses.</summary>
+    public const int RepoMinSales = 10;
+    public const double RepoMinReputation = 0.55;
+    public const int SalvageMinSales = 15;
+
+    internal static bool HasRepairShop(Simulation sim) =>
+        sim.World.Floors.Any(f => sim.RoomsOn(f.Level).Rooms.Any(r => r.TypeId == "recon_bay"));
+
+    internal static bool HasMechanic(Simulation sim) =>
+        sim.Staff.Any(s => s.Role == "recon_tech");
 
     /// <summary>Daily check. Reads state only; no randomness.</summary>
     internal static void CheckDaily(Simulation sim)
@@ -37,6 +61,22 @@ public static class Unlocks
         if (sim.Cars.Values.Any(c => c.Status == CarStatus.OnStall && c.DaysInStock(sim.Today) >= SlowSellerDays))
         {
             sim.Unlock(AuctionSelling);
+        }
+
+        bool shopReady = HasRepairShop(sim) && HasMechanic(sim);
+        if (shopReady || sim.IsUnlocked(Comebacks))
+        {
+            sim.Unlock(ScrapYardAuction);
+        }
+
+        if (sim.CarsRetailed >= RepoMinSales && sim.State.Reputation >= RepoMinReputation)
+        {
+            sim.Unlock(RepoAuction);
+        }
+
+        if (shopReady && sim.CarsRetailed >= SalvageMinSales)
+        {
+            sim.Unlock(SalvageAuction);
         }
     }
 }

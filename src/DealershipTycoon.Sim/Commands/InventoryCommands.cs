@@ -20,6 +20,11 @@ public sealed record PlaceBidCommand(int LotId, long MaxBid) : ISimCommand
             return CommandResult.Fail("That lot isn't up for bidding anymore.");
         }
 
+        if (!sim.IsAuctionHouseUnlocked(lot.House))
+        {
+            return CommandResult.Fail($"The {AuctionHouses.Profile(lot.House).Name.ToLowerInvariant()} isn't unlocked yet.");
+        }
+
         if (sim.LiveAuction is { Finished: false } live && live.LotId == lot.Id)
         {
             return CommandResult.Fail("That car is on the block right now.");
@@ -53,7 +58,7 @@ public sealed record PlaceBidCommand(int LotId, long MaxBid) : ISimCommand
         if (wins)
         {
             if (price > MaxBid) return CommandResult.Fail($"Bidding opens at ${lot.OpeningBid:N0}.");
-            if (sim.AuctionPurchaseBlock(price) is { } reason) return CommandResult.Fail(reason);
+            if (sim.AuctionPurchaseBlock(price, lot.House) is { } reason) return CommandResult.Fail(reason);
         }
 
         if (!wins)

@@ -703,7 +703,7 @@ public partial class CarDetails : VBoxContainer
             : car.TitleHistory.Count > 0
                 ? $"{car.TitleHistory.Count} prior owner{(car.TitleHistory.Count == 1 ? "" : "s")} · {car.TitleBrand} · last {car.TitleHistory[^1].OwnerName}"
                 : car.TitleBrand;
-        _facts["History"].Modulate = car.TitleBrand is "Rebuilt" or "Flood history"
+        _facts["History"].Modulate = car.TitleBrand is "Rebuilt" or "Flood history" or "Salvage"
             ? UiTheme.Negative
             : car.TitleBrand != "Clean" ? UiTheme.Accent : Colors.White;
         _historyNotes.Visible = car.TitleHistory.Count > 0;
