@@ -60,10 +60,23 @@ function Install-GodotTemplates {
     $url = "https://github.com/godotengine/godot/releases/download/$semverChannel/$tpzName"
     $buildDir = Join-Path $root 'build'
     New-Item -ItemType Directory -Force $buildDir | Out-Null
-    $tpzPath = Join-Path $buildDir 'templates.tpz'
+    $tpzPath = Join-Path $buildDir 'templates.zip'
 
     Write-Host "Downloading $url ..." -ForegroundColor Cyan
-    Invoke-WebRequest -Uri $url -OutFile $tpzPath -UseBasicParsing
+    if (Get-Command curl.exe -ErrorAction SilentlyContinue) {
+        & curl.exe -fL -sS --retry 2 -o $tpzPath $url
+        if ($LASTEXITCODE -ne 0) { throw "curl.exe failed to download $url (exit=$LASTEXITCODE)" }
+    }
+    else {
+        $prevProgress = $ProgressPreference
+        try {
+            $ProgressPreference = 'SilentlyContinue'
+            Invoke-WebRequest -Uri $url -OutFile $tpzPath -UseBasicParsing
+        }
+        finally {
+            $ProgressPreference = $prevProgress
+        }
+    }
 
     $sumsPath = Join-Path $root '.tools/SHA512-SUMS.txt'
     if (Test-Path $sumsPath) {
@@ -152,13 +165,15 @@ Set-Content -Path (Join-Path $outDir 'README-PLAYTEST.txt') -Value $readmeStampe
 
 if (-not $SkipSmokeTest) {
     Write-Host "Smoke testing exported .exe headless..." -ForegroundColor Cyan
+    $consoleExe = Join-Path $outDir 'DealershipTycoon.console.exe'
+    $smokeExe = if (Test-Path $consoleExe) { $consoleExe } else { $outExe }
     $previousAppData = $env:APPDATA
     try {
         $smokeDir = Join-Path $root "build/export-smoke/$([guid]::NewGuid())"
         $env:APPDATA = (New-Item -ItemType Directory -Force $smokeDir).FullName
         $smokeLog = Join-Path $smokeDir 'smoke.log'
         $ErrorActionPreference = 'Continue'
-        $smokeOut = & $outExe --headless --quit-after 300 -- --demo --fast 2>&1 | ForEach-Object { "$_" } | Out-String
+        $smokeOut = & $smokeExe --headless --quit-after 300 -- --demo --fast 2>&1 | ForEach-Object { "$_" } | Out-String
         $smokeExit = $LASTEXITCODE
         $ErrorActionPreference = 'Stop'
         Set-Content -Path $smokeLog -Value $smokeOut -Encoding UTF8
