@@ -3100,3 +3100,13 @@ Bundled final polish items ahead of sharing an initial playtest build with frien
 - **Tests:** Added `ReconPolicyLiveUpdateTests` (3 tests covering live policy updates skipping manual overrides, locked plans unaffected, and Save v52 round-trip + v51 compatibility).
 
 Clean build (`0` warnings, `0` errors), **880/880** non-soak sim tests passing, **924** general UI checks (`0` failures), **81** populated shop checks (`0` failures), and headless `used_lot_1985` playtest clean (`Errors=0`, `ClippedWindows=0`, `PerfHitches=0`, `avgFps=143.6`, `maxFrameSimMs=18.6ms`). Save format bumped v51 → v52.
+
+## Build 241 - Save file management system (list, load, rename, delete)
+
+Added full save management across both the in-game **Save game** window and **Main Menu → Load Game**:
+- **Core operations (`SaveFiles.cs`):** Added `SaveSummary` record, `IsReservedSlot`, `DisplayName`, `KindLabel`, `ReadSummary` (never throws on corrupt/future-version saves so damaged files remain visible and deletable), `ListSummaries`, safe `Delete`, and validated `Rename` (blocks reserved `quicksave`/`autosave` and case-insensitive duplicates).
+- **In-game save manager (`SaveWindow.cs`, `FinancesWindow.cs`):** Replaced the dropdown with a metadata table (`Save`, `Dealership`, `Date`, `Cash`, `Saved`), detail card (scenario, flags, date, cash, credit, cars, file size, UTC timestamp), context menu, double-click load, and action bar (`Load`, `Rename`, `Delete`, `Open saves folder`) with confirmation dialogs. `GameMenuWindow`'s `Load game` now opens this manager directly in-game.
+- **Main Menu Load Game (`FrontEnd.cs`):** Upgraded `Load Game` to the same table, detail card, and `Load selected game` / `Rename` / `Delete` / `Open saves folder` bar; refreshes `Continue` button automatically when the latest save is renamed or deleted. Removed duplicated save-parsing code by reusing `SaveFiles.ListSummaries`.
+- **Audit check:** Added multi-save creation, listing, confirmed deletion, and selective removal assertions in `tools/ui_audit.gd`.
+
+Clean build (`0` warnings, `0` errors), **929** general UI checks (`0` failures), and **81** populated shop checks (`0` failures). UI/file-management only; Save format stays **v52**.

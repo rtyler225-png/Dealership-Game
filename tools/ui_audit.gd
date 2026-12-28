@@ -804,6 +804,32 @@ func exercise():
 		visible_button("Save").pressed.emit()
 		await wait_frames(6)
 		verify(FileAccess.file_exists("user://saves/UI audit.json"), "manual save")
+		field.text = "UI audit temp"
+		field.text_changed.emit(field.text)
+		visible_button("Save").pressed.emit()
+		await wait_frames(6)
+		verify(FileAccess.file_exists("user://saves/UI audit temp.json"), "second manual save")
+		var save_tree = panel_named("Save game").find_children("*", "Tree", true, false)[0]
+		var save_names = save_tree.get_root().get_children().map(func(r): return r.get_text(0))
+		verify("UI audit" in save_names and "UI audit temp" in save_names, "save manager lists both saves")
+		for r in save_tree.get_root().get_children():
+			if r.get_text(0) == "UI audit temp":
+				r.select(0)
+				save_tree.item_selected.emit()
+				break
+		await wait_frames(4)
+		var del_btn = visible_button("Delete")
+		verify(del_btn != null and not del_btn.disabled, "delete button enabled for selected save")
+		if del_btn and not del_btn.disabled:
+			del_btn.pressed.emit()
+			await wait_frames(4)
+			var del_dialogs = root.find_children("*", "ConfirmationDialog", true, false).filter(func(d): return d.visible and d.dialog_text.contains("UI audit temp"))
+			verify(del_dialogs.size() == 1, "delete save asks confirmation")
+			if del_dialogs.size() == 1:
+				del_dialogs[0].confirmed.emit()
+				del_dialogs[0].hide()
+				await wait_frames(6)
+			verify(not FileAccess.file_exists("user://saves/UI audit temp.json") and FileAccess.file_exists("user://saves/UI audit.json"), "delete removes only selected save")
 	await key(KEY_X, true)
 	await key(KEY_F5)
 	verify(FileAccess.file_exists("user://saves/quicksave.json"), "quicksave")

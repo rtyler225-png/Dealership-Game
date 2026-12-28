@@ -15,6 +15,7 @@ public partial class FrontEnd : Control
     private VBoxContainer _page = null!;
     private Label _status = null!;
     private bool _busy;
+    private Button _resumeButton = null!;
     private readonly List<Button> _navigation = [];
     public override void _Ready()
     {
@@ -37,10 +38,8 @@ public partial class FrontEnd : Control
             nav.AddChild(button);_navigation.Add(button);
             return button;
         }
-        string? latest = LatestReadableSave();
-        var resume = Nav("Continue", () => { if (latest is not null) Launch(new("used_lot_1985", 1, latest)); });
-        resume.Visible = latest is not null;
-        resume.TooltipText = latest is null ? string.Empty : $"Resume “{latest}”, your most recent save.";
+        _resumeButton = Nav("Continue", () => { if (LatestReadableSave() is { } slot) Launch(new("used_lot_1985", 1, slot)); });
+        RefreshContinueButton();
         Nav("New Game",ShowNewGame); Nav("Load Game",ShowLoad); Nav("Scenarios",ShowScenarios); Nav("Settings",ShowSettings); Nav("Quit to Desktop",()=>GetTree().Quit());
         nav.AddChild(Ui.Spacer(18));
         nav.AddChild(Ui.Text($"1985\nA procedural car world and a dealership of your own.\n\nPlaytest Build 240 · Save v{SaveData.CurrentVersion}", 245, UiTheme.Muted, 14));
@@ -138,47 +137,191 @@ public partial class FrontEnd : Control
     }
     private void ShowLoad()
     {
-        Clear("Load Game",2);var names=SaveFiles.ListNames();
-        if(names.Count==0){_page.AddChild(Ui.Text("No saved games yet. Use Save game in the game menu to name a save, or press F5 for a quicksave.",600,null,16));return;}
-        var pick=new OptionButton {FocusMode=FocusModeEnum.None};foreach(string name in names)pick.AddItem(name);
-        var details=Ui.Text("",600,null,15);_page.AddChild(pick);_page.AddChild(details);
-        var load=UiTheme.Primary(Ui.Button("Load selected game",()=>Launch(new("used_lot_1985",1,names[pick.Selected]))));
+        Clear("Load Game", 2);
+        var summaries = SaveFiles.ListSummaries(_content);
+        if (summaries.Count == 0)
+        {
+            _page.AddChild(Ui.Text("No saved games yet. Use Save game in the game menu to name a save, or press F5 for a quicksave.", 560, null, 16));
+            return;
+        }
+
+        var list = Ui.List(["Save", "Dealership", "Date", "Cash", "Saved"], [145, 135, 85, 80, 105], new Vector2(0, 200));
+        list.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var root = list.CreateItem();
+        foreach (var s in summaries)
+        {
+            var row = list.CreateItem(root);
+            row.SetMetadata(0, s.Name);
+            row.SetText(0, SaveFiles.DisplayName(s.Name));
+            row.SetText(1, s.Readable ? s.ScenarioName : "Unreadable");
+            row.SetText(2, s.DateText);
+            row.SetText(3, s.Readable ? Ui.Money(s.Cash) : "—");
+            row.SetText(4, s.SavedAtUtc > DateTime.MinValue ? s.SavedAtUtc.ToString("yyyy-MM-dd HH:mm") : "—");
+            if (!s.Readable) row.SetCustomColor(1, UiTheme.Negative);
+            else if (SaveFiles.IsReservedSlot(s.Name)) row.SetCustomColor(0, UiTheme.Accent);
+        }
+
+        var details = Ui.Text(string.Empty, 540, UiTheme.Muted, 14);
+        var detailCard = Ui.Callout(details, UiTheme.PanelBorder);
+        var load = UiTheme.Primary(Ui.Button("Load selected game", () =>
+        {
+            if (list.GetSelected() is { } item)
+            {
+                string slot = item.GetMetadata(0).AsString();
+                if (summaries.FirstOrDefault(s => s.Name == slot) is { Readable: true })
+                    Launch(new("used_lot_1985", 1, slot));
+            }
+        }));
+        var rename = Ui.Button("Rename", () =>
+        {
+            if (list.GetSelected() is not { } item) return;
+            string slot = item.GetMetadata(0).AsString();
+            if (SaveFiles.IsReservedSlot(slot)) return;
+            OpenRenameDialog(slot, summaries);
+        });
+        var delete = Ui.Button("Delete", () =>
+        {
+            if (list.GetSelected() is not { } item) return;
+            ConfirmDeleteSave(item.GetMetadata(0).AsString());
+        });
+        var openFolder = UiTheme.Ghost(Ui.Button("Open saves folder", () =>
+        {
+            System.IO.Directory.CreateDirectory(SaveFiles.GlobalDirectory);
+            OS.ShellOpen(SaveFiles.GlobalDirectory);
+        }));
+
         void ShowSelected()
         {
+            var slot = list.GetSelected()?.GetMetadata(0).AsString();
+            var s = summaries.FirstOrDefault(x => x.Name == slot);
+            if (s is null)
+            {
+                details.Text = "Select a saved game.";
+                details.Modulate = UiTheme.Muted;
+                load.Disabled = rename.Disabled = delete.Disabled = true;
+                return;
+            }
+
+            if (!s.Readable)
+            {
+                details.Text = $"{SaveFiles.DisplayName(s.Name)} ({s.Kind})\nCannot load this save: {s.Error}";
+                details.Modulate = UiTheme.Negative;
+            }
+            else
+            {
+                string flags = (s.Bankrupt ? " · BANKRUPT" : string.Empty) + (s.Sandbox ? " · Sandbox" : string.Empty);
+                string kb = s.SizeBytes > 0 ? $" · {Math.Max(1, s.SizeBytes / 1024):N0} KB" : string.Empty;
+                details.Text = $"{SaveFiles.DisplayName(s.Name)} ({s.Kind})\n"
+                    + $"{s.ScenarioName}{flags} · {s.DateText}\n"
+                    + $"Cash: {Ui.Money(s.Cash)} · Credit: {s.CreditScore} · Cars: {s.Cars}{kb}\n"
+                    + $"Saved {s.SavedAtUtc:yyyy-MM-dd HH:mm} UTC";
+                details.Modulate = Colors.White;
+            }
+
+            load.Disabled = !s.Readable;
+            rename.Disabled = SaveFiles.IsReservedSlot(s.Name);
+            delete.Disabled = false;
+        }
+
+        list.ItemSelected += ShowSelected;
+        Ui.OnRowDoubleClick(list, meta =>
+        {
+            string slot = meta.AsString();
+            if (summaries.FirstOrDefault(s => s.Name == slot) is { Readable: true })
+                Launch(new("used_lot_1985", 1, slot));
+        });
+        root.GetFirstChild()?.Select(0);
+        ShowSelected();
+        _page.AddChild(list);
+        _page.AddChild(detailCard);
+        _page.AddChild(Ui.WrappingRow(8, load, rename, delete, openFolder));
+    }
+
+    private void ConfirmDeleteSave(string slot)
+    {
+        var dialog = new ConfirmationDialog
+        {
+            Title = "Delete saved game?",
+            DialogText = $"Delete saved game “{SaveFiles.DisplayName(slot)}”? This cannot be undone.",
+            OkButtonText = "Delete",
+            MinSize = new Vector2I(380, 0),
+            Theme = UiTheme.Create(),
+        };
+        AddChild(dialog);
+        dialog.Confirmed += () =>
+        {
+            dialog.QueueFree();
             try
             {
-                details.Text = DescribeSave(names[pick.Selected]);
-                load.Disabled = false;
+                SaveFiles.Delete(slot);
+                RefreshContinueButton();
+                ShowLoad();
             }
-            catch(Exception ex) when(ex is SaveLoadException or IOException or FormatException)
-            {details.Text="Cannot load this save: "+ex.Message;load.Disabled=true;}
-        }
-        pick.ItemSelected+=_=>ShowSelected();pick.Select(0);ShowSelected();_page.AddChild(load);
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                _status.Text = $"Could not delete save: {ex.Message}";
+            }
+        };
+        dialog.Canceled += dialog.QueueFree;
+        dialog.PopupCentered();
     }
 
-    private string DescribeSave(string name)
+    private void OpenRenameDialog(string oldName, IReadOnlyList<SaveSummary> summaries)
     {
-        var save = SaveFiles.ReadInfo(name);
-        if (string.IsNullOrEmpty(save.ScenarioId) || save.Clock is null || save.Ledger is null || save.Extra?.Cars is null)
-            throw new SaveLoadException("The saved game is missing dealership information.");
-        if (!_content.Scenarios.TryGet(save.ScenarioId, out var scenario)) throw new SaveLoadException("This save's scenario is not installed.");
-        if (!DateOnly.TryParseExact(save.Clock.StartDate, "yyyy-MM-dd", out var start) || save.Clock.Tick < 0
-            || save.Clock.Tick / SimTime.TicksPerDay > int.MaxValue)
-            throw new SaveLoadException("The saved game has an invalid date.");
-        var calendar = new SimCalendar(start, save.Clock.DaysPerMonth);
-        int day = (int)(save.Clock.Tick / SimTime.TicksPerDay);
-        return $"{scenario.Name}{(save.Rules.Bankrupt ? " · BANKRUPT" : "")}\n{calendar.DateOf(day).FormatCompact(calendar.DaysPerMonth)}\nCash: {Ui.Money(save.Ledger.Cash)}. Credit: {save.Ledger.CreditScore}. Cars: {save.Extra.Cars.Count}.\nSaved {save.SavedAtUtc:yyyy-MM-dd HH:mm} UTC.";
-    }
-
-    private string? LatestReadableSave()
-    {
-        foreach (string name in SaveFiles.ListNames())
+        var dialog = new ConfirmationDialog
         {
-            try { DescribeSave(name); return name; }
-            catch (Exception ex) when (ex is SaveLoadException or IOException or FormatException) { }
+            Title = "Rename saved game",
+            OkButtonText = "Rename",
+            MinSize = new Vector2I(400, 0),
+            Theme = UiTheme.Create(),
+        };
+        var input = new LineEdit { Text = oldName, PlaceholderText = "New save name", MaxLength = 48, ClearButtonEnabled = true };
+        var error = Ui.Text(string.Empty, 360, UiTheme.Negative, 12);
+        bool Validate()
+        {
+            string target = input.Text.Trim();
+            string? msg = SaveFiles.NameError(target);
+            if (msg is null && summaries.Any(s => s.Name.Equals(target, StringComparison.OrdinalIgnoreCase)
+                && !s.Name.Equals(oldName, StringComparison.OrdinalIgnoreCase)))
+                msg = $"A save named “{target}” already exists.";
+            error.Text = msg ?? string.Empty;
+            dialog.GetOkButton().Disabled = msg is not null;
+            return msg is null;
         }
-        return null;
+        input.TextChanged += _ => Validate();
+        dialog.AddChild(Ui.Column(6, input, error));
+        AddChild(dialog);
+        dialog.Confirmed += () =>
+        {
+            string target = input.Text.Trim();
+            dialog.QueueFree();
+            try
+            {
+                SaveFiles.Rename(oldName, target);
+                RefreshContinueButton();
+                ShowLoad();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
+            {
+                _status.Text = $"Could not rename save: {ex.Message}";
+            }
+        };
+        dialog.Canceled += dialog.QueueFree;
+        Validate();
+        dialog.PopupCentered();
+        input.GrabFocus();
+        input.SelectAll();
     }
+
+    private void RefreshContinueButton()
+    {
+        string? latest = LatestReadableSave();
+        _resumeButton.Visible = latest is not null;
+        _resumeButton.TooltipText = latest is null ? string.Empty : $"Resume “{SaveFiles.DisplayName(latest)}”, your most recent save.";
+    }
+
+    private string? LatestReadableSave() =>
+        SaveFiles.ListSummaries(_content).FirstOrDefault(s => s.Readable)?.Name;
 
     private void ShowSettings(){Clear("Settings",4);_page.AddChild(SettingsPanel.Create(GetTree().Root, 590));}
     private void Launch(GameLaunchRequest request)
