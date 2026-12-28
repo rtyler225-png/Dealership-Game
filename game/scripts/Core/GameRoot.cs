@@ -21,6 +21,7 @@ public partial class GameRoot : Node
     private readonly List<SimEvent> _eventBuffer = [];
     private readonly Stopwatch _tickTimer = new();
     private GameSession? _session;
+    private ConfirmationDialog? _leaveDialog;
 
     /// <summary>Scenario started when the game launches. Becomes a menu choice later.</summary>
     [Export]
@@ -393,7 +394,7 @@ public partial class GameRoot : Node
                 QuickLoad();
                 break;
             case GameAction.LoadMenu:
-                ConfirmLeave("Load another game", "Load game", () =>
+                ConfirmLeave("Load another game", "Save & load", "Load without saving", () =>
                 {
                     UI.FrontEnd.InitialPage = "load";
                     GetTree().ChangeSceneToFile("res://scenes/FrontEnd.tscn");
@@ -404,18 +405,19 @@ public partial class GameRoot : Node
                 StartNewGame(action == GameAction.NewDemoGame);
                 break;
             case GameAction.MainMenu:
-                ConfirmLeave("Return to main menu", "Return to main menu", () =>
+                ConfirmLeave("Return to main menu", "Save & main menu", "Main menu without saving", () =>
                     GetTree().ChangeSceneToFile("res://scenes/FrontEnd.tscn"));
                 break;
             case GameAction.Quit:
-                ConfirmLeave("Quit to desktop", "Quit to desktop", () => GetTree().Quit());
+                ConfirmLeave("Quit to desktop", "Save & quit", "Quit without saving", () => GetTree().Quit());
                 break;
         }
     }
 
-    private void ConfirmLeave(string title, string okButtonText, Action leave)
+    private void ConfirmLeave(string title, string saveAndLeaveText, string leaveWithoutSavingText, Action leave)
     {
         if (_session is null) return;
+        if (_leaveDialog is not null && GodotObject.IsInstanceValid(_leaveDialog)) return;
         if (_session.Sim.State.Rules.Bankrupt)
         {
             leave();
@@ -423,17 +425,74 @@ public partial class GameRoot : Node
         }
         var speed = _session.Runner.Speed;
         _session.SetSpeed(GameSpeed.Paused);
+        string? saveBlocked = _session.Sim.LiveAuctionBlock;
         var dialog = new ConfirmationDialog
         {
             Title = title,
-            DialogText = "Unsaved progress will be lost. Save your game first if you want to keep it.",
-            OkButtonText = okButtonText,
+            CancelButtonText = "Cancel",
             Theme = UI.UiTheme.Create(),
         };
+        if (saveBlocked is null)
+        {
+            dialog.DialogText = "Save to Autosave before leaving, or leave without saving? (Continue on the main menu loads your latest save.)";
+            dialog.OkButtonText = saveAndLeaveText;
+            dialog.AddButton(leaveWithoutSavingText, right: false, action: "leave_without_saving");
+            dialog.Confirmed += () =>
+            {
+                _leaveDialog = null;
+                dialog.QueueFree();
+                if (TrySaveToAutoSave())
+                {
+                    leave();
+                }
+                else
+                {
+                    _session.SetSpeed(speed);
+                }
+            };
+            dialog.CustomAction += action =>
+            {
+                if (action.ToString() != "leave_without_saving") return;
+                _leaveDialog = null;
+                dialog.Hide();
+                dialog.QueueFree();
+                leave();
+            };
+        }
+        else
+        {
+            dialog.DialogText = $"Cannot save right now ({saveBlocked}). You can still leave without saving, or cancel and finish first.";
+            dialog.OkButtonText = leaveWithoutSavingText;
+            dialog.Confirmed += () => { _leaveDialog = null; dialog.QueueFree(); leave(); };
+        }
+        dialog.Canceled += () => { _leaveDialog = null; _session.SetSpeed(speed); dialog.QueueFree(); };
+        _leaveDialog = dialog;
         AddChild(dialog);
-        dialog.Canceled += () => { _session.SetSpeed(speed); dialog.QueueFree(); };
-        dialog.Confirmed += () => { dialog.QueueFree(); leave(); };
-        dialog.PopupCentered(new Vector2I(470, 180));
+        dialog.PopupCentered(new Vector2I(540, 185));
+    }
+
+    private bool TrySaveToAutoSave()
+    {
+        if (_session is null) return false;
+        try
+        {
+            _session.Sim.ProcessCommands();
+            if (_session.Sim.LiveAuctionBlock is { } blocked)
+            {
+                _session.Notify(blocked);
+                return false;
+            }
+            SaveFiles.Save(_session.Sim, SaveFiles.AutoSaveName);
+            _session.LogDiagnostic("save", $"ExitSave ok slot={SaveFiles.AutoSaveName} day={_session.Sim.Today} cash={_session.Sim.Ledger.Cash}");
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            GD.PushError(ex.Message);
+            _session.LogDiagnostic("save", $"ExitSave FAILED err={ex.Message}");
+            _session.Notify("Save failed: " + ex.Message);
+            return false;
+        }
     }
 
     private void StartNewGame(bool demo)

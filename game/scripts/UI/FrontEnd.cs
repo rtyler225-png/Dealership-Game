@@ -42,7 +42,7 @@ public partial class FrontEnd : Control
         RefreshContinueButton();
         Nav("New Game",ShowNewGame); Nav("Load Game",ShowLoad); Nav("Scenarios",ShowScenarios); Nav("Settings",ShowSettings); Nav("Quit to Desktop",()=>GetTree().Quit());
         nav.AddChild(Ui.Spacer(18));
-        nav.AddChild(Ui.Text($"1985\nA procedural car world and a dealership of your own.\n\nPlaytest Build 240 · Save v{SaveData.CurrentVersion}", 245, UiTheme.Muted, 14));
+        nav.AddChild(Ui.Text($"1985\nA procedural car world and a dealership of your own.\n\n{GameVersion.FullLabel}", 245, UiTheme.Muted, 14));
         var panel=new PanelContainer { CustomMinimumSize=new Vector2(670,480) };
         var scroll=new ScrollContainer { HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,CustomMinimumSize=new Vector2(640,450) };
         _page=Ui.Column(12);_page.SizeFlagsHorizontal=SizeFlags.ExpandFill;scroll.AddChild(_page);panel.AddChild(scroll);

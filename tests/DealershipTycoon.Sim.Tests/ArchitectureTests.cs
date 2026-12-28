@@ -401,4 +401,19 @@ public partial class ArchitectureTests
         var blockerTiles = blockerStall.Rect.Tiles().ToHashSet();
         Assert.DoesNotContain(path, tile => blockerTiles.Contains(tile));
     }
+
+    [Fact]
+    public void Game_version_matches_builds_doc_and_project_settings()
+    {
+        string buildsPath = Path.Combine(TestContent.RepoRoot, "docs", "builds.md");
+        string buildsText = File.ReadAllText(buildsPath);
+        var matches = Regex.Matches(buildsText, @"^## Build (\d+)\b", RegexOptions.Multiline);
+        Assert.NotEmpty(matches);
+        int latestDocBuild = matches.Max(m => int.Parse(m.Groups[1].Value));
+        Assert.Equal(GameVersion.Build, latestDocBuild);
+
+        string projectGodotPath = Path.Combine(TestContent.RepoRoot, "game", "project.godot");
+        string projectGodotText = File.ReadAllText(projectGodotPath);
+        Assert.Contains($"config/version=\"{GameVersion.ProjectVersion}\"", projectGodotText);
+    }
 }

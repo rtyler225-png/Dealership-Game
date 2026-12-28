@@ -3110,3 +3110,15 @@ Added full save management across both the in-game **Save game** window and **Ma
 - **Audit check:** Added multi-save creation, listing, confirmed deletion, and selective removal assertions in `tools/ui_audit.gd`.
 
 Clean build (`0` warnings, `0` errors), **929** general UI checks (`0` failures), and **81** populated shop checks (`0` failures). UI/file-management only; Save format stays **v52**.
+
+## Build 242 - Save & exit options, enforced build version, icon & splash, and exe packaging prep
+
+Prepared the project for compiling and sharing a Windows playtest `.exe` with friends:
+- **Enforced single-source Build version (`GameVersion.cs`, `FrontEnd.cs`, `GameLogWriter.cs`, `project.godot`, `ArchitectureTests.cs`):** Added `GameVersion.Build` (`242`), `Label`, `FullLabel`, and `ProjectVersion` (`"0.242"`), replacing the stale hardcoded `"Playtest Build 240"` on the title screen and stamping the version into every `game-*.log` header. Added `ArchitectureTests.Game_version_matches_builds_doc_and_project_settings` so future Builds fail tests if `GameVersion.Build` or `game/project.godot` drifts from `docs/builds.md`.
+- **Save & exit without forcing save (`GameRoot.cs`):** Updated `ConfirmLeave` for `Main menu`, `Load game`, and `Quit to desktop` to offer **Save & quit / main menu / load** (writes to `autosave`), **Quit / Main menu / Load without saving**, and **Cancel** (restoring game speed). Guards against duplicate dialogs and falls back to leave-without-saving when a live auction blocks saving.
+- **Placeholder icon & dark boot splash (`tools/generate_branding.py`, `game/assets/`, `game/project.godot`):** Generated `icon.png`, multi-resolution `icon.ico` (16–256px), and 1280×720 `splash.png` matching the `#10171F` / `#E5A93B` palette, replacing the default Godot icon and grey boot splash.
+- **Windows `.exe` packaging pipeline (`game/export_presets.cfg`, `tools/package.ps1`, `tools/README-PLAYTEST.txt`):** Added Windows Desktop x86_64 export preset with `include_filter="*.json"` (ensuring all `res://data/*.json` files pack into `.pck`), a playtester README template, and `tools/package.ps1` (`-CheckOnly`, `-InstallTemplates` with SHA-512 verification against `.tools/SHA512-SUMS.txt`, release export, headless `.exe` smoke test, and zip bundling).
+- **UI audit:** Verified `FrontEnd` displays `"Playtest Build 242"` and `Game → Main menu` shows `Save & main menu`, `Main menu without saving`, and `Cancel`.
+
+Save format stays **v52**.
+

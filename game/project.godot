@@ -12,8 +12,15 @@ config_version=5
 
 config/name="Dealership Tycoon"
 config/description="Build and run a car dealership, from a gravel used lot to a dealer group."
+config/version="0.242"
 run/main_scene="res://scenes/FrontEnd.tscn"
 config/features=PackedStringArray("4.7", "C#", "GL Compatibility")
+config/icon="res://assets/icon.png"
+boot_splash/bg_color=Color(0.0627451, 0.0901961, 0.121569, 1)
+boot_splash/image="res://assets/splash.png"
+boot_splash/show_image=true
+boot_splash/fullsize=false
+boot_splash/use_filter=true
 
 [display]
 

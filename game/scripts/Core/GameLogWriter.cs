@@ -64,7 +64,7 @@ public sealed partial class GameLogWriter : Node
 
             FilePath = Path.Combine(folder, $"game-{DateTime.Now:yyyyMMdd-HHmmss}.log");
             _file = new StreamWriter(FilePath, append: false, new System.Text.UTF8Encoding(false));
-            _file.WriteLine($"Dealership Tycoon log, started {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+            _file.WriteLine($"Dealership Tycoon ({GameVersion.FullLabel}) log, started {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
             GD.Print($"Game log: {FilePath}");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
