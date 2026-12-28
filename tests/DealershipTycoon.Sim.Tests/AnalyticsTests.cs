@@ -53,6 +53,13 @@ public class AnalyticsTests
         }
 
         int thisMonth = sim.Calendar.MonthIndexOf(sim.Today);
+        var kpis = DealershipAnalytics.BuildKpis(sim);
+        var trends = DealershipAnalytics.BuildOverviewTrends(sim, DealershipAnalytics.BuildTimeline(sim), kpis);
+        Assert.Equal((double)kpis.MonthProfit, trends.MonthProfit[^1]);
+        Assert.Equal(kpis.ConversionRatePct, trends.Conversion[^1], 6);
+        Assert.Equal((double)kpis.AvgRetailProfit, trends.AverageRetailProfit[^1]);
+        Assert.Equal(trends.AverageRetailProfit[0], trends.AverageRetailProfit[1]);
+
         long expectedProfit = DealershipAnalytics.ComputeMonthNetProfit(sim, thisMonth);
         var sheet = DealershipAnalytics.BuildMonthlySpreadsheet(sim, maxMonths: 6, cashLedgerMode: false);
 

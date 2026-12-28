@@ -449,6 +449,43 @@ public static class DealershipAnalytics
         or LedgerCategory.Utilities or LedgerCategory.Advertising or LedgerCategory.Theft or LedgerCategory.Other
         or LedgerCategory.Comebacks or LedgerCategory.Repossession;
 
+    // Start from the same totals as the cards so a short chart retains earlier sales and month profit.
+    public static (double[] MonthProfit, double[] Conversion, double[] AverageRetailProfit) BuildOverviewTrends(
+        Simulation sim, IReadOnlyList<DailySnapshot> timeline, AnalyticsKpis kpis)
+    {
+        var monthly = new List<double>();
+        var conversion = new List<double>();
+        var average = new List<double>();
+        int month = sim.Calendar.MonthIndexOf(sim.Today);
+        long profit = kpis.MonthProfit;
+        int sold = kpis.RetailSoldWindow, left = kpis.WalkoutsWindow;
+        var retail = sim.Ledger.Disposals.Where(d => d.Kind == DisposalKind.Retail).ToLookup(d => d.DayIndex);
+        long retailProfit = retail.Sum(day => day.Sum(d => d.Profit));
+        int count = kpis.TotalRetailSold;
+        for (int i = timeline.Count - 1; i >= 0; i--)
+        {
+            var day = timeline[i];
+            if (sim.Calendar.MonthIndexOf(day.DayIndex) == month)
+            {
+                monthly.Add(profit);
+                profit -= day.NetProfitToday;
+            }
+            if (sold + left > 0) conversion.Add(100.0 * sold / (sold + left));
+            sold -= day.RetailSoldToday;
+            left -= day.WalkoutsToday;
+            if (count > 0) average.Add(retailProfit / count);
+            foreach (var sale in retail[day.DayIndex])
+            {
+                retailProfit -= sale.Profit;
+                count--;
+            }
+        }
+        monthly.Reverse();
+        conversion.Reverse();
+        average.Reverse();
+        return (monthly.ToArray(), conversion.ToArray(), average.ToArray());
+    }
+
     public static long ComputeMonthOperatingCosts(Simulation sim, int monthIdx) => -sim.Ledger.Entries
         .Where(e => IsOperatingCost(e.Category) && sim.Calendar.MonthIndexOf(e.DayIndex) == monthIdx)
         .Sum(e => e.Amount);

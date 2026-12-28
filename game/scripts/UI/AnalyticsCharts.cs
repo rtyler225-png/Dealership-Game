@@ -43,7 +43,7 @@ public sealed record DonutSliceEntry(string Label, double Value, string DisplayV
 public sealed partial class SparklineControl : Control
 {
     private double[] _values = [];
-    private Color _color = UiTheme.Positive;
+    private static readonly Color _color = ChartPalette.SkyBlue;
 
     public SparklineControl()
     {
@@ -51,20 +51,9 @@ public sealed partial class SparklineControl : Control
         MouseFilter = MouseFilterEnum.Ignore;
     }
 
-    public void SetValues(double[] values, bool positiveIsGood = true)
+    public void SetValues(double[] values)
     {
         _values = values;
-        if (values.Length >= 2)
-        {
-            double delta = values[^1] - values[0];
-            _color = Math.Abs(delta) < 0.001
-                ? UiTheme.Muted
-                : (delta >= 0) == positiveIsGood ? UiTheme.Positive : UiTheme.Negative;
-        }
-        else
-        {
-            _color = UiTheme.Muted;
-        }
         QueueRedraw();
     }
 

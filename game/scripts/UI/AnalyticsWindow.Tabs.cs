@@ -110,6 +110,15 @@ public sealed partial class AnalyticsWindow
             var valLbl = Ui.Label("—", UiTheme.TextPrimary, 19);
             var deltaLbl = Ui.Label("", UiTheme.Muted, 11);
             var spark = new SparklineControl();
+            Ui.Explain(spark, i switch
+            {
+                0 => "Net worth by day over the selected range.",
+                1 => "Cash balance by day over the selected range.",
+                2 => "Profit accumulated since this month began. Only days in the selected range are shown.",
+                3 => "Share of shoppers who bought a car, accumulated from the start of the selected range.",
+                4 => "Business credit score by day over the selected range.",
+                _ => "Lifetime average profit per retail sale, shown by day over the selected range."
+            });
             var card = Ui.Callout(Ui.Column(2, titleLbl, valLbl, deltaLbl, spark), UiTheme.PanelBorder);
             card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             kpiRow.AddChild(card);
@@ -164,6 +173,8 @@ public sealed partial class AnalyticsWindow
         var kpis = DealershipAnalytics.BuildKpis(sim, windowDays);
         string rangeLabel = Ranges[_rangeIndex].Label;
 
+        var trends = DealershipAnalytics.BuildOverviewTrends(sim, timeline, kpis);
+
         // KPI 0: Net Worth
         _kpiCards[0].Value.Text = Ui.Money(kpis.NetWorth);
         _kpiCards[0].Value.Modulate = kpis.NetWorth >= 0 ? UiTheme.Positive : UiTheme.Negative;
@@ -186,13 +197,13 @@ public sealed partial class AnalyticsWindow
             ? $"vs last mo {Ui.SignedMoney(monthDelta)}"
             : $"{kpis.MonthRetailSold} retail this mo";
         _kpiCards[2].Delta.Modulate = UiTheme.Muted;
-        _kpiCards[2].Sparkline.SetValues(timeline.Select(s => (double)s.NetProfitToday).ToArray());
+        _kpiCards[2].Sparkline.SetValues(trends.MonthProfit);
 
         // KPI 3: Conversion
         _kpiCards[3].Value.Text = kpis.RetailSoldWindow + kpis.WalkoutsWindow > 0 ? $"{kpis.ConversionRatePct:0.0}%" : "—";
         _kpiCards[3].Value.Modulate = kpis.ConversionRatePct >= 25 ? UiTheme.Positive : UiTheme.Mixed;
         _kpiCards[3].Delta.Text = $"{kpis.RetailSoldWindow} sold / {kpis.WalkoutsWindow} left";
-        _kpiCards[3].Sparkline.SetValues(timeline.Select(s => (double)s.RetailSoldToday).ToArray());
+        _kpiCards[3].Sparkline.SetValues(trends.Conversion);
 
         // KPI 4: Business Credit
         _kpiCards[4].Value.Text = $"{kpis.CreditScore}";
@@ -206,7 +217,7 @@ public sealed partial class AnalyticsWindow
         _kpiCards[5].Delta.Text = kpis.TotalRetailSold > 0
             ? $"{kpis.AvgMarginPct:0.0}% margin · {kpis.AvgDaysToSell:0.0}d turn"
             : "No retail sales yet";
-        _kpiCards[5].Sparkline.SetValues(timeline.Select(s => (double)s.GrossCarProfitToday).ToArray());
+        _kpiCards[5].Sparkline.SetValues(trends.AverageRetailProfit);
 
         // Main Line Chart
         string[] xLabels = timeline.Select(s => sim.Calendar.DateOf(s.DayIndex).FormatCompact(sim.Calendar.DaysPerMonth)).ToArray();

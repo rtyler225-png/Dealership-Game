@@ -3147,3 +3147,9 @@ Save format stays **v52**.
 - Staff buttons and menus use the selected applicants. Interviews skip anyone already interviewed. Group hiring asks for confirmation with the payroll change.
 
 Save format stays **v52**.
+
+## Build 246 — Match overview charts to their numbers
+
+- Blue history lines show the metric on each card. Month profit accumulates this month, shopper conversion tracks the selected period, and average retail profit includes only retail sales. Hover over a line for its time range.
+
+Save format stays **v52**.
