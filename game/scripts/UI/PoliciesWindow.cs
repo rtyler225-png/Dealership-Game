@@ -91,7 +91,8 @@ public partial class PoliciesWindow : HudWindow
         {
             var page = Ui.Column(8);
             page.Visible = pages.Count == 0;
-            var tab = UiTheme.Tab(new Button { Text = name, TooltipText = tooltip, ButtonGroup = group, ButtonPressed = pages.Count == 0 });
+            var tab = UiTheme.Tab(new Button { Text = name, TooltipText = tooltip, ButtonGroup = group });
+            if (pages.Count == 0) tab.SetPressedNoSignal(true);
             int index = pages.Count;
             void Open()
             {

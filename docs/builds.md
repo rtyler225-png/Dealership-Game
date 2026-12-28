@@ -3034,3 +3034,9 @@ Added vertical resizing across stacked tables, detail cards, and charts so windo
 - Added `Ui.VerticalResizeGrip` (drag vertically to resize height, double-click to reset) and wired it into **Money → Upcoming bills** and every table and primary line chart across all 5 tabs of **Analytics & Reports** (Overview & Trends, Financial Sheet, Sales & Funnel, Credit/Loans & Staff, and City & Demographics).
 
 885 general UI checks (including Desk `VSplitContainer` resizing and Analytics `VerticalResizeGrip` drag-shorter, drag-taller, and double-click reset) and 81 populated shop checks passed. UI-only; no simulation, balance, or save-format changes (Save stays v50).
+
+## Build 234 - Fix initial active tab highlight in Store policies
+
+Fixed `PoliciesWindow` setting `ButtonPressed = true` on the initial `Selling` tab before `UiTheme.Tab(...)` enabled `ToggleMode`, which caused Godot to ignore the initial highlight. Now calls `tab.SetPressedNoSignal(true)` after `UiTheme.Tab(...)` so `Selling` shows its active amber underline immediately on open.
+
+886 general UI checks (including a new initial `Selling` tab highlight check) and 81 populated shop checks passed. UI-only; no simulation, balance, or save-format changes (Save stays v50).

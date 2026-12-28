@@ -1158,6 +1158,7 @@ func run():
 	verify(current_scene.scene_file_path.ends_with("Main.tscn"), "start career")
 	# Headless Godot defaults to a square display. Match the logical canvas for
 	# 16:9 at 100%, 120% and 80%, ultrawide at 100%, then restore normal size.
+	var checked_policy_tab = false
 	for display in [[1600, 1.0], [1600, 1.2], [1600, 0.8], [2150, 1.0], [1600, 1.0]]:
 		root.content_scale_size = Vector2i(display[0], 900)
 		root.content_scale_factor = display[1]
@@ -1289,6 +1290,9 @@ func run():
 					await inspect_panel(col, item.get_text(0))
 					await inspect_narrow(col, item.get_text(0))
 				topics.get_root().get_first_child().select(0)
+			if title == "Store policies" and not checked_policy_tab:
+				checked_policy_tab = true
+				verify(col.find_children("*", "Button", true, false).any(func(b): return b.is_visible_in_tree() and b.text == "Selling" and b.button_pressed), "store policies opens with Selling tab highlighted")
 			for button in col.find_children("*", "Button", true, false):
 				if not button.is_visible_in_tree(): continue
 				if (title == "Store policies" and button.button_group) or button.text in ["Parts and stock", "Car prices", "Show database", "Hide database"]:
