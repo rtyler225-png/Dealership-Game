@@ -390,6 +390,30 @@ func exercise():
 		interview.pressed.emit()
 		await create_timer(0.4).timeout
 		verify(not interview.is_visible_in_tree(), "interview reveals applicant skills")
+		var first_row = tree.get_item_area_rect(tree.get_root().get_first_child(), 0).get_center()
+		await table_click(tree, first_row)
+		await table_click(tree, tree.get_item_area_rect(tree.get_root().get_children()[2], 0).get_center(), false, true)
+		var batch = visible_button("Interview selected (2)")
+		verify(batch != null, "skip the interviewed applicant in a group of three")
+		if batch:
+			batch.pressed.emit()
+			await create_timer(0.4).timeout
+			var batch_rows = tree.get_root().get_children()
+			verify(batch_rows.slice(0, 3).all(func(r): return not r.get_text(2).begins_with("~")) and not batch.is_visible_in_tree(), "reveal all selected skills")
+			verify(batch_rows.slice(3).all(func(r): return r.get_text(2).begins_with("~")), "leave unselected applicants alone")
+			var hire = visible_button("Hire selected (3)…")
+			verify(hire != null, "retain selected applicants for hiring")
+			if hire:
+				hire.pressed.emit()
+				await wait_frames(4)
+				var hire_dialogs = root.find_children("*", "ConfirmationDialog", true, false).filter(func(d): return d.visible and d.dialog_text.contains("Payroll increases"))
+				verify(hire_dialogs.size() == 1, "group hire previews payroll")
+				if hire_dialogs:
+					hire_dialogs[0].canceled.emit()
+					hire_dialogs[0].hide()
+					await wait_frames(4)
+					verify(tree.get_root().get_child_count() == batch_rows.size(), "cancel group hire")
+		await table_click(tree, first_row)
 		visible_button("Hire this person").pressed.emit()
 		await create_timer(0.4).timeout
 		employees_tab.pressed.emit()

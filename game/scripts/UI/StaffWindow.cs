@@ -41,9 +41,9 @@ public partial class StaffWindow : HudWindow
         Body.AddChild(Ui.Row(2, _employeesTab, _candidatesTab));
         _list = Ui.DataList("staff", ["Name", "Job", "Skill", "Daily pay", "Status / notes"], [140, 100, 82, 78, 120],
             new Vector2(530, 430), () => { _roster = ""; Refresh(); }, out _columns);
-        Ui.TableSelection(_list).Changed += RefreshPayroll;
+        Ui.TableSelection(_list).Changed += () => { RefreshPayroll(); RefreshCandidateActions(); };
         _list.ItemSelected += () => { if (_list.GetSelected() is { } item) { _selected = (int)item.GetMetadata(0); RefreshDetails(); } };
-        Ui.OnRowContextClick(_list, OpenStaffMenu);
+        Ui.OnRowContextClick(_list, (id, position) => OpenStaffMenu(id, position, Ui.TableSelection(_list).Picked.Contains(id.ToString())));
         Ui.OnRowDoubleClick(_list, id => _session.LocateStaff(id.AsInt32()));
         session.StaffRequested += id => { ShowPerson(id); session.ShowWindow("staff"); };
         session.StaffCandidatesRequested += () => { ShowCandidates(); session.ShowWindow("staff"); };
@@ -51,11 +51,11 @@ public partial class StaffWindow : HudWindow
         _name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _role = Ui.Text("", 370, null, 14);
         _advice = Ui.Text("", 340, null, 14);
-        _interview = UiTheme.Primary(Ui.Button("Interview candidate", () => _session.Issue(new InterviewCandidateCommand(_selected)),
+        _interview = UiTheme.Primary(Ui.Button("Interview candidate", () => Interview(CandidateTargets()),
             "Meet this applicant to uncover their exact 0–100 skills and any hidden trait"));
-        _hire = Ui.Button("Hire this person", () => _session.Issue(new HireCommand(_selected)));
+        _hire = Ui.Button("Hire this person", () => Hire(CandidateTargets()));
         _wiki = Ui.Button("View in Wiki", () => _session.FollowLink("staff", "catalog", () => _session.ShowWikiPage("person:" + _selected), _selected));
-        _actions = Ui.ActionsButton(position => OpenStaffMenu(_selected, position));
+        _actions = Ui.ActionsButton(position => OpenStaffMenu(_selected, position, useSelection: true));
         _skill = Ui.Label("", null, 16);
         _skillBar = new ProgressBar { MinValue = 0, MaxValue = 100, ShowPercentage = false, CustomMinimumSize = new Vector2(220, 10), SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
         _xpLabel = Ui.Text("", 370, UiTheme.Muted, 12);
@@ -115,6 +115,7 @@ public partial class StaffWindow : HudWindow
         _candidates = candidate;
         SyncTabs();
         _selected = id;
+        Ui.TableSelection(_list).Set([id.ToString()]);
         if (_items.TryGetValue(id, out var row)) row.Select(0);
         Refresh();
     }
@@ -144,7 +145,50 @@ public partial class StaffWindow : HudWindow
         };
     }
 
-    private void OpenStaffMenu(int id, Vector2 position)
+    private StaffMember[] CandidateTargets()
+    {
+        var picks = Ui.TableSelection(_list).Picked;
+        return _session.Sim.State.Candidates
+            .Where(c => picks.Count == 0 ? c.Id == _selected : picks.Contains(c.Id.ToString()))
+            .ToArray();
+    }
+
+    private void RefreshCandidateActions()
+    {
+        StaffMember[] targets = _candidates ? CandidateTargets() : [];
+        int pending = targets.Count(c => !c.Interviewed);
+        bool group = targets.Length > 1;
+        bool other = targets.Length == 1 && targets[0].Id != _selected;
+        _interview.Visible = pending > 0;
+        _interview.Text = group ? $"Interview selected ({pending})" : other ? $"Interview {targets[0].Name}" : "Interview candidate";
+        _hire.Visible = targets.Length > 0;
+        _hire.Text = group ? $"Hire selected ({targets.Length})…" : other ? $"Hire {targets[0].Name}" : "Hire this person";
+        _interview.TooltipText = group
+            ? "Reveal exact skills and hidden traits for selected applicants who still need interviews."
+            : "Meet this applicant to uncover their exact 0–100 skills and any hidden trait";
+    }
+
+    private void Interview(StaffMember[] targets)
+    {
+        foreach (var candidate in targets.Where(c => !c.Interviewed))
+            _session.Issue(new InterviewCandidateCommand(candidate.Id));
+    }
+
+    private void Hire(StaffMember[] targets)
+    {
+        void Submit()
+        {
+            foreach (var candidate in targets)
+                _session.Issue(new HireCommand(candidate.Id));
+        }
+
+        if (targets.Length <= 1) { Submit(); return; }
+        long pay = targets.Sum(c => c.DailyWage);
+        long total = _session.Sim.Staff.Sum(s => s.DailyWage) + pay;
+        _session.RequestConfirm($"Hire {targets.Length} selected applicants?\nPayroll increases by {Ui.Money(pay)} to {Ui.Money(total)} per open day.", Submit);
+    }
+
+    private void OpenStaffMenu(int id, Vector2 position, bool useSelection)
     {
         var sim = _session.Sim;
         var person = sim.FindStaff(id) ?? sim.State.Candidates.FirstOrDefault(c => c.Id == id);
@@ -157,9 +201,14 @@ public partial class StaffWindow : HudWindow
         };
         if (sim.FindStaff(id) is null)
         {
-            if (!person.Interviewed)
-                options.Add(new("Interview candidate", () => _session.Issue(new InterviewCandidateCommand(id))));
-            options.Add(new($"Hire · {Ui.Money(person.DailyWage)}/day", () => _session.Issue(new HireCommand(id))));
+            StaffMember[] targets = useSelection ? CandidateTargets() : [person];
+            if (targets.Length == 0) return;
+            bool other = targets.Length == 1 && targets[0].Id != id;
+            int pending = targets.Count(c => !c.Interviewed);
+            if (pending > 0)
+                options.Add(new(targets.Length > 1 ? $"Interview selected ({pending})" : other ? $"Interview {targets[0].Name}" : "Interview candidate", () => Interview(targets)));
+            options.Add(new(targets.Length > 1 ? $"Hire selected ({targets.Length})…" : other ? $"Hire {targets[0].Name}" : $"Hire · {Ui.Money(targets[0].DailyWage)}/day",
+                () => Hire(targets)));
         }
         else
         {
@@ -186,6 +235,7 @@ public partial class StaffWindow : HudWindow
                 ? $"\n{picks.Count} selected · {Ui.Money(pay)} extra per open day · {Ui.Money(payroll + pay)} total if hired"
                 : $"\n{picks.Count} selected · {Ui.Money(pay)} per open day";
         }
+        else if (_candidates) text += "\nCtrl-click or Shift-click to interview or hire several applicants. Ctrl+A selects everyone.";
         else text += "\nCtrl-click or Shift-click to compare daily pay. Ctrl+A selects the whole list.";
         _summary.Text = text;
     }
@@ -231,8 +281,7 @@ public partial class StaffWindow : HudWindow
     {
         var sim = _session.Sim;
         var person = (_candidates ? sim.State.Candidates : sim.Staff).FirstOrDefault(s => s.Id == _selected);
-        _interview.Visible = person is not null && _candidates && !person.Interviewed;
-        _hire.Visible = person is not null && _candidates;
+        RefreshCandidateActions();
         _wiki.Visible = person is not null && sim.State.PeopleRegistry.ContainsKey(person.Id);
         _actions.Visible = person is not null;
         _needsBox.Visible = person is not null && !_candidates;

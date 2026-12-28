@@ -20,7 +20,7 @@ try {
     # Keep the test saves, column widths and settings separate from player data.
     $env:APPDATA = (New-Item -ItemType Directory -Force (Join-Path $root "build/ui-audit/$([guid]::NewGuid())")).FullName
     $log = Join-Path $env:APPDATA 'audit.log'
-    & $godot.FullName --headless --quit-after 6000 --path $game --script $script -- @launch 2>&1 |
+    & $godot.FullName --headless --quit-after 12000 --path $game --script $script -- @launch 2>&1 |
         Tee-Object -FilePath $log
     if ($LASTEXITCODE -or !(Select-String -Path $log -Pattern '^CHECKS [1-9]\d* failures 0$') -or
         (Select-String -Path $log -Pattern 'ERROR:|Unhandled exception')) {

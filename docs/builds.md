@@ -3142,3 +3142,8 @@ Rebuilt the first-week walkthrough so new players are guided step by step and ex
 
 Save format stays **v52**.
 
+## Build 245 — Interview and hire selected applicants
+
+- Staff buttons and menus use the selected applicants. Interviews skip anyone already interviewed. Group hiring asks for confirmation with the payroll change.
+
+Save format stays **v52**.
