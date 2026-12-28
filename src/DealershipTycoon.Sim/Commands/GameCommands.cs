@@ -50,3 +50,28 @@ public sealed record SetTradeInPolicyCommand(bool AcceptTradeIns) : ISimCommand
         return CommandResult.Ok;
     }
 }
+
+/// <summary>Marks all guided tutorial steps done without unlocking career milestones.</summary>
+public sealed record SkipTutorialCommand : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        sim.SkipTutorial();
+        return CommandResult.Ok;
+    }
+}
+
+/// <summary>Completes an explicitly confirmable walkthrough step (such as reviewing starter stock).</summary>
+public sealed record CompleteTutorialStepCommand(string GoalId) : ISimCommand
+{
+    public CommandResult Execute(Simulation sim)
+    {
+        if (GoalId != Systems.Goals.CheckStock)
+        {
+            return CommandResult.Fail("That tutorial step completes through gameplay.");
+        }
+
+        sim.CompleteGoal(GoalId);
+        return CommandResult.Ok;
+    }
+}

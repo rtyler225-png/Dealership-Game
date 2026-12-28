@@ -53,7 +53,8 @@ public class StartingStockTests
         Assert.Equal(3, sim.Cars.Count);
         Assert.Equal(sim.Cars.Values.Sum(c => c.FloorplanOwed), sim.Ledger.FloorplanBalance);
         Assert.Empty(sim.State.CompletedGoals);
-        Assert.Equal(Goals.SellForProfit, Goals.All[0]);
+        Assert.Equal(Goals.CheckStock, Goals.All[0]);
+        Assert.Equal(Goals.SellForProfit, Goals.All[1]);
         Goals.Check(sim);
         Assert.Empty(sim.State.CompletedGoals);
     }

@@ -16,6 +16,15 @@ public sealed partial class Simulation
 
     public bool IsGoalDone(string goalId) => State.CompletedGoals.Contains(goalId);
 
+    /// <summary>Disables or skips the guided tutorial without unlocking career milestones.</summary>
+    public void SkipTutorial()
+    {
+        foreach (string id in Goals.All)
+        {
+            State.MutableCompletedGoals.Add(id);
+        }
+    }
+
     internal void CompleteGoal(string goalId)
     {
         if (State.MutableCompletedGoals.Add(goalId))

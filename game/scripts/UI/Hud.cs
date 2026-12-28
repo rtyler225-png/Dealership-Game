@@ -134,6 +134,11 @@ public partial class Hud : Control, ISessionView
         AddChild(goals);
         MoveChild(goals, _windows.GetIndex());
         goals.Bind(session);
+        goals.OpenBuildLot = () =>
+        {
+            session.SetMode(InteractionMode.Build);
+            _catalog.ShowCategoryAt(0); // Lot
+        };
         goals.OpenBuildRooms = () =>
         {
             session.SetMode(InteractionMode.Build);

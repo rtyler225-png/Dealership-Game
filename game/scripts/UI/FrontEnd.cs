@@ -102,12 +102,12 @@ public partial class FrontEnd : Control
         var seed=new LineEdit {PlaceholderText="World seed (optional)",CustomMinimumSize=new Vector2(310,36)};
         _page.AddChild(seed);_page.AddChild(Ui.Text("Leave blank for a new world. Reuse a seed to replay the same generated car industry.",600,UiTheme.Muted,13));return seed;
     }
-    private void Start(string scenario,LineEdit seed)
+    private void Start(string scenario, LineEdit seed, bool enableTutorial = true)
     {
         ulong value=0;
         if(seed.Text.Trim().Length>0 && (!ulong.TryParse(seed.Text.Trim(),out value)||value==0)){_status.Text="Enter a positive whole-number seed, or leave it blank.";return;}
         if(value==0)value=(ulong)System.Random.Shared.NextInt64(1,long.MaxValue);
-        Launch(new(scenario,value));
+        Launch(new(scenario, value, null, enableTutorial));
     }
     private void ShowNewGame()
     {
@@ -115,7 +115,15 @@ public partial class FrontEnd : Control
         int startCredit = BankLoans.StartingCreditScore(scenario.Id);
         _page.AddChild(Ui.Text(scenario.Description,600,null,16));
         _page.AddChild(Ui.Text($"Cash: {Ui.Money(scenario.StartingCash)}. Car-loan limit: {Ui.Money(scenario.FloorplanCreditLimit)}. Business credit: {startCredit} ({BankLoans.CreditRating(startCredit)}).\nStarts with a small sales office, restroom and three used cars for sale (a commuter car, a family car and a work truck), bought on car loans. No employees yet.",600,UiTheme.Muted,14));
-        var seed=SeedBox();_page.AddChild(UiTheme.Primary(Ui.Button("Start new game",()=>Start(scenario.Id,seed))));
+        var seed=SeedBox();
+        var tutorial = new CheckBox
+        {
+            Text = "Enable guided tutorial (recommended for first-time players)",
+            FocusMode = FocusModeEnum.None,
+            ButtonPressed = true,
+        };
+        _page.AddChild(tutorial);
+        _page.AddChild(UiTheme.Primary(Ui.Button("Start new game", () => Start(scenario.Id, seed, tutorial.ButtonPressed))));
     }
     private void ShowScenarios()
     {

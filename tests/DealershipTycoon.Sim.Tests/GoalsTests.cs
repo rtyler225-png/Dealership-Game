@@ -82,5 +82,56 @@ public class GoalsTests
 
         var old = sim.CreateSave() with { Extra = sim.CreateSave().Extra with { CompletedGoals = null } };
         Assert.All(Goals.All, g => Assert.True(Simulation.FromSave(sim.Content, old).IsGoalDone(g)));
+
+        // Pre-Build-244 completed/established saves only stored LegacyAll; loading stays tutorial-free.
+        var legacy = sim.CreateSave() with { Extra = sim.CreateSave().Extra with { CompletedGoals = Goals.LegacyAll.ToList() } };
+        var legacyLoaded = Simulation.FromSave(sim.Content, legacy);
+        Assert.All(Goals.All, g => Assert.True(legacyLoaded.IsGoalDone(g)));
+    }
+
+    [Fact]
+    public void Check_stock_and_add_parking_complete_through_expected_actions()
+    {
+        var sim = PlayableScenarios.Create(TestContent.Database, "used_lot_1985", 3);
+        Assert.False(sim.IsGoalDone(Goals.CheckStock));
+        Assert.False(sim.IsGoalDone(Goals.AddParking));
+
+        // Gameplay steps cannot be bypassed with CompleteTutorialStepCommand.
+        Assert.False(new CompleteTutorialStepCommand(Goals.SellForProfit).Execute(sim).Succeeded);
+        Assert.True(new CompleteTutorialStepCommand(Goals.CheckStock).Execute(sim).Succeeded);
+        Assert.True(sim.IsGoalDone(Goals.CheckStock));
+
+        // Pricing one car or bulk-pricing also completes CheckStock.
+        var pricedSingle = PlayableScenarios.Create(TestContent.Database, "used_lot_1985", 3);
+        var car = pricedSingle.Cars.Values.First();
+        Assert.True(new SetStickerPriceCommand(car.Id, car.StickerPrice + 100).Execute(pricedSingle).Succeeded);
+        Assert.True(pricedSingle.IsGoalDone(Goals.CheckStock));
+
+        var pricedAll = PlayableScenarios.Create(TestContent.Database, "used_lot_1985", 3);
+        Assert.True(new PriceAllAtGuideCommand(0.05).Execute(pricedAll).Succeeded);
+        Assert.True(pricedAll.IsGoalDone(Goals.CheckStock));
+
+        // Starter lot has 4 stalls; placing 2 more reaches StarterParkingGoalStalls (6).
+        sim.State.Rules.Sandbox = true;
+        Assert.Equal(4, sim.World.Ground.Stalls.Count);
+        Goals.Check(sim);
+        Assert.False(sim.IsGoalDone(Goals.AddParking));
+        InventoryTests.Run(sim, new PlaceStallCommand(0, new DealershipTycoon.Sim.Grid.TileCoord(29, 28), DealershipTycoon.Sim.Grid.GridRotation.R180));
+        Goals.Check(sim);
+        Assert.False(sim.IsGoalDone(Goals.AddParking));
+        InventoryTests.Run(sim, new PlaceStallCommand(0, new DealershipTycoon.Sim.Grid.TileCoord(32, 28), DealershipTycoon.Sim.Grid.GridRotation.R180));
+        Goals.Check(sim);
+        Assert.True(sim.IsGoalDone(Goals.AddParking));
+    }
+
+    [Fact]
+    public void Skipping_tutorial_completes_goals_without_unlocking_career_milestones()
+    {
+        var sim = PlayableScenarios.Create(TestContent.Database, "used_lot_1985", 3);
+        Assert.True(new SkipTutorialCommand().Execute(sim).Succeeded);
+        Assert.All(Goals.All, g => Assert.True(sim.IsGoalDone(g)));
+        Assert.False(sim.IsUnlocked(Unlocks.ScrapYardAuction));
+        Assert.False(sim.IsUnlocked(Unlocks.RepoAuction));
+        Assert.False(sim.IsUnlocked(Unlocks.SalvageAuction));
     }
 }

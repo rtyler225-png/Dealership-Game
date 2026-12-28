@@ -11,6 +11,8 @@ namespace DealershipTycoon.Sim.Systems;
 /// </summary>
 public static class Goals
 {
+    public const string CheckStock = "check_stock";
+    public const string AddParking = "add_parking";
     public const string BuyThree = "buy_three";
     public const string HireSalesperson = "hire_salesperson";
     public const string BreakRoom = "break_room";
@@ -18,11 +20,17 @@ public static class Goals
     public const string SellForProfit = "sell_for_profit";
     public const string ProfitTarget = "profit_target";
 
+    /// <summary>Starter lot begins with 4 stalls (3 For Sale + 1 Off Sale); placing 2 more reaches 6.</summary>
+    public const int StarterParkingGoalStalls = 6;
+
     /// <summary>Total profit on car sales that completes the last goal.</summary>
     public const long ProfitTargetDollars = 2_000;
 
+    /// <summary>Pre-Build-244 goal set, kept so established/completed older saves stay tutorial-free.</summary>
+    public static readonly IReadOnlyList<string> LegacyAll = [BuyThree, SellForProfit, HireSalesperson, BreakRoom, FixOne, ProfitTarget];
+
     /// <summary>In the order a new dealer meets them.</summary>
-    public static readonly IReadOnlyList<string> All = [SellForProfit, BuyThree, HireSalesperson, BreakRoom, FixOne, ProfitTarget];
+    public static readonly IReadOnlyList<string> All = [CheckStock, SellForProfit, AddParking, BuyThree, HireSalesperson, BreakRoom, FixOne, ProfitTarget];
 
     /// <summary>Profit from every car sold to a customer or at the auction, less what store loans wrote off.</summary>
     public static long SalesProfit(Simulation sim) =>
@@ -31,6 +39,7 @@ public static class Goals
     /// <summary>Reads state only; no randomness.</summary>
     internal static void Check(Simulation sim)
     {
+        if (sim.World.Ground.Stalls.Count >= StarterParkingGoalStalls) sim.CompleteGoal(AddParking);
         if (sim.Staff.Any(s => s.Role == "salesperson")) sim.CompleteGoal(HireSalesperson);
         if (sim.RoomsOn(0).Rooms.Any(r => r.TypeId == "break_room")) sim.CompleteGoal(BreakRoom);
         if (sim.Ledger.Disposals.Any(d => d.Kind == DisposalKind.Retail && d.Profit > 0)) sim.CompleteGoal(SellForProfit);

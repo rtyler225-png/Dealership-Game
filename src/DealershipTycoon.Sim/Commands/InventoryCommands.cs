@@ -103,6 +103,7 @@ public sealed record SetStickerPriceCommand(int CarId, long Price) : ISimCommand
         }
 
         sim.SetSticker(car, Price);
+        sim.CompleteGoal(Systems.Goals.CheckStock);
         return CommandResult.Ok;
     }
 }
@@ -122,6 +123,7 @@ public sealed record PriceAllAtGuideCommand(double Markup) : ISimCommand
             sim.SetSticker(car, MarketGuide.StickerFor(sim.Guide.Retail(car), Markup));
         }
 
+        sim.CompleteGoal(Systems.Goals.CheckStock);
         return CommandResult.Ok;
     }
 }

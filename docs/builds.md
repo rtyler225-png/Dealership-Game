@@ -3131,3 +3131,14 @@ Fixed two confusing bugs on the New Game first-week goals banner:
 
 Save format stays **v52**.
 
+## Build 244 - Guided 8-step tutorial overhaul, New Game toggle & in-game Skip
+
+Rebuilt the first-week walkthrough so new players are guided step by step and experienced players can skip it completely:
+- **8-step walkthrough (`Goals.cs`, `GoalsPanel.cs`, `Hud.cs`):** Added `CheckStock` (**"Review your cars & prices"** — completes on changing a sticker price, bulk-pricing, or clicking **Looks good →**) and `AddParking` (**"Add 2 more parking spaces"** — completes at 6 stalls on the lot, wired to Build → Lot). Ordered all 8 steps sequentially: Review stock & prices → Make your first profitable sale (live **Resume time** / **Open deal** / **Sales floor** + **2x speed**) → Add 2 parking spaces → Buy a car at the Auction → Hire a salesperson → Build a break room → Fix up a car → Reach $2,000 sales profit.
+- **New Game tutorial toggle (`GameLaunch.cs`, `FrontEnd.cs`, `GameRoot.cs`):** Added an **"Enable guided tutorial (recommended for first-time players)"** checkbox on **New Game** (checked by default) that calls `Simulation.SkipTutorial()` on launch when unchecked.
+- **In-game Skip without cheating unlocks (`Simulation.Unlocks.cs`, `GameCommands.cs`, `GoalsPanel.cs`):** Added a **Skip** button with confirmation dialog that sends `SkipTutorialCommand`, marking all tutorial steps done while leaving career unlocks (`ScrapYard`, `Repo`, `Salvage`, etc.) locked until earned. Added `CompleteTutorialStepCommand` for explicitly confirmable walkthrough steps only.
+- **Backward-compatible save loading (`SaveMapper.Gameplay.cs`):** Pre-Build-244 saves whose `CompletedGoals` contain `Goals.LegacyAll` (the original 6 goals) automatically mark all 8 steps done so established/completed saves never resurrect the tutorial.
+- **Tests & audit:** Added unit tests for `CheckStock`, `AddParking`, `SkipTutorialCommand` milestone safety, and legacy save migration; verified the **New Game** tutorial checkbox defaults to enabled in `tools/ui_audit.gd`.
+
+Save format stays **v52**.
+

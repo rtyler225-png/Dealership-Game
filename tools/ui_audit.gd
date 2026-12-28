@@ -1212,6 +1212,9 @@ func run():
 				button.pressed.emit()
 				await wait_frames(8)
 				check_edges()
+				if group == "New Game":
+					var tut_boxes = root.find_children("*", "CheckBox", true, false).filter(func(c): return c.is_visible_in_tree() and c.text.contains("Enable guided tutorial"))
+					verify(tut_boxes.size() == 1 and tut_boxes[0].button_pressed, "New Game has guided tutorial checkbox enabled by default")
 				for sc in root.find_children("*", "ScrollContainer", true, false):
 					if sc.get_child_count(): verify(sc.get_child(0).get_combined_minimum_size().x <= sc.size.x, group)
 				break

@@ -539,6 +539,14 @@ internal static partial class SaveMapper
             state.MutableCompletedGoals.Add(id);
         }
 
+        if (Systems.Goals.LegacyAll.All(id => state.MutableCompletedGoals.Contains(id)))
+        {
+            foreach (string id in Systems.Goals.All)
+            {
+                state.MutableCompletedGoals.Add(id);
+            }
+        }
+
         state.MutableSoldCars.AddRange(save.SoldCars.Select(c => new SoldCar(c.CarId, c.Description, c.SoldDay, c.Price,
             Enum.TryParse<BuyersGuide>(c.Guide, out var guide) ? guide : BuyersGuide.AsIs,
             c.Problems.Select(p => new HiddenProblem(p.Name, p.RepairCost, p.Chance, p.WarrantyOnly, p.Concealed)))));

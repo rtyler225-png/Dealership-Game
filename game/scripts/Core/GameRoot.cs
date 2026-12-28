@@ -89,6 +89,11 @@ public partial class GameRoot : Node
             PlayableScenarios.Build(sim);
         }
 
+        if (launch is { SaveName: null, EnableTutorial: false })
+        {
+            sim.SkipTutorial();
+        }
+
         AddChild(new GameLogWriter { Name = "GameLog" }.For(_session));
 
         if (args.Contains("--fast"))
