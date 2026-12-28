@@ -52,6 +52,30 @@ $templateVer = $verMatch.Groups[1].Value
 $templateDir = Join-Path $env:APPDATA "Godot\export_templates\$templateVer"
 $winTemplate = Join-Path $templateDir 'windows_release_x86_64.exe'
 $templatesInstalled = Test-Path $winTemplate
+$rceditPath = Join-Path $root '.tools\rcedit-x64.exe'
+$rceditReady = Test-Path $rceditPath
+
+function Ensure-Rcedit {
+    if (Test-Path $rceditPath) { return $rceditPath }
+    $url = 'https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe'
+    New-Item -ItemType Directory -Force (Split-Path $rceditPath -Parent) | Out-Null
+    Write-Host "Downloading $url ..." -ForegroundColor Cyan
+    if (Get-Command curl.exe -ErrorAction SilentlyContinue) {
+        & curl.exe -fL -sS --retry 2 -o $rceditPath $url
+        if ($LASTEXITCODE -ne 0) { throw "curl.exe failed to download rcedit (exit=$LASTEXITCODE)" }
+    }
+    else {
+        $prevProgress = $ProgressPreference
+        try {
+            $ProgressPreference = 'SilentlyContinue'
+            Invoke-WebRequest -Uri $url -OutFile $rceditPath -UseBasicParsing
+        }
+        finally {
+            $ProgressPreference = $prevProgress
+        }
+    }
+    return $rceditPath
+}
 
 function Install-GodotTemplates {
     # Godot release tag uses dots for semver and hyphen before channel, e.g. 4.7.2-stable
@@ -118,6 +142,7 @@ if ($CheckOnly) {
     Write-Host "Template version:  $templateVer"
     Write-Host "Templates dir:     $templateDir"
     Write-Host "Templates ready:   $templatesInstalled"
+    Write-Host "Rcedit ready:      $rceditReady ($rceditPath)"
     Write-Host "export_presets:    OK (include_filter=`"*.json`")"
     Write-Host "Branding assets:   OK (icon.png, icon.ico, splash.png)"
     exit 0
@@ -158,6 +183,31 @@ $dataDir = Join-Path $outDir 'data_DealershipTycoon_windows_x86_64'
 foreach ($req in @($outExe, $pckPath, $dataDir)) {
     if (-not (Test-Path $req)) { throw "Expected export output missing: $req" }
 }
+
+Write-Host "Embedding icon and version info via rcedit..." -ForegroundColor Cyan
+$rcedit = Ensure-Rcedit
+$icoPath = Join-Path $gameDir 'assets/icon.ico'
+$fileVer = "0.$buildNum.0.0"
+$targets = @($outExe)
+$consoleExe = Join-Path $outDir 'DealershipTycoon.console.exe'
+if (Test-Path $consoleExe) { $targets += $consoleExe }
+foreach ($exe in $targets) {
+    $origName = Split-Path $exe -Leaf
+    & $rcedit $exe `
+        --set-icon $icoPath `
+        --set-file-version $fileVer `
+        --set-product-version $fileVer `
+        --set-version-string ProductName "Dealership Tycoon" `
+        --set-version-string FileDescription "Car Dealership Tycoon" `
+        --set-version-string CompanyName "Dealership Tycoon" `
+        --set-version-string OriginalFilename $origName
+    if ($LASTEXITCODE -ne 0) { throw "rcedit failed on $exe (exit=$LASTEXITCODE)" }
+}
+$verInfo = (Get-Item $outExe).VersionInfo
+if ($verInfo.ProductName -ne 'Dealership Tycoon' -or $verInfo.FileVersion -ne $fileVer) {
+    throw "rcedit verification failed on $outExe (ProductName='$($verInfo.ProductName)', FileVersion='$($verInfo.FileVersion)')"
+}
+Write-Host "Embedded icon and version info ($fileVer) verified." -ForegroundColor Green
 
 $readmeTemplate = Get-Content (Join-Path $PSScriptRoot 'README-PLAYTEST.txt') -Raw
 $readmeStamped = $readmeTemplate.Replace('{{BUILD}}', $buildNum).Replace('{{SAVE_VERSION}}', $saveVer)
